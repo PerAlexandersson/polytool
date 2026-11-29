@@ -101,6 +101,68 @@ pub(super) fn fallback_forced() -> bool {
     }
 }
 
+// Test hook: while a `ForcedFractionFreeRoute` guard lives on this thread, the
+// multimodular route reports no certificate, so the fraction-free elimination (its
+// fallback) decides. A `ForcedFallback` guard disables the multimodular route as well.
+#[cfg(any(test, feature = "test-hooks"))]
+thread_local! {
+    static FORCE_FRACTION_FREE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Thread-local guard disabling the multimodular route of the exact solvers and
+/// kernels, so that their fraction-free elimination runs, for differential testing.
+/// Guards may be dropped in any order and cannot move between threads.
+#[cfg(any(test, feature = "test-hooks"))]
+pub struct ForcedFractionFreeRoute {
+    _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl ForcedFractionFreeRoute {
+    /// Disable the multimodular route on the current thread until this guard is dropped.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the number of simultaneously active guards exceeds `usize::MAX`.
+    pub fn engage() -> Self {
+        FORCE_FRACTION_FREE.with(|flag| {
+            flag.set(
+                flag.get()
+                    .checked_add(1)
+                    .expect("too many forced fraction-free guards"),
+            );
+        });
+        Self {
+            _thread_bound: std::marker::PhantomData,
+        }
+    }
+}
+
+#[cfg(any(test, feature = "test-hooks"))]
+impl Drop for ForcedFractionFreeRoute {
+    fn drop(&mut self) {
+        FORCE_FRACTION_FREE.with(|flag| {
+            flag.set(
+                flag.get()
+                    .checked_sub(1)
+                    .expect("a live fraction-free guard is counted"),
+            )
+        });
+    }
+}
+
+/// Whether the multimodular route must be skipped (either test hook is engaged).
+pub(super) fn multimodular_route_disabled() -> bool {
+    #[cfg(any(test, feature = "test-hooks"))]
+    {
+        fallback_forced() || FORCE_FRACTION_FREE.with(|flag| flag.get() != 0)
+    }
+    #[cfg(not(any(test, feature = "test-hooks")))]
+    {
+        false
+    }
+}
+
 /// Operation and size limits of one elimination.
 pub(super) struct EliminationBudget {
     pub(super) remaining: usize,

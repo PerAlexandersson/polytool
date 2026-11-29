@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The exact solvers (`solve_linear_system_with_rank`, `solve_linear_system`,
+  `solve_full_rank_square_linear_system`, `solve_integer_fit_system`) and
+  `rational_kernel_with_certificate` first try an output-sensitive multimodular
+  route (issue #74): elimination modulo word-size primes with rank-profile
+  selection, CRT and rational reconstruction with early termination, and exact
+  verification over Z of every kernel vector and solution (inconsistency by a
+  verified left null vector or a certified profile). Nothing is decided by primes
+  alone; the fraction-free elimination remains the fallback, kernels take the
+  route only when their limits provably suffice, and results, budgets and errors
+  are unchanged (differential tests; `ForcedFractionFreeRoute` test hook). The
+  OEIS recurrence-fixture benchmark drops from 100 s to 17 s (A176204: 93 s to
+  17 s) with identical recurrences.
+
 - Add `exact_algebra::modular_arithmetic::PrimeField64`, a word-size prime-field
   context with precomputed Barrett constants (safe Rust, no `u128` division
   outside construction): reduction of `u64`/`u128`/`i64`/`BigInt`, `add`, `sub`,

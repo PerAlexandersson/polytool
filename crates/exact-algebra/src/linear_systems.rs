@@ -1,12 +1,18 @@
 //! Exact linear systems and kernels over the rationals.
 //!
-//! Solving, rank/nullity reports and complete kernels with a rank certificate;
-//! no modular or floating-point rank decisions are used.
+//! Solving, rank/nullity reports and complete kernels with a rank certificate.
+//! Every entry point first tries the output-sensitive multimodular route of
+//! `multimodular_elimination`, whose results are verified exactly (no rank is decided
+//! by primes alone), and falls back to fraction-free elimination; both routes return
+//! identical results. No floating point is used.
 
 use super::integer_elimination::{
     back_substitute, fallback_forced, integer_echelon_for_solve, integer_echelon_from_integer_rows,
     integer_row, integer_rref, rescale_row, Elimination, EliminationBudget,
     IntegerEliminationResult, IntegerRref,
+};
+use super::multimodular_elimination::{
+    multimodular_kernel, multimodular_reduction, MultimodularOutcome,
 };
 use super::Q;
 use crate::BigRational;
@@ -218,7 +224,10 @@ fn rational_rref(
 
 /// Compute every rational null vector, including a rank certificate.
 /// `columns` is explicit so a zero-equation matrix has kernel Q^columns.
-/// No modular or floating-point rank decisions are used.
+/// The multimodular route is used only when its result is certified exactly and the
+/// limits provably suffice for the fraction-free elimination, which is the fallback;
+/// results, budgets and errors are those of that elimination. No rank is decided by
+/// primes alone and no floating point is used.
 pub fn rational_kernel_with_certificate(
     a: &[Vec<BigRational>],
     columns: usize,
@@ -243,6 +252,72 @@ pub fn rational_kernel_with_certificate(
     {
         return Err(BudgetExceeded("coefficient bits"));
     }
+    if let Some(kernel) = multimodular_kernel(
+        a,
+        columns,
+        limits.max_operations,
+        limits.max_coefficient_bits,
+    ) {
+        // The limits provably suffice for the exact route, so no budget is charged.
+        let inverse_minor =
+            pivot_minor_inverse(a, &kernel.independent_rows, &kernel.pivot_columns, None)?;
+        return Ok(RationalKernel {
+            basis: kernel.basis,
+            free_columns: (0..columns)
+                .filter(|c| !kernel.pivot_columns.contains(c))
+                .collect(),
+            pivot_columns: kernel.pivot_columns,
+            independent_rows: kernel.independent_rows,
+            inverse_minor,
+        });
+    }
+    rational_kernel_by_elimination(a, columns, limits)
+}
+
+/// The inverse of `a[rows, pivots]` (nonsingular), by the Gauss-Jordan elimination of
+/// `[a[rows, pivots] | I]`, charging `budget` as the kernel computation does.
+fn pivot_minor_inverse(
+    a: &[Vec<BigRational>],
+    rows: &[usize],
+    pivots: &[usize],
+    mut budget: Option<&mut EliminationBudget>,
+) -> Result<Vec<Vec<Q>>, RationalKernelError> {
+    let rank = pivots.len();
+    let minor: Vec<Vec<Q>> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, &r)| {
+            let mut row: Vec<_> = pivots.iter().map(|&c| a[r][c].clone()).collect();
+            row.extend((0..rank).map(|j| if i == j { Q::one() } else { Q::zero() }));
+            row
+        })
+        .collect();
+    let minor = gauss_jordan(&minor, rank, budget.as_deref_mut())?;
+    if minor.pivots.len() != rank {
+        return Err(RationalKernelError::InvalidDimensions);
+    }
+    let mut inverse = Vec::new();
+    for (i, row) in minor.rows.iter().enumerate() {
+        let mut out = Vec::new();
+        for x in &row[rank..] {
+            let v = Q::new(x.clone(), row[i].clone());
+            if let Some(b) = budget.as_deref_mut() {
+                b.check(&v)?;
+            }
+            out.push(v);
+        }
+        inverse.push(out);
+    }
+    Ok(inverse)
+}
+
+/// The fraction-free route of [`rational_kernel_with_certificate`] (after its dimension
+/// and size checks), which is also the fallback of the multimodular route.
+fn rational_kernel_by_elimination(
+    a: &[Vec<BigRational>],
+    columns: usize,
+    limits: RationalKernelLimits,
+) -> Result<RationalKernel, RationalKernelError> {
     let mut budget = EliminationBudget {
         remaining: limits.max_operations,
         bits: limits.max_coefficient_bits,
@@ -253,7 +328,6 @@ pub fn rational_kernel_with_certificate(
         pivots,
         origins: rows,
     } = reduced;
-    let rank = pivots.len();
     let free: Vec<_> = (0..columns).filter(|c| !pivots.contains(c)).collect();
     let mut basis = Vec::new();
     for &f in &free {
@@ -265,29 +339,7 @@ pub fn rational_kernel_with_certificate(
         }
         basis.push(v);
     }
-    let minor: Vec<Vec<Q>> = rows
-        .iter()
-        .enumerate()
-        .map(|(i, &r)| {
-            let mut row: Vec<_> = pivots.iter().map(|&c| a[r][c].clone()).collect();
-            row.extend((0..rank).map(|j| if i == j { Q::one() } else { Q::zero() }));
-            row
-        })
-        .collect();
-    let minor = gauss_jordan(&minor, rank, Some(&mut budget))?;
-    if minor.pivots.len() != rank {
-        return Err(InvalidDimensions);
-    }
-    let mut inverse = Vec::new();
-    for (i, row) in minor.rows.iter().enumerate() {
-        let mut out = Vec::new();
-        for x in &row[rank..] {
-            let v = Q::new(x.clone(), row[i].clone());
-            budget.check(&v)?;
-            out.push(v);
-        }
-        inverse.push(out);
-    }
+    let inverse = pivot_minor_inverse(a, &rows, &pivots, Some(&mut budget))?;
     Ok(RationalKernel {
         basis,
         free_columns: free,
@@ -319,6 +371,17 @@ pub fn solve_integer_fit_system(
     }
     for (row, value) in matrix.iter_mut().zip(rhs) {
         row.push(value);
+    }
+    match multimodular_reduction(&matrix, columns, true) {
+        MultimodularOutcome::Certified(reduction) => {
+            return if square && reduction.pivots.len() != columns {
+                None
+            } else {
+                reduction.solution
+            };
+        }
+        MultimodularOutcome::Inconsistent => return None,
+        MultimodularOutcome::Undecided => {}
     }
     // The integer elimination works in place, so the one copy of the system below is
     // what keeps the rational fallback possible: a partially eliminated matrix cannot
@@ -386,6 +449,24 @@ pub fn solve_linear_system_with_rank(
     let num_cols = a[0].len();
     if a.iter().any(|row| row.len() != num_cols) {
         return None;
+    }
+    match multimodular_reduction(
+        &square_rational_system_as_bigint_augmented(a, b),
+        num_cols,
+        true,
+    ) {
+        MultimodularOutcome::Certified(reduction) => {
+            let rank = reduction.pivots.len();
+            return Some(LinearSystemSolution {
+                particular: reduction
+                    .solution
+                    .expect("augmented systems carry a solution"),
+                rank,
+                nullity: num_cols - rank,
+            });
+        }
+        MultimodularOutcome::Inconsistent => return None,
+        MultimodularOutcome::Undecided => {}
     }
 
     // Build augmented matrix [A | b].
@@ -480,6 +561,17 @@ pub fn solve_full_rank_square_linear_system(
     }
 
     let integer_aug = square_rational_system_as_bigint_augmented(a, b);
+    match multimodular_reduction(&integer_aug, n, true) {
+        MultimodularOutcome::Certified(reduction) => {
+            return if reduction.pivots.len() == n {
+                reduction.solution
+            } else {
+                None
+            };
+        }
+        MultimodularOutcome::Inconsistent => return None,
+        MultimodularOutcome::Undecided => {}
+    }
     match solve_full_rank_square_integer_augmented(integer_aug) {
         Ok(solution) => return Some(solution),
         Err(SquareSolveFailure::Singular) => return None,
@@ -533,6 +625,7 @@ pub fn solve_full_rank_square_linear_system(
     Some(x)
 }
 
+/// The rows `[A_i | b_i]` with their denominators cleared (any number of rows).
 fn square_rational_system_as_bigint_augmented(a: &[Vec<Q>], b: &[Q]) -> Vec<Vec<BigInt>> {
     a.iter()
         .zip(b.iter())
