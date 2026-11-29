@@ -268,6 +268,16 @@ pub trait FieldRing: CoeffRing {
     /// Panics if `other` is zero.
     fn field_div(self, other: Self) -> Self;
 
+    /// The monic greatest common divisor of two polynomials; zero only when
+    /// both inputs are zero.  [`Polynomial::gcd`] calls it.  The default is
+    /// the Euclidean algorithm ([`Polynomial::euclidean_gcd`]);
+    /// arbitrary-precision rationals override it with the modular integer
+    /// gcd, which returns the same polynomial without the coefficient growth
+    /// of rational remainders.
+    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
+        a.euclidean_gcd(b)
+    }
+
     /// Test simple roots of ascending coefficients, with a field-specific backend.
     /// Zero returns false; nonzero constants return true. The default uses
     /// a Euclidean gcd; arbitrary-precision rationals use integer subresultants.
@@ -284,6 +294,13 @@ pub trait FieldRing: CoeffRing {
 impl FieldRing for num_rational::Ratio<num_bigint::BigInt> {
     fn field_div(self, other: Self) -> Self {
         self / other
+    }
+
+    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
+        Polynomial::new(exact_algebra::integer_polynomial::rational_gcd(
+            a.coeffs(),
+            b.coeffs(),
+        ))
     }
 
     fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
@@ -731,10 +748,19 @@ impl<C: FieldRing> Polynomial<C> {
         (Self::new(quot), Self::new(rem))
     }
 
-    /// Polynomial GCD via the Euclidean algorithm. Returns a monic polynomial.
+    /// Polynomial GCD. Returns a monic polynomial.
     ///
-    /// Returns zero only if both inputs are zero.
+    /// Returns zero only if both inputs are zero.  The algorithm is chosen by
+    /// the coefficient field ([`FieldRing::polynomial_gcd`]): Euclid in
+    /// general, the modular integer gcd over `Ratio<BigInt>`.
     pub fn gcd(&self, other: &Self) -> Self {
+        C::polynomial_gcd(self, other)
+    }
+
+    /// The monic gcd by the Euclidean algorithm over the coefficient field
+    /// (the default of [`FieldRing::polynomial_gcd`] and the test oracle for
+    /// its overrides).
+    pub fn euclidean_gcd(&self, other: &Self) -> Self {
         let mut a = self.clone();
         let mut b = other.clone();
         while !b.is_zero() {
@@ -916,6 +942,7 @@ impl<C: CoeffRing> fmt::Display for Polynomial<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use num_rational::BigRational;
 
     #[test]
     fn test_basic_ops() {
@@ -1134,6 +1161,61 @@ mod tests {
         let g = q_poly(&[-2, 1]);
         let d = f.gcd(&g);
         assert_eq!(d, q_poly(&[1])); // constant 1
+    }
+
+    fn lcg_rational_polynomial(state: &mut u64, degree: usize) -> Polynomial<BigRational> {
+        let mut next = |bound: i64| {
+            *state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((*state >> 33) as i64) % bound
+        };
+        let mut coeffs: Vec<BigRational> = (0..=degree)
+            .map(|_| BigRational::new(next(41).into(), (1 + next(7).abs()).into()))
+            .collect();
+        coeffs[degree] = BigRational::from_integer(1.into());
+        Polynomial::new(coeffs)
+    }
+
+    #[test]
+    fn rational_gcd_agrees_with_euclid() {
+        let mut state = 12345u64;
+        let zero = Polynomial::<BigRational>::zero();
+        for round in 0..60 {
+            let common = lcg_rational_polynomial(&mut state, round % 5);
+            let a = lcg_rational_polynomial(&mut state, round % 7) * common.clone();
+            let b = lcg_rational_polynomial(&mut state, (round + 3) % 6) * common;
+            for (x, y) in [(&a, &b), (&a, &zero), (&zero, &b), (&zero, &zero)] {
+                assert_eq!(x.gcd(y), x.euclidean_gcd(y), "round {round}");
+            }
+        }
+        let constant = Polynomial::<BigRational>::new(vec![BigRational::from_integer(3.into())]);
+        let one = Polynomial::<BigRational>::one();
+        assert_eq!(constant.gcd(&one), one);
+        assert_eq!(constant.gcd(&zero), one);
+        assert!(zero.gcd(&zero).is_zero());
+    }
+
+    /// Timing note (`cargo test --release -p polytool --lib
+    /// polynomial::tests::timing_rational_gcd -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn timing_rational_gcd() {
+        use std::time::Instant;
+        let mut state = 99u64;
+        for degree in [20usize, 50] {
+            let common = lcg_rational_polynomial(&mut state, degree / 4);
+            let a = lcg_rational_polynomial(&mut state, degree) * common.clone();
+            let b = lcg_rational_polynomial(&mut state, degree) * common;
+            let start = Instant::now();
+            let fast = a.gcd(&b);
+            let fast_time = start.elapsed().as_secs_f64();
+            let start = Instant::now();
+            let slow = a.euclidean_gcd(&b);
+            let slow_time = start.elapsed().as_secs_f64();
+            assert_eq!(fast, slow);
+            println!("degree {degree}: modular {fast_time:.4} s, Euclid {slow_time:.4} s");
+        }
     }
 
     #[test]

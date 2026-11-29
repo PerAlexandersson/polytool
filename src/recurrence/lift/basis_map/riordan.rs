@@ -44,6 +44,7 @@ fn div_rem(a: &[Q], b: &[Q]) -> (Vec<Q>, Vec<Q>) {
     (vec_poly::trim(&quotient), r)
 }
 
+#[cfg(test)]
 fn monic(p: &[Q]) -> Vec<Q> {
     let p = vec_poly::trim(p);
     match p.last() {
@@ -54,6 +55,17 @@ fn monic(p: &[Q]) -> Vec<Q> {
 
 /// Monic greatest common divisor (`[0]` for two zeros).
 fn gcd(a: &[Q], b: &[Q]) -> Vec<Q> {
+    let g = exact_algebra::integer_polynomial::rational_gcd(a, b);
+    if g.is_empty() {
+        vec![Q::zero()]
+    } else {
+        g
+    }
+}
+
+/// The former Euclidean implementation, kept as the test oracle.
+#[cfg(test)]
+fn gcd_euclid(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut x = monic(a);
     let mut y = monic(b);
     while !vec_poly::is_zero(&y) {
@@ -515,6 +527,33 @@ pub(super) fn riordan_transport(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gcd_matches_euclid() {
+        let mut state = 5u64;
+        let mut next = |bound: i64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as i64) % bound
+        };
+        let mut random = |degree: usize| -> Vec<Q> {
+            let mut c: Vec<Q> = (0..=degree)
+                .map(|_| Q::new(next(31).into(), (1 + next(5).abs()).into()))
+                .collect();
+            c[degree] = Q::from_integer((1 + next(4).abs()).into());
+            c
+        };
+        let zero = vec![Q::zero()];
+        for round in 0..40 {
+            let common = random(round % 4);
+            let a = vec_poly::mul(&random(round % 6), &common);
+            let b = vec_poly::mul(&random((round + 2) % 5), &common);
+            for (x, y) in [(&a, &b), (&a, &zero), (&zero, &b), (&zero, &zero)] {
+                assert_eq!(gcd(x, y), gcd_euclid(x, y));
+            }
+        }
+    }
     use crate::recurrence::lift::hadamard_factor::prepare::prepare_lift_rule;
     use crate::recurrence::{BivarPoly, Recurrence, RecurrenceTerm};
 

@@ -20,6 +20,14 @@
   (word-size primes, CRT, acceptance only after exact division of both
   inputs) with the primitive remainder sequence as fallback and test oracle.
 
+- New `exact_algebra::integer_polynomial::rational_gcd` (issue #73), the monic
+  gcd over `Q[x]` via the modular integer gcd. `Polynomial::gcd` over
+  `Ratio<BigInt>` (new provided hook `FieldRing::polynomial_gcd`; the Euclidean
+  default stays available as `Polynomial::euclidean_gcd`), the Sturm, weak
+  interlacing, factorization, Riordan-transport and Ore-algebra rational gcds
+  now use it. Results and zero conventions are unchanged (differential tests
+  against the previous Euclidean implementations).
+
 - `resultant`, `resultant_bigint_coeffs`, `discriminant` and
   `discriminant_bigint_coeffs` use the subresultant algorithm (Collins,
   Brown--Traub) instead of a Bareiss determinant of the Sylvester matrix

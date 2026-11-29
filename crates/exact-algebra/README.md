@@ -17,6 +17,7 @@ It is available in-tree and is not currently published to crates.io.
 | `sparse_modular` | Sparse consistency, rank and solution with selectable fill-reducing row orders |
 | `multimodular` | Two-profile agreement, bounded CRT and independent spare-prime verification |
 | `nonnegative_matrix_product` | Division-free products with inclusive column bounds, nonnegative CRT and an unused verification prime |
+| `integer_polynomial` | Content, primitive part, exact division, subresultant resultant, modular gcd over `Z[x]` and the monic rational gcd `rational_gcd` |
 | `dense_modular` | Prime-field row reduction and CRT reconstruction of leading principal minors |
 
 Matrices are row-major `Vec<Vec<_>>`; kernel basis vectors are stored separately.

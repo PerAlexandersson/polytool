@@ -104,7 +104,14 @@ pub fn monic_q(p: &[Q]) -> Vec<Q> {
     scale_q(&p, &(&Q::one() / leading))
 }
 
+/// The monic gcd over `Q` (modular integer gcd); empty when both are zero.
 pub fn gcd_q(a: &[Q], b: &[Q]) -> Vec<Q> {
+    exact_algebra::integer_polynomial::rational_gcd(a, b)
+}
+
+/// The former Euclidean implementation, kept as the test oracle.
+#[cfg(test)]
+fn gcd_q_euclid(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut left = monic_q(a);
     let mut right = monic_q(b);
     while !right.is_empty() {
@@ -173,4 +180,40 @@ pub fn mod_inverse_bigint(value: &BigInt, modulus: &BigInt) -> BigInt {
     let egcd = value.extended_gcd(modulus);
     assert!(egcd.gcd.is_one(), "modular inverse does not exist");
     mod_bigint(&egcd.x, modulus)
+}
+
+#[cfg(test)]
+mod gcd_tests {
+    use super::*;
+
+    #[test]
+    fn gcd_q_matches_euclid() {
+        let mut state = 3u64;
+        let mut next = |bound: i64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as i64) % bound
+        };
+        let mut random = |degree: usize| -> Vec<Q> {
+            let mut c: Vec<Q> = (0..=degree)
+                .map(|_| Q::new(BigInt::from(next(31)), BigInt::from(1 + next(5).abs())))
+                .collect();
+            c[degree] = Q::from_integer(BigInt::from(1 + next(4).abs()));
+            c
+        };
+        for round in 0..40 {
+            let common = random(round % 4);
+            let a = crate::vec_poly::mul(&random(round % 6), &common);
+            let b = crate::vec_poly::mul(&random((round + 2) % 5), &common);
+            for (x, y) in [
+                (&a, &b),
+                (&a, &Vec::new()),
+                (&Vec::new(), &b),
+                (&Vec::new(), &Vec::new()),
+            ] {
+                assert_eq!(gcd_q(x, y), gcd_q_euclid(x, y));
+            }
+        }
+    }
 }
