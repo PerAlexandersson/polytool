@@ -1,0 +1,559 @@
+//! Polynomials with integer coefficients: content, primitive part,
+//! pseudo-remainder, exact division, resultant and gcd.
+//!
+//! # Conventions
+//!
+//! Coefficient vectors are ascending (`p[i]` is the coefficient of `x^i`).
+//! Inputs may carry trailing zeros; outputs are *stripped* (no trailing
+//! zeros), and the zero polynomial is the empty vector.
+//!
+//! # Entry points
+//!
+//! - [`content`], [`primitive_part`], [`pseudo_remainder`],
+//!   [`exact_quotient`]: the basic operations.
+//! - [`resultant`]: the subresultant algorithm of Collins and Brown--Traub
+//!   (H. Cohen, *A Course in Computational Algebraic Number Theory*,
+//!   Algorithm 3.3.7), equal to the determinant of the Sylvester matrix.
+//! - [`gcd`]: the greatest common divisor, normalized to a positive leading
+//!   coefficient, with content the gcd of the contents.  It is computed by the
+//!   small-prime modular algorithm ([`gcd_modular`]) with
+//!   [`gcd_primitive_remainder_sequence`] as fallback and test oracle.
+//!
+//! # The modular gcd
+//!
+//! Write `A`, `B` for the primitive parts and `g = gcd(lc A, lc B)`.  For a
+//! prime `p` dividing neither leading coefficient, the degree of
+//! `gcd(A mod p, B mod p)` is at least the degree of `gcd(A, B)`.  The
+//! images of least degree, scaled to leading coefficient `g mod p`, are
+//! combined by the Chinese remainder theorem; whenever the symmetric
+//! reconstruction `H` repeats, its primitive part is tested by exact
+//! division of `A` and `B`.  A primitive common divisor `H'` of `A` and `B`
+//! divides their gcd, so `deg H' <= deg gcd(A, B)`; with `deg H'` equal to
+//! the least modular degree, which is at least `deg gcd(A, B)`, `H'` is the
+//! gcd up to sign.  No result is returned without both exact divisions, so
+//! unlucky primes or a premature reconstruction cost time, never
+//! correctness.  The images stabilize once the modulus exceeds twice the
+//! coefficient size of `g gcd(A, B) / lc gcd(A, B)`; after
+//! [`MAX_MODULAR_GCD_PRIMES`] primes the primitive remainder sequence is used
+//! instead.  FLINT's documentation served as a design reference only; no
+//! FLINT code is used.
+
+use crate::chinese_remainder::ChineseRemainderAccumulator;
+use crate::modular_arithmetic::{
+    bigint_residue_u64, inverse_modulo_prime, multiply_modulo_u64, subtract_modulo_u64,
+};
+use crate::primes::{DescendingPrimes, ValidatedPrime};
+use num_bigint::BigInt;
+use num_integer::Integer;
+use num_traits::{One, Signed, Zero};
+
+/// Largest number of primes the modular gcd uses before it falls back to
+/// the primitive remainder sequence.
+pub const MAX_MODULAR_GCD_PRIMES: usize = 256;
+
+/// First prime bound of the modular gcd (primes are taken downwards from
+/// here).
+const MODULAR_GCD_PRIME_BOUND: u64 = (1 << 62) - 1;
+
+fn stripped(p: &[BigInt]) -> Vec<BigInt> {
+    let mut out = p.to_vec();
+    while out.last().is_some_and(Zero::is_zero) {
+        out.pop();
+    }
+    out
+}
+
+fn degree(p: &[BigInt]) -> usize {
+    p.len() - 1
+}
+
+/// The nonnegative gcd of the coefficients (`0` for the zero polynomial).
+pub fn content(p: &[BigInt]) -> BigInt {
+    let mut g = BigInt::zero();
+    for c in p {
+        g = g.gcd(c);
+        if g.is_one() {
+            break;
+        }
+    }
+    g
+}
+
+fn divide_exactly(p: &mut [BigInt], d: &BigInt) {
+    if d.is_one() {
+        return;
+    }
+    for c in p.iter_mut() {
+        *c = &*c / d;
+    }
+}
+
+/// `p / content(p)`, stripped (the zero polynomial stays zero).  The sign of
+/// the leading coefficient is kept.
+pub fn primitive_part(p: &[BigInt]) -> Vec<BigInt> {
+    let mut out = stripped(p);
+    if out.is_empty() {
+        return out;
+    }
+    let c = content(&out);
+    divide_exactly(&mut out, &c);
+    out
+}
+
+/// The pseudo-remainder `R` with `lc(b)^(deg a - deg b + 1) a = Q b + R` and
+/// `deg R < deg b`; `a` itself (stripped) when `deg a < deg b`.
+///
+/// # Panics
+///
+/// When `b` is the zero polynomial.
+pub fn pseudo_remainder(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    let a = stripped(a);
+    let b = stripped(b);
+    assert!(!b.is_empty(), "pseudo-remainder by the zero polynomial");
+    if a.len() < b.len() {
+        return a;
+    }
+    pseudo_remainder_stripped(&a, &b)
+}
+
+/// [`pseudo_remainder`] for stripped `a`, `b` with `deg a >= deg b`.
+fn pseudo_remainder_stripped(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    let db = degree(b);
+    let lead = &b[db];
+    let mut r = a.to_vec();
+    let steps = a.len() - b.len() + 1;
+    for step in 0..steps {
+        let top = a.len() - 1 - step;
+        let c = std::mem::take(&mut r[top]);
+        for x in r[..top].iter_mut() {
+            *x *= lead;
+        }
+        if !c.is_zero() {
+            let shift = top - db;
+            for (k, bk) in b[..db].iter().enumerate() {
+                r[shift + k] -= &c * bk;
+            }
+        }
+    }
+    r.truncate(db);
+    stripped(&r)
+}
+
+/// The quotient `q` with `a = q b` over the integers, or `None` when `b`
+/// does not divide `a` in `Z[x]` (or `b` is zero and `a` is not).
+pub fn exact_quotient(a: &[BigInt], b: &[BigInt]) -> Option<Vec<BigInt>> {
+    let mut r = stripped(a);
+    let b = stripped(b);
+    if r.is_empty() {
+        return Some(Vec::new());
+    }
+    if b.is_empty() || r.len() < b.len() {
+        return None;
+    }
+    let db = degree(&b);
+    let lead = &b[db];
+    let mut q = vec![BigInt::zero(); r.len() - db];
+    for top in (db..r.len()).rev() {
+        if r[top].is_zero() {
+            continue;
+        }
+        let (factor, remainder) = r[top].div_rem(lead);
+        if !remainder.is_zero() {
+            return None;
+        }
+        let shift = top - db;
+        for (k, bk) in b.iter().enumerate() {
+            r[shift + k] -= &factor * bk;
+        }
+        q[shift] = factor;
+    }
+    if r[..db].iter().all(Zero::is_zero) {
+        Some(stripped(&q))
+    } else {
+        None
+    }
+}
+
+/// The resultant `Res(a, b)` (the determinant of the Sylvester matrix; `0`
+/// when either polynomial is zero, `1` for two nonzero constants), by the
+/// subresultant algorithm (module documentation).
+pub fn resultant(a: &[BigInt], b: &[BigInt]) -> BigInt {
+    let (mut a, mut b) = (stripped(a), stripped(b));
+    if a.is_empty() || b.is_empty() {
+        return BigInt::zero();
+    }
+    let mut negate = false;
+    if degree(&a) < degree(&b) {
+        std::mem::swap(&mut a, &mut b);
+        negate = degree(&a) % 2 == 1 && degree(&b) % 2 == 1;
+    }
+    let signed = |value: BigInt, negate: bool| if negate { -value } else { value };
+    if degree(&b) == 0 {
+        // Res(a, c) = c^(deg a).
+        return signed(num_traits::pow(b[0].clone(), degree(&a)), negate);
+    }
+    let content_a = content(&a);
+    let content_b = content(&b);
+    divide_exactly(&mut a, &content_a);
+    divide_exactly(&mut b, &content_b);
+    let scale = num_traits::pow(content_a, degree(&b)) * num_traits::pow(content_b, degree(&a));
+    let mut g = BigInt::one();
+    let mut h = BigInt::one();
+    loop {
+        let (da, db) = (degree(&a), degree(&b));
+        let delta = da - db;
+        if da % 2 == 1 && db % 2 == 1 {
+            negate = !negate;
+        }
+        let mut r = pseudo_remainder_stripped(&a, &b);
+        if r.is_empty() {
+            return BigInt::zero();
+        }
+        let divisor = &g * num_traits::pow(h.clone(), delta);
+        divide_exactly(&mut r, &divisor);
+        a = std::mem::replace(&mut b, r);
+        g = a[degree(&a)].clone();
+        h = match delta {
+            0 => h,
+            1 => g.clone(),
+            _ => num_traits::pow(g.clone(), delta) / num_traits::pow(h, delta - 1),
+        };
+        if degree(&b) == 0 {
+            let da = degree(&a);
+            let last = num_traits::pow(b[0].clone(), da) / num_traits::pow(h, da - 1);
+            return signed(scale * last, negate);
+        }
+    }
+}
+
+/// `p` with a positive leading coefficient (stripped input).
+fn with_positive_leading_coefficient(mut p: Vec<BigInt>) -> Vec<BigInt> {
+    if p.last().is_some_and(Signed::is_negative) {
+        for c in p.iter_mut() {
+            *c = -std::mem::take(c);
+        }
+    }
+    p
+}
+
+/// The trivial cases of the gcd: a zero or constant argument.
+fn gcd_trivial(a: &[BigInt], b: &[BigInt]) -> Option<Vec<BigInt>> {
+    if a.is_empty() {
+        return Some(with_positive_leading_coefficient(b.to_vec()));
+    }
+    if b.is_empty() {
+        return Some(with_positive_leading_coefficient(a.to_vec()));
+    }
+    if a.len() == 1 || b.len() == 1 {
+        return Some(vec![content(a).gcd(&content(b))]);
+    }
+    None
+}
+
+/// The gcd by the primitive remainder sequence (normalization as for
+/// [`gcd`]); the fallback and test oracle of [`gcd_modular`].
+pub fn gcd_primitive_remainder_sequence(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    let (a, b) = (stripped(a), stripped(b));
+    if let Some(trivial) = gcd_trivial(&a, &b) {
+        return trivial;
+    }
+    let c = content(&a).gcd(&content(&b));
+    let (mut a, mut b) = (primitive_part(&a), primitive_part(&b));
+    if a.len() < b.len() {
+        std::mem::swap(&mut a, &mut b);
+    }
+    while !b.is_empty() {
+        let r = primitive_part(&pseudo_remainder_stripped(&a, &b));
+        a = std::mem::replace(&mut b, r);
+        if b.len() == 1 {
+            return vec![c];
+        }
+    }
+    let mut g = with_positive_leading_coefficient(a);
+    for x in g.iter_mut() {
+        *x *= &c;
+    }
+    g
+}
+
+/// The gcd modulo `p` of residue vectors (stripped, made monic); empty for
+/// two zero polynomials.
+fn gcd_modulo_prime(mut a: Vec<u64>, mut b: Vec<u64>, prime: ValidatedPrime) -> Vec<u64> {
+    let p = prime.get();
+    let strip = |v: &mut Vec<u64>| {
+        while v.last() == Some(&0) {
+            v.pop();
+        }
+    };
+    strip(&mut a);
+    strip(&mut b);
+    while !b.is_empty() {
+        // a <- a mod b.
+        let lead_inverse =
+            inverse_modulo_prime(*b.last().expect("nonempty"), prime).expect("unit modulo p");
+        let db = b.len() - 1;
+        while a.len() > db {
+            let top = a.len() - 1;
+            let factor = multiply_modulo_u64(a[top], lead_inverse, p);
+            if factor != 0 {
+                let shift = top - db;
+                for (k, &bk) in b.iter().enumerate() {
+                    a[shift + k] =
+                        subtract_modulo_u64(a[shift + k], multiply_modulo_u64(factor, bk, p), p);
+                }
+            }
+            a.pop();
+            strip(&mut a);
+        }
+        std::mem::swap(&mut a, &mut b);
+    }
+    if let Some(&lead) = a.last() {
+        let inverse = inverse_modulo_prime(lead, prime).expect("unit modulo p");
+        for x in a.iter_mut() {
+            *x = multiply_modulo_u64(*x, inverse, p);
+        }
+    }
+    a
+}
+
+/// The gcd by the small-prime modular algorithm (module documentation),
+/// falling back to [`gcd_primitive_remainder_sequence`] after
+/// [`MAX_MODULAR_GCD_PRIMES`] primes.  Same normalization as [`gcd`].
+pub fn gcd_modular(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    let (a, b) = (stripped(a), stripped(b));
+    if let Some(trivial) = gcd_trivial(&a, &b) {
+        return trivial;
+    }
+    let c = content(&a).gcd(&content(&b));
+    let (a, b) = (primitive_part(&a), primitive_part(&b));
+    let lead_gcd = a[degree(&a)].gcd(&b[degree(&b)]);
+    let mut best_degree = degree(&a).min(degree(&b)) + 1;
+    let mut accumulator = ChineseRemainderAccumulator::new(0);
+    let mut previous: Option<Vec<BigInt>> = None;
+    for prime in DescendingPrimes::new(MODULAR_GCD_PRIME_BOUND).take(MAX_MODULAR_GCD_PRIMES) {
+        let p = prime.get();
+        let lead_a = bigint_residue_u64(&a[degree(&a)], p);
+        let lead_b = bigint_residue_u64(&b[degree(&b)], p);
+        if lead_a == 0 || lead_b == 0 {
+            continue;
+        }
+        let image = gcd_modulo_prime(
+            a.iter().map(|x| bigint_residue_u64(x, p)).collect(),
+            b.iter().map(|x| bigint_residue_u64(x, p)).collect(),
+            prime,
+        );
+        let image_degree = image.len() - 1;
+        if image_degree == 0 {
+            // deg gcd(A, B) <= 0: the primitive parts are coprime.
+            return vec![c];
+        }
+        if image_degree > best_degree {
+            continue;
+        }
+        let scale = bigint_residue_u64(&lead_gcd, p);
+        let scaled: Vec<u64> = image
+            .iter()
+            .map(|&x| multiply_modulo_u64(x, scale, p))
+            .collect();
+        if image_degree < best_degree {
+            best_degree = image_degree;
+            accumulator = ChineseRemainderAccumulator::new(image.len());
+            previous = None;
+        }
+        if accumulator.combine_prime(&scaled, prime).is_err() {
+            continue;
+        }
+        let modulus = accumulator.modulus().clone();
+        let reconstructed: Vec<BigInt> = accumulator
+            .residues()
+            .iter()
+            .map(|r| {
+                if r * 2 > modulus {
+                    r - &modulus
+                } else {
+                    r.clone()
+                }
+            })
+            .collect();
+        if previous.as_ref() == Some(&reconstructed) {
+            let candidate = with_positive_leading_coefficient(primitive_part(&reconstructed));
+            if exact_quotient(&a, &candidate).is_some() && exact_quotient(&b, &candidate).is_some()
+            {
+                let mut g = candidate;
+                for x in g.iter_mut() {
+                    *x *= &c;
+                }
+                return g;
+            }
+        }
+        previous = Some(reconstructed);
+    }
+    gcd_primitive_remainder_sequence(&a, &b)
+        .into_iter()
+        .map(|x| x * &c)
+        .collect()
+}
+
+/// The greatest common divisor in `Z[x]`: its leading coefficient is
+/// positive and its content is the gcd of the contents of `a` and `b`
+/// (`gcd(a, 0) = ±a` normalized the same way; `gcd(0, 0) = 0`).
+pub fn gcd(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    gcd_modular(a, b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Stream(u64);
+
+    impl Stream {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        }
+
+        fn below(&mut self, bound: u64) -> u64 {
+            self.next() % bound
+        }
+
+        fn integer(&mut self, bits: u32) -> BigInt {
+            if self.below(5) == 0 {
+                return BigInt::zero();
+            }
+            let mut value = BigInt::zero();
+            let mut remaining = bits;
+            while remaining > 0 {
+                let take = remaining.min(32);
+                value = (value << take) + BigInt::from(self.next() >> (64 - take));
+                remaining -= take;
+            }
+            if self.below(2) == 0 {
+                -value
+            } else {
+                value
+            }
+        }
+
+        fn polynomial(&mut self, degree: usize, bits: u32) -> Vec<BigInt> {
+            let mut p: Vec<BigInt> = (0..=degree).map(|_| self.integer(bits)).collect();
+            if p[degree].is_zero() {
+                p[degree] = BigInt::from(1 + self.below(5));
+            }
+            p
+        }
+    }
+
+    fn b(values: &[i64]) -> Vec<BigInt> {
+        values.iter().map(|&v| BigInt::from(v)).collect()
+    }
+
+    fn mul(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+        if a.is_empty() || b.is_empty() {
+            return Vec::new();
+        }
+        let mut out = vec![BigInt::zero(); a.len() + b.len() - 1];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                out[i + j] += x * y;
+            }
+        }
+        stripped(&out)
+    }
+
+    #[test]
+    fn basic_operations() {
+        assert_eq!(content(&b(&[6, -9, 12])), BigInt::from(3));
+        assert_eq!(content(&[]), BigInt::zero());
+        assert_eq!(primitive_part(&b(&[6, -9, -12, 0])), b(&[2, -3, -4]));
+        assert_eq!(pseudo_remainder(&b(&[1, 0, 1]), &b(&[1, 2])), b(&[5]));
+        assert_eq!(pseudo_remainder(&b(&[1, 2]), &b(&[1, 0, 1])), b(&[1, 2]));
+        assert_eq!(
+            exact_quotient(&b(&[-1, 0, 1]), &b(&[1, 1])),
+            Some(b(&[-1, 1]))
+        );
+        assert_eq!(exact_quotient(&b(&[1, 0, 1]), &b(&[1, 1])), None);
+        assert_eq!(exact_quotient(&b(&[1, 0, 2]), &b(&[0, 2])), None);
+        assert_eq!(exact_quotient(&[], &b(&[3])), Some(Vec::new()));
+        assert_eq!(exact_quotient(&b(&[3]), &[]), None);
+        assert_eq!(resultant(&b(&[2, -3, 1]), &b(&[-3, 1])), BigInt::from(2));
+        assert_eq!(resultant(&b(&[5]), &b(&[-3])), BigInt::one());
+        assert_eq!(resultant(&b(&[-1, 1]), &b(&[-1, 1])), BigInt::zero());
+    }
+
+    #[test]
+    fn gcd_normalization_and_trivial_cases() {
+        assert_eq!(gcd(&[], &[]), Vec::<BigInt>::new());
+        assert_eq!(gcd(&b(&[2, -4]), &[]), b(&[-2, 4]));
+        assert_eq!(gcd(&b(&[6]), &b(&[4, 8])), b(&[2]));
+        // (x - 1)(x + 2) and (x - 1)(3x + 5) with contents 4 and 6.
+        let a = mul(&b(&[4]), &mul(&b(&[-1, 1]), &b(&[2, 1])));
+        let c = mul(&b(&[-6]), &mul(&b(&[-1, 1]), &b(&[5, 3])));
+        assert_eq!(gcd(&a, &c), b(&[-2, 2]));
+        assert_eq!(gcd_primitive_remainder_sequence(&a, &c), b(&[-2, 2]));
+    }
+
+    #[test]
+    fn modular_gcd_matches_the_primitive_remainder_sequence() {
+        let mut stream = Stream(0x0067_6364);
+        for round in 0..600 {
+            let bits = [2, 10, 40, 100][round % 4];
+            let common_degree = stream.below(5) as usize;
+            let common = stream.polynomial(common_degree, bits);
+            let a_degree = stream.below(7) as usize;
+            let a = mul(&stream.polynomial(a_degree, bits), &common);
+            let b_degree = stream.below(7) as usize;
+            let mut c = mul(&stream.polynomial(b_degree, bits), &common);
+            if round % 9 == 0 {
+                c = mul(&c, &b(&[12]));
+            }
+            let fast = gcd_modular(&a, &c);
+            let oracle = gcd_primitive_remainder_sequence(&a, &c);
+            assert_eq!(fast, oracle, "a = {a:?}, c = {c:?}");
+            assert!(exact_quotient(&a, &fast).is_some());
+            assert!(exact_quotient(&c, &fast).is_some());
+            // The common factor divides the gcd.
+            if !common.is_empty() {
+                assert!(exact_quotient(&fast, &primitive_part(&common)).is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn modular_gcd_with_leading_coefficients_divisible_by_small_primes() {
+        // Leading coefficients sharing the large primes used first.
+        let p = BigInt::from((1u64 << 62) - 57);
+        let a = mul(&[BigInt::from(1), p.clone()], &b(&[3, 1, 2]));
+        let c = mul(&[BigInt::from(-1), p.clone()], &b(&[3, 1, 2]));
+        assert_eq!(gcd(&a, &c), gcd_primitive_remainder_sequence(&a, &c));
+    }
+
+    /// Timing (`cargo test --release -p exact-algebra -- --ignored
+    /// integer_polynomial::tests::timing --nocapture`).
+    #[test]
+    #[ignore]
+    fn timing_modular_against_remainder_sequence() {
+        use std::time::Instant;
+        let mut stream = Stream(5);
+        for (degree, common_degree, bits) in [(10, 3, 16), (25, 5, 16), (50, 10, 16), (50, 10, 64)]
+        {
+            let common = stream.polynomial(common_degree, bits);
+            let a = mul(&stream.polynomial(degree, bits), &common);
+            let c = mul(&stream.polynomial(degree, bits), &common);
+            let start = Instant::now();
+            let fast = gcd_modular(&a, &c);
+            let fast_time = start.elapsed().as_secs_f64();
+            let start = Instant::now();
+            let slow = gcd_primitive_remainder_sequence(&a, &c);
+            let slow_time = start.elapsed().as_secs_f64();
+            assert_eq!(fast, slow);
+            println!(
+                "degree {degree} + {common_degree}, {bits} bits: modular {fast_time:.4} s, \
+                 remainder sequence {slow_time:.4} s"
+            );
+        }
+    }
+}

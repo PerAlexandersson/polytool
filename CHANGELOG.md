@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- New module `exact_algebra::integer_polynomial` (issue #71): content,
+  primitive part, pseudo-remainder, exact division over Z, the subresultant
+  resultant, and the gcd in `Z[x]` by the small-prime modular algorithm
+  (word-size primes, CRT, acceptance only after exact division of both
+  inputs) with the primitive remainder sequence as fallback and test oracle.
+
+- `resultant`, `resultant_bigint_coeffs`, `discriminant` and
+  `discriminant_bigint_coeffs` use the subresultant algorithm (Collins,
+  Brown--Traub) instead of a Bareiss determinant of the Sylvester matrix
+  (issue #72). Results are identical (differential tests against the
+  determinant on 3,000 resultant and 1,500 discriminant cases); measured
+  release speed-ups 30-100x at degrees 25-100 (degree 100: 0.018 s instead of
+  1.95 s). `sylvester_matrix` is unchanged.
+
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit
