@@ -278,6 +278,19 @@ pub trait FieldRing: CoeffRing {
         a.euclidean_gcd(b)
     }
 
+    /// Division with remainder, `a = q b + r` with `deg r < deg b`, called by
+    /// [`Polynomial::div_rem`] (`b` nonzero).  The default is long division
+    /// ([`Polynomial::long_division`]); arbitrary-precision rationals override
+    /// it with integer pseudo-division over one common denominator
+    /// (`exact_algebra::integer_polynomial::rational_division_with_remainder`),
+    /// which returns the same quotient and remainder.
+    fn polynomial_div_rem(
+        a: &Polynomial<Self>,
+        b: &Polynomial<Self>,
+    ) -> (Polynomial<Self>, Polynomial<Self>) {
+        a.long_division(b)
+    }
+
     /// Test simple roots of ascending coefficients, with a field-specific backend.
     /// Zero returns false; nonzero constants return true. The default uses
     /// a Euclidean gcd; arbitrary-precision rationals use integer subresultants.
@@ -301,6 +314,17 @@ impl FieldRing for num_rational::Ratio<num_bigint::BigInt> {
             a.coeffs(),
             b.coeffs(),
         ))
+    }
+
+    fn polynomial_div_rem(
+        a: &Polynomial<Self>,
+        b: &Polynomial<Self>,
+    ) -> (Polynomial<Self>, Polynomial<Self>) {
+        let (q, r) = exact_algebra::integer_polynomial::rational_division_with_remainder(
+            a.coeffs(),
+            b.coeffs(),
+        );
+        (Polynomial::new(q), Polynomial::new(r))
     }
 
     fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
@@ -713,6 +737,17 @@ impl<C: FieldRing> Polynomial<C> {
     ///
     /// Panics if `divisor` is zero.
     pub fn div_rem(&self, divisor: &Self) -> (Self, Self) {
+        assert!(!divisor.is_zero(), "division by zero polynomial");
+        C::polynomial_div_rem(self, divisor)
+    }
+
+    /// Schoolbook long division over the field, the default of
+    /// [`FieldRing::polynomial_div_rem`]; same contract as [`Self::div_rem`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if `divisor` is zero.
+    pub fn long_division(&self, divisor: &Self) -> (Self, Self) {
         assert!(!divisor.is_zero(), "division by zero polynomial");
         if self.is_zero() {
             return (Self::zero(), Self::zero());
@@ -1143,6 +1178,39 @@ mod tests {
         let (q, r) = f.div_rem(&g);
         assert_eq!(q, q_poly(&[0, 1]));
         assert_eq!(r, q_poly(&[1]));
+    }
+
+    #[test]
+    fn rational_div_rem_equals_long_division() {
+        use num_bigint::BigInt;
+        use num_rational::BigRational;
+        let mut state = 0x6469_7672u64;
+        let mut next = move || {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        };
+        for round in 0..300 {
+            let mut poly = |len: usize| -> Polynomial<BigRational> {
+                Polynomial::new(
+                    (0..len)
+                        .map(|_| {
+                            let n = (next() % 2001) as i64 - 1000;
+                            let d = 1 + (next() % 9) as i64;
+                            BigRational::new(BigInt::from(n), BigInt::from(d))
+                        })
+                        .collect(),
+                )
+            };
+            let a = poly(1 + round % 15);
+            let b = poly(1 + round % 7);
+            if b.is_zero() {
+                continue;
+            }
+            assert_eq!(a.div_rem(&b), a.long_division(&b), "round {round}");
+        }
     }
 
     #[test]

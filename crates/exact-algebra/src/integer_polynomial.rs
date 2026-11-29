@@ -21,6 +21,9 @@
 //!
 //! - [`rational_gcd`]: the monic gcd over `Q[x]`, computed by clearing
 //!   denominators and calling [`gcd`].
+//! - [`pseudo_division`] and [`rational_division_with_remainder`]: division
+//!   with remainder over `Z` (pseudo) and over `Q` with one common
+//!   denominator.
 //!
 //! # The modular gcd
 //!
@@ -439,6 +442,101 @@ pub fn rational_gcd(a: &[BigRational], b: &[BigRational]) -> Vec<BigRational> {
         .collect()
 }
 
+/// The pseudo-quotient and pseudo-remainder `(Q, R)` with
+/// `lc(b)^(deg a - deg b + 1) a = Q b + R` and `deg R < deg b` (both
+/// stripped); `(0, a)` when `deg a < deg b`.
+///
+/// # Panics
+///
+/// When `b` is the zero polynomial.
+pub fn pseudo_division(a: &[BigInt], b: &[BigInt]) -> (Vec<BigInt>, Vec<BigInt>) {
+    let a = stripped(a);
+    let b = stripped(b);
+    assert!(!b.is_empty(), "pseudo-division by the zero polynomial");
+    if a.len() < b.len() {
+        return (Vec::new(), a);
+    }
+    let db = degree(&b);
+    let lead = &b[db];
+    let steps = a.len() - b.len() + 1;
+    let mut r = a.clone();
+    let mut q = vec![BigInt::zero(); steps];
+    for step in 0..steps {
+        let top = a.len() - 1 - step;
+        let shift = top - db;
+        let c = std::mem::take(&mut r[top]);
+        // Invariant: lc^step a = Q_partial b + r, with Q_partial scaled along.
+        for x in r[..top].iter_mut() {
+            *x *= lead;
+        }
+        for x in q[shift + 1..].iter_mut() {
+            *x *= lead;
+        }
+        if !c.is_zero() {
+            for (k, bk) in b[..db].iter().enumerate() {
+                r[shift + k] -= &c * bk;
+            }
+        }
+        q[shift] = c;
+    }
+    r.truncate(db);
+    (stripped(&q), stripped(&r))
+}
+
+/// `(A, d)` with `p = A / d`, `A` integral and `d > 0` the least common
+/// multiple of the denominators (stripped `A`).
+fn cleared(p: &[BigRational]) -> (Vec<BigInt>, BigInt) {
+    let mut d = BigInt::one();
+    for c in p {
+        if !c.is_zero() && !c.denom().is_one() {
+            d = d.lcm(c.denom());
+        }
+    }
+    let integral: Vec<BigInt> = p.iter().map(|c| c.numer() * (&d / c.denom())).collect();
+    (stripped(&integral), d)
+}
+
+/// Division with remainder in `Q[x]`: `(q, r)` with `a = q b + r` and
+/// `deg r < deg b`, both stripped (the zero polynomial is empty).
+///
+/// Denominators are cleared once (`a = A / d_a`, `b = B / d_b`), the integer
+/// [`pseudo_division`] gives `L^(m+1) A = Q B + R` with `L = lc(B)`, and
+/// `q = Q d_b / (L^(m+1) d_a)`, `r = R / (L^(m+1) d_a)`, each coefficient
+/// reduced once; this avoids normalizing a rational at every step of the
+/// long division.
+///
+/// # Panics
+///
+/// When `b` is the zero polynomial.
+pub fn rational_division_with_remainder(
+    a: &[BigRational],
+    b: &[BigRational],
+) -> (Vec<BigRational>, Vec<BigRational>) {
+    let (big_a, da) = cleared(a);
+    let (big_b, db) = cleared(b);
+    assert!(!big_b.is_empty(), "division by the zero polynomial");
+    if big_a.len() < big_b.len() {
+        let mut r = a.to_vec();
+        while r.last().is_some_and(Zero::is_zero) {
+            r.pop();
+        }
+        return (Vec::new(), r);
+    }
+    let steps = big_a.len() - big_b.len() + 1;
+    let lead = big_b.last().expect("nonzero").clone();
+    let (q, r) = pseudo_division(&big_a, &big_b);
+    let scale = num_traits::pow(lead, steps) * &da;
+    let quotient = q
+        .into_iter()
+        .map(|c| BigRational::new(c * &db, scale.clone()))
+        .collect();
+    let remainder = r
+        .into_iter()
+        .map(|c| BigRational::new(c, scale.clone()))
+        .collect();
+    (quotient, remainder)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -697,6 +795,102 @@ mod tests {
             assert_eq!(rational_gcd(&a, &c), euclid_oracle(&a, &c), "round {round}");
             assert_eq!(rational_gcd(&a, &[]), euclid_oracle(&a, &[]));
             assert_eq!(rational_gcd(&a, &c), rational_gcd(&c, &a));
+        }
+    }
+
+    fn rational_long_division(
+        a: &[BigRational],
+        b: &[BigRational],
+    ) -> (Vec<BigRational>, Vec<BigRational>) {
+        let mut r = strip_q(a.to_vec());
+        let b = strip_q(b.to_vec());
+        if r.len() < b.len() {
+            return (Vec::new(), r);
+        }
+        let db = b.len() - 1;
+        let mut q = vec![BigRational::zero(); r.len() - db];
+        while r.len() > db {
+            let top = r.len() - 1;
+            let c = &r[top] / &b[db];
+            let shift = top - db;
+            for (k, bk) in b.iter().enumerate() {
+                r[shift + k] -= &c * bk;
+            }
+            q[shift] = c;
+            r.pop();
+            r = strip_q(r);
+        }
+        (strip_q(q), r)
+    }
+
+    #[test]
+    fn pseudo_and_rational_division_match_long_division() {
+        let mut stream = Stream(0x0064_6976);
+        for round in 0..800 {
+            let bits = [3, 20, 90][round % 3];
+            let a_degree = stream.below(12) as usize;
+            let b_degree = stream.below(8) as usize;
+            let a = stream.polynomial(a_degree, bits);
+            let b = stream.polynomial(b_degree, bits);
+            // Pseudo-division identity over Z.
+            let (q, r) = pseudo_division(&a, &b);
+            if a.len() >= b.len() {
+                let power = num_traits::pow(b[b.len() - 1].clone(), a.len() - b.len() + 1);
+                let left: Vec<BigInt> = a.iter().map(|x| x * &power).collect();
+                let mut right = mul(&q, &b);
+                right.resize(right.len().max(r.len()), BigInt::zero());
+                for (k, x) in r.iter().enumerate() {
+                    right[k] += x;
+                }
+                assert_eq!(stripped(&left), stripped(&right));
+            }
+            assert!(r.len() < b.len());
+            // Rational division with denominators.
+            let denominators = [1i64, 2, 3, 7, 12];
+            let to_q = |p: &[BigInt], salt: usize| -> Vec<BigRational> {
+                p.iter()
+                    .enumerate()
+                    .map(|(k, c)| {
+                        BigRational::new(c.clone(), BigInt::from(denominators[(k + salt) % 5]))
+                    })
+                    .collect()
+            };
+            let qa = to_q(&a, round);
+            let qb = to_q(&b, round + 1);
+            assert_eq!(
+                rational_division_with_remainder(&qa, &qb),
+                rational_long_division(&qa, &qb),
+                "round {round}"
+            );
+        }
+    }
+
+    /// Timing (`cargo test --release -p exact-algebra -- --ignored
+    /// integer_polynomial::tests::timing_division --nocapture`).
+    #[test]
+    #[ignore]
+    fn timing_division() {
+        use std::time::Instant;
+        let mut stream = Stream(9);
+        for (a_degree, b_degree, bits) in [(50, 25, 64), (100, 50, 64), (100, 50, 256)] {
+            let to_q = |p: Vec<BigInt>| -> Vec<BigRational> {
+                p.into_iter()
+                    .map(|c| BigRational::new(c, BigInt::from(3)))
+                    .collect()
+            };
+            let a = to_q(stream.polynomial(a_degree, bits));
+            let b = to_q(stream.polynomial(b_degree, bits));
+            let start = Instant::now();
+            let fast = rational_division_with_remainder(&a, &b);
+            let fast_time = start.elapsed().as_secs_f64();
+            let start = Instant::now();
+            let slow = rational_long_division(&a, &b);
+            let slow_time = start.elapsed().as_secs_f64();
+            assert_eq!(fast, slow);
+            println!(
+                "{a_degree}/{b_degree}, {bits} bits: pseudo-division {fast_time:.4} s, \
+                 rational long division {slow_time:.4} s"
+            );
         }
     }
 }
