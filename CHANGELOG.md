@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `bench kernels`: deterministic seeded micro-benchmarks of the exact arithmetic
+  kernels (multiplication, division and gcd over Q, resultant, discriminant, real-root
+  counting, determinants, minors over Z[t], rational kernels) with per-case result digests,
+  `--emit-cases`/`--check-results` for cross-checking against external tools, and a
+  documented neutral JSON case format.
+
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit

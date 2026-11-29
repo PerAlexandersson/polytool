@@ -210,6 +210,10 @@ Per command:
       0 finished
       1 a fixture, file or check failed
       2 usage error
+  bench kernels
+      0 finished
+      1 a fixture, file or check failed
+      2 usage error
   bkw-scout
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input

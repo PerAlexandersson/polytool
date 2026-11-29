@@ -76,10 +76,12 @@ suite with a subcommand; run `polytool help bench <subcommand>` for its options.
         BENCH_COMPARE,
         BENCH_INTERLACING,
         BENCH_REAL_ROOTEDNESS,
+        BENCH_KERNELS,
     ],
     examples: &[
         "polytool bench interlacing --max-index 10",
         "polytool bench real-rootedness --quick",
+        "polytool bench kernels --quick",
     ],
     exit_codes: EXIT_BENCH,
     run: Some(crate::cmd_bench),
@@ -189,6 +191,51 @@ and requires --baseline. The full default degree list takes a few minutes.",
     ],
     exit_codes: EXIT_BENCH,
     see_also: &["real-rooted", "bench interlacing"],
+    ..COMMAND
+};
+
+const BENCH_KERNELS: CommandSpec = CommandSpec {
+    name: "kernels",
+    summary: "Micro-benchmarks of the exact arithmetic kernels",
+    description: "Time the exact arithmetic kernels on deterministic seeded workloads over \
+grids of degree, coefficient size and matrix size: polynomial multiplication and squaring, \
+division and gcd over Q (including a large common factor), resultant, discriminant, \
+distinct real-root counting, integer determinants, leading principal minors over Z[t] and \
+rational kernels. Every case records a digest of its exact result so runs can be compared \
+for correctness. `--emit-cases` writes the exact inputs as neutral JSON for external \
+tools and `--check-results` compares externally computed results with polytool's.",
+    output: BENCH_FORMATS,
+    flags: &[
+        switch(
+            "quick",
+            "Small grid; the whole run takes a few seconds in release",
+        ),
+        option("repeat", "N", "Time each case N times").default("1"),
+        option("only", "KERNEL,...", "Run only the named kernels"),
+        option(
+            "emit-cases",
+            "DIR",
+            "Write case inputs, polytool results and a manifest to DIR",
+        ),
+        option(
+            "check-results",
+            "DIR",
+            "Compare `<id>.result.json` files in DIR with polytool's results",
+        ),
+    ],
+    details: "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, \
+discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, \
+rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by \
+`bench compare`. Use the same --quick/--only with --emit-cases and --check-results. \
+--check-results exits with status 1 on any mismatch.",
+    examples: &[
+        "polytool bench kernels --quick",
+        "polytool bench kernels --only resultant,discriminant --repeat 5 --json",
+        "polytool bench kernels --quick --emit-cases cases",
+        "polytool bench kernels --quick --check-results cases",
+    ],
+    exit_codes: EXIT_BENCH,
+    see_also: &["bench real-rootedness"],
     ..COMMAND
 };
 
