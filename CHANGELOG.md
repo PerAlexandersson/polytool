@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Multimodular Sturm--Habicht real-root counting (issue #87): from degree 16,
+  `count_real_roots_prs_bigint_coeffs`, `squarefree_degree_bigint_coeffs`,
+  `is_real_rooted_prs_bigint_coeffs` and the one-signed fast path read the
+  distinct-root count off the signs of the principal subresultant coefficients
+  of (P, P'), computed modulo word-size primes and reconstructed exactly by CRT
+  up to the smaller of a Hadamard and a root-separation bound (only primes
+  dividing lc(P) are skipped). The Collins--Brown PRS runs first while its
+  extrapolated cost stays below the modular estimate, and remains the fallback
+  and test oracle; positive-root counts keep the PRS. Identical counts on
+  seeded differential tests. Release, distinct real-root count: dense degree
+  100 with 64-bit coefficients 183 ms -> 6.7 ms, 256-bit 1.48 s -> 33 ms;
+  Eulerian A_101 2.6 s -> 90 ms; `bench kernels` products of 100 linear
+  factors (64-bit grid row) 0.78 s -> 0.10 s.
+
 - `RealRootIsolation::refine` bisects with integer endpoints over a common power-of-two
   denominator and exact homogeneous integer Horner sign evaluation instead of
   `Ratio<BigInt>` midpoints (issue #107, part); identical enclosures. Release:
