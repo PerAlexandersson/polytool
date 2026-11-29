@@ -1,5 +1,6 @@
 //! Modular arithmetic on `u64` residues and CRT reconstruction of leading
-//! principal minors.
+//! principal minors, and a multimodular determinant
+//! ([`modular_determinant_bigint`]).
 //!
 //! [`modular_leading_principal_minors_bigint`]
 //! combines determinants modulo word-sized primes until the Hadamard bounds
@@ -55,6 +56,120 @@ pub fn modular_leading_principal_minors_bigint(mat: &[Vec<BigInt>]) -> Option<Ve
         }
     }
     None
+}
+
+/// Largest modulus used by the multimodular determinant: primes are taken in
+/// descending order starting just below `2^62`.
+const DETERMINANT_PRIME_START: u64 = (1u64 << 62) - 1;
+
+/// Compute the determinant of a square integer matrix by multimodular
+/// elimination and Chinese remaindering.
+///
+/// The determinant is computed modulo primes just below `2^62` by Gaussian
+/// elimination with row pivoting (zero pivots are harmless).  The number of
+/// primes is fixed in advance by the Hadamard bound: reconstruction stops once
+/// `modulus^2 > 4 * prod_i |row_i|^2` (squared Euclidean row norms, so no
+/// square roots), which makes the symmetric CRT representative the exact
+/// determinant.  There is no early-termination heuristic.
+///
+/// Returns `None` only for a non-square input or an exhausted prime budget
+/// (the budget is derived from the bound and is never reached in practice).
+/// The `0 x 0` matrix has determinant `1`.
+pub fn modular_determinant_bigint(mat: &[Vec<BigInt>]) -> Option<BigInt> {
+    let n = mat.len();
+    if mat.iter().any(|row| row.len() != n) {
+        return None;
+    }
+    if n == 0 {
+        return Some(BigInt::one());
+    }
+    modular_determinant_core(mat, false)
+}
+
+/// Like [`modular_determinant_bigint`], but only for matrices whose leading
+/// principal minors of orders `1..n-1` are certified nonzero.
+///
+/// The certificate is one pivot-free elimination modulo the first prime: a
+/// minor that is nonzero modulo a prime is nonzero over `Z`.  Returns `None`
+/// for non-square input, and also whenever some such minor vanishes modulo
+/// that prime (it may or may not vanish over `Z`); callers must then fall back
+/// to an exact method.  This lets a no-pivot Bareiss routine keep its
+/// "`None` on a zero non-final pivot" contract.
+pub fn modular_determinant_with_nonzero_leading_minors_bigint(
+    mat: &[Vec<BigInt>],
+) -> Option<BigInt> {
+    let n = mat.len();
+    if mat.iter().any(|row| row.len() != n) {
+        return None;
+    }
+    if n == 0 {
+        return Some(BigInt::one());
+    }
+    modular_determinant_core(mat, true)
+}
+
+fn modular_determinant_core(mat: &[Vec<BigInt>], require_nonzero_leading: bool) -> Option<BigInt> {
+    let n = mat.len();
+    let mut squared_bound = BigInt::one();
+    for row in mat {
+        let row_square_sum: BigInt = row.iter().map(|entry| entry * entry).sum();
+        squared_bound *= row_square_sum;
+    }
+    // Each prime exceeds 2^61, so this many primes always suffice.
+    let prime_budget = usize::try_from(squared_bound.bits() / 122).ok()? + 3;
+
+    let mut reconstruction = ChineseRemainderAccumulator::new(1);
+    for (index, prime) in DescendingPrimes::new(DETERMINANT_PRIME_START)
+        .take(prime_budget)
+        .enumerate()
+    {
+        let field = PrimeField64::from_modulus(prime.get());
+        let reduced: Vec<Vec<u64>> = mat.iter().map(|row| field.reduce_bigints(row)).collect();
+        let residue = if require_nonzero_leading && index == 0 {
+            determinant_mod_prime_no_pivot(&reduced, &field)?
+        } else {
+            determinant_mod_prime_prefix(&reduced, n, &field)
+        };
+        reconstruction.combine_prime(&[residue], prime).ok()?;
+        if reconstruction
+            .certifies_symmetric_squared_bounds(std::slice::from_ref(&squared_bound))
+            .ok()?
+        {
+            return reconstruction
+                .reconstruct_symmetric_with_squared_bounds(std::slice::from_ref(&squared_bound))
+                .ok()?
+                .pop();
+        }
+    }
+    None
+}
+
+/// Determinant modulo a prime by pivot-free elimination; `None` when a
+/// non-final pivot is zero.
+fn determinant_mod_prime_no_pivot(mat: &[Vec<u64>], field: &PrimeField64) -> Option<u64> {
+    let n = mat.len();
+    let mut a = mat.to_vec();
+    let mut det = 1u64;
+    for k in 0..n {
+        let pivot = a[k][k];
+        det = field.mul(det, pivot);
+        if k + 1 == n {
+            break;
+        }
+        let inverse = field.inverse(pivot)?;
+        let (pivot_rows, below) = a.split_at_mut(k + 1);
+        let pivot_row = &pivot_rows[k];
+        for row in below {
+            if row[k] == 0 {
+                continue;
+            }
+            let factor = field.mul(row[k], inverse);
+            for (target, &source) in row[(k + 1)..].iter_mut().zip(&pivot_row[(k + 1)..]) {
+                *target = field.sub_mul(*target, factor, source);
+            }
+        }
+    }
+    Some(det)
 }
 
 fn leading_principal_hadamard_squared_bounds(mat: &[Vec<BigInt>]) -> Option<Vec<BigInt>> {

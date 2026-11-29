@@ -6,6 +6,9 @@
 
 use crate::vec_poly::strip_trailing_zeros;
 use crate::Polynomial;
+use exact_algebra::dense_modular::{
+    modular_determinant_bigint, modular_determinant_with_nonzero_leading_minors_bigint,
+};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Zero};
@@ -13,6 +16,12 @@ use num_traits::{One, Zero};
 /// Compute the determinant of a BigInt matrix using fraction-free elimination.
 ///
 /// The `0 x 0` matrix has determinant `1`.
+///
+/// Small or small-entry matrices use fraction-free Bareiss elimination with
+/// row swaps; from a measured size and entry-size threshold on, the
+/// determinant is computed by multimodular elimination with a Hadamard-bounded
+/// CRT reconstruction ([`exact_algebra::dense_modular::modular_determinant_bigint`]),
+/// which is exact by construction.  The result is the same either way.
 ///
 /// # Panics
 ///
@@ -22,6 +31,40 @@ pub fn determinant(mat: &[Vec<BigInt>]) -> BigInt {
         is_square_bigint_matrix(mat),
         "determinant requires a square matrix"
     );
+    if prefers_modular_determinant(mat) {
+        if let Some(value) = modular_determinant_bigint(mat) {
+            return value;
+        }
+    }
+    pivoting_bareiss_determinant(mat)
+}
+
+/// Whether the multimodular determinant is expected to beat Bareiss
+/// elimination.  Measured crossover (release build, random entries): for
+/// `n >= 20` the multimodular routine is faster or equal at every entry size
+/// from 1 to 128 bits; for `16 <= n < 20` it wins only for entries of at most
+/// 32 bits; below 16 Bareiss wins.
+fn prefers_modular_determinant(mat: &[Vec<BigInt>]) -> bool {
+    let n = mat.len();
+    if n >= MODULAR_DETERMINANT_ANY_ENTRY_MIN_SIZE {
+        return true;
+    }
+    n >= MODULAR_DETERMINANT_SMALL_ENTRY_MIN_SIZE
+        && mat
+            .iter()
+            .flatten()
+            .all(|entry| entry.bits() <= MODULAR_DETERMINANT_SMALL_ENTRY_MAX_BITS)
+}
+
+/// Smallest size for which the multimodular determinant is used for any entries.
+const MODULAR_DETERMINANT_ANY_ENTRY_MIN_SIZE: usize = 20;
+/// Smallest size for which it is used when all entries are small.
+const MODULAR_DETERMINANT_SMALL_ENTRY_MIN_SIZE: usize = 16;
+/// Entry bit-length limit that counts as small for the lower size threshold.
+const MODULAR_DETERMINANT_SMALL_ENTRY_MAX_BITS: u64 = 32;
+
+/// Fraction-free Bareiss determinant with row swaps (square input assumed).
+fn pivoting_bareiss_determinant(mat: &[Vec<BigInt>]) -> BigInt {
     let n = mat.len();
     if n == 0 {
         return BigInt::one();
@@ -238,9 +281,20 @@ pub fn bareiss_leading_principal_minors_bigint(mat: &[Vec<BigInt>]) -> Option<Ve
 /// This returns `None` in the same cases as
 /// [`bareiss_leading_principal_minors_bigint`].  Use [`determinant`] when a
 /// row-swapping determinant routine is needed.
+///
+/// For large matrices the value is first tried through
+/// [`exact_algebra::dense_modular::modular_determinant_with_nonzero_leading_minors_bigint`],
+/// whose pivot-free elimination modulo a prime certifies that no non-final
+/// pivot vanishes over `Z`; if that certificate is not obtained, the Bareiss
+/// elimination runs and decides `None` exactly as before.
 pub fn bareiss_determinant_bigint(mat: &[Vec<BigInt>]) -> Option<BigInt> {
     if mat.is_empty() {
         return Some(BigInt::one());
+    }
+    if prefers_modular_determinant(mat) {
+        if let Some(value) = modular_determinant_with_nonzero_leading_minors_bigint(mat) {
+            return Some(value);
+        }
     }
     bareiss_leading_principal_minors_bigint(mat).and_then(|mut minors| minors.pop())
 }
@@ -632,6 +686,221 @@ mod tests {
             let new = t.elapsed();
             assert_eq!(x, y);
             eprintln!("n = {n}: original {old:?}, in place {new:?}");
+        }
+    }
+
+    // Multimodular determinant: differential tests and threshold timing
+
+    fn next_random(state: &mut u64) -> u64 {
+        *state ^= *state << 13;
+        *state ^= *state >> 7;
+        *state ^= *state << 17;
+        state.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+
+    /// Random signed integer with at most `bits` bits.
+    fn random_entry(state: &mut u64, bits: u32) -> BigInt {
+        let mut value = BigInt::zero();
+        let mut produced = 0;
+        while produced < bits {
+            let chunk = (bits - produced).min(32);
+            let word = next_random(state) >> 32 & ((1u64 << chunk) - 1);
+            value = (value << chunk) + BigInt::from(word);
+            produced += chunk;
+        }
+        if next_random(state) & 1 == 1 {
+            -value
+        } else {
+            value
+        }
+    }
+
+    fn random_bit_matrix(n: usize, bits: u32, state: &mut u64) -> Vec<Vec<BigInt>> {
+        (0..n)
+            .map(|_| (0..n).map(|_| random_entry(state, bits)).collect())
+            .collect()
+    }
+
+    fn assert_modular_matches_bareiss(a: &[Vec<BigInt>]) {
+        let expected = original_determinant(a);
+        assert_eq!(modular_determinant_bigint(a), Some(expected.clone()));
+        assert_eq!(pivoting_bareiss_determinant(a), expected);
+        assert_eq!(determinant(a), expected);
+        // The no-pivot variant either certifies the leading minors or declines.
+        let no_pivot = bareiss_leading_principal_minors_bigint(a);
+        if let Some(value) = modular_determinant_with_nonzero_leading_minors_bigint(a) {
+            assert_eq!(value, expected);
+            let minors = no_pivot
+                .as_ref()
+                .expect("certified nonzero leading minors but Bareiss declined");
+            assert_eq!(minors.last().unwrap_or(&bi(1)), &expected);
+        }
+        assert_eq!(
+            bareiss_determinant_bigint(a),
+            if a.is_empty() {
+                Some(bi(1))
+            } else {
+                no_pivot.and_then(|mut m| m.pop())
+            }
+        );
+    }
+
+    #[test]
+    fn modular_determinant_matches_bareiss_random() {
+        let mut state = 0x1234_5678_9abc_def1u64;
+        for n in 0..=12usize {
+            for bits in [1u32, 2, 8, 31, 64, 100, 300] {
+                for _ in 0..2 {
+                    assert_modular_matches_bareiss(&random_bit_matrix(n, bits, &mut state));
+                }
+            }
+        }
+        for (n, bits) in [(30usize, 1u32), (30, 64), (30, 300), (60, 8), (60, 100)] {
+            assert_modular_matches_bareiss(&random_bit_matrix(n, bits, &mut state));
+        }
+    }
+
+    #[test]
+    fn modular_determinant_singular_zero_rows_and_permutations() {
+        let mut state = 0xfeed_beef_0bad_cafeu64;
+        for n in [1usize, 2, 5, 12, 30] {
+            for bits in [1u32, 64, 300] {
+                let base = random_bit_matrix(n, bits, &mut state);
+                let mut zero_row = base.clone();
+                zero_row[n / 2] = vec![bi(0); n];
+                assert_eq!(modular_determinant_bigint(&zero_row), Some(bi(0)));
+                assert_modular_matches_bareiss(&zero_row);
+                let mut zero_last_row = base.clone();
+                zero_last_row[n - 1] = vec![bi(0); n];
+                assert_modular_matches_bareiss(&zero_last_row);
+                let mut zero_column = base.clone();
+                for row in &mut zero_column {
+                    row[0] = bi(0);
+                }
+                assert_modular_matches_bareiss(&zero_column);
+                if n >= 2 {
+                    let mut repeated = base.clone();
+                    repeated[n - 1] = repeated[0].clone();
+                    assert_eq!(modular_determinant_bigint(&repeated), Some(bi(0)));
+                    assert_modular_matches_bareiss(&repeated);
+                    let mut scaled = base.clone();
+                    scaled[1] = scaled[0].iter().map(|x| x * 7).collect();
+                    assert_modular_matches_bareiss(&scaled);
+                }
+            }
+        }
+        // Permutation matrices: determinant is the sign of the permutation.
+        for n in [1usize, 2, 3, 7, 12, 30] {
+            let mut order: Vec<usize> = (0..n).collect();
+            for i in (1..n).rev() {
+                order.swap(i, (next_random(&mut state) % (i as u64 + 1)) as usize);
+            }
+            let mut a = vec![vec![bi(0); n]; n];
+            for (i, &j) in order.iter().enumerate() {
+                a[i][j] = bi(1);
+            }
+            let inversions = (0..n)
+                .flat_map(|i| ((i + 1)..n).map(move |j| (i, j)))
+                .filter(|&(i, j)| order[i] > order[j])
+                .count();
+            let expected = if inversions % 2 == 0 { bi(1) } else { bi(-1) };
+            assert_eq!(modular_determinant_bigint(&a), Some(expected.clone()));
+            assert_eq!(determinant(&a), expected);
+            assert_modular_matches_bareiss(&a);
+        }
+    }
+
+    #[test]
+    fn modular_determinant_extreme_entries_and_shapes() {
+        // All entries at the Hadamard extreme: +-(2^300 - 1) signs.
+        let mut state = 99u64;
+        let big: BigInt = (BigInt::one() << 300u32) - 1;
+        let a: Vec<Vec<BigInt>> = (0..12)
+            .map(|_| {
+                (0..12)
+                    .map(|_| {
+                        if next_random(&mut state) & 1 == 1 {
+                            big.clone()
+                        } else {
+                            -big.clone()
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_modular_matches_bareiss(&a);
+        // Non-square input: None.
+        assert_eq!(modular_determinant_bigint(&[vec![bi(1), bi(2)]]), None);
+        assert_eq!(modular_determinant_bigint(&[]), Some(bi(1)));
+        // Zero pivots must keep the no-pivot contract above the threshold.
+        let n = MODULAR_DETERMINANT_ANY_ENTRY_MIN_SIZE + 2;
+        let mut a = vec![vec![bi(0); n]; n];
+        for i in 0..n {
+            a[i][(i + 1) % n] = bi(5);
+        }
+        assert!(prefers_modular_determinant(&a));
+        assert_eq!(bareiss_determinant_bigint(&a), None);
+        assert_eq!(determinant(&a), original_determinant(&a));
+    }
+
+    #[test]
+    fn modular_threshold_boundary() {
+        let mut state = 7u64;
+        let any = MODULAR_DETERMINANT_ANY_ENTRY_MIN_SIZE;
+        let small = MODULAR_DETERMINANT_SMALL_ENTRY_MIN_SIZE;
+        let small_bits = u32::try_from(MODULAR_DETERMINANT_SMALL_ENTRY_MAX_BITS).unwrap();
+        for (n, bits, expected) in [
+            (any, 128, true),
+            (any - 1, 128, false),
+            (any - 1, small_bits + 1, false),
+            (any - 1, small_bits, true),
+            (small, small_bits, true),
+            (small - 1, small_bits, false),
+            (small - 1, 1, false),
+            (any + 5, 1, true),
+        ] {
+            let mut a = random_bit_matrix(n, bits, &mut state);
+            a[0][0] = (BigInt::one() << (bits - 1)) + 1; // force the bit length
+            assert_eq!(
+                prefers_modular_determinant(&a),
+                expected,
+                "n={n} bits={bits}"
+            );
+            assert_modular_matches_bareiss(&a);
+        }
+    }
+
+    #[test]
+    #[ignore = "timing measurement"]
+    fn modular_timing_versus_bareiss_grid() {
+        let mut state = 4242u64;
+        for dominant in [false, true] {
+            for n in [6usize, 8, 10, 12, 16, 20, 30, 40, 80] {
+                for bits in [1u32, 2, 4, 8, 16, 32, 64, 128] {
+                    let mut a = random_bit_matrix(n, bits, &mut state);
+                    if dominant {
+                        // Diagonally dominant, as in `polytool bench kernels`.
+                        for (i, row) in a.iter_mut().enumerate() {
+                            row[i] += BigInt::from(n) << bits;
+                        }
+                    }
+                    let reps = if n <= 20 { 20 } else { 3 };
+                    let t = std::time::Instant::now();
+                    for _ in 0..reps {
+                        std::hint::black_box(pivoting_bareiss_determinant(&a));
+                    }
+                    let bareiss = t.elapsed() / reps;
+                    let t = std::time::Instant::now();
+                    for _ in 0..reps {
+                        std::hint::black_box(modular_determinant_bigint(&a));
+                    }
+                    let modular = t.elapsed() / reps;
+                    eprintln!(
+                        "dominant={dominant} n={n:3} bits={bits:3} \
+                         bareiss {bareiss:>10.2?} modular {modular:>10.2?}"
+                    );
+                }
+            }
         }
     }
 
