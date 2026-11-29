@@ -311,6 +311,16 @@ impl RealRootIsolation {
     /// Panics if `max_width` is not positive.
     pub fn refine(&mut self, max_width: &BigRational) {
         assert!(max_width.is_positive(), "max_width must be positive");
+        let (scaled, _) = scaled_integer_coefficients(&self.squarefree);
+        for root in &mut self.roots {
+            refine_root_integer(&scaled, root, max_width);
+        }
+    }
+
+    /// Reference implementation of [`Self::refine`] with rational midpoints.
+    #[cfg(test)]
+    fn refine_reference(&mut self, max_width: &BigRational) {
+        assert!(max_width.is_positive(), "max_width must be positive");
         let two = Q::from_integer(BigInt::from(2));
         for root in &mut self.roots {
             let mut lower_sign = sign(&evaluate(&self.squarefree, &root.lower));
@@ -328,6 +338,89 @@ impl RealRootIsolation {
                 }
             }
         }
+    }
+}
+
+/// Integer coefficients of a positive multiple of `p` (ascending) and the multiplier.
+fn scaled_integer_coefficients(p: &[Q]) -> (Vec<BigInt>, BigInt) {
+    let mut multiplier = BigInt::one();
+    for c in p {
+        multiplier = num_integer::lcm(multiplier, c.denom().clone());
+    }
+    let scaled = p
+        .iter()
+        .map(|c| c.numer() * (&multiplier / c.denom()))
+        .collect();
+    (scaled, multiplier)
+}
+
+/// Sign of `p(n / (d0 * 2^k))` for the integer coefficients `p`, by exact
+/// homogeneous Horner evaluation (positive scalings dropped).
+fn sign_at_dyadic_scale(p: &[BigInt], n: &BigInt, k: u64) -> i8 {
+    let degree = p.len() - 1;
+    let mut acc = p[degree].clone();
+    for (offset, c) in p[..degree].iter().rev().enumerate() {
+        // Coefficient index i = degree - 1 - offset; exponent of the scale is degree - i.
+        let power = (offset + 1) as u64;
+        acc = acc * n + (c << (k * power) as usize);
+    }
+    if acc.is_positive() {
+        1
+    } else if acc.is_negative() {
+        -1
+    } else {
+        0
+    }
+}
+
+/// Bisect one enclosure with integer endpoints over the common denominator
+/// `d0 * 2^k`; `p` holds the integer coefficients already multiplied by
+/// `d0^(degree - i)`.
+fn refine_root_integer(p: &[BigInt], root: &mut RealRootEnclosure, max_width: &BigRational) {
+    if root.is_exact() {
+        return;
+    }
+    let d0 = num_integer::lcm(root.lower.denom().clone(), root.upper.denom().clone());
+    let mut lower = root.lower.numer() * (&d0 / root.lower.denom());
+    let mut upper = root.upper.numer() * (&d0 / root.upper.denom());
+    // Coefficients scaled by d0^(degree - i) so that p(x) ~ sum c_i n^i 2^(k (deg - i)).
+    let degree = p.len() - 1;
+    let mut d_power = BigInt::one();
+    let mut scaled = p.to_vec();
+    for i in (0..degree).rev() {
+        d_power *= &d0;
+        scaled[i] = &scaled[i] * &d_power;
+    }
+    let mut k: u64 = 0;
+    let mut lower_sign = sign_at_dyadic_scale(&scaled, &lower, 0);
+    let mut exact: Option<BigInt> = None;
+    // Width test: (upper - lower) / (d0 2^k) > num / den.
+    let (width_num, width_den) = (max_width.numer(), max_width.denom());
+    while (&upper - &lower) * width_den > (width_num * &d0) << (k as usize) {
+        // Move to denominator d0 * 2^(k+1): endpoints double, the midpoint is lower + upper.
+        let middle = &lower + &upper;
+        lower <<= 1usize;
+        upper <<= 1usize;
+        k += 1;
+        let middle_sign = sign_at_dyadic_scale(&scaled, &middle, k);
+        if middle_sign == 0 {
+            exact = Some(middle);
+            break;
+        } else if middle_sign != lower_sign {
+            upper = middle;
+        } else {
+            lower = middle;
+            lower_sign = middle_sign;
+        }
+    }
+    let denominator = d0 << (k as usize);
+    if let Some(m) = exact {
+        let value = Q::new(m, denominator);
+        root.lower = value.clone();
+        root.upper = value;
+    } else {
+        root.lower = Q::new(lower, denominator.clone());
+        root.upper = Q::new(upper, denominator);
     }
 }
 
@@ -644,5 +737,112 @@ mod tests {
         factors
             .iter()
             .fold(vec![1], |acc, f| crate::vec_poly::mul(&acc, f))
+    }
+
+    fn next(state: &mut u64) -> u64 {
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        *state >> 33
+    }
+
+    fn product(factors: &[Vec<Q>]) -> Vec<Q> {
+        let mut acc = vec![Q::one()];
+        for f in factors {
+            let mut out = vec![Q::zero(); acc.len() + f.len() - 1];
+            for (i, a) in acc.iter().enumerate() {
+                for (j, b) in f.iter().enumerate() {
+                    out[i + j] += a * b;
+                }
+            }
+            acc = out;
+        }
+        out_trim(acc)
+    }
+
+    fn out_trim(mut v: Vec<Q>) -> Vec<Q> {
+        while v.last().is_some_and(|c| c.is_zero()) {
+            v.pop();
+        }
+        v
+    }
+
+    fn assert_refinement_matches(coeffs: &[Q], widths: &[Q]) {
+        let base = isolate_real_roots_rational_coeffs(coeffs);
+        for width in widths {
+            let mut fast = base.clone();
+            let mut slow = base.clone();
+            fast.refine(width);
+            slow.refine_reference(width);
+            assert_eq!(fast, slow, "coeffs {coeffs:?} width {width}");
+            let mut again = fast.clone();
+            again.refine(width);
+            assert_eq!(again, fast);
+        }
+    }
+
+    #[test]
+    fn integer_refinement_matches_rational_reference() {
+        let mut state = 12345u64;
+        let widths = [
+            r(1, 1 << 10),
+            r(1, 1 << 20),
+            Q::new(BigInt::one(), BigInt::one() << 64usize),
+            r(3, 7),
+        ];
+        for case in 0..60 {
+            let degree = 2 + (next(&mut state) % 9) as usize;
+            let mut factors = Vec::new();
+            for _ in 0..degree {
+                let a = (next(&mut state) % 41) as i64 - 20;
+                let d = 1 + (next(&mut state) % 6) as i64;
+                // Linear factors, close roots (a/d and a/d + 1/1000), repeated roots.
+                factors.push(vec![r(-a, d), q(1)]);
+                if case % 3 == 0 {
+                    factors.push(vec![r(-a * 1000 - 1, d * 1000), q(1)]);
+                }
+                if case % 4 == 0 {
+                    factors.push(vec![r(-a, d), q(1)]);
+                }
+            }
+            if case % 5 == 0 {
+                // An irreducible quadratic factor and a rational scale.
+                factors.push(vec![q(-2), q(0), q(1)]);
+                factors.push(vec![r(5, 3)]);
+            }
+            if case % 7 == 0 {
+                factors.push(
+                    vec![q(3), r(1 << 20, 1)]
+                        .into_iter()
+                        .map(|c| c * q(1_000_003))
+                        .collect(),
+                );
+            }
+            assert_refinement_matches(&product(&factors), &widths);
+        }
+    }
+
+    #[test]
+    fn integer_refinement_matches_on_large_degree_and_coefficients() {
+        let mut state = 99u64;
+        let factors: Vec<Vec<Q>> = (0..24)
+            .map(|_| {
+                let a = (next(&mut state) % 2001) as i64 - 1000;
+                vec![r(-a, 17), q(1)]
+            })
+            .collect();
+        assert_refinement_matches(
+            &product(&factors),
+            &[
+                r(1, 1 << 30),
+                Q::new(BigInt::one(), BigInt::one() << 200usize),
+            ],
+        );
+        // x^3 - 2 and x^5 - x - 1 style irrational roots to many bits.
+        assert_refinement_matches(
+            &poly(&[-2, 0, 0, 1]),
+            &[Q::new(BigInt::one(), BigInt::one() << 300usize)],
+        );
+        assert_refinement_matches(&poly(&[-1, -1, 0, 0, 0, 1]), &[r(1, 1 << 40)]);
     }
 }

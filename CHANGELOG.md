@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `RealRootIsolation::refine` bisects with integer endpoints over a common power-of-two
+  denominator and exact homogeneous integer Horner sign evaluation instead of
+  `Ratio<BigInt>` midpoints (issue #107, part); identical enclosures. Release:
+  `recurrence-prove` on A039692 4.07 s -> 2.80 s. The rational version remains as a test oracle.
+
 - Add `exact_algebra::dense_modular::modular_determinant_bigint`, a multimodular
   determinant (pivoting elimination modulo primes just below 2^62, Hadamard-bounded
   CRT, exact by construction). `linalg::determinant` uses it from a measured size
