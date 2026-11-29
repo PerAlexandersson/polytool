@@ -82,8 +82,45 @@ fn prime_budget(bits: u64) -> usize {
     budget
 }
 
-/// `ceil(log2 ||row||)` as a bit count: `||row|| <= 2^result`.
+/// An upper bound `e` on `log2 ||row||` (so `||row|| <= 2^e`) from the bit
+/// lengths alone: every nonzero entry has `|x| < 2^b`, so
+/// `||row||^2 < sum 4^(b_i) = 4^B s` with `B = max b_i` and
+/// `s = sum 4^(b_i - B) <= count`, and `e = B + ceil(log2(s) / 2)`.  The sum
+/// `s` is accumulated in `f64` with an upward safety factor (every term is a
+/// power of two at least `2^-1022`, or replaced by that), so the bound only
+/// overestimates, by less than one bit compared with the exact norm; it
+/// avoids squaring every entry.
 fn norm_exponent<'a>(
+    entries: impl IntoIterator<Item = &'a BigInt>,
+    extra: Option<&'a BigInt>,
+) -> u64 {
+    let bits: Vec<u64> = entries
+        .into_iter()
+        .chain(extra)
+        .filter(|entry| !entry.is_zero())
+        .map(BigInt::bits)
+        .collect();
+    let Some(&largest) = bits.iter().max() else {
+        return 0;
+    };
+    let mut sum = 0.0f64;
+    for &b in &bits {
+        let gap = largest - b;
+        sum += if gap >= 511 {
+            f64::MIN_POSITIVE
+        } else {
+            // 4^(-gap) = 2^(-2 gap), exact for 2 gap <= 1022.
+            f64::from_bits((1023 - 2 * gap) << 52)
+        };
+    }
+    // Round up: the f64 sum may have rounded down by a few ulps.
+    let sum = sum * (1.0 + 1e-12) + f64::MIN_POSITIVE;
+    let half_log = (sum.log2() / 2.0 + 1e-12).ceil();
+    largest + half_log.max(0.0) as u64
+}
+
+#[cfg(test)]
+fn exact_norm_exponent<'a>(
     entries: impl IntoIterator<Item = &'a BigInt>,
     extra: Option<&'a BigInt>,
 ) -> u64 {
@@ -93,7 +130,6 @@ fn norm_exponent<'a>(
             squared += entry * entry;
         }
     }
-    // squared < 2^bits, so the norm is below 2^(bits / 2) <= 2^ceil(bits / 2).
     squared.bits().div_ceil(2)
 }
 
@@ -1461,6 +1497,37 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod norm_bound_tests {
+    use super::*;
+
+    #[test]
+    fn bit_length_norm_bound_is_an_upper_bound_within_one_bit() {
+        let mut state = 0x6e6f_726du64;
+        for round in 0..2000 {
+            let length = 1 + (round % 40);
+            let row: Vec<BigInt> = (0..length)
+                .map(|_| {
+                    state = state
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    let bits = (state >> 50) % 300;
+                    if state % 5 == 0 {
+                        BigInt::zero()
+                    } else {
+                        (BigInt::one() << bits) - BigInt::from(state % 7) * BigInt::from(state % 3)
+                    }
+                })
+                .collect();
+            let exact = exact_norm_exponent(&row, None);
+            let bound = norm_exponent(&row, None);
+            // ||row|| <= 2^exact; the bound must not be smaller, and is at most one larger.
+            assert!(bound >= exact, "round {round}: {bound} < {exact}");
+            assert!(bound <= exact + 1, "round {round}: {bound} > {exact} + 1");
         }
     }
 }
