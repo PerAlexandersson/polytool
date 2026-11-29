@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `bench kernels`: deterministic seeded micro-benchmarks of the exact arithmetic
+  kernels (multiplication, division and gcd over Q, resultant, discriminant, real-root
+  counting, determinants, minors over Z[t], rational kernels) with per-case result digests,
+  `--emit-cases`/`--check-results` for cross-checking against external tools, and a
+  documented neutral JSON case format.
+
 - Add `exact_algebra::modular_arithmetic::PrimeField64`, a word-size prime-field
   context with precomputed Barrett constants (safe Rust, no `u128` division
   outside construction): reduction of `u64`/`u128`/`i64`/`BigInt`, `add`, `sub`,

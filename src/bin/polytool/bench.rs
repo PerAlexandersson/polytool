@@ -124,6 +124,7 @@ pub(crate) fn cmd_bench(args: &[String]) {
         "compare" => cmd_bench_compare(rest),
         "interlacing" => cmd_bench_interlacing(rest),
         "real-rootedness" | "real-rooted" => cmd_bench_real_rootedness(rest),
+        "kernels" => crate::bench_kernels::cmd_bench_kernels(rest),
         _ => {
             crate::input::usage_error("bench", &format!("unknown bench subcommand: {subcommand}"));
         }

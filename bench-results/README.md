@@ -49,3 +49,13 @@ polytool bench real-rootedness --repeat 3 --format json \
   > bench-results/real-rootedness/full.json
 polytool bench real-rootedness --baseline bench-results/real-rootedness/full.json
 ```
+
+Exact arithmetic kernel micro-benchmarks (deterministic seeded workloads with
+a result digest per case; the JSON schema is `polytool.bench.kernels.v1`, which
+`bench compare` does not read):
+
+```sh
+polytool bench kernels --repeat 5 --json > bench-results/kernels/full.json
+polytool bench kernels --quick --emit-cases /tmp/kernel-cases   # exact inputs for external tools
+polytool bench kernels --quick --check-results /tmp/kernel-cases
+```

@@ -10,6 +10,7 @@ mod bkw_effective;
 mod bkw_regions;
 mod brenti_recognition;
 mod catalog_lifts;
+mod cli_bench_kernels;
 mod cli_bench_real_rootedness;
 mod cli_bigint;
 mod cli_compatibility;

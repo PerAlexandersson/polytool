@@ -602,6 +602,85 @@ timings vary.  The `--quick` mode is exercised by
 regressions.  Saved timing runs are not checked in; keep them next to the
 other results under `bench-results/`.
 
+Time the exact arithmetic kernels (`bench kernels`):
+
+```sh
+polytool bench kernels --quick                    # small grid, a few seconds in release
+polytool bench kernels --repeat 5 --json > kernels.json
+polytool bench kernels --only resultant,discriminant
+polytool bench kernels --quick --emit-cases cases # exact inputs + polytool results
+polytool bench kernels --quick --check-results cases
+```
+
+Kernels (`--only` takes a comma-separated list): `poly_mul`, `poly_square`
+(`vec_poly::mul`), `poly_divrem_q` (`Polynomial<BigRational>::div_rem`),
+`poly_gcd_q` (`Polynomial<BigRational>::gcd`; each grid point has a `coprime`
+and a `common` case, the latter with a shared factor of the stated degree),
+`resultant`, `discriminant`, `real_root_count` (distinct real roots of a
+product of integer linear factors, by `count_real_roots_prs_bigint_coeffs`),
+`determinant`, `bareiss_determinant` (diagonally dominant integer matrices),
+`leading_minors_poly` (`bareiss_leading_principal_minors_polynomial_bigint`)
+and `rational_kernel` (`exact_algebra::rational_kernel_with_certificate` on a
+rank-deficient rational matrix).  There is no public integer pseudo-division on
+`Polynomial`, so `poly_divrem_q` divides over Q.  Workloads come from a
+splitmix64 generator seeded from the case identifier, so a case does not
+depend on which other cases are selected.  Each case records a *digest*:
+FNV-1a (64 bit) of the compact JSON text of its result, as 16 hex digits.
+
+Timing output is TSV (`case kernel repetitions min_seconds median_seconds
+digest`) or, with `--json`, an object with `"schema":
+"polytool.bench.kernels.v1"`, `quick`, `repeat`, `seed` and `cases`, each
+case having `id`, `kernel`, `parameters`, `repetitions`, `min_seconds`,
+`median_seconds` and `digest`.  `bench compare` only reads
+`polytool.bench.recurrence-fixtures.v1` runs and does not accept this schema;
+compare kernel runs by `id`.  Repeats whose digests differ make the command
+exit with status 1.
+
+*Case-file format.*  `--emit-cases DIR` writes into the directory `DIR`, for
+every selected case, the files `<id>.json` and `<id>.result.json`, and one
+`manifest.json`.  All
+integers are JSON strings in base-10 (optional leading `-`), never JSON
+numbers; rationals are strings `p/q` or `p`; a polynomial is an array of
+coefficients in ascending degree order with no trailing zero (the zero
+polynomial is `[]`); a matrix is an array of rows.
+
+```json
+{"schema": "polytool.bench.kernels.case.v1", "id": "poly_mul-d5-b8",
+ "kernel": "poly_mul", "parameters": {"degree": 5, "coeff_bits": 8, ...},
+ "inputs": {"a": ["3", "-7", ...], "b": [...]}}
+```
+
+Inputs by kernel: `poly_mul`, `poly_divrem_q`, `poly_gcd_q`, `resultant`:
+`a`, `b` (integer polynomials; the first argument is `a`); `poly_square`:
+`a`; `discriminant`, `real_root_count`: `f`; `determinant`,
+`bareiss_determinant`: `matrix` (square integer matrix); `leading_minors_poly`:
+`matrix` (square, entries are integer polynomials, so `matrix[i][j]` is an
+array of strings); `rational_kernel`: `columns` (number) and `matrix` (rows of
+rational strings).
+
+The result file is `{"schema": "polytool.bench.kernels.result.v1", "id":
+..., "kernel": ..., "result": R}` with `R` as follows.
+
+| kernel | `R` |
+| --- | --- |
+| `poly_mul`, `poly_square` | integer polynomial: the product (`a*a` for squaring) |
+| `poly_divrem_q` | `{"quotient": P, "remainder": P}`, rational polynomials with `a = quotient*b + remainder`, `deg remainder < deg b` |
+| `poly_gcd_q` | rational polynomial: the monic gcd over Q |
+| `resultant` | integer string: Res(a, b) via the Sylvester determinant, ascending coefficients |
+| `discriminant` | integer string: disc(f) = (-1)^(n(n-1)/2) Res(f, f') / lc(f) |
+| `real_root_count` | JSON number: number of distinct real roots of `f` |
+| `determinant`, `bareiss_determinant` | integer string |
+| `leading_minors_poly` | array of integer polynomials: the leading principal minors of orders 1..n |
+| `rational_kernel` | `{"rank": r, "free_columns": [j, ...], "basis": [[q, ...], ...]}`: the reduced-echelon kernel basis, `basis[i]` having entry 1 in `free_columns[i]` and 0 in the other free columns |
+
+`--check-results DIR` re-runs the selected cases (use the same `--quick` and
+`--only` as for `--emit-cases`), reads `<id>.result.json` from `DIR` and compares
+`result` exactly after canonicalizing rationals (`4/2` equals `2`).  It prints
+`<id>	ok` or `<id>	MISMATCH`, explains mismatches (and unreadable or missing
+result files) on stderr and exits with status 1 if there is any.  An external
+tool (for instance a python-flint script) reads the `<id>.json` files and
+overwrites the `<id>.result.json` files with its own results.
+
 The recurrence and interlacing benchmark subcommands print tab-separated
 output so results can be redirected to a log or pasted into project notes. The
 recurrence fixture benchmark can also append fixture/category summaries with

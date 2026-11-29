@@ -10,6 +10,7 @@ Commands:
   compare              Compare two recurrence-fixture JSON benchmark runs.
   interlacing          Time consecutive interlacing checks on a sequence.
   real-rootedness      Verdict-checked timing suite on degree 20-80 families. [aliases: real-rooted]
+  kernels              Micro-benchmarks of the exact arithmetic kernels.
 
 Options:
   -h, --help  Print help
@@ -17,6 +18,7 @@ Options:
 Examples:
   polytool bench interlacing --max-index 10
   polytool bench real-rootedness --quick
+  polytool bench kernels --quick
 
 Exit status:
   0  finished

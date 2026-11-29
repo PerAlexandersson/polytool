@@ -6692,7 +6692,8 @@
       "details": "",
       "examples": [
         "polytool bench interlacing --max-index 10",
-        "polytool bench real-rootedness --quick"
+        "polytool bench real-rootedness --quick",
+        "polytool bench kernels --quick"
       ],
       "exit_codes": [
         {
@@ -7188,6 +7189,140 @@
           ],
           "subcommands": [],
           "summary": "Verdict-checked timing suite on degree 20-80 families",
+          "usage": []
+        },
+        {
+          "aliases": [],
+          "deprecated_aliases": [],
+          "description": "Time the exact arithmetic kernels on deterministic seeded workloads over grids of degree, coefficient size and matrix size: polynomial multiplication and squaring, division and gcd over Q (including a large common factor), resultant, discriminant, distinct real-root counting, integer determinants, leading principal minors over Z[t] and rational kernels. Every case records a digest of its exact result so runs can be compared for correctness. `--emit-cases` writes the exact inputs as neutral JSON for external tools and `--check-results` compares externally computed results with polytool's.",
+          "details": "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by `bench compare`. Use the same --quick/--only with --emit-cases and --check-results. --check-results exits with status 1 on any mismatch.",
+          "examples": [
+            "polytool bench kernels --quick",
+            "polytool bench kernels --only resultant,discriminant --repeat 5 --json",
+            "polytool bench kernels --quick --emit-cases cases",
+            "polytool bench kernels --quick --check-results cases"
+          ],
+          "exit_codes": [
+            {
+              "code": 0,
+              "meaning": "finished"
+            },
+            {
+              "code": 1,
+              "meaning": "a fixture, file or check failed"
+            },
+            {
+              "code": 2,
+              "meaning": "usage error"
+            }
+          ],
+          "flags": [
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Small grid; the whole run takes a few seconds in release",
+              "hidden": false,
+              "long": "--quick",
+              "name": "quick",
+              "value": null
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "1",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Time each case N times",
+              "hidden": false,
+              "long": "--repeat",
+              "name": "repeat",
+              "value": "N"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Run only the named kernels",
+              "hidden": false,
+              "long": "--only",
+              "name": "only",
+              "value": "KERNEL,..."
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Write case inputs, polytool results and a manifest to DIR",
+              "hidden": false,
+              "long": "--emit-cases",
+              "name": "emit-cases",
+              "value": "DIR"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Compare `<id>.result.json` files in DIR with polytool's results",
+              "hidden": false,
+              "long": "--check-results",
+              "name": "check-results",
+              "value": "DIR"
+            },
+            {
+              "arity": 1,
+              "choices": [
+                "tsv",
+                "json",
+                "text"
+              ],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Input and output",
+              "help": "Output format [default: tsv]",
+              "hidden": false,
+              "long": "--format",
+              "name": "format",
+              "value": "FORMAT"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Input and output",
+              "help": "Emit machine-readable JSON (same as --format json)",
+              "hidden": false,
+              "long": "--json",
+              "name": "json",
+              "value": null
+            }
+          ],
+          "group": "",
+          "input": null,
+          "name": "kernels",
+          "output": {
+            "default": "tsv",
+            "formats": [
+              "tsv",
+              "json",
+              "text"
+            ]
+          },
+          "positionals": [],
+          "see_also": [
+            "bench real-rootedness"
+          ],
+          "subcommands": [],
+          "summary": "Micro-benchmarks of the exact arithmetic kernels",
           "usage": []
         }
       ],
