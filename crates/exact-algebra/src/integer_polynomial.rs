@@ -19,6 +19,9 @@
 //!   small-prime modular algorithm ([`gcd_modular`]) with
 //!   [`gcd_primitive_remainder_sequence`] as fallback and test oracle.
 //!
+//! - [`rational_gcd`]: the monic gcd over `Q[x]`, computed by clearing
+//!   denominators and calling [`gcd`].
+//!
 //! # The modular gcd
 //!
 //! Write `A`, `B` for the primitive parts and `g = gcd(lc A, lc B)`.  For a
@@ -45,6 +48,7 @@ use crate::modular_arithmetic::{
 use crate::primes::{DescendingPrimes, ValidatedPrime};
 use num_bigint::BigInt;
 use num_integer::Integer;
+use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 
 /// Largest number of primes the modular gcd uses before it falls back to
@@ -401,6 +405,40 @@ pub fn gcd(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
     gcd_modular(a, b)
 }
 
+/// `p` scaled by the least common denominator of its coefficients and divided
+/// by the content, as a stripped integer polynomial.
+fn primitive_integer_part(p: &[BigRational]) -> Vec<BigInt> {
+    let mut denominator = BigInt::one();
+    for c in p {
+        if !c.is_zero() {
+            denominator = denominator.lcm(c.denom());
+        }
+    }
+    let scaled: Vec<BigInt> = p
+        .iter()
+        .map(|c| c.numer() * (&denominator / c.denom()))
+        .collect();
+    primitive_part(&scaled)
+}
+
+/// The monic greatest common divisor in `Q[x]`, stripped.
+///
+/// Both inputs may carry trailing zeros.  The zero polynomial is the empty
+/// vector: `gcd(a, 0)` is `a` made monic and `gcd(0, 0)` is empty.  The
+/// computation clears denominators, takes the integer [`gcd`] of the
+/// primitive parts (small-prime modular algorithm) and divides by the
+/// leading coefficient, so it avoids the coefficient growth of a rational
+/// Euclidean remainder sequence.
+pub fn rational_gcd(a: &[BigRational], b: &[BigRational]) -> Vec<BigRational> {
+    let g = gcd(&primitive_integer_part(a), &primitive_integer_part(b));
+    let Some(lead) = g.last().cloned() else {
+        return Vec::new();
+    };
+    g.into_iter()
+        .map(|c| BigRational::new(c, lead.clone()))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -554,6 +592,111 @@ mod tests {
                 "degree {degree} + {common_degree}, {bits} bits: modular {fast_time:.4} s, \
                  remainder sequence {slow_time:.4} s"
             );
+        }
+    }
+
+    fn q(values: &[i64]) -> Vec<BigRational> {
+        values
+            .iter()
+            .map(|&v| BigRational::from_integer(BigInt::from(v)))
+            .collect()
+    }
+
+    fn strip_q(mut p: Vec<BigRational>) -> Vec<BigRational> {
+        while p.last().is_some_and(Zero::is_zero) {
+            p.pop();
+        }
+        p
+    }
+
+    fn mul_q(a: &[BigRational], b: &[BigRational]) -> Vec<BigRational> {
+        if a.is_empty() || b.is_empty() {
+            return Vec::new();
+        }
+        let mut out = vec![BigRational::zero(); a.len() + b.len() - 1];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                out[i + j] += x * y;
+            }
+        }
+        strip_q(out)
+    }
+
+    /// Plain Euclidean algorithm over `Q`, monic and stripped.
+    fn euclid_oracle(a: &[BigRational], b: &[BigRational]) -> Vec<BigRational> {
+        let mut x = strip_q(a.to_vec());
+        let mut y = strip_q(b.to_vec());
+        while !y.is_empty() {
+            let lead = y.last().unwrap().clone();
+            let mut r = x.clone();
+            while r.len() >= y.len() {
+                let factor = r.last().unwrap() / &lead;
+                let shift = r.len() - y.len();
+                for (i, c) in y.iter().enumerate() {
+                    r[shift + i] -= &factor * c;
+                }
+                r = strip_q(r);
+                if r.is_empty() {
+                    break;
+                }
+            }
+            x = y;
+            y = r;
+        }
+        match x.last().cloned() {
+            Some(lead) => x.into_iter().map(|c| c / &lead).collect(),
+            None => x,
+        }
+    }
+
+    fn random_rational_polynomial(
+        stream: &mut Stream,
+        degree: usize,
+        bits: u32,
+    ) -> Vec<BigRational> {
+        let mut p: Vec<BigRational> = stream
+            .polynomial(degree, bits)
+            .into_iter()
+            .map(|c| BigRational::new(c, BigInt::from(1 + stream.below(12))))
+            .collect();
+        if stream.below(4) == 0 {
+            p.push(BigRational::zero()); // trailing zero
+        }
+        p
+    }
+
+    #[test]
+    fn rational_gcd_edge_cases() {
+        assert!(rational_gcd(&[], &[]).is_empty());
+        assert!(rational_gcd(&q(&[0, 0]), &q(&[0])).is_empty());
+        assert_eq!(rational_gcd(&q(&[3]), &[]), q(&[1]));
+        assert_eq!(rational_gcd(&q(&[0, 0, -4, 0]), &[]), q(&[0, 0, 1]));
+        assert_eq!(rational_gcd(&q(&[2, 4]), &q(&[5])), q(&[1]));
+        // (x - 1)(x - 2) and (x - 1)(x - 3)
+        assert_eq!(rational_gcd(&q(&[2, -3, 1]), &q(&[3, -4, 1])), q(&[-1, 1]));
+        let half = BigRational::new(BigInt::from(1), BigInt::from(2));
+        assert_eq!(
+            rational_gcd(&[half.clone(), half.clone()], &q(&[0, 7, 7])),
+            q(&[1, 1])
+        );
+    }
+
+    #[test]
+    fn rational_gcd_matches_plain_euclid() {
+        let mut stream = Stream(77);
+        for round in 0..120 {
+            let (da, db, dc) = (
+                stream.below(8) as usize,
+                stream.below(8) as usize,
+                stream.below(5) as usize,
+            );
+            let bits = [4, 16, 70][round % 3];
+            let common = random_rational_polynomial(&mut stream, dc, bits);
+            let a = mul_q(&random_rational_polynomial(&mut stream, da, bits), &common);
+            let c = mul_q(&random_rational_polynomial(&mut stream, db, bits), &common);
+            assert_eq!(rational_gcd(&a, &c), euclid_oracle(&a, &c), "round {round}");
+            assert_eq!(rational_gcd(&a, &[]), euclid_oracle(&a, &[]));
+            assert_eq!(rational_gcd(&a, &c), rational_gcd(&c, &a));
         }
     }
 }

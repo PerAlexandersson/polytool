@@ -72,6 +72,7 @@ impl QPoly {
         Self::new(coeffs)
     }
 
+    #[cfg(test)]
     fn scale(&self, c: &Q) -> Self {
         Self::new(self.coeffs.iter().map(|a| a * c).collect())
     }
@@ -126,8 +127,17 @@ impl QPoly {
     }
 }
 
-/// GCD of two polynomials over Q via Euclidean algorithm.
+/// Monic GCD of two polynomials over Q (modular integer gcd; zero only when
+/// both inputs are zero).
 fn poly_gcd(a: &QPoly, b: &QPoly) -> QPoly {
+    QPoly::new(exact_algebra::integer_polynomial::rational_gcd(
+        &a.coeffs, &b.coeffs,
+    ))
+}
+
+/// The former Euclidean implementation, kept as the test oracle.
+#[cfg(test)]
+fn poly_gcd_euclid(a: &QPoly, b: &QPoly) -> QPoly {
     let mut r0 = a.clone();
     let mut r1 = b.clone();
     while !r1.is_zero() {
@@ -378,6 +388,42 @@ impl SturmChain {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn poly_gcd_matches_euclid() {
+        let mut state = 7u64;
+        let mut next = |bound: i64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as i64) % bound
+        };
+        let mut random = |degree: usize| {
+            let mut c: Vec<Q> = (0..=degree)
+                .map(|_| Q::new(next(31).into(), (1 + next(5).abs()).into()))
+                .collect();
+            c[degree] = Q::one();
+            QPoly::new(c)
+        };
+        let product = |x: &QPoly, y: &QPoly| {
+            let mut out = vec![Q::zero(); x.coeffs.len() + y.coeffs.len() - 1];
+            for (i, u) in x.coeffs.iter().enumerate() {
+                for (j, v) in y.coeffs.iter().enumerate() {
+                    out[i + j] += u * v;
+                }
+            }
+            QPoly::new(out)
+        };
+        let zero = QPoly::zero();
+        for round in 0..40 {
+            let common = random(round % 4);
+            let a = product(&random(round % 6), &common);
+            let b = product(&random((round + 2) % 5), &common);
+            for (x, y) in [(&a, &b), (&a, &zero), (&zero, &b), (&zero, &zero)] {
+                assert_eq!(poly_gcd(x, y).coeffs, poly_gcd_euclid(x, y).coeffs);
+            }
+        }
+    }
 
     #[test]
     fn test_count_roots_real_rooted() {

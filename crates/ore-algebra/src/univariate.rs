@@ -220,6 +220,7 @@ pub(crate) fn derivative(p: &[Rational]) -> Vec<Rational> {
 }
 
 /// The remainder of `a` modulo a nonzero `b`.
+#[cfg(test)]
 fn remainder(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
     let db = degree(b).expect("nonzero divisor");
     let lead = b[db].clone();
@@ -239,6 +240,17 @@ fn remainder(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
 
 /// The monic greatest common divisor (`[0]` when both are zero).
 pub(crate) fn gcd(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
+    let g = exact_algebra::integer_polynomial::rational_gcd(a, b);
+    if g.is_empty() {
+        vec![Rational::zero()]
+    } else {
+        g
+    }
+}
+
+/// The former Euclidean implementation, kept as the test oracle.
+#[cfg(test)]
+fn gcd_euclid(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
     let (mut a, mut b) = (trim(a), trim(b));
     while !is_zero(&b) {
         let r = remainder(&a, &b);
@@ -283,6 +295,33 @@ pub(crate) fn exact_quotient(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gcd_matches_euclid() {
+        let mut state = 9u64;
+        let mut next = |bound: i64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as i64) % bound
+        };
+        let mut random = |degree: usize| -> Vec<Rational> {
+            let mut c: Vec<Rational> = (0..=degree)
+                .map(|_| Rational::new(next(31).into(), (1 + next(5).abs()).into()))
+                .collect();
+            c[degree] = Rational::from_integer((1 + next(4).abs()).into());
+            c
+        };
+        let zero = vec![Rational::zero()];
+        for round in 0..40 {
+            let common = random(round % 4);
+            let a = mul(&random(round % 6), &common);
+            let b = mul(&random((round + 2) % 5), &common);
+            for (x, y) in [(&a, &b), (&a, &zero), (&zero, &b), (&zero, &zero)] {
+                assert_eq!(gcd(x, y), gcd_euclid(x, y));
+            }
+        }
+    }
 
     fn q(numerator: i64, denominator: i64) -> Rational {
         Rational::new(numerator.into(), denominator.into())
