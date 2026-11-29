@@ -32,6 +32,21 @@ Uspensky; after the Collins--Brown PRS that rule made those families about
 10--26 times slower at degree 79, so it was removed. `polytool bench
 real-rootedness` tracks these cases.
 
+From degree 16 on, distinct-real-root counts (and the square-free degree,
+real-rootedness and root-sign counts built on them) can also come from the
+signs of the principal subresultant coefficients `psc_j(p, p')`
+(Sturm--Habicht; Basu, Pollack and Roy, Chapter 4): with `j_1 > ... > j_k`
+the indices of the nonzero coefficients, the count is
+`1 + sum over odd gaps of (-1)^(n - j_t) sign(psc_(j_t) psc_(j_(t+1)))`, the
+same number the PRS gives. The coefficients are computed modulo primes in
+`(2^62, 2^63)` (only primes dividing the leading coefficient are unlucky)
+and recovered exactly by CRT up to the smaller of a Hadamard bound and a
+root bound (subdiscriminant formula, Fujiwara radius). The PRS runs first and
+hands over when its extrapolated cost exceeds the modular estimate, so both
+routes are exact and the choice only affects time; positive-root counts stay
+on the PRS. Dense degree-100 inputs with 64-bit coefficients drop from about
+0.18 s to 7 ms.
+
 For algorithm comparisons, `is_real_rooted_uspensky_bigint_coeffs` uses an
 independent exact Uspensky/Descartes path.  It applies a strict Fujiwara root
 bound, separates roots into dyadic magnitude bands (using the reciprocal
