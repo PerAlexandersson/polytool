@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Faster exact polynomial products (issue #77): `vec_poly::mul` (and so
+  `Polynomial` multiplication) dispatches through the new provided method
+  `CoeffRing::polynomial_product`. `BigInt` coefficients use an
+  allocation-free `i128` accumulator when every coefficient fits in `i64`
+  and the products cannot overflow, and Kronecker substitution for longer
+  factors; `BigRational` coefficients are put over one common denominator per
+  factor, so each product coefficient is reduced once. Results are identical
+  to the schoolbook product (differential tests); measured release speed-ups:
+  about 5x for word-size integer products, 2-8x for long integer products,
+  and 6-120x for rational products.
+
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit

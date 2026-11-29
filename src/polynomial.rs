@@ -82,6 +82,16 @@ pub trait CoeffRing:
         let product = a.mul_ref(b);
         self.add_assign_ref(&product);
     }
+
+    /// The product of two nonempty coefficient vectors (ascending), of
+    /// length `a.len() + b.len() - 1`, without trimming.  The default is the
+    /// schoolbook loop; `BigInt` and `Ratio<BigInt>` override it with exact
+    /// faster routes (a word-size accumulator, Kronecker substitution, one
+    /// common denominator) that return the same coefficients.
+    /// [`crate::vec_poly::mul`] calls it after trimming both factors.
+    fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
+        crate::polynomial_product::schoolbook_product(a, b)
+    }
 }
 
 // -- CoeffRing impls for standard types --
@@ -166,6 +176,9 @@ impl CoeffRing for num_bigint::BigInt {
     fn add_mul_assign(&mut self, a: &Self, b: &Self) {
         *self += a * b;
     }
+    fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
+        crate::polynomial_product::bigint_product(a, b)
+    }
 }
 
 impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
@@ -201,6 +214,9 @@ impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
     }
     fn add_mul_assign(&mut self, a: &Self, b: &Self) {
         *self += a * b;
+    }
+    fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
+        crate::polynomial_product::rational_product(a, b)
     }
 }
 

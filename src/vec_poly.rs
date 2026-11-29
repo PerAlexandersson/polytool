@@ -145,24 +145,17 @@ pub fn neg<C: CoeffRing>(p: &[C]) -> Vec<C> {
     canonical(p.iter().map(C::neg_ref).collect())
 }
 
-/// The product `a * b` (schoolbook multiplication).
+/// The product `a * b`.
+///
+/// Exact for every coefficient ring: schoolbook by default, and for
+/// `BigInt` and `BigRational` the faster exact routes of
+/// [`CoeffRing::polynomial_product`] (word-size accumulation, Kronecker
+/// substitution, one common denominator).
 pub fn mul<C: CoeffRing>(a: &[C], b: &[C]) -> Vec<C> {
     let (Some(da), Some(db)) = (degree(a), degree(b)) else {
         return vec![C::zero()];
     };
-    let (a, b) = (&a[..=da], &b[..=db]);
-    let mut r = vec![C::zero(); da + db + 1];
-    for (i, x) in a.iter().enumerate() {
-        if x.is_zero() {
-            continue;
-        }
-        for (j, y) in b.iter().enumerate() {
-            if !y.is_zero() {
-                r[i + j].add_mul_assign(x, y);
-            }
-        }
-    }
-    canonical(r)
+    canonical(C::polynomial_product(&a[..=da], &b[..=db]))
 }
 
 /// The scalar multiple `c * p`.

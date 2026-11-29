@@ -182,6 +182,7 @@ pub mod numeric;
 pub mod oeis;
 pub mod pf_network;
 pub mod polynomial;
+mod polynomial_product;
 pub mod stability;
 pub mod sturm;
 pub mod sturm_cf;
