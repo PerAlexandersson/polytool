@@ -10,7 +10,7 @@ use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 
 use crate::chinese_remainder::{ChineseRemainderAccumulator, ChineseRemainderError};
-use crate::modular_arithmetic::bigint_residue_u64;
+use crate::modular_arithmetic::PrimeField64;
 use crate::primes::{DescendingPrimes, ValidatedPrime};
 
 /// Failure of a bounded nonnegative matrix product.
@@ -86,15 +86,15 @@ pub fn multiply_integer_matrices_nonnegative_bounded(
     let mut candidate: Option<Vec<Vec<BigInt>>> = None;
     for index in 0.. {
         let prime = cached_prime(index).ok_or(NonnegativeMatrixProductError::InsufficientPrimes)?;
-        let p = prime.get();
-        let a = reduce_matrix(left, p);
-        let b = reduce_matrix(right, p);
+        let field = PrimeField64::new(prime);
+        let a = reduce_matrix(left, &field);
+        let b = reduce_matrix(right, &field);
         if let Some(result) = candidate {
-            verify_product(&a, &b, &result, p)?;
+            verify_product(&a, &b, &result, &field)?;
             return Ok(result);
         }
         for (row, accumulator) in a.iter().zip(&mut accumulators) {
-            accumulator.combine_prime(&product_row(row, &b, p), prime)?;
+            accumulator.combine_prime(&product_row(row, &b, &field), prime)?;
         }
         if accumulators[0].certifies_nonnegative_bounds(column_bounds)? {
             candidate = Some(
@@ -108,28 +108,21 @@ pub fn multiply_integer_matrices_nonnegative_bounded(
     unreachable!("unbounded prime index iterator")
 }
 
-fn reduce_matrix(matrix: &[Vec<BigInt>], prime: u64) -> Vec<Vec<u64>> {
-    matrix
-        .iter()
-        .map(|row| {
-            row.iter()
-                .map(|entry| bigint_residue_u64(entry, prime))
-                .collect()
-        })
-        .collect()
+fn reduce_matrix(matrix: &[Vec<BigInt>], field: &PrimeField64) -> Vec<Vec<u64>> {
+    matrix.iter().map(|row| field.reduce_bigints(row)).collect()
 }
 
 fn verify_product(
     left: &[Vec<u64>],
     right: &[Vec<u64>],
     candidate: &[Vec<BigInt>],
-    prime: u64,
+    field: &PrimeField64,
 ) -> Result<(), NonnegativeMatrixProductError> {
     for (row, expected) in left.iter().zip(candidate) {
-        if product_row(row, right, prime)
+        if product_row(row, right, field)
             .iter()
             .zip(expected)
-            .any(|(&value, expected)| value != bigint_residue_u64(expected, prime))
+            .any(|(&value, expected)| value != field.reduce_bigint(expected))
         {
             return Err(NonnegativeMatrixProductError::SparePrimeMismatch);
         }
@@ -138,7 +131,8 @@ fn verify_product(
 }
 
 /// Delay reductions over a whole block, keeping every sum within u64.
-fn product_row(left: &[u64], right: &[Vec<u64>], prime: u64) -> Vec<u64> {
+fn product_row(left: &[u64], right: &[Vec<u64>], field: &PrimeField64) -> Vec<u64> {
+    let prime = field.modulus();
     let mut output = vec![0u64; right[0].len()];
     let maximum = prime - 1;
     let block = usize::try_from((u64::MAX - maximum) / (maximum * maximum)).unwrap_or(usize::MAX);
@@ -155,7 +149,7 @@ fn product_row(left: &[u64], right: &[Vec<u64>], prime: u64) -> Vec<u64> {
             }
         }
         for value in &mut output {
-            *value %= prime;
+            *value = field.reduce_u64(*value);
         }
     }
     output
@@ -270,7 +264,12 @@ mod tests {
             boundary
         );
         assert_eq!(
-            verify_product(&[vec![1]], &[vec![1]], &[vec![2.into()]], 7),
+            verify_product(
+                &[vec![1]],
+                &[vec![1]],
+                &[vec![2.into()]],
+                &PrimeField64::from_modulus(7)
+            ),
             Err(SparePrimeMismatch)
         );
         assert_eq!(
@@ -289,7 +288,10 @@ mod tests {
         let length = 10000;
         let a = vec![p - 1; length];
         let b = vec![vec![p - 1, 0]; length];
-        assert_eq!(product_row(&a, &b, p), vec![length as u64 % p, 0]);
+        assert_eq!(
+            product_row(&a, &b, &PrimeField64::from_modulus(p)),
+            vec![length as u64 % p, 0]
+        );
         assert_eq!(cached_prime(0), cached_prime(0));
         assert_ne!(cached_prime(0), cached_prime(1));
     }

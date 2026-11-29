@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Add `exact_algebra::modular_arithmetic::PrimeField64`, a word-size prime-field
+  context with precomputed Barrett constants (safe Rust, no `u128` division
+  outside construction): reduction of `u64`/`u128`/`i64`/`BigInt`, `add`, `sub`,
+  `neg`, `mul`, `pow`, `inverse` and a delayed-reduction `dot`. Dense and sparse
+  modular elimination, the nonnegative matrix product and finite-field
+  polynomial factorization use it internally; public signatures and results are
+  unchanged.
+- Bareiss elimination in `linalg::determinants` now updates the working copy in
+  place (no `(i, j, value)` buffer, one `div_rem` per entry, no division at the
+  first step); values and `None` conditions are unchanged. A Hadamard-bounded
+  multimodular determinant remains a follow-up.
+
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit

@@ -1,5 +1,6 @@
 //! Finite-field polynomial factorization and Hensel lifting.
 
+use exact_algebra::modular_arithmetic::PrimeField64;
 use num_bigint::BigInt;
 use num_traits::{One, ToPrimitive, Zero};
 
@@ -14,11 +15,12 @@ fn trim(mut p: Fp) -> Fp {
 }
 
 fn sub(a: &[u64], b: &[u64], p: u64) -> Fp {
+    let field = PrimeField64::from_modulus(p);
     let mut result = vec![0; a.len().max(b.len())];
     for (i, value) in result.iter_mut().enumerate() {
         let left = a.get(i).copied().unwrap_or(0);
         let right = b.get(i).copied().unwrap_or(0);
-        *value = (left + p - right) % p;
+        *value = field.sub(left, right);
     }
     trim(result)
 }
@@ -27,23 +29,26 @@ fn mul(a: &[u64], b: &[u64], p: u64) -> Fp {
     if a.is_empty() || b.is_empty() {
         return Vec::new();
     }
+    let field = PrimeField64::from_modulus(p);
     let mut result = vec![0; a.len() + b.len() - 1];
     for (i, left) in a.iter().copied().enumerate() {
         for (j, right) in b.iter().copied().enumerate() {
-            result[i + j] = (result[i + j] + left * right) % p;
+            result[i + j] = field.mul_add(result[i + j], left, right);
         }
     }
     trim(result)
 }
 
 fn scale(a: &[u64], scalar: u64, p: u64) -> Fp {
-    trim(a.iter().map(|value| value * scalar % p).collect())
+    let field = PrimeField64::from_modulus(p);
+    trim(a.iter().map(|&value| field.mul(value, scalar)).collect())
 }
 
 fn div_rem(dividend: &[u64], divisor: &[u64], p: u64) -> (Fp, Fp) {
     assert!(!divisor.is_empty(), "division by zero polynomial");
     let divisor_leading = *divisor.last().expect("nonempty divisor");
     let divisor_inverse = inverse_scalar(divisor_leading, p);
+    let field = PrimeField64::from_modulus(p);
     let mut remainder = trim(dividend.to_vec());
     if remainder.len() < divisor.len() {
         return (Vec::new(), remainder);
@@ -51,11 +56,11 @@ fn div_rem(dividend: &[u64], divisor: &[u64], p: u64) -> (Fp, Fp) {
     let mut quotient = vec![0; remainder.len() - divisor.len() + 1];
     while remainder.len() >= divisor.len() && !remainder.is_empty() {
         let shift = remainder.len() - divisor.len();
-        let coefficient = remainder.last().copied().unwrap() * divisor_inverse % p;
+        let coefficient = field.mul(remainder.last().copied().unwrap(), divisor_inverse);
         quotient[shift] = coefficient;
         for (i, divisor_coefficient) in divisor.iter().copied().enumerate() {
-            let subtraction = coefficient * divisor_coefficient % p;
-            remainder[i + shift] = (remainder[i + shift] + p - subtraction) % p;
+            remainder[i + shift] =
+                field.sub_mul(remainder[i + shift], coefficient, divisor_coefficient);
         }
         remainder = trim(remainder);
     }
@@ -91,11 +96,12 @@ fn derivative(p: &[u64], prime: u64) -> Fp {
     if p.len() <= 1 {
         return Vec::new();
     }
+    let field = PrimeField64::from_modulus(prime);
     trim(
         p.iter()
             .enumerate()
             .skip(1)
-            .map(|(index, value)| value * (index as u64) % prime)
+            .map(|(index, &value)| field.mul(value, field.reduce_u64(index as u64)))
             .collect(),
     )
 }

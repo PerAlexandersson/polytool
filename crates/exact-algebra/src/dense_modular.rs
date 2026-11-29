@@ -12,10 +12,7 @@ pub use row_echelon::{
 };
 
 use crate::chinese_remainder::ChineseRemainderAccumulator;
-use crate::modular_arithmetic::{
-    bigint_residue_u64 as bigint_mod_u64, inverse_modulo_assumed_prime as mod_inverse_prime,
-    multiply_modulo_u64 as mul_mod_u64, subtract_modulo_u64 as sub_mod_u64,
-};
+use crate::modular_arithmetic::PrimeField64;
 use crate::primes::DescendingPrimes;
 use num_bigint::BigInt;
 use num_traits::One;
@@ -75,25 +72,22 @@ fn leading_principal_hadamard_squared_bounds(mat: &[Vec<BigInt>]) -> Option<Vec<
 }
 
 fn leading_principal_minors_mod_prime(mat: &[Vec<BigInt>], prime: u64) -> Vec<u64> {
-    let reduced: Vec<Vec<u64>> = mat
-        .iter()
-        .map(|row| {
-            row.iter()
-                .map(|entry| bigint_mod_u64(entry, prime))
-                .collect()
-        })
-        .collect();
-    if let Some(minors) = leading_principal_minors_mod_prime_bareiss(&reduced, prime) {
+    let field = PrimeField64::from_modulus(prime);
+    let reduced: Vec<Vec<u64>> = mat.iter().map(|row| field.reduce_bigints(row)).collect();
+    if let Some(minors) = leading_principal_minors_mod_prime_bareiss(&reduced, &field) {
         return minors;
     }
 
     let n = mat.len();
     (1..=n)
-        .map(|prefix_size| determinant_mod_prime_prefix(&reduced, prefix_size, prime))
+        .map(|prefix_size| determinant_mod_prime_prefix(&reduced, prefix_size, &field))
         .collect()
 }
 
-fn leading_principal_minors_mod_prime_bareiss(mat: &[Vec<u64>], prime: u64) -> Option<Vec<u64>> {
+fn leading_principal_minors_mod_prime_bareiss(
+    mat: &[Vec<u64>],
+    field: &PrimeField64,
+) -> Option<Vec<u64>> {
     let n = mat.len();
     let mut a = mat.to_vec();
     let mut denom = 1u64;
@@ -113,13 +107,14 @@ fn leading_principal_minors_mod_prime_bareiss(mat: &[Vec<u64>], prime: u64) -> O
             break;
         }
 
-        let denom_inverse = mod_inverse_prime(denom, prime)?;
-        for i in (k + 1)..n {
-            for j in (k + 1)..n {
-                let left = mul_mod_u64(a[i][j], pivot, prime);
-                let right = mul_mod_u64(a[i][k], a[k][j], prime);
-                let numerator = sub_mod_u64(left, right, prime);
-                a[i][j] = mul_mod_u64(numerator, denom_inverse, prime);
+        let denom_inverse = field.inverse(denom)?;
+        let (pivot_rows, below) = a.split_at_mut(k + 1);
+        let pivot_row = &pivot_rows[k];
+        for row in below {
+            let row_factor = row[k];
+            for (target, &source) in row[(k + 1)..].iter_mut().zip(&pivot_row[(k + 1)..]) {
+                let numerator = field.sub(field.mul(*target, pivot), field.mul(row_factor, source));
+                *target = field.mul(numerator, denom_inverse);
             }
         }
         denom = pivot;
@@ -128,7 +123,7 @@ fn leading_principal_minors_mod_prime_bareiss(mat: &[Vec<u64>], prime: u64) -> O
     Some(minors)
 }
 
-fn determinant_mod_prime_prefix(mat: &[Vec<u64>], size: usize, prime: u64) -> u64 {
+fn determinant_mod_prime_prefix(mat: &[Vec<u64>], size: usize, field: &PrimeField64) -> u64 {
     let mut a: Vec<Vec<u64>> = mat
         .iter()
         .take(size)
@@ -146,24 +141,23 @@ fn determinant_mod_prime_prefix(mat: &[Vec<u64>], size: usize, prime: u64) -> u6
             sign_is_negative = !sign_is_negative;
         }
         let pivot = a[k][k];
-        det = mul_mod_u64(det, pivot, prime);
-        let inverse = mod_inverse_prime(pivot, prime).expect("nonzero pivot modulo prime");
+        det = field.mul(det, pivot);
+        let inverse = field.inverse(pivot).expect("nonzero pivot modulo prime");
         let (pivot_rows, below) = a.split_at_mut(k + 1);
         let pivot_row = &pivot_rows[k];
         for row in &mut below[..size - k - 1] {
             if row[k] == 0 {
                 continue;
             }
-            let factor = mul_mod_u64(row[k], inverse, prime);
+            let factor = field.mul(row[k], inverse);
             for (target, &source) in row[(k + 1)..size].iter_mut().zip(&pivot_row[(k + 1)..size]) {
-                let sub = mul_mod_u64(factor, source, prime);
-                *target = sub_mod_u64(*target, sub, prime);
+                *target = field.sub_mul(*target, factor, source);
             }
         }
     }
 
     if sign_is_negative && det != 0 {
-        prime - det
+        field.modulus() - det
     } else {
         det
     }

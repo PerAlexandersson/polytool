@@ -1,9 +1,7 @@
 //! Sparse modular elimination with selectable row orders and solution modes.
 
 use super::SparseModRow;
-use crate::modular_arithmetic::{
-    multiply_modulo_u64 as mul_mod_u64, subtract_modulo_u64 as sub_mod_u64,
-};
+use crate::modular_arithmetic::PrimeField64;
 use crate::primes::is_prime_u64;
 
 /// Row ordering strategy for sparse modular elimination.
@@ -158,7 +156,7 @@ impl std::error::Error for SparseModEliminationError {}
 fn sparse_modular_solution_from_pivots(
     pivots: &[Option<SparseModRow>],
     num_vars: usize,
-    prime: u64,
+    field: &PrimeField64,
 ) -> Vec<u64> {
     let mut solution = vec![0; num_vars];
     for pivot_col in (0..num_vars).rev() {
@@ -167,7 +165,7 @@ fn sparse_modular_solution_from_pivots(
         };
         let mut value = row.rhs;
         for &(col, coeff) in row.entries.iter().skip(1) {
-            value = sub_mod_u64(value, mul_mod_u64(coeff, solution[col], prime), prime);
+            value = field.sub(value, field.mul(coeff, solution[col]));
         }
         solution[pivot_col] = value;
     }
@@ -178,14 +176,14 @@ fn sparse_modular_solution_from_ordered_pivots(
     pivot_rows: &[SparseModRow],
     pivot_columns: &[usize],
     num_vars: usize,
-    prime: u64,
+    field: &PrimeField64,
 ) -> Vec<u64> {
     let mut solution = vec![0; num_vars];
     for (row, &pivot_col) in pivot_rows.iter().zip(pivot_columns.iter()).rev() {
         let mut value = row.rhs;
         for &(col, coeff) in &row.entries {
             if col != pivot_col {
-                value = sub_mod_u64(value, mul_mod_u64(coeff, solution[col], prime), prime);
+                value = field.sub(value, field.mul(coeff, solution[col]));
             }
         }
         solution[pivot_col] = value;
@@ -193,8 +191,12 @@ fn sparse_modular_solution_from_ordered_pivots(
     solution
 }
 
-fn sparse_modular_row_matches_solution(row: &SparseModRow, solution: &[u64], prime: u64) -> bool {
-    row.is_satisfied_by_validated_solution(solution, prime)
+fn sparse_modular_row_matches_solution(
+    row: &SparseModRow,
+    solution: &[u64],
+    field: &PrimeField64,
+) -> bool {
+    row.is_satisfied_by_validated_solution(solution, field)
 }
 
 fn sparse_modular_column_counts(
@@ -270,6 +272,7 @@ fn sparse_modular_linear_system_consistency_indexed<I>(
 where
     I: IntoIterator<Item = (usize, SparseModRow)>,
 {
+    let field = PrimeField64::from_modulus(prime);
     let mut pivots = vec![None; num_vars];
     let mut pivot_rows = Vec::new();
     let mut pivot_columns = Vec::new();
@@ -292,7 +295,7 @@ where
 
         if let Some(solution) = &full_rank_solution {
             stats.full_rank_checks += 1;
-            if !sparse_modular_row_matches_solution(&row, solution, prime) {
+            if !sparse_modular_row_matches_solution(&row, solution, &field) {
                 return Ok(SparseModEliminationResult {
                     consistent: false,
                     rank: pivot_columns.len(),
@@ -324,19 +327,19 @@ where
             };
 
             let Some(pivot) = &pivots[pivot_col] else {
-                row.normalize_pivot(prime);
+                row.normalize_pivot(&field);
                 stats.pivot_nonzeros += row.entries.len();
                 pivots[pivot_col] = Some(row);
                 pivot_rows.push(row_index);
                 pivot_columns.push(pivot_col);
                 if pivot_columns.len() == num_vars {
                     full_rank_solution = Some(sparse_modular_solution_from_pivots(
-                        &pivots, num_vars, prime,
+                        &pivots, num_vars, &field,
                     ));
                 }
                 break;
             };
-            row.subtract_scaled(pivot, pivot_coeff, prime);
+            row.subtract_scaled(pivot, pivot_coeff, &field);
             stats.row_reductions += 1;
             stats.max_active_nonzeros = stats.max_active_nonzeros.max(row.entries.len());
         }
@@ -345,7 +348,7 @@ where
         SparseModSolutionMode::None => None,
         SparseModSolutionMode::AnyConsistent => full_rank_solution.or_else(|| {
             Some(sparse_modular_solution_from_pivots(
-                &pivots, num_vars, prime,
+                &pivots, num_vars, &field,
             ))
         }),
         SparseModSolutionMode::FullRank => full_rank_solution,
@@ -368,6 +371,7 @@ fn sparse_modular_linear_system_consistency_dynamic_markowitz(
     prime: u64,
     solution_mode: SparseModSolutionMode,
 ) -> Result<SparseModEliminationResult, SparseModEliminationError> {
+    let field = PrimeField64::from_modulus(prime);
     let mut active_rows = Vec::with_capacity(rows.len());
     let mut pivot_rows = Vec::new();
     let mut pivot_columns = Vec::new();
@@ -433,7 +437,7 @@ fn sparse_modular_linear_system_consistency_dynamic_markowitz(
             break;
         };
         let (pivot_row_index, mut pivot) = active_rows.swap_remove(pivot_pos);
-        pivot.normalize_pivot_at(pivot_col, prime);
+        pivot.normalize_pivot_at(pivot_col, &field);
         stats.pivot_nonzeros += pivot.entries.len();
         pivot_rows.push(pivot_row_index);
         pivot_columns.push(pivot_col);
@@ -444,11 +448,11 @@ fn sparse_modular_linear_system_consistency_dynamic_markowitz(
                 &ordered_pivots,
                 &pivot_columns,
                 num_vars,
-                prime,
+                &field,
             );
             stats.full_rank_checks += active_rows.len();
             for (row_index, row) in &active_rows {
-                if !sparse_modular_row_matches_solution(row, &solution, prime) {
+                if !sparse_modular_row_matches_solution(row, &solution, &field) {
                     return Ok(SparseModEliminationResult {
                         consistent: false,
                         rank: pivot_columns.len(),
@@ -483,7 +487,7 @@ fn sparse_modular_linear_system_consistency_dynamic_markowitz(
             let Some(factor) = row.coefficient_at(pivot_col) else {
                 continue;
             };
-            row.subtract_scaled_general(pivot, factor, prime);
+            row.subtract_scaled_general(pivot, factor, &field);
             stats.row_reductions += 1;
             stats.max_active_nonzeros = stats.max_active_nonzeros.max(row.entries.len());
         }
@@ -495,7 +499,7 @@ fn sparse_modular_linear_system_consistency_dynamic_markowitz(
             &ordered_pivots,
             &pivot_columns,
             num_vars,
-            prime,
+            &field,
         )),
     };
 
