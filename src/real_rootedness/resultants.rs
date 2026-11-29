@@ -1,7 +1,20 @@
 //! Sylvester matrices, resultants and discriminants with exact `BigInt` results.
+//!
+//! [`resultant_bigint_coeffs`] uses the subresultant algorithm of Collins and
+//! Brown--Traub (implemented in `exact_algebra::integer_polynomial::resultant`) (H. Cohen, *A Course in Computational Algebraic Number
+//! Theory*, Algorithm 3.3.7): contents are removed once, the pseudo-remainder
+//! sequence is divided by the exact subresultant factors `g h^delta`, and the
+//! sign follows `Res(B, A) = (-1)^(deg A deg B) Res(A, B)`.  Its cost is
+//! quadratic in the degree per step with coefficient growth bounded by the
+//! subresultant minors, instead of a Bareiss determinant of the Sylvester
+//! matrix of size `deg f + deg g`.  [`sylvester_matrix`] is kept for callers
+//! that need the matrix itself; the determinant route remains the test
+//! oracle.  The discriminant is `(-1)^(n(n-1)/2) Res(f, f') / lc(f)`.
 
 use crate::vec_poly;
 use num_bigint::BigInt;
+#[cfg(test)]
+use num_traits::{One, Zero};
 
 /// Compute the Sylvester matrix of f and g.
 ///
@@ -33,6 +46,7 @@ pub fn sylvester_matrix(f: &[i64], g: &[i64]) -> Option<Vec<Vec<BigInt>>> {
     Some(mat)
 }
 
+#[cfg(test)]
 fn sylvester_matrix_bigint_coeffs(f: &[BigInt], g: &[BigInt]) -> Option<Vec<Vec<BigInt>>> {
     let n = vec_poly::degree(f)?;
     let m = vec_poly::degree(g)?;
@@ -53,15 +67,28 @@ fn sylvester_matrix_bigint_coeffs(f: &[BigInt], g: &[BigInt]) -> Option<Vec<Vec<
     Some(mat)
 }
 
+#[cfg(test)]
 fn determinant_bigint(mat: &[Vec<BigInt>]) -> BigInt {
     crate::linalg::determinant(mat)
+}
+
+/// The Sylvester-determinant resultant (test oracle for the subresultant
+/// route).
+#[cfg(test)]
+fn resultant_by_sylvester_determinant(f: &[BigInt], g: &[BigInt]) -> BigInt {
+    match sylvester_matrix_bigint_coeffs(f, g) {
+        Some(mat) => determinant_bigint(&mat),
+        None => BigInt::zero(),
+    }
 }
 
 /// Compute the resultant Res(f, g) of two polynomials.
 ///
 /// The resultant is zero if and only if f and g share a common root (over the
-/// algebraic closure) or one of them is zero. Computed via the Sylvester matrix
-/// determinant.
+/// algebraic closure) or one of them is zero.  It equals the determinant of
+/// [`sylvester_matrix`] (for two nonzero constants, the empty determinant
+/// `1`) and is computed by the subresultant algorithm (module
+/// documentation).
 ///
 /// Returns the resultant as a `BigInt`.
 pub fn resultant(f: &[i64], g: &[i64]) -> BigInt {
@@ -75,10 +102,7 @@ pub fn resultant(f: &[i64], g: &[i64]) -> BigInt {
 /// Same conventions as [`resultant`] (ascending coefficients, `0` if either
 /// polynomial is zero).
 pub fn resultant_bigint_coeffs(f: &[BigInt], g: &[BigInt]) -> BigInt {
-    match sylvester_matrix_bigint_coeffs(f, g) {
-        Some(mat) => determinant_bigint(&mat),
-        None => BigInt::from(0),
-    }
+    exact_algebra::integer_polynomial::resultant(f, g)
 }
 
 /// Compute the discriminant of a polynomial.
@@ -117,10 +141,7 @@ pub fn discriminant_bigint_coeffs(f: &[BigInt]) -> BigInt {
         fp.push(BigInt::from(k + 1) * &f[k + 1]);
     }
 
-    let res = match sylvester_matrix_bigint_coeffs(f, &fp) {
-        Some(mat) => determinant_bigint(&mat),
-        None => BigInt::from(0),
-    };
+    let res = resultant_bigint_coeffs(f, &fp);
     let lc = f[n].clone();
     let sign_exp = n * (n - 1) / 2;
     let sign = if sign_exp % 2 == 0 {
@@ -139,6 +160,175 @@ mod tests {
     use num_traits::Signed;
 
     // -- Resultant / discriminant tests --
+
+    /// A deterministic splitmix64 stream.
+    struct Stream(u64);
+
+    impl Stream {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            z ^ (z >> 31)
+        }
+
+        fn below(&mut self, bound: u64) -> u64 {
+            self.next() % bound
+        }
+
+        /// A coefficient of about `bits` bits (zero with probability 1/4).
+        fn coefficient(&mut self, bits: u32) -> BigInt {
+            if self.below(4) == 0 {
+                return BigInt::zero();
+            }
+            let mut value = BigInt::zero();
+            let mut remaining = bits;
+            while remaining > 0 {
+                let take = remaining.min(32);
+                value = (value << take) + BigInt::from(self.next() >> (64 - take));
+                remaining -= take;
+            }
+            if self.below(2) == 0 {
+                -value
+            } else {
+                value
+            }
+        }
+
+        fn polynomial(&mut self, degree: usize, bits: u32) -> Vec<BigInt> {
+            (0..=degree).map(|_| self.coefficient(bits)).collect()
+        }
+    }
+
+    fn mul(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+        let mut out = vec![BigInt::zero(); a.len() + b.len() - 1];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                out[i + j] += x * y;
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn subresultant_resultant_matches_the_sylvester_determinant() {
+        let mut stream = Stream(0x5eed);
+        let mut checked = 0;
+        for round in 0..3000 {
+            let df = stream.below(9) as usize;
+            let dg = stream.below(9) as usize;
+            let bits = [1, 3, 8, 40][round % 4];
+            let mut f = stream.polynomial(df, bits);
+            let mut g = stream.polynomial(dg, bits);
+            if round % 5 == 0 {
+                // A common factor: the resultant vanishes.
+                let common_degree = 1 + stream.below(3) as usize;
+                let common = stream.polynomial(common_degree, bits);
+                f = mul(&f, &common);
+                g = mul(&g, &common);
+            }
+            if round % 7 == 0 {
+                // Trailing zeros are ignored.
+                f.push(BigInt::zero());
+            }
+            let expected = resultant_by_sylvester_determinant(&f, &g);
+            assert_eq!(
+                resultant_bigint_coeffs(&f, &g),
+                expected,
+                "f = {f:?}, g = {g:?}"
+            );
+            // Antisymmetry and the discriminant against the oracle.
+            let (n, m) = (
+                vec_poly::degree(&f).unwrap_or(0),
+                vec_poly::degree(&g).unwrap_or(0),
+            );
+            let flipped = resultant_bigint_coeffs(&g, &f);
+            if (n * m) % 2 == 1 {
+                assert_eq!(flipped, -expected);
+            } else {
+                assert_eq!(flipped, expected);
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, 3000);
+    }
+
+    #[test]
+    fn subresultant_discriminant_matches_the_sylvester_determinant() {
+        let mut stream = Stream(0xd15c);
+        for round in 0..1500 {
+            let degree = 2 + stream.below(9) as usize;
+            let mut f = stream.polynomial(degree, [2, 10, 64][round % 3]);
+            if f[degree].is_zero() {
+                f[degree] = BigInt::from(3);
+            }
+            if round % 4 == 0 {
+                // A repeated root: the discriminant vanishes.
+                let root = stream.polynomial(1, 4);
+                if !root[1].is_zero() {
+                    f = mul(&mul(&f, &root), &root);
+                }
+            }
+            let n = vec_poly::degree(&f).unwrap();
+            let derivative: Vec<BigInt> = (0..n).map(|k| BigInt::from(k + 1) * &f[k + 1]).collect();
+            let oracle = resultant_by_sylvester_determinant(&f, &derivative);
+            let sign = if (n * (n - 1) / 2) % 2 == 0 { 1 } else { -1 };
+            assert_eq!(
+                discriminant_bigint_coeffs(&f),
+                BigInt::from(sign) * oracle / &f[n]
+            );
+        }
+    }
+
+    /// Timing of the two routes (`cargo test --release -- --ignored
+    /// resultants::tests::timing --nocapture`).
+    #[test]
+    #[ignore]
+    fn timing_subresultant_against_sylvester() {
+        use std::time::Instant;
+        let mut stream = Stream(42);
+        for (degree, bits) in [(10, 16), (25, 16), (50, 16), (50, 64), (100, 16)] {
+            let f = stream.polynomial(degree, bits);
+            let g = stream.polynomial(degree - 1, bits);
+            let start = Instant::now();
+            let fast = resultant_bigint_coeffs(&f, &g);
+            let fast_time = start.elapsed().as_secs_f64();
+            let start = Instant::now();
+            let slow = resultant_by_sylvester_determinant(&f, &g);
+            let slow_time = start.elapsed().as_secs_f64();
+            assert_eq!(fast, slow);
+            println!(
+                "degree {degree:3} bits {bits:2}: subresultant {:.4} s, Sylvester {:.4} s",
+                fast_time, slow_time
+            );
+        }
+    }
+
+    #[test]
+    fn resultant_edge_cases() {
+        let b = |v: &[i64]| v.iter().map(|&c| BigInt::from(c)).collect::<Vec<_>>();
+        // Zero polynomials.
+        assert!(resultant_bigint_coeffs(&[], &b(&[1, 1])).is_zero());
+        assert!(resultant_bigint_coeffs(&b(&[0, 0]), &b(&[1, 1])).is_zero());
+        // Two nonzero constants: the empty determinant.
+        assert_eq!(resultant_bigint_coeffs(&b(&[5]), &b(&[-3])), BigInt::one());
+        // A constant against a cubic: c^3, in either order.
+        assert_eq!(resultant(&[2], &[1, 0, 0, 1]), BigInt::from(8));
+        assert_eq!(resultant(&[1, 0, 0, 1], &[2]), BigInt::from(8));
+        assert_eq!(resultant(&[-2], &[1, 1, 1]), BigInt::from(4));
+        // Large degree gap and non-primitive inputs.
+        let f = b(&[6, 0, 0, 0, 0, 0, 0, 12]);
+        let g = b(&[-4, 10]);
+        assert_eq!(
+            resultant_bigint_coeffs(&f, &g),
+            resultant_by_sylvester_determinant(&f, &g)
+        );
+        assert_eq!(
+            resultant_bigint_coeffs(&g, &f),
+            resultant_by_sylvester_determinant(&g, &f)
+        );
+    }
 
     #[test]
     fn test_resultant() {

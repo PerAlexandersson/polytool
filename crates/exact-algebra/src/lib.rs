@@ -13,6 +13,7 @@ pub mod dense_modular;
 pub mod groebner;
 pub mod inertia;
 pub mod integer_elimination;
+pub mod integer_polynomial;
 pub mod linear_systems;
 pub mod modular_arithmetic;
 pub mod multimodular;
