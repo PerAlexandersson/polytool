@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Division with remainder over Q (issue #78, part): `Polynomial::div_rem` for
+  `BigRational` coefficients dispatches through the new provided method
+  `FieldRing::polynomial_div_rem` to
+  `exact_algebra::integer_polynomial::rational_division_with_remainder`
+  (denominators cleared once, integer `pseudo_division`, one reduction per
+  coefficient); long division stays available as `Polynomial::long_division`
+  and is the test oracle. Identical results; release: degree 100 by 50 with
+  256-bit coefficients 0.89 s -> 22 ms (19-40x).
+
 - The exact solvers (`solve_linear_system_with_rank`, `solve_linear_system`,
   `solve_full_rank_square_linear_system`, `solve_integer_fit_system`) and
   `rational_kernel_with_certificate` first try an output-sensitive multimodular
