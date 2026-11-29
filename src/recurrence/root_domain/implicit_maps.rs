@@ -20,7 +20,14 @@
 //!   (`p >= 0`, every `e_j < 0`, for example `inverse_binomial`).  The
 //!   converse direction generally fails: `1/(k + 1)` is the inverse of the
 //!   multiplier sequence `k + 1` and maps `(1 + x)^2` to `1 + x + x^2/3`.
-//!   Index-dependent weights get no adapter.
+//!   An index-dependent weight `scale (k!)^p prod_j f_j(n,k)^(e_j)` gets the
+//!   same adapter applied at each `n` from the first row index on: the side
+//!   condition "every `f_j(n, .)` is real-rooted with every root `<= 0` for
+//!   every `n`" is decided exactly by
+//!   [`crate::index_real_rootedness::decide_index_polynomial_real_rootedness`]
+//!   (Hermite's criterion for degree `>= 3`, each condition an exact sign
+//!   decision for every index); it is reported `certified_all_indices`,
+//!   `violated` (false at an index) or `not_checked` (inconclusive).
 //! - `rolle_derivative_antecedent` (`derivative_antecedent`): if `g` and
 //!   `Q_n` are real-rooted, so is `P_n = D^m(g Q_n)/m!`, with every root in the
 //!   hull of the roots of `g` and an interval containing the roots of `Q_n`
@@ -37,6 +44,10 @@
 //! evidence, never as a proof for larger degrees.
 
 use super::*;
+use crate::index_real_rootedness::{
+    decide_index_polynomial_real_rootedness, IndexRealRootednessStatus,
+};
+use crate::integer_range_sign::IntegerRange;
 use crate::real_rootedness::{isolate_real_roots_rational_coeffs, RealInterval};
 use crate::vec_poly;
 use num_traits::{One, Zero};
@@ -179,6 +190,7 @@ fn diagonal_adapter(
     weight: &DiagonalWeight,
     record: &TransformationRecord,
     map_conditions: &[TransformConditionStatus],
+    origin: usize,
     notes: &mut Vec<String>,
 ) -> Result<MapAdapter, RecurrenceError> {
     let mut implication = base_implication(record, "polya_schur_multiplier_sequence");
@@ -198,20 +210,13 @@ fn diagonal_adapter(
             .into(),
     );
     let Some(form) = index_free_weight(weight)? else {
-        implication.target_property = "none".into();
-        implication.hypotheses.push(RootHypothesis {
-            condition: "lambda(n,k) does not depend on n".into(),
-            status: HypothesisStatus::Violated,
-            detail: "a weight factor depends on n; no multiplier-sequence adapter".into(),
-        });
-        notes.push("the diagonal weight depends on n: no root implication is drawn".into());
-        return Ok(MapAdapter {
+        return index_dependent_diagonal_adapter(
+            weight,
             implication,
-            forward: false,
-            backward: false,
-            antecedent_factor: None,
-            uncertified: map_uncertified,
-        });
+            map_uncertified,
+            origin,
+            notes,
+        );
     };
     let all_nonpositive = form.factors.iter().all(|(f, _)| roots_nonpositive(f));
     let forward_shape = form.factorial <= 0 && form.factors.iter().all(|(_, e)| *e > 0);
@@ -260,6 +265,159 @@ fn diagonal_adapter(
                 .into(),
         );
     }
+    Ok(MapAdapter {
+        implication,
+        forward: forward && certified,
+        backward: backward && certified,
+        antecedent_factor: None,
+        uncertified: map_uncertified,
+    })
+}
+
+/// The factorial exponent `p` and the factors `(f_j, e_j)` of an
+/// index-dependent product weight, each `f_j` in `k` with coefficients in `n`.
+type IndexDependentWeight = (i64, Vec<(Vec<Vec<Q>>, i64)>);
+
+/// The factors `f_j(n, k)` of a product weight as polynomials in `k` whose
+/// coefficients are polynomials in `n` (`out[j][b]` is the coefficient of
+/// `k^b`, ascending in `n`), with their exponents.
+fn index_dependent_factors(
+    weight: &DiagonalWeight,
+) -> Result<Option<IndexDependentWeight>, RecurrenceError> {
+    let DiagonalWeight::Product {
+        factorial_exponent,
+        factors,
+        ..
+    } = weight
+    else {
+        return Ok(None);
+    };
+    let mut out = Vec::new();
+    for factor in factors {
+        let rows = factor
+            .coeffs
+            .coeffs
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
+                    .collect::<Result<Vec<Q>, RecurrenceError>>()
+            })
+            .collect::<Result<Vec<_>, RecurrenceError>>()?;
+        let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+        let in_k: Vec<Vec<Q>> = (0..width)
+            .map(|b| {
+                vec_poly::trim(
+                    &rows
+                        .iter()
+                        .map(|row| row.get(b).cloned().unwrap_or_else(Q::zero))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        out.push((in_k, factor.exponent));
+    }
+    Ok(Some((*factorial_exponent, out)))
+}
+
+/// The multiplier-sequence adapter for a weight that depends on `n`:
+/// Laguerre's theorem applied at each `n >= origin`, with the side condition
+/// "every `f_j(n, .)` is real-rooted with every root `<= 0` for every
+/// `n >= origin`" decided exactly by [`decide_index_polynomial_real_rootedness`]
+/// (Hermite's criterion for degree `>= 3`).  Directions as for an index-free
+/// weight: forward when `p <= 0` and every `e_j > 0`, backward when `p >= 0`
+/// and every `e_j < 0`.
+fn index_dependent_diagonal_adapter(
+    weight: &DiagonalWeight,
+    mut implication: RootImplication,
+    map_uncertified: Vec<String>,
+    origin: usize,
+    notes: &mut Vec<String>,
+) -> Result<MapAdapter, RecurrenceError> {
+    let no_adapter = |mut implication: RootImplication, notes: &mut Vec<String>, why: String| {
+        implication.target_property = "none".into();
+        notes.push(format!(
+            "the diagonal weight depends on n: no root implication is drawn ({why})"
+        ));
+        MapAdapter {
+            implication,
+            forward: false,
+            backward: false,
+            antecedent_factor: None,
+            uncertified: map_uncertified.clone(),
+        }
+    };
+    let Some((factorial, factors)) = index_dependent_factors(weight)? else {
+        return Ok(no_adapter(
+            implication,
+            notes,
+            "only product weights have index-dependent factors".into(),
+        ));
+    };
+    implication.statement.push_str(&format!(
+        "; the weight depends on n, so the theorem is applied to lambda(n, .) at each n >= \
+         {origin}"
+    ));
+    let forward_shape = factorial <= 0 && factors.iter().all(|(_, e)| *e > 0);
+    let backward_shape = factorial >= 0 && factors.iter().all(|(_, e)| *e < 0);
+    implication.hypotheses.push(exact(
+        "lambda (or 1/lambda) is a product of polynomial factors f_j(n,k) and powers of 1/k!"
+            .into(),
+        forward_shape || backward_shape,
+        format!(
+            "(k!)^({factorial}) and exponents {:?}",
+            factors.iter().map(|(_, e)| *e).collect::<Vec<_>>()
+        ),
+    ));
+    let range = IntegerRange::starting_at(origin);
+    let mut all_nonpositive = true;
+    for (j, (f, _)) in factors.iter().enumerate() {
+        let report = decide_index_polynomial_real_rootedness(f, &range, true);
+        let status = match &report.status {
+            IndexRealRootednessStatus::Proved => HypothesisStatus::CertifiedAllIndices,
+            IndexRealRootednessStatus::Fails { .. } => HypothesisStatus::Violated,
+            IndexRealRootednessStatus::Undecided { .. } => HypothesisStatus::NotChecked,
+        };
+        all_nonpositive &= report.holds();
+        let conditions = report
+            .conditions
+            .iter()
+            .map(|c| format!("{}: {}", c.name, c.evidence()))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let outcome = match &report.status {
+            IndexRealRootednessStatus::Proved => "proved".to_string(),
+            IndexRealRootednessStatus::Fails { reason, .. } => format!("fails: {reason}"),
+            IndexRealRootednessStatus::Undecided { reason } => format!("undecided: {reason}"),
+        };
+        implication.hypotheses.push(RootHypothesis {
+            condition: format!(
+                "factor {j}: f_{j}(n, k) is, for every n >= {origin}, a polynomial in k with only \
+                 real roots, all <= 0"
+            ),
+            status,
+            detail: format!(
+                "criterion {} (degree {:?} in k), {outcome}; exact sign decisions for every \
+                 n >= {origin}: {conditions}",
+                report.criterion, report.degree
+            ),
+        });
+    }
+    let forward = forward_shape && all_nonpositive;
+    let backward = backward_shape && all_nonpositive;
+    if !forward && !backward {
+        return Ok(no_adapter(
+            implication,
+            notes,
+            "the multiplier-sequence hypotheses are not certified for every n".into(),
+        ));
+    }
+    implication.direction = if forward {
+        RootImplicationDirection::SourceToTarget
+    } else {
+        RootImplicationDirection::TargetToSource
+    };
+    let certified = map_uncertified.is_empty();
     Ok(MapAdapter {
         implication,
         forward: forward && certified,
@@ -370,7 +528,7 @@ pub fn analyze_implicit_root_domain(
 
     let adapter = match transformation {
         RecurrenceTransformation::Diagonal { weight } => {
-            diagonal_adapter(weight, &record, &report.map_conditions, &mut notes)?
+            diagonal_adapter(weight, &record, &report.map_conditions, origin, &mut notes)?
         }
         RecurrenceTransformation::DerivativeAntecedent { g } => antecedent_adapter(g, &record)?,
         other => {

@@ -1865,8 +1865,11 @@ real-rootedness on the whole line by the three-term theorem), the Lean route and
 declarations of the operator's theorem, and the `lift_summary` (new
 `LiftOperation::PreserverImage`) whose hypotheses are the side conditions of
 the theorem, decided exactly for every `n` (fixed polynomials exactly,
-index-dependent coefficients of degree `<= 2` by the sign checker; anything
-else stays open).  It also records a `PreserverInterlacingClaim`: consecutive
+index-dependent coefficients of degree `<= 2` by the sign checker, and of
+higher degree by Hermite's criterion in `index_real_rootedness`: the leading
+principal minors of the Hermite matrix of Newton power sums, polynomials in
+`n`, are positive for every `n` by exact sign decisions; a repeated root
+leaves the condition open).  It also records a `PreserverInterlacingClaim`: consecutive
 input rows inherit weak interlacing from a replayed parent pair theorem.
 A fixed global preserver gives an unordered pair, strengthened to
 `previous_interlaces_next` when certified successor image degrees fix the

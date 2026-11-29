@@ -4,8 +4,11 @@
 //! "The preserver menu").
 
 use super::operator::{IndexRationalFunction, PreserverOperator};
+use crate::index_real_rootedness::{
+    decide_index_polynomial_real_rootedness, IndexRealRootednessReport, IndexRealRootednessStatus,
+};
 use crate::integer_range_sign::{
-    decide_index_rational_function_sign, IndexSignCondition, IntegerRange,
+    decide_index_rational_function_sign, IndexSignCondition, IndexSignDecision, IntegerRange,
 };
 use crate::recurrence::lift::hadamard_factor::factor::POLYA_SCHUR_THEOREM;
 use crate::recurrence::lift::lift_summary::{nonpositive_ray, real_line};
@@ -283,19 +286,140 @@ pub(in crate::recurrence) fn polynomial_hypotheses(
             }
             (hypotheses, one_sign)
         }
-        _ => (
-            vec![unresolved(
-                &name,
-                &statement,
-                format!(
-                    "the polynomial has degree {degree} in {variable} with index-dependent \
-                     coefficients; only fixed polynomials and degrees <= 2 are decided"
-                ),
-            )],
-            false,
-        ),
+        _ => {
+            let mut hypotheses = Vec::new();
+            let cleared = cleared_coefficients(&coefficients);
+            if let Some(common) = cleared.common_denominator.as_ref() {
+                hypotheses.push(sign_hypothesis(
+                    &format!("{prefix}_coefficients_defined"),
+                    &format!(
+                        "the coefficients of the polynomial in {variable} are finite at every \
+                         n >= n0 (their denominators do not vanish)"
+                    ),
+                    common,
+                    &[Q::one()],
+                    n0,
+                    IndexSignCondition::Nonzero,
+                    "prod_j q_j(n)",
+                ));
+            }
+            let report = decide_index_polynomial_real_rootedness(
+                &cleared.numerators,
+                &IntegerRange::starting_at(n0),
+                require_nonpositive,
+            );
+            hypotheses.extend(hermite_hypotheses(prefix, variable, &report));
+            let one_sign = if require_nonpositive {
+                report.holds()
+            } else {
+                one_sign_hypotheses(prefix, variable, &coefficients, n0)
+                    .iter()
+                    .all(|h| h.status == LiftHypothesisStatus::Verified)
+            };
+            (hypotheses, one_sign)
+        }
     }
 }
+
+/// The coefficients times the product `prod_j q_j` of their denominators
+/// (polynomials in `n` with the same roots in the variable wherever that
+/// product is nonzero), and the product when it is not constant.
+struct ClearedCoefficients {
+    numerators: Vec<Vec<Q>>,
+    common_denominator: Option<Vec<Q>>,
+}
+
+fn cleared_coefficients(coefficients: &Coefficients) -> ClearedCoefficients {
+    let product = coefficients
+        .iter()
+        .fold(vec![Q::one()], |acc, (_, q)| vec_poly::mul(&acc, q));
+    let numerators = (0..coefficients.len())
+        .map(|j| {
+            coefficients
+                .iter()
+                .enumerate()
+                .fold(coefficients[j].0.clone(), |acc, (i, (_, q))| {
+                    if i == j {
+                        acc
+                    } else {
+                        vec_poly::mul(&acc, q)
+                    }
+                })
+        })
+        .collect();
+    let constant = vec_poly::degree(&product).is_none_or(|d| d == 0);
+    ClearedCoefficients {
+        numerators,
+        common_denominator: (!constant).then(|| vec_poly::trim(&product)),
+    }
+}
+
+/// One lift hypothesis per condition of an index real-rootedness report
+/// (degree `>= 3`: leading coefficient, Hermite minors, coefficient signs).
+/// A condition is `failed` only when the report shows the property false at
+/// its failing index; a criterion that is merely inconclusive (a repeated
+/// root) leaves it unresolved.
+fn hermite_hypotheses(
+    prefix: &str,
+    variable: &str,
+    report: &IndexRealRootednessReport,
+) -> Vec<LiftHypothesis> {
+    let genuine_failure = match &report.status {
+        IndexRealRootednessStatus::Fails { index, .. } => Some(index),
+        _ => None,
+    };
+    if report.conditions.is_empty() {
+        let evidence = match &report.status {
+            IndexRealRootednessStatus::Undecided { reason } => reason.clone(),
+            other => format!("{other:?}"),
+        };
+        return vec![unresolved(
+            &format!("{prefix}_hermite_criterion"),
+            &format!("the polynomial in {variable} is real-rooted for every n >= n0"),
+            evidence,
+        )];
+    }
+    report
+        .conditions
+        .iter()
+        .map(|condition| {
+            let status = match (&condition.decision, genuine_failure) {
+                (IndexSignDecision::Holds { .. }, _) => LiftHypothesisStatus::Verified,
+                (IndexSignDecision::FailsAt { index, .. }, Some(failing)) if index == failing => {
+                    LiftHypothesisStatus::Failed {
+                        witness: Some(index.clone()),
+                    }
+                }
+                _ => LiftHypothesisStatus::Unresolved,
+            };
+            let mut evidence = condition.evidence();
+            if condition.name.starts_with("hermite_minor") {
+                evidence.push_str(&format!("; {HERMITE_CRITERION}"));
+            }
+            if status == LiftHypothesisStatus::Unresolved && !condition.holds() {
+                if let IndexRealRootednessStatus::Undecided { reason } = &report.status {
+                    evidence.push_str(&format!("; {reason}"));
+                }
+            }
+            LiftHypothesis {
+                name: format!("{prefix}_{}", condition.name),
+                statement: format!(
+                    "{} (polynomial in {variable}, every n >= n0)",
+                    condition.statement
+                ),
+                status,
+                evidence,
+                sign_decision: Some(condition.decision.clone()),
+            }
+        })
+        .collect()
+}
+
+const HERMITE_CRITERION: &str = "Hermite's criterion: the Hermite form (s_(i+j)) of the Newton \
+     power sums of the roots is positive definite iff every root is real and simple, and by \
+     Sylvester's criterion that holds iff its leading principal minors are positive; the minors \
+     are computed exactly in Z[n] for the scaled form (a^(i+j) s_(i+j)), a the leading \
+     coefficient, which is congruent to it where a(n) != 0";
 
 /// `operator_coefficients_defined`: the common denominator `delta(n)` of
 /// the operator coefficients is nonzero for every `n >= n0`.

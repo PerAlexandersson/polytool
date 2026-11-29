@@ -962,7 +962,7 @@ Hypergeometric multipliers are certified by the Hadamard conjugation against
 
 | Operator | Theorem | Side condition | Region from `(-inf, 0]` |
 |---|---|---|---|
-| `f(n, theta)` | Laguerre: `f` with real roots `<= 0` gives a multiplier sequence | `f(n, .)` real-rooted, roots `<= 0` (exact if fixed; discriminant and coefficient signs for degree `<= 2`) | `(-inf, 0]` |
+| `f(n, theta)` | Laguerre: `f` with real roots `<= 0` gives a multiplier sequence | `f(n, .)` real-rooted, roots `<= 0` (exact if fixed; discriminant and coefficient signs for degree `<= 2`; Hermite minors for higher degree) | `(-inf, 0]` |
 | `phi(n, D)` | Laguerre: `phi` real-rooted gives a preserver (`p + c p'`, Rolle on `e^(x/c) p`) | `phi(n, .)` real-rooted (exact if fixed; discriminant for degree 2) | `(-inf, 0]` if the coefficients have one sign, else the line |
 | `D^j o x^m`, `x^m D^j` | Rolle | none | `(-inf, 0]` |
 | `P(a x + b)` | substitution | `a != 0` | `(-inf, -b/a]` or `[-b/a, inf)` |

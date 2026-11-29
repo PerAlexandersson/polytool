@@ -167,10 +167,11 @@ fn derivative_antecedent_transfers_a_certified_fit() {
     assert!(!root.source_rule_theorem.as_ref().unwrap().matched);
 }
 
-/// Negative controls: an index-dependent weight gets no adapter, and a
-/// non-real-rooted antecedent factor violates the Rolle hypothesis.
+/// An index-dependent weight `k + n + 1` (root `-(n + 1) <= 0` at every
+/// `n`) is a multiplier sequence at each `n`: the adapter is certified for
+/// every index.
 #[test]
-fn implicit_adapters_with_violated_hypotheses() {
+fn index_dependent_linear_weight_is_certified() {
     let report = run(json!({
         "oeis_id": "A007318", "row_count": 6,
         "root_domain": {"assumptions": [{"subject": "source", "property": "real_rooted"}]},
@@ -178,6 +179,68 @@ fn implicit_adapters_with_violated_hypotheses() {
             "factors": [{"coeffs": {"coeffs": [["1", "1"], ["1"]]}, "exponent": 1}]}}
     }));
     let root = report.root_domain.as_ref().unwrap();
+    let implication = &root.implications[0];
+    assert_eq!(
+        implication.direction,
+        RootImplicationDirection::SourceToTarget
+    );
+    assert_ne!(implication.target_property, "none");
+    assert!(implication
+        .hypotheses
+        .iter()
+        .any(|h| h.condition.starts_with("factor 0")
+            && h.status == HypothesisStatus::CertifiedAllIndices));
+    assert!(!root.notes.iter().any(|n| n.contains("depends on n")));
+}
+
+/// The Euler multiplier `A_(4,n)(k) = sum_(i < 4) (4 - i)! binom(n + 4, i) (k)_i`
+/// of the rectangular Schubert matroids (cubic in `k`, coefficients cubic in
+/// `n`) has negative simple roots for every `n >= 0`: Hermite's criterion
+/// certifies the multiplier-sequence hypothesis for every index.
+#[test]
+fn index_dependent_cubic_weight_is_certified_by_hermite() {
+    let report = run(json!({
+        "oeis_id": "A007318", "row_count": 6, "root_domain": {},
+        "transformation": {"kind": "diagonal", "weight": {"kind": "product", "scale": "1",
+            "factors": [{"coeffs": {"coeffs": [
+                ["24", "44", "24", "4"], ["0", "65/3", "20", "13/3"],
+                ["0", "4", "11/2", "3/2"], ["0", "1/3", "1/2", "1/6"]]}, "exponent": 1}]}}
+    }));
+    let root = report.root_domain.as_ref().unwrap();
+    let implication = &root.implications[0];
+    assert_eq!(
+        implication.direction,
+        RootImplicationDirection::SourceToTarget
+    );
+    let factor = implication
+        .hypotheses
+        .iter()
+        .find(|h| h.condition.starts_with("factor 0"))
+        .unwrap();
+    assert_eq!(factor.status, HypothesisStatus::CertifiedAllIndices);
+    assert!(
+        factor.detail.contains("hermite_power_sums"),
+        "{}",
+        factor.detail
+    );
+}
+
+/// Negative controls: an index-dependent weight with nonreal roots in `k`
+/// gets no adapter, and a non-real-rooted antecedent factor violates the
+/// Rolle hypothesis.
+#[test]
+fn implicit_adapters_with_violated_hypotheses() {
+    let report = run(json!({
+        "oeis_id": "A007318", "row_count": 6,
+        "root_domain": {"assumptions": [{"subject": "source", "property": "real_rooted"}]},
+        "transformation": {"kind": "diagonal", "weight": {"kind": "product", "scale": "1",
+            "factors": [{"coeffs": {"coeffs": [["1", "0", "1"], ["1"]]}, "exponent": 1}]}}
+    }));
+    let root = report.root_domain.as_ref().unwrap();
+    assert!(root.implications[0]
+        .hypotheses
+        .iter()
+        .any(|h| h.condition.starts_with("factor 0") && h.status == HypothesisStatus::Violated));
     assert_eq!(root.implications[0].target_property, "none");
     assert!(root.jensen_fixed_cap.is_none());
     assert!(root.notes.iter().any(|n| n.contains("depends on n")));

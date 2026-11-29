@@ -316,7 +316,11 @@ direction and exact hypotheses: `polya_schur_multiplier_sequence` for an
 index-free weight `scale (k!)^p prod f_j(k)^(e_j)` (`P_n` real-rooted gives
 `Q_n` real-rooted when `p <= 0`, every `e_j > 0` and every `f_j` has only real
 roots, all `<= 0`: Laguerre's theorem, `1/k!` and products; the reverse when
-`1/lambda` qualifies, as for `inverse_binomial`), and
+`1/lambda` qualifies, as for `inverse_binomial`; a weight whose factors
+`f_j(n,k)` depend on `n` gets the same adapter at each `n` from the first row
+index on, with "every `f_j(n, .)` has only real roots, all `<= 0`, for every
+`n`" decided exactly by Hermite's criterion and the index sign checker, as in
+the library's `index_real_rootedness` module), and
 `rolle_derivative_antecedent` (`Q_n` real-rooted with `g` real-rooted gives
 `P_n = D^m(g Q_n)/m!` real-rooted with roots in the hull of the roots of `g`
 and the interval of `Q_n`; never the converse). The defining rule of `P_n`

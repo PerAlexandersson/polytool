@@ -152,6 +152,9 @@
 //!   (Hibi, Stanley, Balletti--Higashitani, Stapledon)
 //! - [`coefficient_tests`] — Coefficient-only real-rootedness criteria
 //!   (Newton inequalities, Kurtz condition) with structured reports
+//! - [`index_real_rootedness`] — Exact real-rootedness, for every integer
+//!   index, of a polynomial with index-dependent coefficients (Hermite's
+//!   criterion with exact sign decisions)
 //! - [`hurwitz`] — Exact Hurwitz matrices, Hurwitz determinants and the
 //!   Routh--Hurwitz stability test (all roots in the open left half-plane)
 //! - [`version`] — build-version formatting shared by the CLI
@@ -174,6 +177,7 @@ pub mod families;
 pub mod family_check;
 pub mod hstar_inequalities;
 pub mod hurwitz;
+pub mod index_real_rootedness;
 pub mod integer_range_sign;
 pub mod interlacing_matrix;
 pub mod left_production;

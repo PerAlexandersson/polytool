@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Add `index_real_rootedness::decide_index_polynomial_real_rootedness`: an
+  exact decision, for every integer index of a range, that a polynomial with
+  index-dependent coefficients is real-rooted (optionally with every root
+  `<= 0`), by Hermite's criterion on Newton power sums with replayable sign
+  certificates (`IndexRealRootednessReport::verify`). Preserver-image
+  multipliers `f(n, theta)` and `phi(n, D)` of degree `>= 3` with
+  index-dependent coefficients now get this side condition instead of staying
+  open, and implicit diagonal transports with an index-dependent product
+  weight get the Pólya--Schur multiplier-sequence adapter applied at each `n`
+  (issue #68). The iterated-preserver parent route shares this side
+  condition, so it now also proves rules such as
+  `P_(n+1) = (n + x)(n + 2x)(n + 3x) P_n` and, by the cascade policy,
+  replaces the earlier product-recurrence proof there.
+
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit

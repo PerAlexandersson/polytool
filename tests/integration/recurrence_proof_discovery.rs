@@ -182,6 +182,10 @@ fn root_regions_and_transfer_seed_reuse() {
     assert!(parent.interlacing.is_some());
     assert_eq!(parent.status, VeroneseParentProofStatus::Proved);
     // New higher-degree product seeds do not acquire an interlacing claim.
+    // The cubic multiplier (n + x)(n + 2x)(n + 3x) is now also certified by
+    // the iterated-preserver route (Hermite's criterion on an
+    // index-dependent cubic), which by policy replaces the early product
+    // proof; it still claims no interlacing.
     let cubic = product(&[&[0, 0, 0, 1], &[0, 0, 6], &[0, 11], &[6]], None, 1);
     let parent = prove_parent_real_rootedness(
         &ParentRecurrenceRecord {
@@ -196,8 +200,9 @@ fn root_regions_and_transfer_seed_reuse() {
     .unwrap();
     assert_eq!(
         parent.route,
-        Some(VeroneseParentProofRoute::ProductRecurrence)
+        Some(VeroneseParentProofRoute::IteratedPreserver)
     );
+    assert_eq!(parent.status, VeroneseParentProofStatus::Proved);
     assert!(parent.interlacing.is_none());
     let positive = product(&[&[-1, 1], &[-1]], None, 1);
     assert!(product_check(&positive, &[&[1]]).is_proved());
