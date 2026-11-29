@@ -7,6 +7,7 @@
 use crate::vec_poly::strip_trailing_zeros;
 use crate::Polynomial;
 use num_bigint::BigInt;
+use num_integer::Integer;
 use num_traits::{One, Zero};
 
 /// Compute the determinant of a BigInt matrix using fraction-free elimination.
@@ -39,22 +40,9 @@ pub fn determinant(mat: &[Vec<BigInt>]) -> BigInt {
             sign_is_negative = !sign_is_negative;
         }
 
-        let pivot = a[k][k].clone();
-        let mut next_entries = Vec::with_capacity((n - k - 1) * (n - k - 1));
-        for i in (k + 1)..n {
-            for j in (k + 1)..n {
-                let numerator = &a[i][j] * &pivot - &a[i][k] * &a[k][j];
-                debug_assert!(
-                    (&numerator % &denom).is_zero(),
-                    "Bareiss division should be exact"
-                );
-                next_entries.push((i, j, numerator / &denom));
-            }
-        }
-        for (i, j, value) in next_entries {
-            a[i][j] = value;
-        }
-        denom = pivot;
+        let exact = bareiss_eliminate_below(&mut a, k, &denom);
+        debug_assert!(exact, "Bareiss division should be exact");
+        denom = a[k][k].clone();
     }
 
     if sign_is_negative {
@@ -62,6 +50,33 @@ pub fn determinant(mat: &[Vec<BigInt>]) -> BigInt {
     } else {
         a[n - 1][n - 1].clone()
     }
+}
+
+/// One in-place fraction-free Bareiss step: replaces the trailing block
+/// `a[i][j]` (`i, j > k`) by `(a[i][j] * a[k][k] - a[i][k] * a[k][j]) / denom`.
+/// Returns `false` if some division is not exact (the matrix is then
+/// partially updated and must be discarded).
+fn bareiss_eliminate_below(a: &mut [Vec<BigInt>], k: usize, denom: &BigInt) -> bool {
+    let divide = !denom.is_one();
+    let (upper, lower) = a.split_at_mut(k + 1);
+    let pivot_row = &upper[k];
+    let pivot = &pivot_row[k];
+    for row in lower {
+        let (head, tail) = row.split_at_mut(k + 1);
+        let row_factor = &head[k];
+        for (entry, pivot_row_entry) in tail.iter_mut().zip(&pivot_row[k + 1..]) {
+            *entry *= pivot;
+            *entry -= row_factor * pivot_row_entry;
+            if divide {
+                let (quotient, remainder) = entry.div_rem(denom);
+                if !remainder.is_zero() {
+                    return false;
+                }
+                *entry = quotient;
+            }
+        }
+    }
+    true
 }
 
 /// Characteristic polynomial `det(tI - A)` of a square integer matrix.
@@ -209,18 +224,8 @@ pub fn bareiss_leading_principal_minors_bigint(mat: &[Vec<BigInt>]) -> Option<Ve
             break;
         }
 
-        let mut next_entries = Vec::with_capacity((n - k - 1) * (n - k - 1));
-        for i in (k + 1)..n {
-            for j in (k + 1)..n {
-                let numerator = &a[i][j] * &pivot - &a[i][k] * &a[k][j];
-                if &numerator % &denom != BigInt::zero() {
-                    return None;
-                }
-                next_entries.push((i, j, numerator / &denom));
-            }
-        }
-        for (i, j, value) in next_entries {
-            a[i][j] = value;
+        if !bareiss_eliminate_below(&mut a, k, &denom) {
+            return None;
         }
         denom = pivot;
     }
@@ -500,6 +505,134 @@ mod tests {
             bareiss_determinant_polynomial_bigint(&m),
             Some(poly(&[1, 3, 2]))
         );
+    }
+
+    // -----------------------------------------------------------------------
+    // Differential tests against the previous (clone-heavy) Bareiss oracle
+    // -----------------------------------------------------------------------
+
+    fn original_determinant(mat: &[Vec<BigInt>]) -> BigInt {
+        let n = mat.len();
+        if n == 0 {
+            return BigInt::one();
+        }
+        let mut a = mat.to_vec();
+        let mut denom = BigInt::one();
+        let mut sign_is_negative = false;
+        for k in 0..(n - 1) {
+            if a[k][k].is_zero() {
+                let Some(pivot_row) = ((k + 1)..n).find(|&i| !a[i][k].is_zero()) else {
+                    return BigInt::zero();
+                };
+                a.swap(k, pivot_row);
+                sign_is_negative = !sign_is_negative;
+            }
+            let pivot = a[k][k].clone();
+            let mut next_entries = Vec::new();
+            for i in (k + 1)..n {
+                for j in (k + 1)..n {
+                    let numerator = &a[i][j] * &pivot - &a[i][k] * &a[k][j];
+                    assert!((&numerator % &denom).is_zero());
+                    next_entries.push((i, j, numerator / &denom));
+                }
+            }
+            for (i, j, value) in next_entries {
+                a[i][j] = value;
+            }
+            denom = pivot;
+        }
+        if sign_is_negative {
+            -a[n - 1][n - 1].clone()
+        } else {
+            a[n - 1][n - 1].clone()
+        }
+    }
+
+    fn original_leading_minors(mat: &[Vec<BigInt>]) -> Option<Vec<BigInt>> {
+        let n = mat.len();
+        if n == 0 {
+            return Some(Vec::new());
+        }
+        let mut a = mat.to_vec();
+        let mut denom = BigInt::one();
+        let mut minors = Vec::new();
+        for k in 0..n {
+            let pivot = a[k][k].clone();
+            if pivot.is_zero() {
+                if k == n - 1 {
+                    minors.push(pivot);
+                    break;
+                }
+                return None;
+            }
+            minors.push(pivot.clone());
+            if k == n - 1 {
+                break;
+            }
+            let mut next_entries = Vec::new();
+            for i in (k + 1)..n {
+                for j in (k + 1)..n {
+                    let numerator = &a[i][j] * &pivot - &a[i][k] * &a[k][j];
+                    if &numerator % &denom != BigInt::zero() {
+                        return None;
+                    }
+                    next_entries.push((i, j, numerator / &denom));
+                }
+            }
+            for (i, j, value) in next_entries {
+                a[i][j] = value;
+            }
+            denom = pivot;
+        }
+        Some(minors)
+    }
+
+    #[test]
+    fn bareiss_in_place_matches_original_oracle() {
+        let mut seed = 0xdead_beef_1234_5678u64;
+        for n in 0..=9usize {
+            for bound in [1i64, 2, 9, 1_000_000_007] {
+                for _ in 0..6 {
+                    let mut a = lcg_matrix(n, &mut seed, bound);
+                    // Force structure: occasional zero rows/diagonal to hit pivots.
+                    if n >= 3 && seed % 3 == 0 {
+                        a[1][1] = bi(0);
+                        a[0][0] = bi(0);
+                    }
+                    if n >= 4 && seed % 5 == 0 {
+                        a[n - 1] = a[0].clone();
+                    }
+                    assert_eq!(determinant(&a), original_determinant(&a));
+                    let minors = original_leading_minors(&a);
+                    assert_eq!(bareiss_leading_principal_minors_bigint(&a), minors);
+                    assert_eq!(
+                        bareiss_determinant_bigint(&a),
+                        if n == 0 {
+                            Some(bi(1))
+                        } else {
+                            minors.and_then(|mut m| m.pop())
+                        }
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "timing measurement"]
+    fn bareiss_timing_in_place_versus_original() {
+        let mut seed = 42u64;
+        for n in [20usize, 40, 60] {
+            let a = lcg_matrix(n, &mut seed, 1_000_000_007);
+            let t = std::time::Instant::now();
+            let x = original_determinant(&a);
+            let old = t.elapsed();
+            let t = std::time::Instant::now();
+            let y = determinant(&a);
+            let new = t.elapsed();
+            assert_eq!(x, y);
+            eprintln!("n = {n}: original {old:?}, in place {new:?}");
+        }
     }
 
     // Characteristic polynomial and closed walks

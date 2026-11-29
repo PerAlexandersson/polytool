@@ -1,7 +1,9 @@
 //! Sparse modular arithmetic and solver regression tests.
 
 use super::*;
-use crate::modular_arithmetic::inverse_modulo_assumed_prime as mod_inverse_prime;
+use crate::modular_arithmetic::{
+    inverse_modulo_assumed_prime as mod_inverse_prime, subtract_modulo_u64 as sub_mod_u64,
+};
 
 // -----------------------------------------------------------------------
 // Sparse modular linear systems
@@ -119,7 +121,11 @@ fn test_sparse_mod_small_pivot_reduction_cancels_in_place() {
     let pivot = SparseModRow::from_entries([(0, 1), (2, 4)], 7, prime).unwrap();
     let mut row = SparseModRow::from_entries([(0, 5), (1, 3), (2, 20)], 9, prime).unwrap();
 
-    row.subtract_scaled(&pivot, 5, prime);
+    row.subtract_scaled(
+        &pivot,
+        5,
+        &crate::modular_arithmetic::PrimeField64::from_modulus(prime),
+    );
 
     assert_eq!(row.rhs(), 75);
     assert_eq!(row.entries(), &[(1, 3)]);

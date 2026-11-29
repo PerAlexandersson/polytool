@@ -10,9 +10,8 @@
 //! reads the row's private fields directly) and are re-exported here.
 
 use crate::modular_arithmetic::{
-    add_modulo_u64 as add_mod_u64, inverse_modulo_assumed_prime as mod_inverse_prime,
-    multiply_modulo_u64 as mul_mod_u64, signed_residue_u64 as signed_mod_u64,
-    subtract_modulo_u64 as sub_mod_u64,
+    add_modulo_u64 as add_mod_u64, multiply_modulo_u64 as mul_mod_u64,
+    signed_residue_u64 as signed_mod_u64, PrimeField64,
 };
 
 mod solver;
@@ -157,11 +156,11 @@ impl SparseModRow {
         Ok(lhs == self.rhs)
     }
 
-    fn is_satisfied_by_validated_solution(&self, solution: &[u64], prime: u64) -> bool {
+    fn is_satisfied_by_validated_solution(&self, solution: &[u64], field: &PrimeField64) -> bool {
         let mut lhs = 0;
         for &(col, coeff) in &self.entries {
             debug_assert!(col < solution.len());
-            lhs = add_mod_u64(lhs, mul_mod_u64(coeff, solution[col], prime), prime);
+            lhs = field.add(lhs, field.mul(coeff, solution[col]));
         }
         lhs == self.rhs
     }
@@ -250,38 +249,40 @@ impl SparseModRow {
             .map(|index| self.entries[index].1)
     }
 
-    fn normalize_pivot(&mut self, prime: u64) {
+    fn normalize_pivot(&mut self, field: &PrimeField64) {
         let Some((_, pivot)) = self.leading_entry() else {
             return;
         };
-        let pivot_inv = mod_inverse_prime(pivot, prime)
+        let pivot_inv = field
+            .inverse(pivot)
             .expect("nonzero element modulo prime should be invertible");
         for (_, value) in &mut self.entries {
-            *value = mul_mod_u64(*value, pivot_inv, prime);
+            *value = field.mul(*value, pivot_inv);
         }
-        self.rhs = mul_mod_u64(self.rhs, pivot_inv, prime);
+        self.rhs = field.mul(self.rhs, pivot_inv);
     }
 
-    fn normalize_pivot_at(&mut self, pivot_col: usize, prime: u64) {
+    fn normalize_pivot_at(&mut self, pivot_col: usize, field: &PrimeField64) {
         let Some(pivot) = self.coefficient_at(pivot_col) else {
             return;
         };
-        let pivot_inv = mod_inverse_prime(pivot, prime)
+        let pivot_inv = field
+            .inverse(pivot)
             .expect("nonzero element modulo prime should be invertible");
         for (_, value) in &mut self.entries {
-            *value = mul_mod_u64(*value, pivot_inv, prime);
+            *value = field.mul(*value, pivot_inv);
         }
-        self.rhs = mul_mod_u64(self.rhs, pivot_inv, prime);
+        self.rhs = field.mul(self.rhs, pivot_inv);
     }
 
-    fn subtract_entry(&mut self, col: usize, value: u64, prime: u64) {
-        let value = value % prime;
+    fn subtract_entry(&mut self, col: usize, value: u64, field: &PrimeField64) {
+        let value = field.reduce_u64(value);
         if value == 0 {
             return;
         }
         match self.entries.binary_search_by_key(&col, |&(col, _)| col) {
             Ok(index) => {
-                let new_value = sub_mod_u64(self.entries[index].1, value, prime);
+                let new_value = field.sub(self.entries[index].1, value);
                 if new_value == 0 {
                     self.entries.remove(index);
                 } else {
@@ -289,13 +290,18 @@ impl SparseModRow {
                 }
             }
             Err(index) => {
-                let value = sub_mod_u64(0, value, prime);
+                let value = field.neg(value);
                 self.entries.insert(index, (col, value));
             }
         }
     }
 
-    fn subtract_scaled_small_pivot(&mut self, pivot: &SparseModRow, factor: u64, prime: u64) {
+    fn subtract_scaled_small_pivot(
+        &mut self,
+        pivot: &SparseModRow,
+        factor: u64,
+        field: &PrimeField64,
+    ) {
         if self
             .entries
             .first()
@@ -303,17 +309,22 @@ impl SparseModRow {
         {
             self.entries.remove(0);
             for &(col, value) in pivot.entries.iter().skip(1) {
-                self.subtract_entry(col, mul_mod_u64(factor, value, prime), prime);
+                self.subtract_entry(col, field.mul(factor, value), field);
             }
         } else {
             for &(col, value) in &pivot.entries {
-                self.subtract_entry(col, mul_mod_u64(factor, value, prime), prime);
+                self.subtract_entry(col, field.mul(factor, value), field);
             }
         }
-        self.rhs = sub_mod_u64(self.rhs, mul_mod_u64(factor, pivot.rhs, prime), prime);
+        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
     }
 
-    fn subtract_scaled_leading_pivot(&mut self, pivot: &SparseModRow, factor: u64, prime: u64) {
+    fn subtract_scaled_leading_pivot(
+        &mut self,
+        pivot: &SparseModRow,
+        factor: u64,
+        field: &PrimeField64,
+    ) {
         let mut merged = Vec::with_capacity(
             self.entries
                 .len()
@@ -335,11 +346,7 @@ impl SparseModRow {
                 lhs += 1;
             }
             if rhs < pivot.entries.len() && pivot.entries[rhs].0 == next_col {
-                value = sub_mod_u64(
-                    value,
-                    mul_mod_u64(factor, pivot.entries[rhs].1, prime),
-                    prime,
-                );
+                value = field.sub(value, field.mul(factor, pivot.entries[rhs].1));
                 rhs += 1;
             }
             if value != 0 {
@@ -348,11 +355,11 @@ impl SparseModRow {
         }
 
         self.entries = merged;
-        self.rhs = sub_mod_u64(self.rhs, mul_mod_u64(factor, pivot.rhs, prime), prime);
+        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
     }
 
-    fn subtract_scaled(&mut self, pivot: &SparseModRow, factor: u64, prime: u64) {
-        let factor = factor % prime;
+    fn subtract_scaled(&mut self, pivot: &SparseModRow, factor: u64, field: &PrimeField64) {
+        let factor = field.reduce_u64(factor);
         if factor == 0 {
             return;
         }
@@ -361,11 +368,11 @@ impl SparseModRow {
             .first()
             .is_some_and(|&(col, value)| col == pivot.entries[0].0 && value == factor)
         {
-            self.subtract_scaled_leading_pivot(pivot, factor, prime);
+            self.subtract_scaled_leading_pivot(pivot, factor, field);
             return;
         }
         if pivot.entries.len() <= 4 {
-            self.subtract_scaled_small_pivot(pivot, factor, prime);
+            self.subtract_scaled_small_pivot(pivot, factor, field);
             return;
         }
 
@@ -386,11 +393,7 @@ impl SparseModRow {
                 lhs += 1;
             }
             if rhs < pivot.entries.len() && pivot.entries[rhs].0 == next_col {
-                value = sub_mod_u64(
-                    value,
-                    mul_mod_u64(factor, pivot.entries[rhs].1, prime),
-                    prime,
-                );
+                value = field.sub(value, field.mul(factor, pivot.entries[rhs].1));
                 rhs += 1;
             }
             if value != 0 {
@@ -399,11 +402,11 @@ impl SparseModRow {
         }
 
         self.entries = merged;
-        self.rhs = sub_mod_u64(self.rhs, mul_mod_u64(factor, pivot.rhs, prime), prime);
+        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
     }
 
-    fn subtract_scaled_general(&mut self, pivot: &SparseModRow, factor: u64, prime: u64) {
-        let factor = factor % prime;
+    fn subtract_scaled_general(&mut self, pivot: &SparseModRow, factor: u64, field: &PrimeField64) {
+        let factor = field.reduce_u64(factor);
         if factor == 0 {
             return;
         }
@@ -425,11 +428,7 @@ impl SparseModRow {
                 lhs += 1;
             }
             if rhs < pivot.entries.len() && pivot.entries[rhs].0 == next_col {
-                value = sub_mod_u64(
-                    value,
-                    mul_mod_u64(factor, pivot.entries[rhs].1, prime),
-                    prime,
-                );
+                value = field.sub(value, field.mul(factor, pivot.entries[rhs].1));
                 rhs += 1;
             }
             if value != 0 {
@@ -438,7 +437,7 @@ impl SparseModRow {
         }
 
         self.entries = merged;
-        self.rhs = sub_mod_u64(self.rhs, mul_mod_u64(factor, pivot.rhs, prime), prime);
+        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
     }
 }
 
