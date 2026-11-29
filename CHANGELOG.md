@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add `exact_algebra::dense_modular::modular_determinant_bigint`, a multimodular
+  determinant (pivoting elimination modulo primes just below 2^62, Hadamard-bounded
+  CRT, exact by construction). `linalg::determinant` uses it from a measured size
+  threshold on (n >= 20, or n >= 16 with entries of at most 32 bits); results are
+  unchanged. `bareiss_determinant_bigint` uses it only after a pivot-free modular
+  check certifies that no non-final pivot vanishes, so its `None` contract is kept.
+
 - Division with remainder over Q (issue #78, part): `Polynomial::div_rem` for
   `BigRational` coefficients dispatches through the new provided method
   `FieldRing::polynomial_div_rem` to
