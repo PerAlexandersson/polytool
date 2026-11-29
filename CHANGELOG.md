@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The exact solvers (`solve_linear_system_with_rank`, `solve_linear_system`,
+  `solve_full_rank_square_linear_system`, `solve_integer_fit_system`) and
+  `rational_kernel_with_certificate` first try an output-sensitive multimodular
+  route (issue #74): elimination modulo word-size primes with rank-profile
+  selection, CRT and rational reconstruction with early termination, and exact
+  verification over Z of every kernel vector and solution (inconsistency by a
+  verified left null vector or a certified profile). Nothing is decided by primes
+  alone; the fraction-free elimination remains the fallback, kernels take the
+  route only when their limits provably suffice, and results, budgets and errors
+  are unchanged (differential tests; `ForcedFractionFreeRoute` test hook). The
+  OEIS recurrence-fixture benchmark drops from 100 s to 17 s (A176204: 93 s to
+  17 s) with identical recurrences.
+
 - Add `bench kernels`: deterministic seeded micro-benchmarks of the exact arithmetic
   kernels (multiplication, division and gcd over Q, resultant, discriminant, real-root
   counting, determinants, minors over Z[t], rational kernels) with per-case result digests,
