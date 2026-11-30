@@ -476,6 +476,9 @@ fn primes_needed_per_index(polynomial: &[BigInt]) -> Vec<usize> {
         .collect()
 }
 
+/// Number of primes whose residues are computed (and held) at a time.
+const RESIDUE_WINDOW: usize = 256;
+
 /// Compute the Garner digits of every `psc_j(P, P')`.
 ///
 /// `polynomial` must be trimmed with degree at least one. `is_rejected` lets
@@ -500,14 +503,10 @@ pub(super) fn principal_subresultant_digits(
         })
         .collect();
 
+    // Choose the primes up front: the first `total_needed` that are not rejected and do not
+    // divide the leading coefficient (the only unlucky primes: the degree of P would drop).
+    let leading = &coefficient_digits[n];
     let mut primes_used: Vec<u64> = Vec::with_capacity(total_needed);
-    let mut digits: Vec<Vec<u64>> = needed.iter().map(|&k| Vec::with_capacity(k)).collect();
-    let mut nonzero = vec![false; n];
-    let mut reduced = vec![0u64; n + 1];
-    let mut residues = vec![0u64; n];
-    let mut scratch = (Vec::with_capacity(n + 1), Vec::with_capacity(n + 1));
-    let mut radix_row: Vec<u64> = Vec::with_capacity(total_needed);
-
     let mut table = descending_word_primes(total_needed + 4);
     let mut table_index = 0;
     while primes_used.len() < total_needed {
@@ -519,61 +518,97 @@ pub(super) fn principal_subresultant_digits(
         if is_rejected(prime) {
             continue;
         }
-        let field = WordPrimeField::new(prime);
-        for (target, (negative, magnitude)) in reduced.iter_mut().zip(&coefficient_digits) {
-            *target = field.reduce_digits(*negative, magnitude);
-        }
-        if reduced[n] == 0 {
-            // The only unlucky primes: the degree of P drops modulo p.
+        if WordPrimeField::new(prime).reduce_digits(leading.0, &leading.1) == 0 {
             continue;
         }
-        principal_subresultant_residues(&field, &reduced, &mut scratch, &mut residues);
+        primes_used.push(prime);
+    }
 
-        // Garner step: radix_row[l] = p_0 ... p_(l-1) mod p for l <= i.
-        let index = primes_used.len();
-        radix_row.clear();
-        radix_row.push(1);
-        for &earlier in &primes_used {
-            let earlier_residue = if earlier >= prime {
-                earlier - prime
-            } else {
-                earlier
-            };
-            let last = *radix_row.last().expect("radix row starts at 1");
-            radix_row.push(field.mul(last, earlier_residue));
-        }
-        let radix_inverse = field.inverse(radix_row[index]);
-        let two_64 = field.reduce_u128(1u128 << 64);
-        for j in 0..n {
-            if needed[j] <= index {
-                continue;
+    // The residues of different primes are independent: compute them in windows (in
+    // parallel when worthwhile), then fold each window in prime order.
+    let word_count = coefficient_digits
+        .iter()
+        .map(|(_, magnitude)| magnitude.len() as u64)
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    let n64 = n as u64;
+    let per_prime_nanoseconds = n64 * n64 + 10 * n64 * word_count + 100 * n64;
+    let mut digits: Vec<Vec<u64>> = needed.iter().map(|&k| Vec::with_capacity(k)).collect();
+    let mut nonzero = vec![false; n];
+    let mut radix_row: Vec<u64> = Vec::with_capacity(total_needed);
+    let two_64_of = |field: &WordPrimeField| field.reduce_u128(1u128 << 64);
+
+    for (window_index, window) in primes_used.chunks(RESIDUE_WINDOW).enumerate() {
+        let total_work_microseconds =
+            per_prime_nanoseconds.saturating_mul(window.len() as u64) / 1000;
+        let window_residues = crate::parallel::ordered_map_with_state(
+            window,
+            total_work_microseconds,
+            || {
+                (
+                    vec![0u64; n + 1],
+                    (Vec::with_capacity(n + 1), Vec::with_capacity(n + 1)),
+                )
+            },
+            |(reduced, scratch), &prime| {
+                let field = WordPrimeField::new(prime);
+                for (target, (negative, magnitude)) in reduced.iter_mut().zip(&coefficient_digits) {
+                    *target = field.reduce_digits(*negative, magnitude);
+                }
+                let mut residues = vec![0u64; n];
+                principal_subresultant_residues(&field, reduced, scratch, &mut residues);
+                residues
+            },
+        );
+        for (offset, (&prime, residues)) in window.iter().zip(&window_residues).enumerate() {
+            let index = window_index * RESIDUE_WINDOW + offset;
+            let field = WordPrimeField::new(prime);
+
+            // Garner step: radix_row[l] = p_0 ... p_(l-1) mod p for l <= i.
+            radix_row.clear();
+            radix_row.push(1);
+            for &earlier in &primes_used[..index] {
+                let earlier_residue = if earlier >= prime {
+                    earlier - prime
+                } else {
+                    earlier
+                };
+                let last = *radix_row.last().expect("radix row starts at 1");
+                radix_row.push(field.mul(last, earlier_residue));
             }
-            let residue = residues[j];
-            if !nonzero[j] {
-                // All earlier digits vanish, so the partial value is zero.
-                if residue == 0 {
-                    digits[j].push(0);
+            let radix_inverse = field.inverse(radix_row[index]);
+            let two_64 = two_64_of(&field);
+            for j in 0..n {
+                if needed[j] <= index {
                     continue;
                 }
-                nonzero[j] = true;
-                digits[j].push(field.mul(residue, radix_inverse));
-                continue;
+                let residue = residues[j];
+                if !nonzero[j] {
+                    // All earlier digits vanish, so the partial value is zero.
+                    if residue == 0 {
+                        digits[j].push(0);
+                        continue;
+                    }
+                    nonzero[j] = true;
+                    digits[j].push(field.mul(residue, radix_inverse));
+                    continue;
+                }
+                // Delayed reduction of sum_l digit_l * radix_row[l]: each product is
+                // below 2^126, split into 64-bit halves accumulated in u128.
+                let (mut low, mut high) = (0u128, 0u128);
+                for (&digit, &radix) in digits[j].iter().zip(&radix_row[..index]) {
+                    let product = u128::from(digit) * u128::from(radix);
+                    low += u128::from(product as u64);
+                    high += product >> 64;
+                }
+                let partial = field.add(
+                    field.mul(field.reduce_u128(high), two_64),
+                    field.reduce_u128(low),
+                );
+                digits[j].push(field.mul(field.sub(residue, partial), radix_inverse));
             }
-            // Delayed reduction of sum_l digit_l * radix_row[l]: each product is
-            // below 2^126, split into 64-bit halves accumulated in u128.
-            let (mut low, mut high) = (0u128, 0u128);
-            for (&digit, &radix) in digits[j].iter().zip(&radix_row[..index]) {
-                let product = u128::from(digit) * u128::from(radix);
-                low += u128::from(product as u64);
-                high += product >> 64;
-            }
-            let partial = field.add(
-                field.mul(field.reduce_u128(high), two_64),
-                field.reduce_u128(low),
-            );
-            digits[j].push(field.mul(field.sub(residue, partial), radix_inverse));
         }
-        primes_used.push(prime);
     }
     SubresultantDigits {
         primes: primes_used,

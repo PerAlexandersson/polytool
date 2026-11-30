@@ -31,7 +31,7 @@ needless_range_loop = "allow"
 default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
-parallel = ["exact-algebra/parallel"]
+parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
 full-tests = []
 # Thread-local rational-fallback testing in the shared arithmetic engine.
@@ -60,3 +60,4 @@ serde_json = "1"
 # The determinism gate (tests/integration/parallel_determinism.rs) runs closures
 # under scoped thread counts and the seeded stress schedule of the test hooks.
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra", features = ["test-hooks"] }
+exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots", features = ["test-hooks"] }

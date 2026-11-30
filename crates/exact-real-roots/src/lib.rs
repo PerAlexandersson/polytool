@@ -54,6 +54,7 @@
 mod arithmetic;
 mod coefficient_tests;
 mod isolation;
+pub mod parallel;
 mod prs;
 mod sturm_habicht;
 mod uspensky;

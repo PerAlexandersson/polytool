@@ -17,9 +17,7 @@
 //! and the representation search.
 
 use crate::common::polytool_command;
-use exact_algebra::parallel::test_hooks::{
-    with_stress_schedule, with_thread_count, STRESS_SEED_ENVIRONMENT_VARIABLE,
-};
+use exact_algebra::parallel::test_hooks::STRESS_SEED_ENVIRONMENT_VARIABLE;
 use exact_algebra::parallel::{ordered_first_success, ordered_map, ItemOutcome, WorkEstimate};
 use polytool::parallel::THREADS_ENVIRONMENT_VARIABLE;
 use polytool::recurrence::{
@@ -32,6 +30,20 @@ use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::Output;
+
+/// Run `operation` under a scoped thread count for the facade and for the real-root pool.
+fn with_thread_count<R>(threads: usize, operation: impl FnOnce() -> R) -> R {
+    exact_algebra::parallel::test_hooks::with_thread_count(threads, || {
+        exact_real_roots::parallel::test_hooks::with_thread_count(threads, operation)
+    })
+}
+
+/// Run `operation` under a seeded stress schedule for the facade and the real-root pool.
+fn with_stress_schedule<R>(seed: u64, operation: impl FnOnce() -> R) -> R {
+    exact_algebra::parallel::test_hooks::with_stress_schedule(seed, || {
+        exact_real_roots::parallel::test_hooks::with_stress_schedule(seed, operation)
+    })
+}
 
 /// Thread counts of the gate.
 const GATE_THREAD_COUNTS: [usize; 3] = [1, 2, 8];
@@ -737,5 +749,77 @@ fn recurrence_fixture_bench_output_is_identical_for_every_thread_count() {
     assert_eq!(reference["runs"].as_array().expect("runs").len(), 2);
     for threads in ["2", "8"] {
         assert_eq!(run(threads), reference, "--threads {threads}");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Per-prime parallelism of the multimodular routes (issue #92).
+
+/// A deterministic integer matrix of order `n` with entries of about `bits` bits.
+fn gate_matrix(n: usize, bits: u32, seed: u64) -> Vec<Vec<num_bigint::BigInt>> {
+    let mut state = seed | 1;
+    let mut next = move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    (0..n)
+        .map(|_| {
+            (0..n)
+                .map(|_| {
+                    let mut value = num_bigint::BigInt::from(0);
+                    for _ in 0..bits.div_ceil(64) {
+                        value = (value << 64u32) + num_bigint::BigInt::from(next());
+                    }
+                    value >>= (bits.div_ceil(64) * 64).saturating_sub(bits);
+                    if next() % 2 == 0 {
+                        -value
+                    } else {
+                        value
+                    }
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn multimodular_determinants_are_identical_for_every_thread_count() {
+    use exact_algebra::dense_modular::{
+        modular_determinant_bigint, modular_leading_principal_minors_bigint,
+    };
+    for (n, bits) in [(20usize, 40u32), (40, 100), (60, 30), (80, 64)] {
+        let matrix = gate_matrix(n, bits, 0x9e37_79b9 + n as u64);
+        let reference = format!(
+            "{:?}",
+            with_thread_count(1, || modular_determinant_bigint(&matrix))
+        );
+        assert_deterministic_across_thread_counts(&format!("determinant n={n}"), || {
+            format!("{:?}", modular_determinant_bigint(&matrix))
+        });
+        assert!(reference.starts_with("Some("));
+    }
+    for (n, bits) in [(20usize, 40u32), (36, 20)] {
+        let matrix = gate_matrix(n, bits, 77 + n as u64);
+        assert_deterministic_across_thread_counts(&format!("leading minors n={n}"), || {
+            format!("{:?}", modular_leading_principal_minors_bigint(&matrix))
+        });
+    }
+}
+
+#[test]
+fn multimodular_real_root_counts_are_identical_for_every_thread_count() {
+    use exact_real_roots::{count_real_roots_prs_bigint_coeffs, squarefree_degree_bigint_coeffs};
+    for degree in [16usize, 24, 40, 80, 120, 200] {
+        let mut coefficients = gate_matrix(degree + 1, 60, degree as u64).remove(0);
+        *coefficients.last_mut().unwrap() = num_bigint::BigInt::from(3);
+        assert_deterministic_across_thread_counts(&format!("root count degree {degree}"), || {
+            format!(
+                "{} {}",
+                count_real_roots_prs_bigint_coeffs(&coefficients),
+                squarefree_degree_bigint_coeffs(&coefficients)
+            )
+        });
     }
 }

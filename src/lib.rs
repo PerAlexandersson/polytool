@@ -189,11 +189,7 @@ pub mod left_production;
 pub mod linalg;
 pub mod numeric;
 pub mod oeis;
-/// Deterministic thread-level parallelism (the `exact-algebra` facade): order-preserving
-/// parallel regions, thread-count control (`set_thread_count`, `POLYTOOL_THREADS`) and
-/// scoped `sequential` execution. The runtime default is one thread.
-#[doc(inline)]
-pub use exact_algebra::parallel;
+pub mod parallel;
 pub mod pf_network;
 pub mod polynomial;
 mod polynomial_product;
