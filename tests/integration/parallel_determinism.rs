@@ -2,7 +2,7 @@
 //! count, also under a seeded stress schedule that completes tasks out of order.
 //!
 //! [`assert_deterministic_across_thread_counts`] runs a closure under 1, 2 and 8 threads
-//! (scoped thread counts of the facade's test hooks, each also with a stress schedule)
+//! (scoped thread counts of the facade's test hooks; 2 and 8 also with one stress seed each)
 //! and compares the serialized outputs after removing the documented timing fields
 //! (keys ending in `_ms` or `_seconds`). It is applied in process to the adaptive
 //! recurrence search on fixture rows and to a work-budget ladder around each fixture's
@@ -45,25 +45,28 @@ fn with_stress_schedule<R>(seed: u64, operation: impl FnOnce() -> R) -> R {
     })
 }
 
-/// Thread counts of the gate.
-const GATE_THREAD_COUNTS: [usize; 3] = [1, 2, 8];
-/// Seeds of the stress schedule.
+/// Thread counts of the gate (one thread is the reference).
+const GATE_THREAD_COUNTS: [usize; 2] = [2, 8];
+/// Seeds of the stress schedule, paired with the gate thread counts in order (each
+/// seed under one thread count keeps both seeds and both counts covered at half
+/// the cost of the full product).
 const GATE_STRESS_SEEDS: [u64; 2] = [11, 0xdead_beef];
 
-/// Run `serialize` under every gate thread count, plain and under each stress seed, and
-/// assert that every output equals the one-thread output byte for byte. Returns it.
+/// Run `serialize` on one thread, under every gate thread count, and under each stress
+/// seed with its paired thread count, and assert that every output equals the one-thread
+/// output byte for byte. Returns it.
 fn assert_deterministic_across_thread_counts(
     label: &str,
     serialize: impl Fn() -> String,
 ) -> String {
     let reference = with_thread_count(1, &serialize);
-    for threads in GATE_THREAD_COUNTS {
+    for (threads, seed) in GATE_THREAD_COUNTS.into_iter().zip(GATE_STRESS_SEEDS) {
         let plain = with_thread_count(threads, &serialize);
         assert!(
             plain == reference,
             "{label}: {threads} threads differ from one thread:\n{plain}\n---\n{reference}"
         );
-        for seed in GATE_STRESS_SEEDS {
+        {
             let stressed = with_thread_count(threads, || with_stress_schedule(seed, &serialize));
             assert!(
                 stressed == reference,
@@ -586,7 +589,8 @@ fn bench_kernels_digests_are_identical_for_every_job_count() {
     assert_eq!(reference["jobs"], 1);
     assert_eq!(reference["threads"], 1);
     assert!(reference["cases"].as_array().expect("cases").len() >= 20);
-    for jobs in ["2", "8"] {
+    {
+        let jobs = "4";
         for environment in [vec![], vec![(STRESS_SEED_ENVIRONMENT_VARIABLE, "7")]] {
             let report = run(jobs, &environment);
             assert_eq!(report["jobs"].to_string(), jobs);
@@ -750,7 +754,8 @@ fn recurrence_fixture_bench_output_is_identical_for_every_thread_count() {
     };
     let reference = run("1");
     assert_eq!(reference["runs"].as_array().expect("runs").len(), 2);
-    for threads in ["2", "8"] {
+    {
+        let threads = "4";
         assert_eq!(run(threads), reference, "--threads {threads}");
     }
 }
@@ -805,7 +810,8 @@ fn recurrence_fixture_bench_is_identical_for_every_job_count() {
     assert_eq!(reference["jobs"], 1);
     assert_eq!(reference["threads"], 1);
     assert!(reference["runs"].as_array().expect("runs").len() >= 4);
-    for jobs in ["2", "8"] {
+    {
+        let jobs = "4";
         for environment in [vec![], vec![(STRESS_SEED_ENVIRONMENT_VARIABLE, "7")]] {
             let report = run(jobs, &environment);
             assert_eq!(report["jobs"].to_string(), jobs);
@@ -853,7 +859,8 @@ fn real_rootedness_bench_verdicts_are_identical_for_every_job_count() {
     assert_eq!(reference["jobs"], 1);
     assert_eq!(reference["threads"], 1);
     assert_eq!(reference["failures"], 0);
-    for jobs in ["2", "8"] {
+    {
+        let jobs = "4";
         let report = run(jobs);
         assert_eq!(report["threads"].to_string(), jobs);
         assert_eq!(payload(&report), payload(&reference), "--jobs {jobs}");

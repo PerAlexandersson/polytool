@@ -150,16 +150,16 @@ byte-identical output for every thread count. `tests/integration/parallel_determ
 holds the gate: `assert_deterministic_across_thread_counts(label, closure)` runs
 the closure under 1, 2 and 8 threads (scoped thread counts of the
 `exact-algebra` test hooks, which polytool's dev-dependency enables in test
-builds), each plainly and under two seeds of the stress schedule that delays
-every task by a seeded pseudo-random amount, and compares the serialized
+builds), plainly, and at 2 and 8 threads also under one seed each of the stress
+schedule that delays every task by a seeded pseudo-random amount, and compares the serialized
 outputs byte for byte after removing the documented timing fields (JSON keys
 and `Debug` fields ending in `_ms` or `_seconds`). The default tier applies it to
 the adaptive recurrence search on small fixtures, to a work-budget ladder (five
 work limits around each fixture's exhaustion point and a candidate limit), and,
-through the CLI, to every quick `bench kernels` case at `--jobs 1/2/8` (also with
+through the CLI, to every quick `bench kernels` case at `--jobs 1/4` (also with
 `POLYTOOL_TEST_PARALLEL_STRESS_SEED`, honoured by test-hooks builds), to
 `--emit-cases`/`--check-results` with `--jobs` and to a recurrence-fixture run at
-`--threads 1/2/8`. Since the adaptive search evaluates candidates speculatively
+`--threads 1/4`. Since the adaptive search evaluates candidates speculatively
 (issue #91), the gate also runs work ladders one unit below, at and above the
 work used after a spread of candidates (where a speculative total stops fitting
 and the candidate is replayed), candidate limits alone and with a work limit,

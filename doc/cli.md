@@ -743,8 +743,8 @@ overwrites the `<id>.result.json` files with its own results.
 `polytool::parallel::ordered_map` on N threads; it overrides `POLYTOOL_THREADS`
 and must agree with an explicit `--threads`. The output order, results, digests,
 case files and manifest are those of `--jobs 1`
-(`tests/integration/parallel_determinism.rs` checks every quick case at 1, 2 and
-8 jobs). Concurrent cases slow each other down, so their timings are not
+(`tests/integration/parallel_determinism.rs` checks every quick case at 1 and
+4 jobs). Concurrent cases slow each other down, so their timings are not
 comparable with sequential runs: a timing run refuses `--jobs` above 1 unless
 `--concurrent-timing` is given, while `--emit-cases` and `--check-results`
 accept it freely. Record timings with `--jobs 1`.
@@ -754,7 +754,7 @@ accept it freely. Record timings with `--jobs 1`.
 `--concurrent-timing`): independent fixtures or checks run through
 `ordered_map`; the TSV and JSON output order, recurrences, counters, candidate counts
 and verdicts are those of `--jobs 1`, and only the timings differ
-(`parallel_determinism.rs` compares them at 1, 2 and 8 jobs). Their JSON gains `jobs`
+(`parallel_determinism.rs` compares them at 1 and 4 jobs). Their JSON gains `jobs`
 and `threads` under new schema versions (`polytool.bench.recurrence-fixtures.v2`,
 `polytool.bench.real-rootedness.v2`; version 1 files are read as one job on one
 thread), and `bench compare` and `real-rootedness --baseline` refuse to compare runs
