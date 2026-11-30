@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Parallelism measurement (issue #88): `bench recurrence-fixtures --parallelism-profile`
+  adds per-run candidate time shares and multimodular reduction statistics (calls, primes
+  per call, elimination versus reconstruct-and-verify) to the JSON output, through opt-in
+  thread-local recorders (`set_candidate_profiling`, `exact_algebra::set_reduction_profiling`);
+  results, counters and output without the flag are unchanged.
+
 - Modular leading principal minors (issue #110): the Bareiss-mod-p update folds the
   division by the previous pivot into its two multipliers and uses the new
   `PrimeField64::mul_sub_mul` (a*b - c*d with one reduction), so each entry costs one

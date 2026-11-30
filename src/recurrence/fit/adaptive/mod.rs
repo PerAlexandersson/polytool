@@ -636,9 +636,60 @@ pub(super) fn evaluate_adaptive_candidate_in_chart(
     diagnostics: &mut AdaptiveSearchDiagnostics,
     tried: &mut usize,
 ) -> Option<FoundAdaptiveCandidate> {
+    if !CANDIDATE_PROFILING.with(std::cell::Cell::get) {
+        let found = evaluate_candidate_stages(ctx, opts, chart, diagnostics, tried);
+        diagnostics.work_units = ctx.work.used();
+        return found;
+    }
+    let _ = exact_algebra::take_reduction_profiles();
+    let work_before = ctx.work.used();
+    let start = timer_now();
     let found = evaluate_candidate_stages(ctx, opts, chart, diagnostics, tried);
+    let milliseconds = elapsed_ms(start);
     diagnostics.work_units = ctx.work.used();
+    CANDIDATE_PROFILES.with(|records| {
+        records.borrow_mut().push(CandidateProfile {
+            milliseconds,
+            found: found.is_some(),
+            work_units: ctx.work.used().saturating_sub(work_before),
+            reductions: exact_algebra::take_reduction_profiles(),
+        });
+    });
     found
+}
+
+/// Diagnostics of one evaluated candidate, recorded only while
+/// [`set_candidate_profiling`] is enabled on the calling thread.
+#[derive(Debug, Clone)]
+pub struct CandidateProfile {
+    /// Wall time spent evaluating the candidate, in milliseconds.
+    pub milliseconds: f64,
+    /// Whether the candidate produced the accepted recurrence.
+    pub found: bool,
+    /// Deterministic work units charged by the candidate.
+    pub work_units: u64,
+    /// Multimodular reductions performed while evaluating the candidate.
+    pub reductions: Vec<exact_algebra::ReductionCallProfile>,
+}
+
+thread_local! {
+    static CANDIDATE_PROFILING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static CANDIDATE_PROFILES: std::cell::RefCell<Vec<CandidateProfile>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Enable or disable per-candidate profiling on this thread (off by default; search
+/// results, counters and work units are unaffected).  Also enables the multimodular
+/// reduction records of `exact-algebra` while on.  Not available on wasm.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn set_candidate_profiling(enabled: bool) {
+    CANDIDATE_PROFILING.with(|flag| flag.set(enabled));
+    exact_algebra::set_reduction_profiling(enabled);
+}
+
+/// Remove and return the candidate records collected on this thread, in evaluation order.
+pub fn take_candidate_profiles() -> Vec<CandidateProfile> {
+    CANDIDATE_PROFILES.with(|records| std::mem::take(&mut *records.borrow_mut()))
 }
 
 /// The stages of one candidate.  Each stage that does work is charged to

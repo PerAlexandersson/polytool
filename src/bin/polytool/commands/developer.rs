@@ -105,6 +105,10 @@ from its manifest entry. JSON output includes adaptive counters and timing bucke
             "Disable the default modular recurrence prefilter",
         ),
         switch("summary", "Append fixture and category summaries to stdout"),
+        switch(
+            "parallelism-profile",
+            "Add per-run candidate time shares and multimodular reduction statistics (JSON)",
+        ),
         option("report", "FILE", "Write a Markdown benchmark report"),
     ],
     examples: &[

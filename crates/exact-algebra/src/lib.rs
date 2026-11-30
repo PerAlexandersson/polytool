@@ -30,6 +30,9 @@ pub use linear_systems::{
     solve_linear_system_with_rank, LinearSystemSolution, RationalKernel, RationalKernelError,
     RationalKernelLimits,
 };
+pub use multimodular_elimination::{
+    set_reduction_profiling, take_reduction_profiles, ReductionCallProfile,
+};
 pub use num_rational::BigRational;
 type Q = BigRational;
 

@@ -22,6 +22,7 @@ struct BenchRecurrenceOptions {
     modular_prefilter: bool,
     only: Option<String>,
     summary: bool,
+    parallelism_profile: bool,
     report: Option<PathBuf>,
     format: BenchOutputFormat,
 }
@@ -36,6 +37,7 @@ impl Default for BenchRecurrenceOptions {
             modular_prefilter: true,
             only: None,
             summary: false,
+            parallelism_profile: false,
             report: None,
             format: BenchOutputFormat::Tsv,
         }
@@ -83,6 +85,7 @@ struct BenchRecurrenceRun {
     verify_rows: usize,
     recurrence: String,
     diagnostics: Option<AdaptiveSearchDiagnostics>,
+    candidate_profiles: Option<Vec<CandidateProfile>>,
 }
 
 #[derive(Debug)]
@@ -162,6 +165,7 @@ fn parse_bench_recurrence_options(args: &[String]) -> Result<BenchRecurrenceOpti
             }
             "--no-modular-prefilter" => options.modular_prefilter = false,
             "--summary" => options.summary = true,
+            "--parallelism-profile" => options.parallelism_profile = true,
             "--report" => {
                 i += 1;
                 let value = args
@@ -573,8 +577,78 @@ fn recurrence_diagnostics_json(diagnostics: &AdaptiveSearchDiagnostics) -> Value
     })
 }
 
-fn recurrence_bench_run_json(record: &BenchRecurrenceRun) -> Value {
+fn median_of(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    match sorted.len() {
+        0 => 0.0,
+        n if n % 2 == 1 => sorted[n / 2],
+        n => (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0,
+    }
+}
+
+/// Parallelism measurements of one run: candidate time shares and multimodular
+/// reduction statistics (see `--parallelism-profile`).
+fn parallelism_profile_json(elapsed_ms: f64, profiles: &[CandidateProfile]) -> Value {
+    let candidate_ms: Vec<f64> = profiles.iter().map(|c| c.milliseconds).collect();
+    let candidate_total: f64 = candidate_ms.iter().sum();
+    let costliest = candidate_ms.iter().copied().fold(0.0, f64::max);
+    let winner = profiles.iter().position(|c| c.found);
+    let winner_ms = winner.map(|i| candidate_ms[i]);
+    // Candidate time before the winner, and the cost of the costliest one among them.
+    let before_winner = &candidate_ms[..winner.unwrap_or(candidate_ms.len())];
+    let share = |ms: f64| {
+        if candidate_total > 0.0 {
+            ms / candidate_total
+        } else {
+            0.0
+        }
+    };
+    let reductions: Vec<&exact_algebra::ReductionCallProfile> =
+        profiles.iter().flat_map(|c| c.reductions.iter()).collect();
+    let primes: Vec<f64> = reductions.iter().map(|r| r.primes_used as f64).collect();
+    let call_ms: Vec<f64> = reductions
+        .iter()
+        .map(|r| r.total_nanoseconds as f64 / 1e6)
+        .collect();
+    let elimination_ms: f64 = reductions
+        .iter()
+        .map(|r| r.modular_elimination_nanoseconds as f64 / 1e6)
+        .sum();
+    let reduction_ms: f64 = call_ms.iter().sum();
+    let max_of = |values: &[f64]| values.iter().copied().fold(0.0, f64::max);
     json!({
+        "elapsed_ms": elapsed_ms,
+        "evaluated_candidates": profiles.len(),
+        "candidates_before_winner": winner,
+        "candidate_ms": candidate_ms
+            .iter()
+            .map(|ms| (ms * 1e4).round() / 1e4)
+            .collect::<Vec<_>>(),
+        "candidate_total_ms": candidate_total,
+        "costliest_candidate_ms": costliest,
+        "costliest_candidate_share": share(costliest),
+        "costliest_before_winner_ms": max_of(before_winner),
+        "winner_ms": winner_ms,
+        "winner_share": winner_ms.map(share),
+        "median_candidate_ms": median_of(&candidate_ms),
+        "candidates_with_reduction": profiles.iter().filter(|c| !c.reductions.is_empty()).count(),
+        "reduction_calls": reductions.len(),
+        "reduction_total_ms": reduction_ms,
+        "reduction_share_of_candidates": share(reduction_ms),
+        "primes_per_call_median": median_of(&primes),
+        "primes_per_call_max": max_of(&primes),
+        "primes_total": primes.iter().sum::<f64>(),
+        "reduction_call_ms_median": median_of(&call_ms),
+        "reduction_call_ms_max": max_of(&call_ms),
+        "modular_elimination_ms": elimination_ms,
+        "reconstruct_and_verify_ms": reduction_ms - elimination_ms,
+        "undecided_reductions": reductions.iter().filter(|r| r.outcome == "undecided").count(),
+    })
+}
+
+fn recurrence_bench_run_json(record: &BenchRecurrenceRun) -> Value {
+    let mut value = json!({
         "slug": &record.slug,
         "title": &record.title,
         "description": &record.description,
@@ -593,7 +667,11 @@ fn recurrence_bench_run_json(record: &BenchRecurrenceRun) -> Value {
             .as_ref()
             .map(recurrence_diagnostics_json)
             .unwrap_or(Value::Null),
-    })
+    });
+    if let Some(profiles) = &record.candidate_profiles {
+        value["parallelism_profile"] = parallelism_profile_json(record.elapsed_ms, profiles);
+    }
+    value
 }
 
 fn recurrence_bench_fixture_summary_json(summary: &BenchRecurrenceFixtureSummary) -> Value {
@@ -1051,9 +1129,18 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
         };
         let categories = recurrence_fixture_categories(&fixture, &search);
         for run in 1..=options.repeat {
+            if options.parallelism_profile {
+                set_candidate_profiling(true);
+            }
             let start = Instant::now();
             let result = find_recurrence_adaptive_rational(black_box(&rows), black_box(&search));
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+            let candidate_profiles = if options.parallelism_profile {
+                set_candidate_profiling(false);
+                Some(take_candidate_profiles())
+            } else {
+                None
+            };
             if let Some(result) = result {
                 let recurrence = result.recurrence.to_string();
                 if options.format == BenchOutputFormat::Tsv {
@@ -1085,6 +1172,7 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
                     verify_rows: result.verification_polynomials,
                     recurrence,
                     diagnostics: Some(result.diagnostics),
+                    candidate_profiles,
                 });
             } else {
                 if options.format == BenchOutputFormat::Tsv {
@@ -1108,6 +1196,7 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
                     verify_rows: 0,
                     recurrence: String::new(),
                     diagnostics: None,
+                    candidate_profiles,
                 });
             }
         }
