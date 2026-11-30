@@ -15,6 +15,8 @@ Options:
       --summary               Append fixture and category summaries to stdout
       --parallelism-profile   Add per-run candidate time shares and multimodular reduction statistics (JSON)
       --report <FILE>         Write a Markdown benchmark report
+      --jobs <N>              Run N independent fixtures at a time (on N threads); results do not change [default: 1]
+      --concurrent-timing     Allow --jobs above 1 (concurrent runs distort the timings)
   -h, --help                  Print help
 
 Input and output:
@@ -24,8 +26,21 @@ Input and output:
 Global options:
       --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
+Details:
+  --jobs N runs N independent fixtures at a time on N threads (it overrides
+  POLYTOOL_THREADS and must agree with an explicit --threads); the output order,
+  recurrences, counters and candidate counts are those of --jobs 1. --jobs is the
+  outer level: the candidate search inside a fixture shares the same N threads
+  instead of adding more, so a run never uses more than N threads. Concurrent
+  fixtures slow each other down, so --jobs above 1 needs --concurrent-timing, and
+  --parallelism-profile needs --jobs 1. Without --jobs, --threads N parallelizes
+  the search inside each fixture. The JSON output
+  (`polytool.bench.recurrence-fixtures.v2`) records `jobs` and `threads`; `bench
+  compare` refuses runs with different values.
+
 Examples:
   polytool bench recurrence-fixtures --base fixtures --only eulerian --repeat 3
+  polytool bench recurrence-fixtures --base fixtures --jobs 4 --concurrent-timing
   polytool bench recurrence-fixtures --base fixtures --format json > run.json
 
 Exit status:

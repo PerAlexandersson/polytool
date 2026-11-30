@@ -6726,9 +6726,10 @@
           ],
           "deprecated_aliases": [],
           "description": "Time the adaptive recurrence search on the fixture rows listed in the manifest.tsv of a fixture directory. The recurrence-search options of each fixture come from its manifest entry. JSON output includes adaptive counters and timing buckets.",
-          "details": "",
+          "details": "--jobs N runs N independent fixtures at a time on N threads (it overrides POLYTOOL_THREADS and must agree with an explicit --threads); the output order, recurrences, counters and candidate counts are those of --jobs 1. --jobs is the outer level: the candidate search inside a fixture shares the same N threads instead of adding more, so a run never uses more than N threads. Concurrent fixtures slow each other down, so --jobs above 1 needs --concurrent-timing, and --parallelism-profile needs --jobs 1. Without --jobs, --threads N parallelizes the search inside each fixture. The JSON output (`polytool.bench.recurrence-fixtures.v2`) records `jobs` and `threads`; `bench compare` refuses runs with different values.",
           "examples": [
             "polytool bench recurrence-fixtures --base fixtures --only eulerian --repeat 3",
+            "polytool bench recurrence-fixtures --base fixtures --jobs 4 --concurrent-timing",
             "polytool bench recurrence-fixtures --base fixtures --format json > run.json"
           ],
           "exit_codes": [
@@ -6829,6 +6830,30 @@
               "long": "--report",
               "name": "report",
               "value": "FILE"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "1",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Run N independent fixtures at a time (on N threads); results do not change",
+              "hidden": false,
+              "long": "--jobs",
+              "name": "jobs",
+              "value": "N"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Allow --jobs above 1 (concurrent runs distort the timings)",
+              "hidden": false,
+              "long": "--concurrent-timing",
+              "name": "concurrent-timing",
+              "value": null
             },
             {
               "arity": 1,
@@ -7061,7 +7086,7 @@
           ],
           "deprecated_aliases": [],
           "description": "Run a timing suite over families of polynomials of degree 20-80. Each check has an exact expected verdict; any mismatch (or a verdict that differs from the baseline) is reported as a failure and exits with status 1.\n\nCheck kinds: real_rooted, interlacing (strict, f << g), root_count (distinct real roots), hstar_identity (Ehrhart <-> h* conversion round trips).",
-          "details": "--max-slowdown applies to checks whose baseline median is at least 1 ms, and requires --baseline. The full default degree list takes a few minutes.",
+          "details": "--max-slowdown applies to checks whose baseline median is at least 1 ms, and requires --baseline. The full default degree list takes a few minutes.\n\n--jobs N runs N independent checks at a time on N threads (it overrides POLYTOOL_THREADS and must agree with an explicit --threads); verdicts and their order are those of --jobs 1. Concurrent checks slow each other down, so --jobs above 1 needs --concurrent-timing. The JSON output (`polytool.bench.real-rootedness.v2`) records `jobs` and `threads`; a --baseline run with different values is refused.",
           "examples": [
             "polytool bench real-rootedness --quick",
             "polytool bench real-rootedness --quick --json > baseline.json",
@@ -7153,6 +7178,30 @@
               "long": "--max-slowdown",
               "name": "max-slowdown",
               "value": "X"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "1",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Run N independent checks at a time (on N threads); results do not change",
+              "hidden": false,
+              "long": "--jobs",
+              "name": "jobs",
+              "value": "N"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Allow --jobs above 1 (concurrent runs distort the timings)",
+              "hidden": false,
+              "long": "--concurrent-timing",
+              "name": "concurrent-timing",
+              "value": null
             },
             {
               "arity": 1,

@@ -16,6 +16,8 @@ Options:
       --repeat <N>           Time each check N times [default: 1]
       --baseline <FILE>      Compare verdicts and timings with a saved JSON run
       --max-slowdown <X>     With --baseline, fail when a check is more than X times slower
+      --jobs <N>             Run N independent checks at a time (on N threads); results do not change [default: 1]
+      --concurrent-timing    Allow --jobs above 1 (concurrent runs distort the timings)
   -h, --help                 Print help
 
 Input and output:
@@ -28,6 +30,13 @@ Global options:
 Details:
   --max-slowdown applies to checks whose baseline median is at least 1 ms, and
   requires --baseline. The full default degree list takes a few minutes.
+
+  --jobs N runs N independent checks at a time on N threads (it overrides
+  POLYTOOL_THREADS and must agree with an explicit --threads); verdicts and their
+  order are those of --jobs 1. Concurrent checks slow each other down, so --jobs
+  above 1 needs --concurrent-timing. The JSON output
+  (`polytool.bench.real-rootedness.v2`) records `jobs` and `threads`; a --baseline
+  run with different values is refused.
 
 Examples:
   polytool bench real-rootedness --quick

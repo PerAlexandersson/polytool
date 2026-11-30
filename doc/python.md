@@ -336,6 +336,31 @@ coordinates in `generate`; their `info` includes `row_lengths` with
 `first`, `step` and `every`. The recurrence represents polynomial values,
 so its `Polynomial` rows omit positional padding.
 
+### Threads
+
+By default every computation runs on the calling thread. `set_thread_count`
+lets the library use several threads for one heavy computation (for example
+the candidates of `find_recurrence`), and `thread_count` reports the setting.
+Results, counters and budget outcomes are identical for every thread count;
+only the running time changes. The bindings release the GIL around the kernels.
+
+```python
+import polytool
+polytool.set_thread_count(4)      # or "auto"; before the first heavy call
+polytool.thread_count()           # 4
+```
+
+The worker pool is built at the first parallel computation and keeps its size,
+so call `set_thread_count` first; afterwards a different size raises
+`PolytoolError`. The environment variable `POLYTOOL_THREADS` (`N` or `auto`)
+sets the count when the function is not called.
+
+Fork caveat: a process that forks (for example a `multiprocessing` parent with
+the `fork` start method) must not let the children reuse a pool built before
+the fork, because a forked child does not inherit the worker threads. Call
+`set_thread_count` in each child before its first computation, or use the
+`spawn` start method.
+
 ## API summary
 
 | Name | Returns |
@@ -349,6 +374,7 @@ so its `Polynomial` rows omit positional padding.
 | `Recurrence`: `generate`, `iterate`, `latex`, `to_json`, `to_dict`, `from_json`, `reindexed`, `match_theorems` | rows, LaTeX, JSON |
 | `prove_real_rooted` | `ProofReport` (`status`, `route`, `certificate`, `attempts`, `real_rooted_from_index`, `real_rooted_outside_zero_residue_classes`, `catalog_lift`, `verify`) |
 | `certify_leading_coefficient` | `LeadingCoefficientCertificate` (`degree_at`, `sign_at`, `verify`) |
+| `set_thread_count`, `thread_count` | `None`, `int` |
 | `oeis.ids`, `oeis.info`, `oeis.generate`, `oeis.recurrence` | catalog access |
 | `PolytoolError` (a `ValueError`), `VerificationError`, `BudgetExhaustedError` | exceptions |
 

@@ -365,6 +365,8 @@ impl JsonSchema for RationalCoefficientInput {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FindRecurrenceRequest {
+    /// False runs this request on one thread; results never depend on it.
+    pub parallel: Option<bool>,
     /// Request checked Lean metadata with this simple ASCII definition name.
     /// Without a name, both `lean` and `lean_reason` are omitted.
     pub lean_name: Option<String>,
@@ -655,6 +657,8 @@ pub struct RecurrenceTheoremsRequest {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DiscoverRecurrenceProofsRequest {
+    /// False runs this request on one thread; results never depend on it.
+    pub parallel: Option<bool>,
     /// A polytool.recurrence.v1 record, including seeds; exactly one source.
     pub recurrence_json: Option<String>,
     /// Bundled catalog id, using its recurrence indices and seeds.

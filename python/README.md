@@ -29,6 +29,10 @@ pip install maturin
 maturin develop --release        # in this directory, inside a virtualenv
 ```
 
+Heavy computations can use several threads: call `polytool.set_thread_count(4)` (or
+`"auto"`) before the first computation; results do not depend on it. A forked child
+must not reuse a pool built before the fork (see the guide).
+
 The full guide is
 [doc/python.md](https://github.com/PerAlexandersson/polytool/blob/main/doc/python.md).
 The bindings are a thin adapter over the Rust library: names, conventions and

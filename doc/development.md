@@ -178,6 +178,19 @@ The second command runs the default tier with a four-thread pool for regions
 outside the gate's scoped thread counts; results must not change. Benchmarks
 record `threads` (and `jobs` where cases run concurrently); time with one job.
 
+The gate also covers `--jobs` of `bench recurrence-fixtures` (TSV and JSON, at 1, 2 and
+8 jobs, with a stress seed) and `bench real-rootedness`, and the refusal of
+`bench compare` across different `jobs`/`threads`. The `full-tests` catalog sweeps
+(`src/oeis/tests.rs`, `tests/integration/discovery_fingerprints.rs`) run their entries
+through `ordered_map` and compare results in catalog order, so
+`POLYTOOL_THREADS=8 cargo test --release -p polytool --features full-tests` and the
+ignored discovery sweep (`--test integration discovery_fingerprints::every_ -- --ignored`)
+use eight cores with the same verdicts; the failing entry named is the first in catalog
+order. In the discovery sweep each entry runs sequentially in its own thread when more
+than one thread is configured, and the per-entry limit is wall-clock time under that load.
+The web crate must stay free of thread crates: `node --test web/tests/no-thread-dependencies.test.cjs`
+checks the wasm32 dependency tree (and, with `POLYTOOL_WASM_DIR`, the built module) for rayon.
+
 Run the MCP server tests:
 
 ```sh
@@ -300,8 +313,8 @@ attestations, root-domain route enabled) and compares both with
 `tests/fixtures/discovery-report-fingerprints.tsv`; a behaviour-preserving
 change leaves every line unchanged, and a change of results re-blesses the
 file with every changed entry explained. A sample of 48 cheaper entries
-runs with `full-tests`; the ignored full sweep takes about 10 minutes in
-release mode (each entry has a limit of 120 s, `POLYTOOL_DISCOVERY_ENTRY_SECONDS`):
+runs with `full-tests`; the ignored full sweep takes about 50 s at one thread in
+release mode (about 7 s with `POLYTOOL_THREADS=8`; each entry has a limit of 120 s, `POLYTOOL_DISCOVERY_ENTRY_SECONDS`):
 
 ```text
 cargo test --release --test integration discovery_fingerprints::every_ -- --ignored

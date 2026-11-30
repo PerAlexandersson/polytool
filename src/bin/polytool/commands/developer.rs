@@ -110,9 +110,28 @@ from its manifest entry. JSON output includes adaptive counters and timing bucke
             "Add per-run candidate time shares and multimodular reduction statistics (JSON)",
         ),
         option("report", "FILE", "Write a Markdown benchmark report"),
+        option(
+            "jobs",
+            "N",
+            "Run N independent fixtures at a time (on N threads); results do not change",
+        )
+        .default("1"),
+        switch(
+            "concurrent-timing",
+            "Allow --jobs above 1 (concurrent runs distort the timings)",
+        ),
     ],
+    details: "--jobs N runs N independent fixtures at a time on N threads (it overrides \
+POLYTOOL_THREADS and must agree with an explicit --threads); the output order, recurrences, \
+counters and candidate counts are those of --jobs 1. --jobs is the outer level: the candidate \
+search inside a fixture shares the same N threads instead of adding more, so a run never uses \
+more than N threads. Concurrent fixtures slow each other down, so --jobs above 1 needs \
+--concurrent-timing, and --parallelism-profile needs --jobs 1. Without --jobs, --threads N \
+parallelizes the search inside each fixture. The JSON output (`polytool.bench.recurrence-fixtures.v2`) \
+records `jobs` and `threads`; `bench compare` refuses runs with different values.",
     examples: &[
         "polytool bench recurrence-fixtures --base fixtures --only eulerian --repeat 3",
+        "polytool bench recurrence-fixtures --base fixtures --jobs 4 --concurrent-timing",
         "polytool bench recurrence-fixtures --base fixtures --format json > run.json",
     ],
     exit_codes: EXIT_BENCH,
@@ -185,9 +204,24 @@ roots), hstar_identity (Ehrhart <-> h* conversion round trips).",
             "X",
             "With --baseline, fail when a check is more than X times slower",
         ),
+        option(
+            "jobs",
+            "N",
+            "Run N independent checks at a time (on N threads); results do not change",
+        )
+        .default("1"),
+        switch(
+            "concurrent-timing",
+            "Allow --jobs above 1 (concurrent runs distort the timings)",
+        ),
     ],
     details: "--max-slowdown applies to checks whose baseline median is at least 1 ms, \
-and requires --baseline. The full default degree list takes a few minutes.",
+and requires --baseline. The full default degree list takes a few minutes.\n\n\
+--jobs N runs N independent checks at a time on N threads (it overrides POLYTOOL_THREADS and \
+must agree with an explicit --threads); verdicts and their order are those of --jobs 1. \
+Concurrent checks slow each other down, so --jobs above 1 needs --concurrent-timing. The JSON \
+output (`polytool.bench.real-rootedness.v2`) records `jobs` and `threads`; a --baseline run with \
+different values is refused.",
     examples: &[
         "polytool bench real-rootedness --quick",
         "polytool bench real-rootedness --quick --json > baseline.json",

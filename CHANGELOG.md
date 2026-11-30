@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- `--jobs` for the benchmark harnesses and catalog sweeps (issue #93) and thread control
+  in the adapters (issue #94). `bench recurrence-fixtures` and `bench real-rootedness`
+  take `--jobs N` and `--concurrent-timing` like `bench kernels` (shared in
+  `bench_jobs.rs`): independent fixtures or checks run through `ordered_map`, output
+  order, recurrences, counters and verdicts are those of `--jobs 1`, a timing run
+  refuses `--jobs` above 1 without `--concurrent-timing`, `--jobs` must agree with an
+  explicit `--threads`, and `--parallelism-profile` needs `--jobs 1`. `--jobs` is the
+  outer level: it sizes the one pool, and the candidate search inside a fixture shares
+  it, so a run never uses more than N threads. JSON schemas bump to
+  `polytool.bench.recurrence-fixtures.v2` and `polytool.bench.real-rootedness.v2`, which
+  add `jobs` and `threads` (version 1 files read as one job on one thread);
+  `bench compare` and `real-rootedness --baseline` refuse runs whose `jobs` or `threads`
+  differ. The `full-tests` catalog sweeps (`src/oeis/tests.rs`, the discovery
+  fingerprint sweep) run their entries through the facade and compare in catalog order;
+  set `POLYTOOL_THREADS`. Measured wall times (release, 16 cores, shared machine, best
+  of runs): `bench recurrence-fixtures` 15.6 s at `--jobs 1`, 5.2 s at 4, 3.1 s at 8
+  (bounded by the longest fixture, A176204; `--threads 4`/`8` with `--jobs 1` gives
+  5.2 s/3.2 s through the inner search); the discovery fingerprint sweep over the whole
+  catalog 47.1 s at one thread, 12.2 s at 4, 7.1 s at 8 (identical fingerprints); the
+  catalog unit sweeps are already below 0.2 s. MCP server: `--threads N|auto` and
+  `POLYTOOL_MCP_THREADS` at start; `find_recurrence`, `find_recurrence_representations`
+  and `discover_recurrence_proofs` accept `parallel: false`, which can only lower a
+  request to one thread; `tool_help {"tool":"parallelism"}` and `mcp/README.md` state
+  that results never depend on either. Python: `polytool.set_thread_count` and
+  `polytool.thread_count`, with the fork caveat in `doc/python.md`. Web:
+  `web/tests/no-thread-dependencies.test.cjs` asserts that the wasm32 dependency tree
+  (and a built module) has no rayon. The determinism gate covers `--jobs` of both
+  harnesses, TSV and JSON, and the compare refusal.
+
 - Ordered speculative candidate evaluation (issue #91): with more than one thread
   (`--threads N`, `POLYTOOL_THREADS`, `set_thread_count`) the adaptive recurrence search
   (all three passes) and the representation search evaluate candidates in windows of four

@@ -173,12 +173,13 @@ impl PolynomialToolsServer {
             "stability_univariate" => Ok(Json(
                 json!({"tool":input.tool,"help":crate::stability::HELP}),
             )),
+            "parallelism" => Ok(Json(json!({"tool":input.tool,"help":crate::parallel_setting::HELP}))),
             "discover_interlacing_refinements" => Ok(Json(json!({
                 "tool":input.tool,
                 "help":include_str!("../../doc/interlacing-refinements.md")
             }))),
             _ => Err(invalid_params(
-                "extended help is available for stability_univariate, discover_interlacing_refinements and generate_exponential_rows",
+                "extended help is available for stability_univariate, discover_interlacing_refinements, generate_exponential_rows and parallelism",
             )),
         }
     }
@@ -524,108 +525,113 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<FindRecurrenceRequest>,
     ) -> Result<Json<FindRecurrenceResponse>, McpError> {
-        let recurrence_options = input.effective_options();
-        let include_code = input.include_code.unwrap_or(false);
-        let lean_name = input.lean_name.as_deref();
-        if let Some(name) = lean_name {
-            polytool::recurrence::validate_lean_recurrence_name(name)
-                .map_err(|error| invalid_params(error.to_string()))?;
-        }
-        let batch = parse_recurrence_batch_rational(&input)?;
-        let polynomials = match collect_rational_polynomials_or_errors(batch) {
-            Ok(polynomials) => polynomials,
-            Err(parse_errors) => {
+        crate::parallel_setting::run(input.parallel, || {
+            let recurrence_options = input.effective_options();
+            let include_code = input.include_code.unwrap_or(false);
+            let lean_name = input.lean_name.as_deref();
+            if let Some(name) = lean_name {
+                polytool::recurrence::validate_lean_recurrence_name(name)
+                    .map_err(|error| invalid_params(error.to_string()))?;
+            }
+            let batch = parse_recurrence_batch_rational(&input)?;
+            let polynomials = match collect_rational_polynomials_or_errors(batch) {
+                Ok(polynomials) => polynomials,
+                Err(parse_errors) => {
+                    return Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::InvalidInput,
+                        "one or more polynomials failed to parse",
+                        None,
+                        parse_errors,
+                    )));
+                }
+            };
+            if polynomials.len() < 3 {
                 return Ok(Json(recurrence_failure_response(
                     RecurrenceSearchStatus::InvalidInput,
-                    "one or more polynomials failed to parse",
+                    "need at least 3 polynomials",
                     None,
-                    parse_errors,
+                    Vec::new(),
                 )));
             }
-        };
-        if polynomials.len() < 3 {
-            return Ok(Json(recurrence_failure_response(
-                RecurrenceSearchStatus::InvalidInput,
-                "need at least 3 polynomials",
-                None,
-                Vec::new(),
-            )));
-        }
-        let (search, budget) = apply_recurrence_options(recurrence_options)?;
-        match find_recurrence_adaptive_rational_with_budget(&polynomials, &search, budget) {
-            AdaptiveSearchOutcome::Found(result) => {
-                let mut record = crate::recurrence_options::recurrence_json_record(
-                    &result,
-                    &polynomials,
-                    &search,
-                    polynomials.len(),
-                );
-                if let Some(name) = lean_name {
-                    record = record.with_lean(name, &polynomials[search.skip_prefix..]);
-                }
-                let (_, first, seeds) = record.to_recurrence_parts().map_err(invalid_params)?;
-                let first =
-                    i64::try_from(first).map_err(|_| invalid_params("export index exceeds i64"))?;
-                Ok(Json(FindRecurrenceResponse {
-                    status: RecurrenceSearchStatus::Found,
-                    found: true,
-                    recurrence: Some(result.recurrence.to_string()),
-                    latex: record.latex.clone(),
-                    mathematica: include_code.then(|| {
-                        result
-                            .recurrence
-                            .to_mathematica_definition_rational_indexed(&seeds, first)
-                    }),
-                    sage: include_code.then(|| {
-                        result
-                            .recurrence
-                            .to_sage_definition_rational_indexed(&seeds, first)
-                    }),
-                    python: include_code.then(|| {
-                        result
-                            .recurrence
-                            .to_python_definition_rational_indexed(&seeds, first)
-                    }),
-                    recurrence_json: include_code.then(|| {
-                        serde_json::to_string_pretty(&record).expect("serialize recurrence JSON")
-                    }),
-                    unknowns: Some(result.num_unknowns),
-                    weighted_unknowns: Some(result.weighted_unknowns),
-                    equations: Some(result.num_equations),
-                    fit_polynomials: Some(result.fit_polynomials),
-                    verification_polynomials: Some(result.verification_polynomials),
-                    candidates_tried: Some(result.candidates_tried),
-                    candidates_considered: Some(result.diagnostics.considered_candidates),
-                    error: None,
-                    parse_errors: Vec::new(),
-                    theorem_matches: crate::theorems::search_theorem_matches(
+            let (search, budget) = apply_recurrence_options(recurrence_options)?;
+            match find_recurrence_adaptive_rational_with_budget(&polynomials, &search, budget) {
+                AdaptiveSearchOutcome::Found(result) => {
+                    let mut record = crate::recurrence_options::recurrence_json_record(
                         &result,
                         &polynomials,
                         &search,
-                    ),
-                    lean: include_code.then(|| record.lean.clone()).flatten(),
-                    lean_reason: include_code.then(|| record.lean_reason.clone()).flatten(),
-                }))
-            }
-            AdaptiveSearchOutcome::NoRecurrence(summary) => Ok(Json(recurrence_failure_response(
-                RecurrenceSearchStatus::NotFound,
-                "no recurrence found within the search bounds",
-                Some(summary),
-                Vec::new(),
-            ))),
-            AdaptiveSearchOutcome::BudgetExhausted(summary) => {
-                let error = format!(
+                        polynomials.len(),
+                    );
+                    if let Some(name) = lean_name {
+                        record = record.with_lean(name, &polynomials[search.skip_prefix..]);
+                    }
+                    let (_, first, seeds) = record.to_recurrence_parts().map_err(invalid_params)?;
+                    let first = i64::try_from(first)
+                        .map_err(|_| invalid_params("export index exceeds i64"))?;
+                    Ok(Json(FindRecurrenceResponse {
+                        status: RecurrenceSearchStatus::Found,
+                        found: true,
+                        recurrence: Some(result.recurrence.to_string()),
+                        latex: record.latex.clone(),
+                        mathematica: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_mathematica_definition_rational_indexed(&seeds, first)
+                        }),
+                        sage: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_sage_definition_rational_indexed(&seeds, first)
+                        }),
+                        python: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_python_definition_rational_indexed(&seeds, first)
+                        }),
+                        recurrence_json: include_code.then(|| {
+                            serde_json::to_string_pretty(&record)
+                                .expect("serialize recurrence JSON")
+                        }),
+                        unknowns: Some(result.num_unknowns),
+                        weighted_unknowns: Some(result.weighted_unknowns),
+                        equations: Some(result.num_equations),
+                        fit_polynomials: Some(result.fit_polynomials),
+                        verification_polynomials: Some(result.verification_polynomials),
+                        candidates_tried: Some(result.candidates_tried),
+                        candidates_considered: Some(result.diagnostics.considered_candidates),
+                        error: None,
+                        parse_errors: Vec::new(),
+                        theorem_matches: crate::theorems::search_theorem_matches(
+                            &result,
+                            &polynomials,
+                            &search,
+                        ),
+                        lean: include_code.then(|| record.lean.clone()).flatten(),
+                        lean_reason: include_code.then(|| record.lean_reason.clone()).flatten(),
+                    }))
+                }
+                AdaptiveSearchOutcome::NoRecurrence(summary) => {
+                    Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::NotFound,
+                        "no recurrence found within the search bounds",
+                        Some(summary),
+                        Vec::new(),
+                    )))
+                }
+                AdaptiveSearchOutcome::BudgetExhausted(summary) => {
+                    let error = format!(
                     "recurrence candidate budget exhausted after {} candidates; unsearched candidates remain",
                     summary.diagnostics.considered_candidates
                 );
-                Ok(Json(recurrence_failure_response(
-                    RecurrenceSearchStatus::BudgetExhausted,
-                    error,
-                    Some(summary),
-                    Vec::new(),
-                )))
+                    Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::BudgetExhausted,
+                        error,
+                        Some(summary),
+                        Vec::new(),
+                    )))
+                }
             }
-        }
+        })
     }
 
     #[tool(
@@ -635,48 +641,51 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<FindRecurrenceRequest>,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        let (search, budget) = apply_recurrence_options(input.effective_options())?;
-        let batch = parse_recurrence_batch_rational(&input)?;
-        let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
-            invalid_params(format!(
-                "one or more polynomials failed to parse: {}",
-                parse_error_summary(&errors)
-            ))
-        })?;
-        let mut report = find_recurrence_representations_rational(&polynomials, &search, budget)
-            .map_err(invalid_params)?;
-        let lean_name = input.lean_name.as_deref();
-        if let Some(name) = lean_name {
-            polytool::recurrence::validate_lean_recurrence_name(name)
-                .map_err(|error| invalid_params(error.to_string()))?;
-        }
-        for (index, item) in report.representations.iter_mut().enumerate() {
-            item.recurrence_json = item
-                .recurrence_json
-                .clone()
-                .with_checked_presentation(&polynomials[search.skip_prefix..])
-                .and_then(polytool::recurrence::RecurrenceJson::with_latex)
-                .map_err(|error| invalid_params(error.to_string()))?;
+        crate::parallel_setting::run(input.parallel, || {
+            let (search, budget) = apply_recurrence_options(input.effective_options())?;
+            let batch = parse_recurrence_batch_rational(&input)?;
+            let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
+                invalid_params(format!(
+                    "one or more polynomials failed to parse: {}",
+                    parse_error_summary(&errors)
+                ))
+            })?;
+            let mut report =
+                find_recurrence_representations_rational(&polynomials, &search, budget)
+                    .map_err(invalid_params)?;
+            let lean_name = input.lean_name.as_deref();
             if let Some(name) = lean_name {
-                item.recurrence_json = item.recurrence_json.clone().with_lean(
-                    &format!("{name}_{index}"),
-                    &polynomials[search.skip_prefix..],
-                );
+                polytool::recurrence::validate_lean_recurrence_name(name)
+                    .map_err(|error| invalid_params(error.to_string()))?;
             }
-            let (rule, _, _) = item
-                .recurrence_json
-                .to_recurrence_parts()
-                .map_err(invalid_params)?;
-            let normalized = rule.normalized_presentation().map_err(invalid_params)?;
-            item.recurrence = rule.to_string();
-            item.latex = normalized.to_latex();
-        }
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize recurrence menu")
-        else {
-            unreachable!("recurrence report is an object")
-        };
-        Ok(Json(fields.into_iter().collect()))
+            for (index, item) in report.representations.iter_mut().enumerate() {
+                item.recurrence_json = item
+                    .recurrence_json
+                    .clone()
+                    .with_checked_presentation(&polynomials[search.skip_prefix..])
+                    .and_then(polytool::recurrence::RecurrenceJson::with_latex)
+                    .map_err(|error| invalid_params(error.to_string()))?;
+                if let Some(name) = lean_name {
+                    item.recurrence_json = item.recurrence_json.clone().with_lean(
+                        &format!("{name}_{index}"),
+                        &polynomials[search.skip_prefix..],
+                    );
+                }
+                let (rule, _, _) = item
+                    .recurrence_json
+                    .to_recurrence_parts()
+                    .map_err(invalid_params)?;
+                let normalized = rule.normalized_presentation().map_err(invalid_params)?;
+                item.recurrence = rule.to_string();
+                item.latex = normalized.to_latex();
+            }
+            let serde_json::Value::Object(fields) =
+                serde_json::to_value(report).expect("serialize recurrence menu")
+            else {
+                unreachable!("recurrence report is an object")
+            };
+            Ok(Json(fields.into_iter().collect()))
+        })
     }
 
     #[tool(
@@ -1045,7 +1054,9 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<crate::requests::DiscoverRecurrenceProofsRequest>,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        crate::theorems::discover_proofs(&input, &self.report_store).map(Json)
+        crate::parallel_setting::run(input.parallel, || {
+            crate::theorems::discover_proofs(&input, &self.report_store).map(Json)
+        })
     }
 
     #[tool(
@@ -2096,6 +2107,7 @@ Reports & help:
   read_report, tool_help
 
 Use tool_help {"tool": "NAME"} for syntax and limits; mcp/README.md documents all tools.
+The server may use several threads (--threads); results never depend on that, and `parallel:false` on a heavy tool lowers one request to one thread (tool_help {"tool":"parallelism"}).
 Proof discovery defaults to compact summaries: pass oeis_id directly, then verify_recurrence_proofs with report_id.
 Effective BKW is a discover_recurrence_proofs route; bkw_certify provides the exact BKW layer.
 With report storage configured, use report_id handles and read_report with select JSON pointers for evidence.

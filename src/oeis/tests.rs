@@ -859,13 +859,25 @@ fn oeis_export_includes_prefix_rows_before_recurrence_initial_rows() {
     assert_eq!(exported, expected);
 }
 
+/// Run `check` on every catalog entry through the deterministic facade.
+///
+/// The entries are independent, so with `POLYTOOL_THREADS=N` they run concurrently; the
+/// first failing entry in catalog order is the one that is reported, as in a plain loop.
+fn sweep_catalog(check: impl Fn(&OeisSequenceDefinition) + Sync) {
+    exact_algebra::parallel::ordered_map(
+        catalog(),
+        exact_algebra::parallel::WorkEstimate::heavy(),
+        check,
+    );
+}
+
 #[test]
 #[cfg_attr(
     not(feature = "full-tests"),
     ignore = "full test tier: cargo test -p polytool --features full-tests"
 )]
 fn every_oeis_export_reproduces_displayed_rows_past_its_initial_prefix() {
-    for sequence in catalog() {
+    sweep_catalog(|sequence| {
         let (recurrence, initial_rows, first_index) = sequence
             .recurrence_export_parts()
             .unwrap_or_else(|error| panic!("{}: {error}", sequence.id));
@@ -889,7 +901,7 @@ fn every_oeis_export_reproduces_displayed_rows_past_its_initial_prefix() {
             "{}",
             sequence.id
         );
-    }
+    });
 }
 
 #[test]
@@ -908,9 +920,9 @@ fn bfile_offsets_account_for_complete_rows() {
 fn every_sparse_definition_reproduces_its_fixture_rows() {
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures/recurrence-benchmarks/rows");
-    for sequence in catalog() {
+    sweep_catalog(|sequence| {
         if sequence.fixture_slug.is_empty() {
-            continue;
+            return;
         }
         let path = fixtures.join(format!("{}.txt", sequence.fixture_slug));
         let expected = std::fs::read_to_string(&path)
@@ -932,7 +944,7 @@ fn every_sparse_definition_reproduces_its_fixture_rows() {
             .collect::<Vec<_>>();
         let expected = expected.iter().map(|row| trim(row)).collect::<Vec<_>>();
         assert_eq!(actual, expected, "{}", sequence.id);
-    }
+    });
 }
 
 /// 64-bit FNV-1a; a stable, dependency-free fingerprint for regression
@@ -980,8 +992,13 @@ fn catalog_entries_match_recorded_fingerprints() {
         .join("tests/fixtures/oeis-catalog-fingerprints.tsv");
     if std::env::var_os("POLYTOOL_BLESS_OEIS_FINGERPRINTS").is_some() {
         let mut text = String::new();
-        for entry in catalog() {
-            text.push_str(&catalog_fingerprint(entry));
+        let lines = exact_algebra::parallel::ordered_map(
+            catalog(),
+            exact_algebra::parallel::WorkEstimate::heavy(),
+            catalog_fingerprint,
+        );
+        for line in lines {
+            text.push_str(&line);
             text.push('\n');
         }
         std::fs::write(&path, text).unwrap();
@@ -989,14 +1006,20 @@ fn catalog_entries_match_recorded_fingerprints() {
     }
     let expected = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()));
-    let mut checked = 0;
-    for line in expected.lines().filter(|line| !line.trim().is_empty()) {
-        let id = line.split('\t').next().unwrap();
-        let entry = by_id(id).unwrap_or_else(|| panic!("{id} disappeared from the catalog"));
-        assert_eq!(catalog_fingerprint(entry), line, "{id}");
-        checked += 1;
-    }
-    assert!(checked >= 817);
+    let lines: Vec<&str> = expected
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    exact_algebra::parallel::ordered_map(
+        &lines,
+        exact_algebra::parallel::WorkEstimate::heavy(),
+        |line| {
+            let id = line.split('\t').next().unwrap();
+            let entry = by_id(id).unwrap_or_else(|| panic!("{id} disappeared from the catalog"));
+            assert_eq!(catalog_fingerprint(entry), *line, "{id}");
+        },
+    );
+    assert!(lines.len() >= 817);
 }
 
 #[test]
@@ -1182,53 +1205,63 @@ fn stretch_additions_preserve_source_rows_and_supplied_provenance() {
 )]
 fn recorded_term_digests_and_validation_rows_recompute_from_catalog_generators() {
     let records = OeisCatalogRecord::parse_jsonl(&catalog_data_text()).unwrap();
-    let mut digests = 0;
-    let mut validations = 0;
-    for record in records {
-        let entry = by_id(&record.id).unwrap();
-        let count = record.provenance.source_rows.saturating_add(1).max(
-            record
-                .provenance
-                .validation_row
-                .as_ref()
-                .map_or(0, |row| row.index + 1),
-        );
-        if record.provenance.checked_terms.is_none() && record.provenance.validation_row.is_none() {
-            continue;
-        }
-        let rows = entry
-            .generate_rows(count)
-            .unwrap_or_else(|error| panic!("{}: {error}", record.id));
-        if let Some(validation) = &record.provenance.validation_row {
-            let expected: Vec<BigInt> = validation
-                .terms
-                .iter()
-                .map(|c| c.parse().unwrap())
-                .collect();
-            assert_eq!(
-                rows[validation.index], expected,
-                "{} validation row",
-                record.id
+    // Per record: (digest checked, validation row checked), compared in catalog order.
+    let checks = exact_algebra::parallel::ordered_map(
+        &records,
+        exact_algebra::parallel::WorkEstimate::heavy(),
+        |record| {
+            let mut digests = 0;
+            let mut validations = 0;
+            let entry = by_id(&record.id).unwrap();
+            let count = record.provenance.source_rows.saturating_add(1).max(
+                record
+                    .provenance
+                    .validation_row
+                    .as_ref()
+                    .map_or(0, |row| row.index + 1),
             );
-            validations += 1;
-        }
-        if let Some(checked) = record.provenance.checked_terms {
-            let terms: Vec<_> = rows
-                .iter()
-                .flatten()
-                .take(checked)
-                .map(ToString::to_string)
-                .collect();
-            assert_eq!(terms.len(), checked, "{} term count", record.id);
-            assert_eq!(
-                crate::digest::sha256_hex(terms.join(",").as_bytes()),
-                record.provenance.rows_sha256,
-                "{} rows_sha256",
-                record.id
-            );
-            digests += 1;
-        }
-    }
+            if record.provenance.checked_terms.is_none()
+                && record.provenance.validation_row.is_none()
+            {
+                return (0, 0);
+            }
+            let rows = entry
+                .generate_rows(count)
+                .unwrap_or_else(|error| panic!("{}: {error}", record.id));
+            if let Some(validation) = &record.provenance.validation_row {
+                let expected: Vec<BigInt> = validation
+                    .terms
+                    .iter()
+                    .map(|c| c.parse().unwrap())
+                    .collect();
+                assert_eq!(
+                    rows[validation.index], expected,
+                    "{} validation row",
+                    record.id
+                );
+                validations += 1;
+            }
+            if let Some(checked) = record.provenance.checked_terms {
+                let terms: Vec<_> = rows
+                    .iter()
+                    .flatten()
+                    .take(checked)
+                    .map(ToString::to_string)
+                    .collect();
+                assert_eq!(terms.len(), checked, "{} term count", record.id);
+                assert_eq!(
+                    crate::digest::sha256_hex(terms.join(",").as_bytes()),
+                    record.provenance.rows_sha256,
+                    "{} rows_sha256",
+                    record.id
+                );
+                digests += 1;
+            }
+            (digests, validations)
+        },
+    );
+    let digests: usize = checks.iter().map(|(digest, _)| digest).sum();
+    let validations: usize = checks.iter().map(|(_, validation)| validation).sum();
     assert!(digests >= 11 && validations >= 11);
 }
 

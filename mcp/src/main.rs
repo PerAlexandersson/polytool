@@ -6,7 +6,8 @@ const CONTACT: &str = "Per Alexandersson (@PerAlexandersson, <per.w.alexandersso
 
 #[derive(Debug, Eq, PartialEq)]
 enum StartupMode {
-    Serve(ReportStoreConfig),
+    /// Report-store configuration and the `--threads` value, if given.
+    Serve(ReportStoreConfig, Option<String>),
     Help,
     Version,
 }
@@ -21,6 +22,7 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
     }
     let mut config = ReportStoreConfig::from_env()?;
     let mut no_store = false;
+    let mut threads = None;
     let mut arguments = args.iter().skip(1);
     while let Some(flag) = arguments.next() {
         if flag == "--no-report-store" {
@@ -31,6 +33,7 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             "--report-dir",
             "--report-max-bytes",
             "--report-max-age-seconds",
+            "--threads",
         ]
         .contains(&flag.as_str())
         {
@@ -40,6 +43,10 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             .next()
             .ok_or_else(|| format!("missing value for {flag}"))?;
         match flag.as_str() {
+            "--threads" => {
+                polytool_mcp::parallel_setting::parse_thread_count(value)?;
+                threads = Some(value.clone());
+            }
             "--report-dir" if value.is_empty() => {
                 return Err("report directory must not be empty".into())
             }
@@ -62,7 +69,7 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
     if no_store {
         config.directory = None;
     }
-    Ok(StartupMode::Serve(config))
+    Ok(StartupMode::Serve(config, threads))
 }
 
 fn version_text() -> String {
@@ -76,7 +83,7 @@ fn help_text() -> String {
 {description}
 
 Usage:
-  {name} [--report-dir DIR] [--no-report-store]
+  {name} [--report-dir DIR] [--no-report-store] [--threads N|auto]
   {name} --help
   {name} --version
 
@@ -87,10 +94,13 @@ Options:
   --no-report-store             Disable storage, even with a configured directory
   --report-max-bytes N          Store capacity in bytes (default 536870912)
   --report-max-age-seconds N    Report lifetime in seconds (default 1209600)
+  --threads N|auto              Threads for parallel regions (default 1; results never
+                                depend on it; a request can lower it with parallel:false)
 
 Environment:
   POLYTOOL_MCP_REPORT_DIR, POLYTOOL_MCP_REPORT_MAX_BYTES,
   POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS. No directory is chosen implicitly.
+  POLYTOOL_MCP_THREADS (N or auto; --threads wins; then POLYTOOL_THREADS).
 
 MCP usage:
   Run without arguments from an MCP client. The server uses stdio transport and
@@ -114,6 +124,11 @@ find_recurrence arguments:
   Set include_code=true to include Mathematica, Python, Sage, and recurrence JSON.
   Omitting include_code returns the compact response.
 
+Parallelism:
+  find_recurrence, find_recurrence_representations and discover_recurrence_proofs accept
+  parallel:false to run that request on one thread; it can only lower the server's thread
+  count, never raise it. Results, counters and budgets do not depend on the thread count.
+
 Contact:
   Report issues in the Git repository, or contact {contact}.
 ",
@@ -127,7 +142,7 @@ Contact:
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let config = match parse_args(&args) {
+    let (config, threads) = match parse_args(&args) {
         Ok(StartupMode::Help) => {
             print!("{}", help_text());
             return Ok(());
@@ -136,7 +151,7 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", version_text());
             return Ok(());
         }
-        Ok(StartupMode::Serve(config)) => config,
+        Ok(StartupMode::Serve(config, threads)) => (config, threads),
         Err(message) => {
             eprintln!("error: {message}");
             eprintln!("Try '{BIN_NAME} --help' for usage.");
@@ -144,6 +159,11 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
+    if let Err(message) = polytool_mcp::parallel_setting::configure_thread_count(threads.as_deref())
+    {
+        eprintln!("error: {message}");
+        std::process::exit(2);
+    }
     let service = PolynomialToolsServer::with_report_store(config)
         .serve(stdio())
         .await?;
@@ -163,7 +183,7 @@ mod tests {
     fn parses_cli_flags() {
         assert!(matches!(
             parse_args(&args(&["polytool-mcp"])),
-            Ok(StartupMode::Serve(_))
+            Ok(StartupMode::Serve(_, _))
         ));
         assert_eq!(
             parse_args(&args(&["polytool-mcp", "--help"])),
@@ -182,6 +202,24 @@ mod tests {
     }
 
     #[test]
+    fn threads_flag_is_validated() {
+        let Ok(StartupMode::Serve(_, threads)) =
+            parse_args(&args(&["polytool-mcp", "--threads", "4"]))
+        else {
+            panic!("valid thread count");
+        };
+        assert_eq!(threads.as_deref(), Some("4"));
+        assert!(matches!(
+            parse_args(&args(&["polytool-mcp", "--threads", "auto"])),
+            Ok(StartupMode::Serve(_, Some(_)))
+        ));
+        for bad in ["0", "lots", "1025"] {
+            assert!(parse_args(&args(&["polytool-mcp", "--threads", bad])).is_err());
+        }
+        assert!(parse_args(&args(&["polytool-mcp", "--threads"])).is_err());
+    }
+
+    #[test]
     fn help_mentions_transport_and_contact() {
         let help = help_text();
         assert!(help.contains("stdio transport"));
@@ -193,7 +231,7 @@ mod tests {
 
     #[test]
     fn report_flags_override_defaults_and_no_store_wins() {
-        let Ok(StartupMode::Serve(config)) = parse_args(&args(&[
+        let Ok(StartupMode::Serve(config, _)) = parse_args(&args(&[
             "polytool-mcp",
             "--report-dir",
             "reports",
@@ -207,7 +245,7 @@ mod tests {
         assert_eq!(config.directory, Some("reports".into()));
         assert_eq!(config.max_bytes, 1024);
         assert_eq!(config.max_age, std::time::Duration::from_secs(60));
-        let Ok(StartupMode::Serve(config)) = parse_args(&args(&[
+        let Ok(StartupMode::Serve(config, _)) = parse_args(&args(&[
             "polytool-mcp",
             "--no-report-store",
             "--report-dir",

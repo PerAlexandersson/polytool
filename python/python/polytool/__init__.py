@@ -18,7 +18,9 @@ Main entry points:
 - :func:`find_recurrence` and the :class:`Recurrence` class;
 - :func:`prove_real_rooted` (:class:`ProofReport`) and
   :func:`certify_leading_coefficient` (:class:`LeadingCoefficientCertificate`);
-- :mod:`polytool.oeis`, the bundled catalog of OEIS polynomial families.
+- :mod:`polytool.oeis`, the bundled catalog of OEIS polynomial families;
+- :func:`set_thread_count` and :func:`thread_count`, the optional thread-level
+  parallelism (results never depend on it).
 
 See ``doc/python.md`` in the polytool repository for a tutorial.
 """
@@ -53,6 +55,8 @@ from ._polytool import (
     properties,
     prove_real_rooted,
     resultant,
+    set_thread_count,
+    thread_count,
 )
 from . import oeis
 
@@ -86,5 +90,7 @@ __all__ = [
     "properties",
     "prove_real_rooted",
     "resultant",
+    "set_thread_count",
+    "thread_count",
 ]
 

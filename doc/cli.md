@@ -611,8 +611,8 @@ verdict that changes between repeats, or a verdict that differs from the
 least 1 ms and became more than `x` times slower.  The output is TSV by
 default (`case family kind degree coeff_bits expected verdict status repeat
 min_us median_us`, plus `ratio_vs_baseline` with `--baseline`) or JSON
-(`polytool.bench.real-rootedness.v1`).  The suite is deterministic; only the
-timings vary.  The `--quick` mode is exercised by
+(`polytool.bench.real-rootedness.v2`, which adds `jobs` and `threads` to v1).  The suite
+is deterministic; only the timings vary.  The `--quick` mode is exercised by
 `tests/integration/cli_bench_real_rootedness.rs`, so `cargo test --features full-tests` catches verdict
 regressions.  Saved timing runs are not checked in; keep them next to the
 other results under `bench-results/`.
@@ -649,7 +649,7 @@ digest`) or, with `--json`, an object with `"schema":
 `cases`, each case having `id`, `kernel`, `parameters`, `repetitions`,
 `min_seconds`, `median_seconds` and `digest` (`jobs` and `threads` were added
 without a schema change).  `bench compare` only reads
-`polytool.bench.recurrence-fixtures.v1` runs and does not accept this schema;
+`polytool.bench.recurrence-fixtures.v1` and `.v2` runs and does not accept this schema;
 compare kernel runs by `id`.  Repeats whose digests differ make the command
 exit with status 1.
 
@@ -707,6 +707,25 @@ case files and manifest are those of `--jobs 1`
 comparable with sequential runs: a timing run refuses `--jobs` above 1 unless
 `--concurrent-timing` is given, while `--emit-cases` and `--check-results`
 accept it freely. Record timings with `--jobs 1`.
+
+`bench recurrence-fixtures` and `bench real-rootedness` take the same `--jobs N` and
+`--concurrent-timing` (both are always timing runs, so `--jobs` above 1 needs
+`--concurrent-timing`): independent fixtures or checks run through
+`ordered_map`; the TSV and JSON output order, recurrences, counters, candidate counts
+and verdicts are those of `--jobs 1`, and only the timings differ
+(`parallel_determinism.rs` compares them at 1, 2 and 8 jobs). Their JSON gains `jobs`
+and `threads` under new schema versions (`polytool.bench.recurrence-fixtures.v2`,
+`polytool.bench.real-rootedness.v2`; version 1 files are read as one job on one
+thread), and `bench compare` and `real-rootedness --baseline` refuse to compare runs
+whose `jobs` or `threads` differ.
+
+*Jobs and threads.*  `--jobs` is the outer level and sizes the one pool of the process;
+regions nested inside a case, such as the speculative candidate search of a fixture
+(issue #91), share that pool instead of adding threads, so a run uses at most N threads
+whatever the nesting. Use `--jobs N` to run many fixtures at once (best for the whole
+suite) and `--threads N` alone, with `--jobs 1`, to speed up one heavy search (for
+example `--only a176204`). The two must agree when both are given, and
+`--parallelism-profile` needs `--jobs 1`. Measured wall times are in the changelog.
 
 The recurrence and interlacing benchmark subcommands print tab-separated
 output so results can be redirected to a log or pasted into project notes. The
