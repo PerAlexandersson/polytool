@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Integer row generation (issue #106): a recurrence step (`evaluate_next_rational`,
+  `RecurrenceRowIterator`, `generate_rows_rational`) clears the coefficient
+  denominators once, keeps rows as integer numerators over one denominator, sums
+  the terms in the integers (fast products, terms sharing a row and derivative
+  combined), divides by the left-hand factor with a fraction-free integer long
+  division and reduces each output coefficient once; `exp-rows` insertion rows do
+  the same with cleared block weights and incremental binomials. Rows, errors and
+  certificates are unchanged (the rational code is the test oracle). Release:
+  `oeis generate A008292 --count 400` 22.6 s -> 0.31 s, `exp-rows` (sizes 1,2 /
+  tail 3, rows 0..=150) 3.4 s -> 16 ms, `recurrence-prove` on catalog entries
+  23-43% less wall time.
+
 - Add `exact_algebra::dense_modular::modular_determinant_bigint`, a multimodular
   determinant (pivoting elimination modulo primes just below 2^62, Hadamard-bounded
   CRT, exact by construction). `linalg::determinant` uses it from a measured size

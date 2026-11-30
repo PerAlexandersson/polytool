@@ -2,7 +2,9 @@
 //! recurrence finders, verifiers and generators.
 
 use super::*;
+use num_integer::Integer;
 use num_traits::One;
+use num_traits::Signed;
 use num_traits::Zero;
 
 /// Convert an `i64` coefficient vector to exact rational coefficients.
@@ -311,4 +313,329 @@ pub(super) fn recurrence_n_degree(rec: &Recurrence) -> usize {
         degree = degree.max(bivar_n_degree(inhomogeneous));
     }
     degree
+}
+
+// ---------------------------------------------------------------------------
+// Integer polynomials over one common denominator
+// ---------------------------------------------------------------------------
+
+/// Remove trailing zero coefficients (the zero polynomial becomes empty).
+fn strip_integer_poly(coeffs: &mut Vec<BigInt>) {
+    while coeffs.last().is_some_and(Zero::is_zero) {
+        coeffs.pop();
+    }
+}
+
+/// A rational polynomial stored as integer numerators over one positive
+/// denominator, `numerators[i] / denominator` being the coefficient of `t^i`.
+///
+/// Canonical form: `numerators` has no trailing zeros (the zero polynomial is
+/// empty), `denominator > 0`, and the gcd of `denominator` with every
+/// numerator is one, so the denominator is the least common multiple of the
+/// reduced coefficient denominators (one for an integral polynomial).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::recurrence) struct IntegerRowPolynomial {
+    numerators: Vec<BigInt>,
+    denominator: BigInt,
+}
+
+impl IntegerRowPolynomial {
+    /// Clear the denominators of a rational coefficient vector.
+    pub(in crate::recurrence) fn from_rational(coeffs: &[BigRational]) -> Self {
+        let mut denominator = BigInt::one();
+        for coeff in coeffs {
+            if !coeff.denom().is_one() && !coeff.is_zero() {
+                denominator = denominator.lcm(coeff.denom());
+            }
+        }
+        let mut numerators: Vec<BigInt> = if denominator.is_one() {
+            coeffs.iter().map(|coeff| coeff.numer().clone()).collect()
+        } else {
+            coeffs
+                .iter()
+                .map(|coeff| {
+                    if coeff.is_zero() {
+                        BigInt::zero()
+                    } else {
+                        coeff.numer() * (&denominator / coeff.denom())
+                    }
+                })
+                .collect()
+        };
+        strip_integer_poly(&mut numerators);
+        if numerators.is_empty() {
+            denominator = BigInt::one();
+        }
+        Self {
+            numerators,
+            denominator,
+        }
+    }
+
+    /// The canonical form of `numerators / denominator` (`denominator != 0`).
+    pub(in crate::recurrence) fn from_scaled(
+        mut numerators: Vec<BigInt>,
+        mut denominator: BigInt,
+    ) -> Self {
+        debug_assert!(!denominator.is_zero());
+        strip_integer_poly(&mut numerators);
+        if numerators.is_empty() {
+            return Self {
+                numerators,
+                denominator: BigInt::one(),
+            };
+        }
+        if denominator.is_negative() {
+            denominator = -denominator;
+            for coeff in &mut numerators {
+                *coeff = -std::mem::take(coeff);
+            }
+        }
+        if !denominator.is_one() {
+            let mut common = denominator.clone();
+            for coeff in &numerators {
+                if common.is_one() {
+                    break;
+                }
+                if !coeff.is_zero() {
+                    common = common.gcd(coeff);
+                }
+            }
+            if !common.is_one() {
+                for coeff in &mut numerators {
+                    *coeff = &*coeff / &common;
+                }
+                denominator /= common;
+            }
+        }
+        Self {
+            numerators,
+            denominator,
+        }
+    }
+
+    /// Integer numerators, without trailing zeros.
+    pub(in crate::recurrence) fn numerators(&self) -> &[BigInt] {
+        &self.numerators
+    }
+
+    /// The positive common denominator.
+    pub(in crate::recurrence) fn denominator(&self) -> &BigInt {
+        &self.denominator
+    }
+
+    /// Reduced rational coefficients, trimmed with `[0]` for the zero
+    /// polynomial (the form of [`trim_poly_rational`]).
+    pub(in crate::recurrence) fn to_rational(&self) -> Vec<BigRational> {
+        if self.numerators.is_empty() {
+            return rational_zero_poly();
+        }
+        if self.denominator.is_one() {
+            return self
+                .numerators
+                .iter()
+                .map(|coeff| BigRational::from_integer(coeff.clone()))
+                .collect();
+        }
+        self.numerators
+            .iter()
+            .map(|coeff| {
+                if coeff.is_zero() {
+                    BigRational::zero()
+                } else {
+                    BigRational::new(coeff.clone(), self.denominator.clone())
+                }
+            })
+            .collect()
+    }
+}
+
+/// The `d`-th derivative of an integer polynomial (stripped; empty for zero).
+pub(in crate::recurrence) fn integer_poly_nth_derivative(
+    coeffs: &[BigInt],
+    d: usize,
+) -> Vec<BigInt> {
+    if d == 0 {
+        return coeffs.to_vec();
+    }
+    if coeffs.len() <= d {
+        return Vec::new();
+    }
+    let mut result: Vec<BigInt> = coeffs[d..]
+        .iter()
+        .enumerate()
+        .map(|(i, coeff)| {
+            if coeff.is_zero() {
+                return BigInt::zero();
+            }
+            // (i + d)! / i! as a product of machine words.
+            let mut value = coeff.clone();
+            let mut factor: u64 = 1;
+            for k in 1..=d {
+                let next = (i + k) as u64;
+                match factor.checked_mul(next) {
+                    Some(product) => factor = product,
+                    None => {
+                        value *= factor;
+                        factor = next;
+                    }
+                }
+            }
+            if factor != 1 {
+                value *= factor;
+            }
+            value
+        })
+        .collect();
+    strip_integer_poly(&mut result);
+    result
+}
+
+/// A bivariate polynomial `coeffs / denominator` in `(n, t)` with integer
+/// `coeffs[i][j]` (the coefficient of `n^i t^j`) and a positive denominator.
+#[derive(Debug, Clone)]
+pub(in crate::recurrence) struct ClearedBivariatePolynomial {
+    coeffs: Vec<Vec<BigInt>>,
+    denominator: BigInt,
+}
+
+impl ClearedBivariatePolynomial {
+    /// Clear all denominators of `poly` at once.
+    pub(in crate::recurrence) fn from_bivariate(poly: &BivarPoly) -> Self {
+        let mut denominator = BigInt::one();
+        for coeff in poly.coeffs.iter().flatten() {
+            if !coeff.denom().is_one() && !coeff.is_zero() {
+                denominator = denominator.lcm(coeff.denom());
+            }
+        }
+        let coeffs = poly
+            .coeffs
+            .iter()
+            .map(|row| {
+                let mut row: Vec<BigInt> = row
+                    .iter()
+                    .map(|coeff| {
+                        if coeff.is_zero() {
+                            BigInt::zero()
+                        } else if denominator.is_one() {
+                            coeff.numer().clone()
+                        } else {
+                            coeff.numer() * (&denominator / coeff.denom())
+                        }
+                    })
+                    .collect();
+                strip_integer_poly(&mut row);
+                row
+            })
+            .collect();
+        Self {
+            coeffs,
+            denominator,
+        }
+    }
+
+    /// Largest power of `n` stored.
+    pub(in crate::recurrence) fn n_degree(&self) -> usize {
+        self.coeffs.len().saturating_sub(1)
+    }
+
+    /// The positive denominator.
+    pub(in crate::recurrence) fn denominator(&self) -> &BigInt {
+        &self.denominator
+    }
+
+    /// Integer numerator polynomial in `t` at a fixed index, given the powers
+    /// `n^0, n^1, ...` (stripped; empty for zero).
+    pub(in crate::recurrence) fn evaluate_numerator(&self, n_powers: &[BigInt]) -> Vec<BigInt> {
+        let width = self.coeffs.iter().map(Vec::len).max().unwrap_or(0);
+        let mut result = vec![BigInt::zero(); width];
+        for (row, n_power) in self.coeffs.iter().zip(n_powers) {
+            if n_power.is_zero() {
+                continue;
+            }
+            for (target, coeff) in result.iter_mut().zip(row) {
+                if !coeff.is_zero() {
+                    if n_power.is_one() {
+                        *target += coeff;
+                    } else {
+                        *target += coeff * n_power;
+                    }
+                }
+            }
+        }
+        strip_integer_poly(&mut result);
+        result
+    }
+}
+
+/// The powers `n^0, ..., n^max_power` as integers.
+pub(in crate::recurrence) fn integer_index_powers(n: usize, max_power: usize) -> Vec<BigInt> {
+    let base = BigInt::from(n);
+    let mut powers = Vec::with_capacity(max_power + 1);
+    let mut current = BigInt::one();
+    for _ in 0..max_power {
+        let next = &current * &base;
+        powers.push(current);
+        current = next;
+    }
+    powers.push(current);
+    powers
+}
+
+/// Exact division in `Q[t]` of integer polynomials.
+///
+/// `numerator` and the nonzero `divisor` are stripped integer coefficient
+/// vectors.  Returns `(quotient, scale)` with integer `quotient`, positive
+/// `scale` and `scale * numerator = quotient * divisor`, or `None` when the
+/// divisor does not divide the numerator over the rationals.  The long
+/// division stays in the integers: the partial remainder and quotient are
+/// multiplied by the smallest factor that makes the next leading-coefficient
+/// division exact, so a divisor with leading coefficient `±1` never scales.
+pub(in crate::recurrence) fn integer_poly_divide_over_rationals(
+    numerator: &[BigInt],
+    divisor: &[BigInt],
+) -> Option<(Vec<BigInt>, BigInt)> {
+    debug_assert!(divisor.last().is_some_and(|lead| !lead.is_zero()));
+    let mut scale = BigInt::one();
+    if numerator.is_empty() {
+        return Some((Vec::new(), scale));
+    }
+    if numerator.len() < divisor.len() {
+        return None;
+    }
+    let divisor_degree = divisor.len() - 1;
+    let lead = &divisor[divisor_degree];
+    let mut remainder = numerator.to_vec();
+    let mut quotient = vec![BigInt::zero(); remainder.len() - divisor_degree];
+    for top in (divisor_degree..remainder.len()).rev() {
+        if remainder[top].is_zero() {
+            continue;
+        }
+        let shift = top - divisor_degree;
+        let (mut factor, rest) = remainder[top].div_rem(lead);
+        if !rest.is_zero() {
+            let multiplier = (lead / remainder[top].gcd(lead)).abs();
+            for coeff in &mut remainder[..=top] {
+                *coeff *= &multiplier;
+            }
+            for coeff in &mut quotient[shift + 1..] {
+                *coeff *= &multiplier;
+            }
+            scale *= &multiplier;
+            factor = &remainder[top] / lead;
+        }
+        for (target, divisor_coeff) in remainder[shift..top].iter_mut().zip(divisor) {
+            if !divisor_coeff.is_zero() {
+                *target -= &factor * divisor_coeff;
+            }
+        }
+        remainder[top] = BigInt::zero();
+        quotient[shift] = factor;
+    }
+    if remainder.iter().all(Zero::is_zero) {
+        strip_integer_poly(&mut quotient);
+        Some((quotient, scale))
+    } else {
+        None
+    }
 }
