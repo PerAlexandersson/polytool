@@ -6,7 +6,11 @@
 //! sequence; from degree six, a Collins--Brown subresultant PRS removes known
 //! exact factors without computing coefficient-content GCDs. One-signed
 //! inputs first try cheap coefficient filters. These paths avoid the large
-//! exact PSD matrices used by the Bézout criterion.
+//! exact PSD matrices used by the Bézout criterion. From degree sixteen,
+//! distinct-root counts, square-free degrees and the PRS real-rootedness test
+//! switch to a multimodular Sturm--Habicht count (signs of the principal
+//! subresultant coefficients of `p` and `p'`, reconstructed exactly from
+//! word-size primes) when the PRS is predicted to cost more.
 //!
 //! The positive-coefficient path is intended for combinatorial polynomials.  If
 //! all coefficients have one sign, roots can only be non-positive; after
@@ -51,6 +55,7 @@ mod arithmetic;
 mod coefficient_tests;
 mod isolation;
 mod prs;
+mod sturm_habicht;
 mod uspensky;
 
 pub use arithmetic::bigint_coeffs_to_i64;

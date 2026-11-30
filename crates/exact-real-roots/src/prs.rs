@@ -8,6 +8,9 @@ use crate::arithmetic::{
     pseudo_remainder_positive_multiplier, pseudo_remainder_positive_multiplier_into, sign_i8,
     squarefree_part_primitive_bigint_coeffs, trim_slice,
 };
+use crate::sturm_habicht::{
+    modular_remainder_degrees, multimodular_derivative_summary, multimodular_work_estimate,
+};
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 
@@ -309,25 +312,174 @@ fn negate_in_place(polynomial: &mut [BigInt]) {
     }
 }
 
-/// Stream the signed PRS of `p` and `p'` into the endpoint data Sturm needs.
+/// Sturm data of `p` and `p'`: distinct real roots, positive roots and the
+/// square-free degree.
 ///
-/// Only two consecutive sequence members and one reusable remainder buffer are
-/// retained. The buffer becomes the polynomial from two steps earlier after
-/// each rotation, so both its coefficient vector and its `BigInt` limb storage
-/// can be reused by the next pseudo-division.
+/// From [`MULTIMODULAR_MINIMUM_DEGREE`] on, counts that do not need positive
+/// roots use the multimodular Sturm--Habicht route (`sturm_habicht`), which
+/// returns the same numbers; everything else streams the signed PRS.
 pub(super) fn derivative_sturm_summary(
     coeffs: &[BigInt],
     count_real_roots: bool,
     count_positive_roots: bool,
 ) -> DerivativeSturmSummary {
-    let mut previous = primitive_positive(trim_slice(coeffs));
-    let Some(polynomial_degree) = degree(&previous) else {
+    let polynomial = primitive_positive(trim_slice(coeffs));
+    let Some(polynomial_degree) = degree(&polynomial) else {
         return DerivativeSturmSummary::default();
     };
     if polynomial_degree == 0 {
         return DerivativeSturmSummary::default();
     }
+    // Signs at zero are not determined by the principal subresultant
+    // coefficients, so positive-root counts always stream the PRS.
+    if !count_positive_roots && polynomial_degree >= MULTIMODULAR_MINIMUM_DEGREE {
+        // Probe: the PRS is much cheaper whenever its coefficients stay far
+        // below the bounds the modular route must assume (large gcds, products
+        // of small linear factors). It runs while its extrapolated total work
+        // stays below the modular estimate; both routes are exact.
+        let mut probe = PseudoRemainderProbe::new(&polynomial);
+        if let Some(summary) = derivative_sturm_summary_prs_normalized(
+            polynomial.clone(),
+            polynomial_degree,
+            count_real_roots,
+            count_positive_roots,
+            Some(&mut probe),
+        ) {
+            return summary;
+        }
+        if let Some(summary) = multimodular_derivative_summary(&polynomial) {
+            return summary;
+        }
+    }
+    derivative_sturm_summary_prs_normalized(
+        polynomial,
+        polynomial_degree,
+        count_real_roots,
+        count_positive_roots,
+        None,
+    )
+    .expect("an unprobed run always completes")
+}
 
+/// Work accounting that stops the pseudo-remainder sequence once it is
+/// predicted to cost more than the multimodular route.
+///
+/// Work is counted in coefficient products, `16 + a b` units for `a`- and
+/// `b`-word factors (about a nanosecond each in release builds, like the units
+/// of [`multimodular_work_estimate`]). After each step the spent work is
+/// extrapolated with per-step weights `(d_(s-1) + d_s)(d_(s-1) - d_s + 1) s^2`
+/// (coefficients touched, times a squared coefficient size growing linearly
+/// with the step index `s`), using the degrees `d_s` of the remainder sequence
+/// modulo one prime. The prediction only steers the choice of route.
+pub(super) struct PseudoRemainderProbe {
+    budget: u64,
+    cumulative_weights: Vec<u128>,
+    work: u64,
+    steps: usize,
+}
+
+impl PseudoRemainderProbe {
+    fn new(polynomial: &[BigInt]) -> Self {
+        let degrees = modular_remainder_degrees(polynomial);
+        let mut cumulative_weights = Vec::with_capacity(degrees.len());
+        let mut total = 0u128;
+        for (step, pair) in degrees.windows(2).enumerate() {
+            let (previous, current) = (pair[0] as u128, pair[1] as u128);
+            let index = step as u128 + 1;
+            total += (previous + current) * (previous - current + 1) * index * index;
+            cumulative_weights.push(total);
+        }
+        // The step whose remainder vanishes.
+        let last = *degrees.last().expect("nonempty degree sequence") as u128;
+        let index = degrees.len() as u128;
+        total += (2 * last + 1) * index * index;
+        cumulative_weights.push(total);
+        Self {
+            budget: multimodular_work_estimate(polynomial),
+            cumulative_weights,
+            work: 0,
+            steps: 0,
+        }
+    }
+
+    /// Record one pseudo-division step; `false` means stop.
+    fn record_step(&mut self, step_work: u64) -> bool {
+        self.work = self.work.saturating_add(step_work);
+        self.steps += 1;
+        if self.work > self.budget {
+            return false;
+        }
+        let total = *self.cumulative_weights.last().expect("nonempty weights");
+        let Some(&done) = self.cumulative_weights.get(self.steps - 1) else {
+            // Longer than the modular sequence: no extrapolation left.
+            return true;
+        };
+        u128::from(self.work) * total <= u128::from(self.budget) * done
+    }
+}
+
+/// Smallest degree routed to the multimodular Sturm--Habicht count.
+///
+/// Below it both routes take well under a millisecond and the probe overhead
+/// outweighs the gains (release measurements on dense, sparse, linear-factor,
+/// square and Eulerian inputs).
+pub(super) const MULTIMODULAR_MINIMUM_DEGREE: usize = 16;
+
+/// The streamed pseudo-remainder route of [`derivative_sturm_summary`] alone:
+/// the test oracle of the multimodular count.
+#[cfg(test)]
+pub(super) fn derivative_sturm_summary_prs(
+    coeffs: &[BigInt],
+    count_real_roots: bool,
+    count_positive_roots: bool,
+) -> DerivativeSturmSummary {
+    let polynomial = primitive_positive(trim_slice(coeffs));
+    match degree(&polynomial) {
+        Some(polynomial_degree) if polynomial_degree > 0 => {
+            derivative_sturm_summary_prs_normalized(
+                polynomial,
+                polynomial_degree,
+                count_real_roots,
+                count_positive_roots,
+                None,
+            )
+            .expect("an unprobed run always completes")
+        }
+        _ => DerivativeSturmSummary::default(),
+    }
+}
+
+/// Whether the probe lets the PRS finish (route-choice tests and timings).
+#[cfg(test)]
+pub(super) fn pseudo_remainder_probe_completes(polynomial: &[BigInt]) -> bool {
+    let degree = degree(polynomial).expect("nonconstant");
+    let mut probe = PseudoRemainderProbe::new(polynomial);
+    derivative_sturm_summary_prs_normalized(
+        polynomial.to_vec(),
+        degree,
+        true,
+        false,
+        Some(&mut probe),
+    )
+    .is_some()
+}
+
+/// Stream the signed PRS of `p` and `p'` into the endpoint data Sturm needs.
+///
+/// `previous` is primitive with positive leading coefficient and degree
+/// `polynomial_degree >= 1`. With a `probe`, the function returns `None` as
+/// soon as the probe predicts that the sequence costs more than the
+/// multimodular route. Only two consecutive sequence members and one
+/// reusable remainder buffer are retained. The buffer becomes the polynomial
+/// from two steps earlier after each rotation, so both its coefficient vector
+/// and its `BigInt` limb storage can be reused by the next pseudo-division.
+fn derivative_sturm_summary_prs_normalized(
+    mut previous: Vec<BigInt>,
+    polynomial_degree: usize,
+    count_real_roots: bool,
+    count_positive_roots: bool,
+    mut probe: Option<&mut PseudoRemainderProbe>,
+) -> Option<DerivativeSturmSummary> {
     let use_subresultant_scaling = polynomial_degree >= 6;
     let derivative = poly_derivative(&previous);
     let mut current = if use_subresultant_scaling {
@@ -365,6 +517,25 @@ pub(super) fn derivative_sturm_summary(
         let previous_degree = degree(&previous).expect("nonzero PRS member");
         let current_degree = degree(&current).expect("nonzero PRS member");
         let delta = previous_degree - current_degree;
+        if let Some(probe) = probe.as_deref_mut() {
+            // Each of the delta + 1 pseudo-division rows multiplies every
+            // coefficient of `previous` by lc(current) and every coefficient
+            // of `current` by a leading coefficient of `previous`.
+            let previous_lead_words = coefficient_words(&previous[previous_degree]);
+            let current_lead_words = coefficient_words(&current[current_degree]);
+            let row: u64 = previous[..previous_degree]
+                .iter()
+                .map(|c| 16 + coefficient_words(c) * current_lead_words)
+                .chain(
+                    current[..current_degree]
+                        .iter()
+                        .map(|c| 16 + coefficient_words(c) * previous_lead_words),
+                )
+                .fold(0u64, u64::saturating_add);
+            if !probe.record_step(row.saturating_mul(delta as u64 + 1)) {
+                return None;
+            }
+        }
         pseudo_remainder_positive_multiplier_into(&mut scratch, &previous, &current);
         if scratch.is_empty() {
             break;
@@ -404,13 +575,18 @@ pub(super) fn derivative_sturm_summary(
     }
 
     let gcd_degree = degree(&current).unwrap_or(0);
-    DerivativeSturmSummary {
+    Some(DerivativeSturmSummary {
         real_roots: negative_infinity
             .changes
             .saturating_sub(positive_infinity.changes),
         positive_roots: zero_plus.changes.saturating_sub(positive_infinity.changes),
         squarefree_degree: polynomial_degree.saturating_sub(gcd_degree),
-    }
+    })
+}
+
+/// Size of an integer in 64-bit words (at least one).
+fn coefficient_words(coefficient: &BigInt) -> u64 {
+    coefficient.bits().div_ceil(64).max(1)
 }
 
 /// Degree of the square-free part of a `BigInt` polynomial.
