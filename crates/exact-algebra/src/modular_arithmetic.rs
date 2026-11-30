@@ -128,7 +128,9 @@ pub fn inverse_modulo_prime(value: u64, prime: ValidatedPrime) -> Option<u64> {
 ///
 /// Arguments to [`add`](Self::add), [`sub`](Self::sub), [`mul`](Self::mul),
 /// [`neg`](Self::neg) and the dot products must be canonical residues; use
-/// [`reduce`](Self::reduce) first otherwise.
+/// one of the `reduce_*` methods ([`reduce_u64`](Self::reduce_u64),
+/// [`reduce_i64`](Self::reduce_i64), [`reduce_bigint`](Self::reduce_bigint))
+/// first otherwise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PrimeField64 {
     modulus: u64,
