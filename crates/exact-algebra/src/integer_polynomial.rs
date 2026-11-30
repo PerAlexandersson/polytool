@@ -48,7 +48,10 @@ use crate::chinese_remainder::ChineseRemainderAccumulator;
 use crate::modular_arithmetic::{
     bigint_residue_u64, inverse_modulo_prime, multiply_modulo_u64, subtract_modulo_u64,
 };
-use crate::primes::{DescendingPrimes, ValidatedPrime};
+use crate::primes::ValidatedPrime;
+use crate::rational::{
+    clear_big_rational_denominators_with_scale, gcd_bigint, reduced_big_rational,
+};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
@@ -61,6 +64,10 @@ pub const MAX_MODULAR_GCD_PRIMES: usize = 256;
 /// First prime bound of the modular gcd (primes are taken downwards from
 /// here).
 const MODULAR_GCD_PRIME_BOUND: u64 = (1 << 62) - 1;
+// The modular gcd takes its primes from the cached stream of the
+// multimodular elimination, which starts at the same bound.
+const _: () =
+    assert!(MODULAR_GCD_PRIME_BOUND == crate::multimodular_elimination::PRIME_UPPER_BOUND);
 
 fn stripped(p: &[BigInt]) -> Vec<BigInt> {
     let mut out = p.to_vec();
@@ -78,7 +85,7 @@ fn degree(p: &[BigInt]) -> usize {
 pub fn content(p: &[BigInt]) -> BigInt {
     let mut g = BigInt::zero();
     for c in p {
-        g = g.gcd(c);
+        g = gcd_bigint(&g, c);
         if g.is_one() {
             break;
         }
@@ -252,7 +259,7 @@ fn gcd_trivial(a: &[BigInt], b: &[BigInt]) -> Option<Vec<BigInt>> {
         return Some(with_positive_leading_coefficient(a.to_vec()));
     }
     if a.len() == 1 || b.len() == 1 {
-        return Some(vec![content(a).gcd(&content(b))]);
+        return Some(vec![gcd_bigint(&content(a), &content(b))]);
     }
     None
 }
@@ -264,7 +271,7 @@ pub fn gcd_primitive_remainder_sequence(a: &[BigInt], b: &[BigInt]) -> Vec<BigIn
     if let Some(trivial) = gcd_trivial(&a, &b) {
         return trivial;
     }
-    let c = content(&a).gcd(&content(&b));
+    let c = gcd_bigint(&content(&a), &content(&b));
     let (mut a, mut b) = (primitive_part(&a), primitive_part(&b));
     if a.len() < b.len() {
         std::mem::swap(&mut a, &mut b);
@@ -331,13 +338,14 @@ pub fn gcd_modular(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
     if let Some(trivial) = gcd_trivial(&a, &b) {
         return trivial;
     }
-    let c = content(&a).gcd(&content(&b));
+    let c = gcd_bigint(&content(&a), &content(&b));
     let (a, b) = (primitive_part(&a), primitive_part(&b));
-    let lead_gcd = a[degree(&a)].gcd(&b[degree(&b)]);
+    let lead_gcd = gcd_bigint(&a[degree(&a)], &b[degree(&b)]);
     let mut best_degree = degree(&a).min(degree(&b)) + 1;
     let mut accumulator = ChineseRemainderAccumulator::new(0);
     let mut previous: Option<Vec<BigInt>> = None;
-    for prime in DescendingPrimes::new(MODULAR_GCD_PRIME_BOUND).take(MAX_MODULAR_GCD_PRIMES) {
+    // The descending primes below `MODULAR_GCD_PRIME_BOUND`, the first ones cached.
+    for prime in crate::multimodular_elimination::word_primes().take(MAX_MODULAR_GCD_PRIMES) {
         let p = prime.get();
         let lead_a = bigint_residue_u64(&a[degree(&a)], p);
         let lead_b = bigint_residue_u64(&b[degree(&b)], p);
@@ -411,16 +419,7 @@ pub fn gcd(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
 /// `p` scaled by the least common denominator of its coefficients and divided
 /// by the content, as a stripped integer polynomial.
 fn primitive_integer_part(p: &[BigRational]) -> Vec<BigInt> {
-    let mut denominator = BigInt::one();
-    for c in p {
-        if !c.is_zero() {
-            denominator = denominator.lcm(c.denom());
-        }
-    }
-    let scaled: Vec<BigInt> = p
-        .iter()
-        .map(|c| c.numer() * (&denominator / c.denom()))
-        .collect();
+    let (_, scaled) = clear_big_rational_denominators_with_scale(p);
     primitive_part(&scaled)
 }
 
@@ -438,7 +437,7 @@ pub fn rational_gcd(a: &[BigRational], b: &[BigRational]) -> Vec<BigRational> {
         return Vec::new();
     };
     g.into_iter()
-        .map(|c| BigRational::new(c, lead.clone()))
+        .map(|c| reduced_big_rational(c, lead.clone()))
         .collect()
 }
 
@@ -486,13 +485,7 @@ pub fn pseudo_division(a: &[BigInt], b: &[BigInt]) -> (Vec<BigInt>, Vec<BigInt>)
 /// `(A, d)` with `p = A / d`, `A` integral and `d > 0` the least common
 /// multiple of the denominators (stripped `A`).
 fn cleared(p: &[BigRational]) -> (Vec<BigInt>, BigInt) {
-    let mut d = BigInt::one();
-    for c in p {
-        if !c.is_zero() && !c.denom().is_one() {
-            d = d.lcm(c.denom());
-        }
-    }
-    let integral: Vec<BigInt> = p.iter().map(|c| c.numer() * (&d / c.denom())).collect();
+    let (d, integral) = clear_big_rational_denominators_with_scale(p);
     (stripped(&integral), d)
 }
 
@@ -528,11 +521,11 @@ pub fn rational_division_with_remainder(
     let scale = num_traits::pow(lead, steps) * &da;
     let quotient = q
         .into_iter()
-        .map(|c| BigRational::new(c * &db, scale.clone()))
+        .map(|c| reduced_big_rational(c * &db, scale.clone()))
         .collect();
     let remainder = r
         .into_iter()
-        .map(|c| BigRational::new(c, scale.clone()))
+        .map(|c| reduced_big_rational(c, scale.clone()))
         .collect();
     (quotient, remainder)
 }
@@ -618,6 +611,19 @@ mod tests {
         assert_eq!(resultant(&b(&[2, -3, 1]), &b(&[-3, 1])), BigInt::from(2));
         assert_eq!(resultant(&b(&[5]), &b(&[-3])), BigInt::one());
         assert_eq!(resultant(&b(&[-1, 1]), &b(&[-1, 1])), BigInt::zero());
+    }
+
+    #[test]
+    fn the_cached_prime_stream_is_the_descending_prime_stream() {
+        let cached: Vec<u64> = crate::multimodular_elimination::word_primes()
+            .take(MAX_MODULAR_GCD_PRIMES + 8)
+            .map(ValidatedPrime::get)
+            .collect();
+        let direct: Vec<u64> = crate::primes::DescendingPrimes::new(MODULAR_GCD_PRIME_BOUND)
+            .take(MAX_MODULAR_GCD_PRIMES + 8)
+            .map(ValidatedPrime::get)
+            .collect();
+        assert_eq!(cached, direct);
     }
 
     #[test]

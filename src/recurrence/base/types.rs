@@ -116,7 +116,59 @@ impl BivarPoly {
     }
 
     /// Substitute `n + shift` for the recurrence index `n`.
+    ///
+    /// The coefficients are brought to a common denominator once, shifted
+    /// with integer arithmetic and reduced once per coefficient.
     pub fn shift_index(&self, shift: i64) -> Self {
+        let width = self.coefficient_width().max(1);
+        let mut shifted = vec![vec![BigInt::zero(); width]; self.coeffs.len().max(1)];
+        let (scale, integers) =
+            crate::vec_poly::clear_denominators_with_scale_iter(self.coeffs.iter().flatten());
+        let shift = BigInt::from(shift);
+        let mut power = vec![BigInt::one()];
+        let mut integers = integers.into_iter();
+
+        for (n_degree, row) in self.coeffs.iter().enumerate() {
+            debug_assert_eq!(power.len(), n_degree + 1);
+            for (variable_degree, coefficient) in integers.by_ref().take(row.len()).enumerate() {
+                if coefficient.is_zero() {
+                    continue;
+                }
+                for (new_n_degree, factor) in power.iter().enumerate() {
+                    if !factor.is_zero() {
+                        shifted[new_n_degree][variable_degree] += &coefficient * factor;
+                    }
+                }
+            }
+
+            let mut next_power = vec![BigInt::zero(); power.len() + 1];
+            for (degree, coefficient) in power.iter().enumerate() {
+                next_power[degree] += coefficient * &shift;
+                next_power[degree + 1] += coefficient;
+            }
+            power = next_power;
+        }
+
+        let shifted = shifted
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|value| {
+                        if scale.is_one() {
+                            BigRational::from_integer(value)
+                        } else {
+                            exact_algebra::rational::reduced_big_rational(value, scale.clone())
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        Self::from_coefficients_normalized(shifted)
+    }
+
+    /// The former rational [`Self::shift_index`], kept as the test oracle.
+    #[cfg(test)]
+    fn shift_index_oracle(&self, shift: i64) -> Self {
         let width = self.coefficient_width().max(1);
         let mut shifted = vec![vec![BigRational::zero(); width]; self.coeffs.len().max(1)];
         let shift = BigRational::from_integer(BigInt::from(shift));
@@ -317,6 +369,44 @@ mod tests {
     fn constant(value: i64) -> BivarPoly {
         BivarPoly {
             coeffs: vec![vec![BigRational::from_integer(BigInt::from(value))]],
+        }
+    }
+
+    #[test]
+    fn index_shifts_match_the_rational_oracle() {
+        let mut state = 0x5EED_B501u64;
+        let mut next = |bound: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % bound
+        };
+        for round in 0..300 {
+            let rows = next(6) as usize;
+            let coeffs: Vec<Vec<BigRational>> = (0..rows)
+                .map(|_| {
+                    (0..next(5) as usize)
+                        .map(|_| {
+                            let numerator =
+                                BigInt::from(next(1 << 21) as i64 - (1 << 20)).pow(1 + round % 3);
+                            let denominator = if next(2) == 0 {
+                                BigInt::one()
+                            } else {
+                                BigInt::from(1 + next(1 << 12)).pow(1 + round % 4)
+                            };
+                            if next(4) == 0 {
+                                BigRational::zero()
+                            } else {
+                                BigRational::new(numerator, denominator)
+                            }
+                        })
+                        .collect()
+                })
+                .collect();
+            let poly = BivarPoly { coeffs };
+            for shift in [-3, -1, 0, 1, 2, 7] {
+                assert_eq!(poly.shift_index(shift), poly.shift_index_oracle(shift));
+            }
         }
     }
 

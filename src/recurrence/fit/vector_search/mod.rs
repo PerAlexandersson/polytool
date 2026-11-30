@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::linalg;
+use exact_algebra::rational::{add_big_rationals, multiply_big_rationals, subtract_big_rationals};
 use num_traits::One;
 use num_traits::Zero;
 
@@ -435,7 +436,11 @@ pub(super) fn fit_shared_denominator_map_rational(
                         let coefficient =
                             poly_coeff_rational(&target_states[transition][output], degree - j);
                         if !coefficient.is_zero() {
-                            row[denominator_col(i, j)] += coefficient * n_powers[i].clone();
+                            let column = denominator_col(i, j);
+                            row[column] = add_big_rationals(
+                                &row[column],
+                                &multiply_big_rationals(&coefficient, &n_powers[i]),
+                            );
                         }
                     }
                 }
@@ -450,10 +455,12 @@ pub(super) fn fit_shared_denominator_map_rational(
                                 }
                                 let coefficient = poly_coeff_rational(derivative, degree - j);
                                 if !coefficient.is_zero() {
-                                    row[global_local_col(
-                                        output,
-                                        local_matrix_col(source, d, i, j),
-                                    )] -= coefficient * n_powers[i].clone();
+                                    let column =
+                                        global_local_col(output, local_matrix_col(source, d, i, j));
+                                    row[column] = subtract_big_rationals(
+                                        &row[column],
+                                        &multiply_big_rationals(&coefficient, &n_powers[i]),
+                                    );
                                 }
                             }
                         }
@@ -461,8 +468,8 @@ pub(super) fn fit_shared_denominator_map_rational(
                 }
                 if !opts.homogeneous && degree <= opts.forcing_var_deg {
                     for i in 0..=opts.forcing_idx_deg {
-                        row[global_local_col(output, local_forcing_col(i, degree))] -=
-                            n_powers[i].clone();
+                        let column = global_local_col(output, local_forcing_col(i, degree));
+                        row[column] = subtract_big_rationals(&row[column], &n_powers[i]);
                     }
                 }
                 rows.push(row);

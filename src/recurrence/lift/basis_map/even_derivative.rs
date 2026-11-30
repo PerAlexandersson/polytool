@@ -16,6 +16,9 @@ use crate::integer_range_sign::{
 };
 use crate::recurrence::*;
 use crate::{vec_poly, BigRational};
+use exact_algebra::rational::{
+    add_big_rationals, divide_big_rationals, multiply_big_rationals, subtract_big_rationals,
+};
 use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -429,24 +432,30 @@ fn recover_row(image: &[Q], parent: &[Q]) -> Option<Vec<Q>> {
         for (j, cj) in c.iter().enumerate() {
             let m = n - k + j;
             if m >= 2 * j {
-                value -= cj
-                    * &parent[m]
-                    * Q::from_integer(crate::numeric::falling_factorial_bigint(&m.into(), 2 * j));
+                let falling =
+                    Q::from_integer(crate::numeric::falling_factorial_bigint(&m.into(), 2 * j));
+                value = subtract_big_rationals(
+                    &value,
+                    &multiply_big_rationals(&multiply_big_rationals(cj, &parent[m]), &falling),
+                );
             }
         }
-        c.push(
-            value
-                / (&parent[n]
-                    * Q::from_integer(crate::numeric::falling_factorial_bigint(&n.into(), 2 * k))),
-        );
+        let falling = Q::from_integer(crate::numeric::falling_factorial_bigint(&n.into(), 2 * k));
+        c.push(divide_big_rationals(
+            &value,
+            &multiply_big_rationals(&parent[n], &falling),
+        ));
     }
     // Check the whole row, including coefficients below the recovery band.
     let mut actual = vec![Q::zero(); n + 1];
     for (m, pm) in parent.iter().enumerate() {
         for k in 0..=m / 2 {
-            actual[m - k] += pm
-                * &c[k]
-                * Q::from_integer(crate::numeric::falling_factorial_bigint(&m.into(), 2 * k));
+            let falling =
+                Q::from_integer(crate::numeric::falling_factorial_bigint(&m.into(), 2 * k));
+            actual[m - k] = add_big_rationals(
+                &actual[m - k],
+                &multiply_big_rationals(&multiply_big_rationals(pm, &c[k]), &falling),
+            );
         }
     }
     (actual == image).then_some(c)

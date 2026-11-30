@@ -95,7 +95,10 @@ impl Context {
                 law.growth_per_period,
                 order,
             );
-            let sign = law.sign_at(c).unwrap().factor() * law.sign_at(c - lag).unwrap().factor();
+            let sign = exact_algebra::rational::multiply_big_rationals(
+                &law.sign_at(c).unwrap().factor(),
+                &law.sign_at(c - lag).unwrap().factor(),
+            );
             let summand = vec_poly::scale(
                 &vec_poly::mul(&on_class(&top, c, law.period), &factor),
                 &sign,
@@ -160,7 +163,11 @@ impl Context {
         let k = self.shape.max_lag;
         let denominator = self.left_factor_on(class, law);
         let multipliers = self.signed_multipliers(law, class);
-        let power = |e: usize| (0..e).fold(Q::one(), |acc, _| acc * rho);
+        let power = |e: usize| {
+            (0..e).fold(Q::one(), |acc, _| {
+                exact_algebra::rational::multiply_big_rationals(&acc, rho)
+            })
+        };
         (0..k)
             .map(|i| {
                 // C_i = sum_(t = i)^(K-1) m_(K-t) rho^(t-i) - rho^(K-i), over f.

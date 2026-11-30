@@ -22,7 +22,7 @@ pub(crate) fn rational_product(a: &Rational, b: &Rational) -> Rational {
     if a.denom().is_one() && b.denom().is_one() {
         Rational::new_raw(a.numer() * b.numer(), BigInt::one())
     } else {
-        a * b
+        exact_algebra::rational::multiply_big_rationals(a, b)
     }
 }
 
@@ -34,7 +34,7 @@ pub(crate) fn add_rational_into(target: &mut Rational, value: &Rational) {
         numerator += value.numer();
         *target = Rational::new_raw(numerator, denominator);
     } else {
-        *target += value;
+        *target = exact_algebra::rational::add_big_rationals(target, value);
     }
 }
 
@@ -46,7 +46,7 @@ pub(crate) fn subtract_rational_from(target: &mut Rational, value: &Rational) {
         numerator -= value.numer();
         *target = Rational::new_raw(numerator, denominator);
     } else {
-        *target -= value;
+        *target = exact_algebra::rational::subtract_big_rationals(target, value);
     }
 }
 
@@ -58,7 +58,10 @@ pub(crate) fn subtract_product_from(target: &mut Rational, a: &Rational, b: &Rat
         numerator -= a.numer() * b.numer();
         *target = Rational::new_raw(numerator, denominator);
     } else {
-        *target -= a * b;
+        *target = exact_algebra::rational::subtract_big_rationals(
+            target,
+            &exact_algebra::rational::multiply_big_rationals(a, b),
+        );
     }
 }
 
@@ -70,7 +73,10 @@ pub(crate) fn add_product_into(target: &mut Rational, a: &Rational, b: &Rational
         numerator += a.numer() * b.numer();
         *target = Rational::new_raw(numerator, denominator);
     } else {
-        *target += a * b;
+        *target = exact_algebra::rational::add_big_rationals(
+            target,
+            &exact_algebra::rational::multiply_big_rationals(a, b),
+        );
     }
 }
 
@@ -229,7 +235,7 @@ fn remainder(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
         if dr < db {
             break;
         }
-        let factor = &r[dr] / &lead;
+        let factor = exact_algebra::rational::divide_big_rationals(&r[dr], &lead);
         for (j, c) in b[..=db].iter().enumerate() {
             subtract_product_from(&mut r[dr - db + j], &factor, c);
         }
@@ -282,7 +288,7 @@ pub(crate) fn exact_quotient(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
         if dr < db {
             break;
         }
-        let factor = &r[dr] / &lead;
+        let factor = exact_algebra::rational::divide_big_rationals(&r[dr], &lead);
         for (j, c) in b[..=db].iter().enumerate() {
             subtract_product_from(&mut r[dr - db + j], &factor, c);
         }

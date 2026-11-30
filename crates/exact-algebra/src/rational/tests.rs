@@ -509,3 +509,130 @@ fn big_rational_kernels_match_num_rational_including_raw_inputs() {
         }
     }
 }
+
+#[test]
+fn division_and_reduction_kernels_match_num_rational() {
+    let mut values = sample_values(0x5EED_000B, 60);
+    values.push(BigRational::new_raw(big(2), big(4)));
+    values.push(BigRational::new_raw(big(-3), big(-6)));
+    values.push(BigRational::new_raw(power_of_two(90), big(-6)));
+    for x in &values {
+        for y in &values {
+            if y.is_zero() {
+                continue;
+            }
+            let (actual, expected) = (divide_big_rationals(x, y), x / y);
+            assert_eq!(actual.numer(), expected.numer(), "{x:?} / {y:?}");
+            assert_eq!(actual.denom(), expected.denom(), "{x:?} / {y:?}");
+        }
+    }
+    let integers: Vec<BigInt> = boundary_numerators()
+        .into_iter()
+        .chain(boundary_denominators())
+        .chain(boundary_denominators().into_iter().map(|d| -d))
+        .chain([big(i128::from(i64::MIN)), big(0)])
+        .collect();
+    for numerator in &integers {
+        for denominator in &integers {
+            if denominator.is_zero() {
+                continue;
+            }
+            let actual = reduced_big_rational(numerator.clone(), denominator.clone());
+            let expected = BigRational::new(numerator.clone(), denominator.clone());
+            assert_eq!(
+                actual.numer(),
+                expected.numer(),
+                "{numerator}/{denominator}"
+            );
+            assert_eq!(
+                actual.denom(),
+                expected.denom(),
+                "{numerator}/{denominator}"
+            );
+            assert_eq!(
+                lcm_bigint(numerator, denominator),
+                numerator.lcm(denominator),
+                "lcm({numerator}, {denominator})"
+            );
+        }
+    }
+    let mut rng = SplitMix(0x5EED_000C);
+    for round in 0..2_000 {
+        let bits = [16, 63, 64, 65, 128, 200][round % 6];
+        let (a, b) = (rng.bigint(bits), rng.bigint([8, 64, bits][round % 3]));
+        assert_eq!(lcm_bigint(&a, &b), a.lcm(&b), "lcm({a}, {b})");
+        if !b.is_zero() {
+            let actual = reduced_big_rational(a.clone() * 6, b.clone() * 4);
+            assert_eq!(actual, BigRational::new(a * 6, b * 4));
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "denominator == 0")]
+fn reduced_big_rational_panics_like_the_constructor() {
+    let _ = reduced_big_rational(big(1), big(0));
+}
+
+#[test]
+#[should_panic(expected = "denominator == 0")]
+fn dividing_big_rationals_by_zero_panics_like_the_operator() {
+    let _ = divide_big_rationals(&BigRational::one(), &BigRational::zero());
+}
+
+#[test]
+fn clearing_big_rational_denominators_matches_the_lcm_formula() {
+    fn oracle(values: &[BigRational]) -> (BigInt, Vec<BigInt>) {
+        let scale = values
+            .iter()
+            .fold(BigInt::one(), |scale, value| scale.lcm(value.denom()));
+        let integers = values
+            .iter()
+            .map(|value| value.numer() * (&scale / value.denom()))
+            .collect();
+        (scale, integers)
+    }
+    let values = sample_values(0x5EED_000D, 64);
+    let mut rng = SplitMix(0x5EED_000E);
+    let mut cases: Vec<Vec<BigRational>> = vec![Vec::new(), vec![BigRational::zero()]];
+    for _ in 0..400 {
+        let length = rng.below(7) as usize;
+        cases.push(
+            (0..length)
+                .map(|_| values[rng.below(values.len() as u64) as usize].clone())
+                .collect(),
+        );
+        // Small denominators whose lcm overflows a word, and integer runs.
+        cases.push(
+            (0..length * 4)
+                .map(|_| {
+                    let bits = 1 + rng.below(40);
+                    let denominator = if rng.below(3) == 0 {
+                        1
+                    } else {
+                        rng.below(1 << bits) + 1
+                    };
+                    BigRational::new(rng.bigint(70), BigInt::from(denominator))
+                })
+                .collect(),
+        );
+    }
+    // Non-canonical inputs follow the same formula.
+    cases.push(vec![BigRational::new_raw(big(1), big(-1))]);
+    cases.push(vec![
+        BigRational::new_raw(big(2), big(4)),
+        BigRational::new_raw(big(1), big(-2)),
+        BigRational::new_raw(big(0), big(-2)),
+    ]);
+    cases.push(vec![
+        BigRational::new_raw(big(3), -power_of_two(70)),
+        BigRational::new(big(1), big(6)),
+    ]);
+    for case in cases {
+        assert_eq!(
+            clear_big_rational_denominators_with_scale(&case),
+            oracle(&case)
+        );
+        assert_eq!(least_common_denominator(&case), oracle(&case).0);
+    }
+}

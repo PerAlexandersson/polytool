@@ -30,6 +30,7 @@
 use super::Q;
 use crate::polynomial::Polynomial;
 use crate::BigRational;
+use exact_algebra::rational::reduced_big_rational;
 use exact_real_roots::{isolate_real_roots_bigint_coeffs, DyadicRational, IsolatedRealRoot};
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
@@ -343,14 +344,7 @@ impl RealRootIsolation {
 
 /// Integer coefficients of a positive multiple of `p` (ascending) and the multiplier.
 fn scaled_integer_coefficients(p: &[Q]) -> (Vec<BigInt>, BigInt) {
-    let mut multiplier = BigInt::one();
-    for c in p {
-        multiplier = num_integer::lcm(multiplier, c.denom().clone());
-    }
-    let scaled = p
-        .iter()
-        .map(|c| c.numer() * (&multiplier / c.denom()))
-        .collect();
+    let (multiplier, scaled) = crate::vec_poly::clear_denominators_with_scale(p);
     (scaled, multiplier)
 }
 
@@ -403,7 +397,7 @@ fn refine_root_integer(p: &[BigInt], root: &mut RealRootEnclosure, max_width: &B
     if root.is_exact() {
         return;
     }
-    let d0 = num_integer::lcm(root.lower.denom().clone(), root.upper.denom().clone());
+    let d0 = exact_algebra::rational::lcm_bigint(root.lower.denom(), root.upper.denom());
     let mut lower = root.lower.numer() * (&d0 / root.lower.denom());
     let mut upper = root.upper.numer() * (&d0 / root.upper.denom());
     // Coefficients scaled by d0^(degree - i) so that p(x) ~ sum c_i n^i 2^(k (deg - i)).
@@ -438,12 +432,12 @@ fn refine_root_integer(p: &[BigInt], root: &mut RealRootEnclosure, max_width: &B
     }
     let denominator = d0 << (k as usize);
     if let Some(m) = exact {
-        let value = Q::new(m, denominator);
+        let value = reduced_big_rational(m, denominator);
         root.lower = value.clone();
         root.upper = value;
     } else {
-        root.lower = Q::new(lower, denominator.clone());
-        root.upper = Q::new(upper, denominator);
+        root.lower = reduced_big_rational(lower, denominator.clone());
+        root.upper = reduced_big_rational(upper, denominator);
     }
 }
 
@@ -458,11 +452,16 @@ fn sign(value: &Q) -> i8 {
 }
 
 fn evaluate(p: &[Q], x: &Q) -> Q {
-    p.iter().rev().fold(Q::zero(), |acc, c| acc * x + c)
+    p.iter().rev().fold(Q::zero(), |acc, c| {
+        exact_algebra::rational::add_big_rationals(
+            &exact_algebra::rational::multiply_big_rationals(&acc, x),
+            c,
+        )
+    })
 }
 
 fn dyadic(value: &DyadicRational) -> Q {
-    Q::new(value.numerator().clone(), value.denominator())
+    reduced_big_rational(value.numerator().clone(), value.denominator())
 }
 
 /// Yun's square-free factorization: `factors[i]` is the monic product of the
@@ -611,7 +610,49 @@ pub fn isolate_real_roots_exact(coeffs: &[BigRational]) -> RealRootIsolation {
 
 /// The rational with the smallest denominator in `[lower, upper]` (`lower <= upper`),
 /// by continued fractions.
+///
+/// The recursion `floor + 1 / simplest(1 / (upper - floor), 1 / (lower - floor))`
+/// runs on unreduced integer pairs and collects the partial quotients; the
+/// result is rebuilt from its continued fraction, whose convergents are
+/// already in lowest terms, so no gcd is computed.
 fn simplest_rational_between(lower: &Q, upper: &Q) -> Q {
+    use num_integer::Integer;
+    let (mut lower_numerator, mut lower_denominator) =
+        (lower.numer().clone(), lower.denom().clone());
+    let (mut upper_numerator, mut upper_denominator) =
+        (upper.numer().clone(), upper.denom().clone());
+    let mut quotients = Vec::new();
+    let last = loop {
+        let (floor, remainder) = lower_numerator.div_mod_floor(&lower_denominator);
+        if remainder.is_zero() {
+            break floor;
+        }
+        let next = &floor + 1u8;
+        if &next * &upper_denominator <= upper_numerator {
+            break next;
+        }
+        // Reciprocals of upper - floor and lower - floor (positive denominators).
+        let reciprocal_lower = (
+            upper_denominator.clone(),
+            upper_numerator - &floor * &upper_denominator,
+        );
+        (upper_numerator, upper_denominator) = (lower_denominator, remainder);
+        (lower_numerator, lower_denominator) = reciprocal_lower;
+        quotients.push(floor);
+    };
+    let (mut numerator, mut denominator) = (last, BigInt::one());
+    for quotient in quotients.iter().rev() {
+        let next = quotient * &numerator + denominator;
+        denominator = numerator;
+        numerator = next;
+    }
+    Q::new_raw(numerator, denominator)
+}
+
+/// The former rational recursion of [`simplest_rational_between`], kept as
+/// the test oracle.
+#[cfg(test)]
+fn simplest_rational_between_oracle(lower: &Q, upper: &Q) -> Q {
     let floor = lower.floor();
     if &floor == lower || floor.clone() + Q::one() <= *upper {
         return if &floor == lower {
@@ -621,7 +662,8 @@ fn simplest_rational_between(lower: &Q, upper: &Q) -> Q {
         };
     }
     // Same integer part, lower not an integer: recurse on the reciprocals.
-    let inner = simplest_rational_between(&(upper - &floor).recip(), &(lower - &floor).recip());
+    let inner =
+        simplest_rational_between_oracle(&(upper - &floor).recip(), &(lower - &floor).recip());
     floor + inner.recip()
 }
 
@@ -698,6 +740,32 @@ mod tests {
         let complex = isolate_real_roots_rational_coeffs(&poly(&[1, 1, 1]));
         assert!(complex.all_real_roots_in(&RealInterval::point(q(0))));
         assert!(!complex.is_real_rooted());
+    }
+
+    #[test]
+    fn simplest_rationals_match_the_rational_recursion() {
+        let mut state = 0x5EED_E501u64;
+        let mut next = |bound: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % bound
+        };
+        for round in 0..3_000u32 {
+            let scale = BigInt::from(1 + next(1 << 20)).pow(1 + round % 4);
+            let a = BigInt::from(next(1 << 31) as i64 - (1 << 30)) * BigInt::from(1 + next(1000));
+            let b = &a + BigInt::from(next([1, 3, 1 << 20][round as usize % 3]));
+            let (lower, upper) = (Q::new(a, scale.clone()), Q::new(b, scale + next(3)));
+            let (lower, upper) = if lower <= upper {
+                (lower, upper)
+            } else {
+                (upper, lower)
+            };
+            let fast = simplest_rational_between(&lower, &upper);
+            let oracle = simplest_rational_between_oracle(&lower, &upper);
+            assert_eq!(fast.numer(), oracle.numer(), "{lower} {upper}");
+            assert_eq!(fast.denom(), oracle.denom(), "{lower} {upper}");
+        }
     }
 
     #[test]

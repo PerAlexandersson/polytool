@@ -24,6 +24,7 @@ use crate::recurrence::{
 };
 use crate::vec_poly;
 use crate::BigRational;
+use exact_algebra::rational::{divide_big_rationals, multiply_big_rationals};
 use num_traits::{One, Signed, Zero};
 
 type Q = BigRational;
@@ -225,7 +226,7 @@ fn quotient_rows(factor: &HadamardFactor, rows: &[Vec<Q>], n0: usize) -> Quotien
             let coefficient = row.get(k).cloned().unwrap_or_else(Q::zero);
             match factor.value(n, k) {
                 Some(u) if !u.is_zero() => {
-                    values.push(Some(coefficient / u));
+                    values.push(Some(divide_big_rationals(&coefficient, &u)));
                     hidden_zero.push(false);
                 }
                 u => {
@@ -278,11 +279,11 @@ fn continuation_fill(rows: &[QuotientRow], n0: usize) -> Option<Vec<Vec<Q>>> {
             let kk = q(k as i64);
             equations.push(vec![
                 -left.clone(),
-                -left * &n,
-                -left * &kk,
+                -multiply_big_rationals(left, &n),
+                -multiply_big_rationals(left, &kk),
                 right.clone(),
-                right * &n,
-                right * &kk,
+                multiply_big_rationals(right, &n),
+                multiply_big_rationals(right, &kk),
             ]);
         }
     }
@@ -369,8 +370,16 @@ fn leading_gauge(rows: &[Vec<Q>], n0: usize) -> Option<(VeroneseSectionGauge, Ve
                     power *= &n;
                 }
                 // a(n) lambda(n - 1) - b(n) lambda(n) = 0.
-                equation.extend(powers.iter().map(|p| p * &leads[offset - 1]));
-                equation.extend(powers.iter().map(|p| -(p * &leads[offset])));
+                equation.extend(
+                    powers
+                        .iter()
+                        .map(|p| multiply_big_rationals(p, &leads[offset - 1])),
+                );
+                equation.extend(
+                    powers
+                        .iter()
+                        .map(|p| -multiply_big_rationals(p, &leads[offset])),
+                );
                 equation
             })
             .collect();

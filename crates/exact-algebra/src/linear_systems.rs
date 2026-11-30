@@ -15,6 +15,7 @@ use super::multimodular_elimination::{
     multimodular_kernel, multimodular_reduction, MultimodularOutcome,
 };
 use super::Q;
+use crate::rational::reduced_big_rational;
 use crate::BigRational;
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -177,7 +178,7 @@ pub fn invert_rational_matrix(
         .map(|(i, row)| {
             row[n..]
                 .iter()
-                .map(|value| Q::new(value.clone(), row[i].clone()))
+                .map(|value| reduced_big_rational(value.clone(), row[i].clone()))
                 .collect()
         })
         .collect())
@@ -300,7 +301,7 @@ fn pivot_minor_inverse(
     for (i, row) in minor.rows.iter().enumerate() {
         let mut out = Vec::new();
         for x in &row[rank..] {
-            let v = Q::new(x.clone(), row[i].clone());
+            let v = reduced_big_rational(x.clone(), row[i].clone());
             if let Some(b) = budget.as_deref_mut() {
                 b.check(&v)?;
             }
@@ -334,7 +335,7 @@ fn rational_kernel_by_elimination(
         let mut v = vec![Q::zero(); columns];
         v[f] = Q::one();
         for (i, &p) in pivots.iter().enumerate() {
-            v[p] = Q::new(-&reduced[i][f], reduced[i][p].clone());
+            v[p] = reduced_big_rational(-&reduced[i][f], reduced[i][p].clone());
             budget.check(&v[p])?;
         }
         basis.push(v);
@@ -520,7 +521,7 @@ pub fn solve_linear_system_with_rank(
     // Extract solution (free variables = 0).
     let mut x = vec![Q::zero(); num_cols];
     for (pr, &pc) in pivot_columns.iter().enumerate() {
-        x[pc] = Q::new(reduced[pr][num_cols].clone(), reduced[pr][pc].clone());
+        x[pc] = reduced_big_rational(reduced[pr][num_cols].clone(), reduced[pr][pc].clone());
     }
     let rank = pivot_columns.len();
     Some(LinearSystemSolution {

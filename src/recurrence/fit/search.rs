@@ -29,7 +29,7 @@ impl FitEntry for BigRational {
         if a.denom().is_one() && b.denom().is_one() {
             BigRational::new_raw(a.numer() * b.numer(), BigInt::one())
         } else {
-            a * b
+            exact_algebra::rational::multiply_big_rationals(a, b)
         }
     }
 

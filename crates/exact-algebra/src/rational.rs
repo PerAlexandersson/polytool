@@ -476,6 +476,194 @@ pub fn multiply_big_rationals(x: &BigRational, y: &BigRational) -> BigRational {
     x * y
 }
 
+/// `x / y`, the same value and representation as `num-rational`'s `x / y`
+/// (word-size kernel as in [`add_big_rationals`]).
+///
+/// # Panics
+///
+/// When `y` is zero, with the operator's message.
+///
+/// ```
+/// use exact_algebra::rational::divide_big_rationals;
+/// use num_rational::BigRational;
+///
+/// let (x, y) = (BigRational::new(3.into(), 4.into()), BigRational::new((-9).into(), 2.into()));
+/// assert_eq!(divide_big_rationals(&x, &y), &x / &y);
+/// ```
+pub fn divide_big_rationals(x: &BigRational, y: &BigRational) -> BigRational {
+    if let (Some((a, b)), Some((c, d))) = (canonical_inline_parts(x), canonical_inline_parts(y)) {
+        if c != 0 {
+            return div_inline(a, b, c, d).into_big_rational();
+        }
+    }
+    if let Some((a, b, c, d)) = positive_denominator_parts(x, y) {
+        if !c.is_zero() {
+            let first = gcd_bigint(a, c);
+            let second = gcd_bigint(b, d);
+            return reduce_like_num_rational(
+                divide_exact(a, &first) * divide_exact(d, &second),
+                divide_exact(b, &second) * divide_exact(c, &first),
+            );
+        }
+    }
+    x / y
+}
+
+/// `numerator / denominator` reduced: the same value and representation as
+/// `BigRational::new(numerator, denominator)`, with the word-size gcds of
+/// [`gcd_bigint`].
+///
+/// # Panics
+///
+/// When `denominator` is zero, like `BigRational::new`.
+///
+/// ```
+/// use exact_algebra::rational::reduced_big_rational;
+/// use num_bigint::BigInt;
+/// use num_rational::BigRational;
+///
+/// let (n, d) = (BigInt::from(-12), BigInt::from(-18));
+/// assert_eq!(reduced_big_rational(n.clone(), d.clone()), BigRational::new(n, d));
+/// ```
+pub fn reduced_big_rational(numerator: BigInt, denominator: BigInt) -> BigRational {
+    if denominator.is_zero() {
+        return BigRational::new(numerator, denominator);
+    }
+    if let (Some(n), Some(d)) = (numerator.to_i64(), denominator.to_i64()) {
+        return Rational::from_i64_fraction(n, d).into_big_rational();
+    }
+    reduce_like_num_rational(numerator, denominator)
+}
+
+/// The nonnegative least common multiple of two integers, `0` when either
+/// is zero: the same value as `num_integer::Integer::lcm`, with the gcd of
+/// [`gcd_bigint`] and word-size arithmetic for word-size operands.
+///
+/// ```
+/// use exact_algebra::rational::lcm_bigint;
+/// use num_bigint::BigInt;
+///
+/// assert_eq!(lcm_bigint(&BigInt::from(-4), &BigInt::from(6)), BigInt::from(12));
+/// assert_eq!(lcm_bigint(&BigInt::from(0), &BigInt::from(6)), BigInt::from(0));
+/// ```
+pub fn lcm_bigint(a: &BigInt, b: &BigInt) -> BigInt {
+    if a.is_zero() || b.is_zero() {
+        return BigInt::zero();
+    }
+    let (x, y) = (a.magnitude(), b.magnitude());
+    if let (Some(x), Some(y)) = (x.to_u64(), y.to_u64()) {
+        return BigInt::from(u128::from(x / gcd_u64(x, y)) * u128::from(y));
+    }
+    if x.is_one() {
+        return BigInt::from_biguint(Sign::Plus, y.clone());
+    }
+    if y.is_one() {
+        return BigInt::from_biguint(Sign::Plus, x.clone());
+    }
+    let divisor = gcd::gcd_biguint(x, y);
+    BigInt::from_biguint(Sign::Plus, x / divisor * y)
+}
+
+/// The positive least common multiple of the denominators of `values`, `1`
+/// for no values: the fold of `num_integer::Integer::lcm` over the
+/// denominators, accumulated in a machine word while it fits.
+///
+/// ```
+/// use exact_algebra::rational::least_common_denominator;
+/// use num_bigint::BigInt;
+/// use num_rational::BigRational;
+///
+/// let q = |n: i64, d: i64| BigRational::new(n.into(), d.into());
+/// assert_eq!(least_common_denominator(&[q(1, 4), q(5, 6), q(2, 1)]), BigInt::from(12));
+/// ```
+pub fn least_common_denominator<'a>(values: impl IntoIterator<Item = &'a BigRational>) -> BigInt {
+    let mut values = values.into_iter();
+    let mut word_scale = 1u64;
+    for value in values.by_ref() {
+        let denominator = value.denom().magnitude();
+        if denominator.is_one() {
+            continue;
+        }
+        let next = denominator.to_u64().and_then(|denominator| {
+            (word_scale / gcd_u64(word_scale, denominator)).checked_mul(denominator)
+        });
+        match next {
+            Some(next) => word_scale = next,
+            None => {
+                let mut scale = lcm_bigint(&BigInt::from(word_scale), value.denom());
+                for value in values {
+                    if !value.denom().magnitude().is_one() {
+                        scale = lcm_bigint(&scale, value.denom());
+                    }
+                }
+                return scale;
+            }
+        }
+    }
+    BigInt::from(word_scale)
+}
+
+/// `(scale, integers)` with `scale` the [`least_common_denominator`] of
+/// `values` and `integers[i] = scale * values[i]`: the same result as
+/// `polytool::vec_poly::clear_denominators_with_scale` (canonical inputs,
+/// positive denominators), with word-size arithmetic while the scale fits.
+///
+/// ```
+/// use exact_algebra::rational::clear_big_rational_denominators_with_scale;
+/// use num_bigint::BigInt;
+/// use num_rational::BigRational;
+///
+/// let q = |n: i64, d: i64| BigRational::new(n.into(), d.into());
+/// let (scale, integers) = clear_big_rational_denominators_with_scale(&[q(1, 2), q(-1, 3)]);
+/// assert_eq!(scale, BigInt::from(6));
+/// assert_eq!(integers, vec![BigInt::from(3), BigInt::from(-2)]);
+/// ```
+pub fn clear_big_rational_denominators_with_scale<'a, I>(values: I) -> (BigInt, Vec<BigInt>)
+where
+    I: IntoIterator<Item = &'a BigRational>,
+    I::IntoIter: Clone,
+{
+    let values = values.into_iter();
+    let scale = least_common_denominator(values.clone());
+    let integers = scale_to_integers(values, &scale);
+    (scale, integers)
+}
+
+/// `scale * value` for every value, for a positive multiple `scale` of
+/// every denominator (word-size arithmetic while `scale` fits).
+pub(crate) fn scale_to_integers<'a>(
+    values: impl Iterator<Item = &'a BigRational>,
+    scale: &BigInt,
+) -> Vec<BigInt> {
+    if let Some(word_scale) = scale.to_u64() {
+        values
+            .map(|value| {
+                let factor = match value.denom().to_u64() {
+                    Some(1) if word_scale == 1 => return value.numer().clone(),
+                    Some(1) => return value.numer() * word_scale,
+                    Some(denominator) => word_scale / denominator,
+                    // A negative (non-canonical) denominator.
+                    None => return value.numer() * (scale / value.denom()),
+                };
+                match value.numer().to_i64() {
+                    Some(numerator) => BigInt::from(i128::from(numerator) * i128::from(factor)),
+                    None => value.numer() * factor,
+                }
+            })
+            .collect()
+    } else {
+        values
+            .map(|value| {
+                if value.denom().is_one() {
+                    value.numer() * scale
+                } else {
+                    value.numer() * (scale / value.denom())
+                }
+            })
+            .collect()
+    }
+}
+
 /// The numerators and denominators of `x` and `y` when both denominators
 /// are positive.
 #[inline]

@@ -348,7 +348,7 @@ pub trait FieldRing: CoeffRing {
 
 impl FieldRing for num_rational::Ratio<num_bigint::BigInt> {
     fn field_div(self, other: Self) -> Self {
-        self / other
+        exact_algebra::rational::divide_big_rationals(&self, &other)
     }
 
     fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
@@ -983,8 +983,8 @@ impl<C: FieldRing> Polynomial<C> {
         let mut dd = values.to_vec();
         for j in 1..n {
             for i in (j..n).rev() {
-                let num = dd[i].clone() - dd[i - 1].clone();
-                let den = points[i].clone() - points[i - j].clone();
+                let num = dd[i].sub_ref(&dd[i - 1]);
+                let den = points[i].sub_ref(&points[i - j]);
                 dd[i] = num.field_div(den);
             }
         }
@@ -999,11 +999,11 @@ impl<C: FieldRing> Polynomial<C> {
             let mut new_poly = vec![C::zero(); n];
             for j in (0..n).rev() {
                 if j > 0 {
-                    new_poly[j] = new_poly[j].clone() + poly[j - 1].clone();
+                    new_poly[j].add_assign_ref(&poly[j - 1]);
                 }
-                new_poly[j] = new_poly[j].clone() - points[i].clone() * poly[j].clone();
+                new_poly[j].sub_assign_ref(&points[i].mul_ref(&poly[j]));
             }
-            new_poly[0] = new_poly[0].clone() + dd[i].clone();
+            new_poly[0].add_assign_ref(&dd[i]);
             poly = new_poly;
         }
 

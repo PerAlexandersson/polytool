@@ -68,6 +68,7 @@
 
 use super::*;
 use crate::linalg::solve_linear_system_with_rank;
+use exact_algebra::rational::multiply_big_rationals;
 
 const REFERENCE: &str = "three-term recurrence Q_n = (a_n y + b_n) Q_(n-1) - c_n Q_(n-2) with \
      a_n != 0 and beta_n = c_n / (a_n a_(n-1)) > 0: simple real roots and strict interlacing \
@@ -819,13 +820,17 @@ pub(super) fn fit_index_rational_function(points: &[(usize, Q)]) -> Option<Index
         let mut right = Vec::with_capacity(points.len());
         for (index, value) in points {
             let n = Q::from_integer(BigInt::from(*index));
-            let powers: Vec<Q> = std::iter::successors(Some(Q::one()), |p| Some(p * &n))
+            let powers: Vec<Q> = std::iter::successors(Some(Q::one()), |p| Some(multiply_big_rationals(p, &n)))
                 .take(numerator_degree.max(denominator_degree) + 1)
                 .collect();
             let mut row: Vec<Q> = powers[..=numerator_degree].to_vec();
-            row.extend(powers[..denominator_degree].iter().map(|p| -(value * p)));
+            row.extend(
+                powers[..denominator_degree]
+                    .iter()
+                    .map(|p| -multiply_big_rationals(value, p)),
+            );
             matrix.push(row);
-            right.push(value * &powers[denominator_degree]);
+            right.push(multiply_big_rationals(value, &powers[denominator_degree]));
         }
         let Some(solution) = solve_linear_system_with_rank(&matrix, &right) else {
             continue;

@@ -161,12 +161,15 @@ impl Context {
             let (Some(lead), Some(sign)) = (leading_coefficient(row), law.sign_at(n)) else {
                 return Vec::new();
             };
-            values.push(lead * sign.factor());
+            values.push(exact_algebra::rational::multiply_big_rationals(
+                lead,
+                &sign.factor(),
+            ));
         }
         let ratios: Vec<Q> = values
             .windows(2)
             .filter(|w| w[0].is_positive())
-            .map(|w| &w[1] / &w[0])
+            .map(|w| exact_algebra::rational::divide_big_rationals(&w[1], &w[0]))
             .collect();
         let Some(minimum) = ratios.iter().min().cloned() else {
             return Vec::new();
@@ -193,7 +196,8 @@ impl Context {
             let Some(degree) = row_degree(row).filter(|&d| d >= 1) else {
                 return Vec::new();
             };
-            let value = &row[degree - 1] / &row[degree];
+            let value =
+                exact_algebra::rational::divide_big_rationals(&row[degree - 1], &row[degree]);
             if minimum.as_ref().is_none_or(|current| value < *current) {
                 minimum = Some(value);
             }

@@ -36,6 +36,7 @@
 
 use super::linear_systems::RationalKernelError;
 use super::Q;
+use crate::rational::{multiply_big_rationals, reduced_big_rational};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Zero};
@@ -199,7 +200,7 @@ impl EliminationBudget {
         if numerator_bound.max(scale.denom().bits()) <= self.bits {
             return Ok(());
         }
-        let value = Q::new(entry * scale.numer(), scale.denom().clone());
+        let value = reduced_big_rational(entry * scale.numer(), scale.denom().clone());
         if value.numer().bits().max(value.denom().bits()) > self.bits {
             return Err(RationalKernelError::BudgetExceeded("coefficient bits"));
         }
@@ -221,7 +222,7 @@ impl EliminationBudget {
         if numerator_bound.max(denominator_bound) <= self.bits {
             return Ok(());
         }
-        let value = Q::new(
+        let value = reduced_big_rational(
             t * target_scale.numer() * pivot_scale.denom(),
             target_scale.denom() * v * pivot_scale.numer(),
         );
@@ -407,7 +408,10 @@ fn integer_eliminate_rows(
                 return Ok(None);
             }
             if budget.is_some() {
-                scales[row] *= Q::new(levels[row].clone(), previous.clone());
+                scales[row] = multiply_big_rationals(
+                    &scales[row],
+                    &reduced_big_rational(levels[row].clone(), previous.clone()),
+                );
             }
             levels[row] = previous.clone();
         }
@@ -436,7 +440,10 @@ fn integer_eliminate_rows(
             if let Some(b) = budget.as_deref_mut() {
                 b.check_factor(&t, &scales[r], &value, &pivot_scale)?;
                 // true row' = c * target_level / value * row'.
-                scales[r] *= Q::new(divisor.clone(), value.clone());
+                scales[r] = multiply_big_rationals(
+                    &scales[r],
+                    &reduced_big_rational(divisor.clone(), value.clone()),
+                );
             }
             let start = if r < row { 0 } else { col };
             for j in start..width {
@@ -528,7 +535,7 @@ pub(super) fn back_substitute(echelon: &IntegerRref, columns: usize) -> Option<V
         numerators[i] = quotient;
     }
     for (i, numerator) in numerators.into_iter().enumerate() {
-        solution[echelon.pivots[i]] = Q::new(numerator, determinant.clone());
+        solution[echelon.pivots[i]] = reduced_big_rational(numerator, determinant.clone());
     }
     Some(solution)
 }

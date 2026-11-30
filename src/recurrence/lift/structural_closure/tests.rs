@@ -10,6 +10,38 @@ fn record(id: &str) -> RecurrenceJson {
 }
 
 #[test]
+fn newton_screen_matches_the_rational_oracle() {
+    let mut state = 0x5EED_5C01u64;
+    let mut next = |bound: u64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) % bound
+    };
+    for round in 0..3_000 {
+        let rows: Vec<Vec<Q>> = (0..1 + next(3))
+            .map(|_| {
+                (0..next(7))
+                    .map(|_| {
+                        let numerator = next(40) as i64 - [2, 20][round % 2];
+                        let denominator = 1 + next([1, 6, 40][round % 3]) as i64;
+                        Q::new(numerator.into(), denominator.into())
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_eq!(plausibly_pf(&rows), plausibly_pf_oracle(&rows), "{rows:?}");
+    }
+    // Binomial rows satisfy Newton's inequalities with equality.
+    let binomial = vec![1, 4, 6, 4, 1]
+        .into_iter()
+        .map(|n| Q::from_integer(n.into()))
+        .collect::<Vec<_>>();
+    let rows = [binomial];
+    assert!(plausibly_pf(&rows) && plausibly_pf_oracle(&rows));
+}
+
+#[test]
 fn inverse_operators_are_exact() {
     let r: Vec<Q> = [3, 7, 4, 1]
         .into_iter()

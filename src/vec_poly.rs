@@ -62,7 +62,6 @@
 
 use crate::polynomial::CoeffRing;
 use num_bigint::BigInt;
-use num_integer::Integer;
 use num_rational::BigRational;
 
 // ---------------------------------------------------------------------------
@@ -706,12 +705,21 @@ pub fn clear_denominators_with_scale(p: &[BigRational]) -> (BigInt, Vec<BigInt>)
 pub(crate) fn clear_denominators_with_scale_iter<'a>(
     coefficients: impl Iterator<Item = &'a BigRational> + Clone,
 ) -> (BigInt, Vec<BigInt>) {
+    exact_algebra::rational::clear_big_rational_denominators_with_scale(coefficients)
+}
+
+/// The former [`clear_denominators_with_scale_iter`] with num-integer lcms,
+/// kept as the test oracle.
+#[cfg(test)]
+fn clear_denominators_with_scale_oracle(coefficients: &[BigRational]) -> (BigInt, Vec<BigInt>) {
+    use num_integer::Integer;
     let scale = coefficients
-        .clone()
+        .iter()
         .fold(BigInt::from(1), |accumulator, coefficient| {
             accumulator.lcm(coefficient.denom())
         });
     let integers = coefficients
+        .iter()
         .map(|coefficient| coefficient.numer() * (&scale / coefficient.denom()))
         .collect();
     (scale, integers)
@@ -720,6 +728,34 @@ pub(crate) fn clear_denominators_with_scale_iter<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clear_denominators_matches_the_lcm_oracle() {
+        let mut state = 0x5EED_0E01u64;
+        let mut next = |bound: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % bound
+        };
+        for round in 0..2_000 {
+            let length = next(10) as usize;
+            let p: Vec<BigRational> = (0..length)
+                .map(|_| {
+                    let bits = [3, 16, 31][round % 3];
+                    let numerator = BigInt::from(next(1 << 31) as i64 - (1 << 30))
+                        * BigInt::from(next(1 << 31)).pow(round as u32 % 3);
+                    let denominator = BigInt::from(1 + next(1 << bits))
+                        * BigInt::from(1 + next(1 << bits)).pow(round as u32 % 4);
+                    BigRational::new(numerator, denominator)
+                })
+                .collect();
+            assert_eq!(
+                clear_denominators_with_scale(&p),
+                clear_denominators_with_scale_oracle(&p)
+            );
+        }
+    }
 
     #[test]
     fn clear_denominators_scales_by_the_lcm_and_keeps_signs_and_zeros() {

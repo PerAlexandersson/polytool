@@ -415,6 +415,35 @@ pub(super) fn plausibly_pf(rows: &[Vec<Q>]) -> bool {
             return false;
         }
         let d = row.len().saturating_sub(1);
+        // a_k^2 k (d - k) >= a_(k-1) a_(k+1) (k + 1) (d - k + 1), compared by
+        // cross-multiplying numerators and (positive) denominators.
+        (1..d).all(|k| {
+            let (lhs_numerator, lhs_denominator) = (
+                row[k].numer() * row[k].numer() * num_bigint::BigInt::from(k * (d - k)),
+                row[k].denom() * row[k].denom(),
+            );
+            let (rhs_numerator, rhs_denominator) = (
+                row[k - 1].numer()
+                    * row[k + 1].numer()
+                    * num_bigint::BigInt::from((k + 1) * (d - k + 1)),
+                row[k - 1].denom() * row[k + 1].denom(),
+            );
+            lhs_numerator * rhs_denominator >= rhs_numerator * lhs_denominator
+        })
+    })
+}
+
+/// The former rational [`plausibly_pf`], kept as the test oracle.
+#[cfg(test)]
+pub(super) fn plausibly_pf_oracle(rows: &[Vec<Q>]) -> bool {
+    rows.iter().rev().take(2).all(|row| {
+        let Some(sign) = row.iter().find(|c| !c.is_zero()).map(Signed::is_positive) else {
+            return true;
+        };
+        if row.iter().any(|c| !c.is_zero() && c.is_positive() != sign) {
+            return false;
+        }
+        let d = row.len().saturating_sub(1);
         (1..d).all(|k| {
             let lhs = &row[k] * &row[k] * Q::from_integer((k * (d - k)).into());
             let rhs = &row[k - 1] * &row[k + 1] * Q::from_integer(((k + 1) * (d - k + 1)).into());

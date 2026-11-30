@@ -438,9 +438,15 @@ pub(super) fn series_coefficients(n: &P, d: &P, count: usize) -> Vec<Q> {
     for j in 0..count {
         let mut value = n.coeff(j);
         for k in 1..=j.min(d.degree().unwrap_or(0)) {
-            value -= d.coeff(k) * &coefficients[j - k];
+            value = exact_algebra::rational::subtract_big_rationals(
+                &value,
+                &exact_algebra::rational::multiply_big_rationals(&d.coeff(k), &coefficients[j - k]),
+            );
         }
-        coefficients.push(value / d.coeff(0));
+        coefficients.push(exact_algebra::rational::divide_big_rationals(
+            &value,
+            &d.coeff(0),
+        ));
     }
     coefficients
 }

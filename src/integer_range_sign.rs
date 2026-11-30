@@ -508,10 +508,12 @@ fn cauchy_bound(p: &[Q]) -> BigInt {
     let leading = p.last().expect("a nonconstant polynomial").abs();
     let largest = p[..p.len() - 1]
         .iter()
-        .map(|c| c.abs() / &leading)
+        .map(|c| exact_algebra::rational::divide_big_rationals(&c.abs(), &leading))
         .max()
         .unwrap_or_else(Q::zero);
-    (largest + Q::one()).ceil().to_integer()
+    exact_algebra::rational::add_big_rationals(&largest, &Q::one())
+        .ceil()
+        .to_integer()
 }
 
 /// A nonzero polynomial with its Sturm chain (for degree at least one).
@@ -631,7 +633,12 @@ fn first_failure(
     range: &IntegerRange,
     condition: IndexSignCondition,
 ) -> Option<(BigInt, Option<Q>)> {
-    let value_at = |index: &BigInt| evaluate_at(numerator, index) / evaluate_at(denominator, index);
+    let value_at = |index: &BigInt| {
+        exact_algebra::rational::divide_big_rationals(
+            &evaluate_at(numerator, index),
+            &evaluate_at(denominator, index),
+        )
+    };
     for (position, sample) in samples.iter().enumerate() {
         if sample.denominator_sign == IndexSign::Zero {
             return Some((sample.index.clone(), None));

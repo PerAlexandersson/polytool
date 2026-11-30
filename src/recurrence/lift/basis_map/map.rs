@@ -466,7 +466,8 @@ fn expand_with_rows(q: &[Q], rows: &[Vec<Q>]) -> Result<Vec<Q>, RecurrenceError>
         if r_degree < b_degree {
             continue;
         }
-        let factor = &remainder[r_degree] / &row[b_degree];
+        let factor =
+            exact_algebra::rational::divide_big_rationals(&remainder[r_degree], &row[b_degree]);
         remainder = vec_poly::trim(&vec_poly::sub(&remainder, &vec_poly::scale(row, &factor)));
         p[k] = factor;
     }

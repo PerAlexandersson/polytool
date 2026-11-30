@@ -815,7 +815,10 @@ fn rounded_down(value: &Q) -> Vec<Q> {
     let mut candidates = vec![value.clone()];
     for k in 0..4u32 {
         let scale = integer(1 << k);
-        let rounded = (value * &scale).floor() / scale;
+        let rounded = exact_algebra::rational::divide_big_rationals(
+            &exact_algebra::rational::multiply_big_rationals(value, &scale).floor(),
+            &scale,
+        );
         if rounded.is_positive() && !candidates.contains(&rounded) {
             candidates.push(rounded);
         }
@@ -836,7 +839,7 @@ fn add_bivariate(a: &Bivariate, b: &Bivariate) -> Bivariate {
                             .cloned()
                             .unwrap_or_else(Q::zero)
                     };
-                    get(a) + get(b)
+                    exact_algebra::rational::add_big_rationals(&get(a), &get(b))
                 })
                 .collect()
         })

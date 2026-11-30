@@ -2,6 +2,7 @@
 //! recurrence finders, verifiers and generators.
 
 use super::*;
+use exact_algebra::rational::{add_big_rationals, multiply_big_rationals, subtract_big_rationals};
 use num_integer::Integer;
 use num_traits::One;
 use num_traits::Signed;
@@ -55,7 +56,7 @@ pub(in crate::recurrence) fn poly_derivative_once_rational(
             } else if factor.is_one() {
                 c.clone()
             } else {
-                BigRational::new(c.numer() * factor, c.denom().clone())
+                exact_algebra::rational::reduced_big_rational(c.numer() * factor, c.denom().clone())
             }
         })
         .collect()
@@ -107,7 +108,7 @@ pub(in crate::recurrence) fn poly_add_scaled_assign(
     }
     for (idx, coeff) in source.iter().enumerate() {
         if !coeff.is_zero() {
-            target[idx] += coeff.clone() * scale.clone();
+            target[idx] = add_big_rationals(&target[idx], &multiply_big_rationals(coeff, scale));
         }
     }
 }
@@ -128,9 +129,9 @@ pub(super) fn poly_add_signed_assign(
             continue;
         }
         if subtract {
-            target[idx] -= coeff.clone();
+            target[idx] = subtract_big_rationals(&target[idx], coeff);
         } else {
-            target[idx] += coeff.clone();
+            target[idx] = add_big_rationals(&target[idx], coeff);
         }
     }
 }
@@ -159,11 +160,11 @@ pub(super) fn poly_add_bivar_eval_signed_assign(
             if coeff.is_zero() {
                 continue;
             }
-            let value = coeff.clone() * n_power.clone();
+            let value = multiply_big_rationals(coeff, n_power);
             if subtract {
-                target[j] -= value;
+                target[j] = subtract_big_rationals(&target[j], &value);
             } else {
-                target[j] += value;
+                target[j] = add_big_rationals(&target[j], &value);
             }
         }
     }
@@ -199,7 +200,7 @@ pub(super) fn poly_add_bivar_eval_times_poly_signed_assign(
             if coeff.is_zero() {
                 continue;
             }
-            let scale = coeff.clone() * n_power.clone();
+            let scale = multiply_big_rationals(coeff, n_power);
             if scale.is_zero() {
                 continue;
             }
@@ -207,11 +208,11 @@ pub(super) fn poly_add_bivar_eval_times_poly_signed_assign(
                 if source_coeff.is_zero() {
                     continue;
                 }
-                let value = scale.clone() * source_coeff.clone();
+                let value = multiply_big_rationals(&scale, source_coeff);
                 if subtract {
-                    target[j + k] -= value;
+                    target[j + k] = subtract_big_rationals(&target[j + k], &value);
                 } else {
-                    target[j + k] += value;
+                    target[j + k] = add_big_rationals(&target[j + k], &value);
                 }
             }
         }
@@ -232,7 +233,7 @@ pub(in crate::recurrence) fn poly_mul_rational(
         }
         for (j, b) in rhs.iter().enumerate() {
             if !b.is_zero() {
-                result[i + j] += a.clone() * b.clone();
+                result[i + j] = add_big_rationals(&result[i + j], &multiply_big_rationals(a, b));
             }
         }
     }
@@ -261,11 +262,14 @@ pub(super) fn poly_div_exact_rational(
     while !poly_is_zero_rational(&remainder) && poly_degree_rational(&remainder) >= denom_deg {
         let rem_deg = poly_degree_rational(&remainder);
         let shift = rem_deg - denom_deg;
-        let factor = remainder[rem_deg].clone() / denom_lc.clone();
-        quotient[shift] += factor.clone();
+        let factor = exact_algebra::rational::divide_big_rationals(&remainder[rem_deg], &denom_lc);
+        quotient[shift] = add_big_rationals(&quotient[shift], &factor);
         for (idx, denom_coeff) in denominator.iter().enumerate().take(denom_deg + 1) {
             let target = idx + shift;
-            remainder[target] -= factor.clone() * denom_coeff.clone();
+            remainder[target] = subtract_big_rationals(
+                &remainder[target],
+                &multiply_big_rationals(&factor, denom_coeff),
+            );
         }
         remainder = trim_poly_rational(remainder);
     }
@@ -293,7 +297,7 @@ fn bivar_eval_n_with_powers(poly: &BivarPoly, n_powers: &[BigRational]) -> Vec<B
             .expect("bivariate evaluation requires enough powers of n");
         for (j, coeff) in row.iter().enumerate() {
             if !coeff.is_zero() {
-                result[j] += coeff.clone() * n_power.clone();
+                result[j] = add_big_rationals(&result[j], &multiply_big_rationals(coeff, n_power));
             }
         }
     }
@@ -342,12 +346,7 @@ pub(in crate::recurrence) struct IntegerRowPolynomial {
 impl IntegerRowPolynomial {
     /// Clear the denominators of a rational coefficient vector.
     pub(in crate::recurrence) fn from_rational(coeffs: &[BigRational]) -> Self {
-        let mut denominator = BigInt::one();
-        for coeff in coeffs {
-            if !coeff.denom().is_one() && !coeff.is_zero() {
-                denominator = denominator.lcm(coeff.denom());
-            }
-        }
+        let mut denominator = exact_algebra::rational::least_common_denominator(coeffs);
         let mut numerators: Vec<BigInt> = if denominator.is_one() {
             coeffs.iter().map(|coeff| coeff.numer().clone()).collect()
         } else {
@@ -443,7 +442,10 @@ impl IntegerRowPolynomial {
                 if coeff.is_zero() {
                     BigRational::zero()
                 } else {
-                    BigRational::new(coeff.clone(), self.denominator.clone())
+                    exact_algebra::rational::reduced_big_rational(
+                        coeff.clone(),
+                        self.denominator.clone(),
+                    )
                 }
             })
             .collect()

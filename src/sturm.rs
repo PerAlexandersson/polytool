@@ -10,6 +10,9 @@
 //! [`crate::real_rootedness`] and [`crate::root_count`].
 
 use crate::BigRational;
+use exact_algebra::rational::{
+    add_big_rationals, divide_big_rationals, multiply_big_rationals, subtract_big_rationals,
+};
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 
@@ -49,6 +52,9 @@ impl QPoly {
         self.coeffs.last().cloned().unwrap_or_else(Q::zero)
     }
 
+    /// The value at `x` by rational Horner evaluation; the test oracle of
+    /// the integer sign evaluation of [`SturmChain`].
+    #[cfg(test)]
     fn evaluate(&self, x: &Q) -> Q {
         if self.is_zero() {
             return Q::zero();
@@ -67,7 +73,7 @@ impl QPoly {
         let coeffs: Vec<Q> = self.coeffs[1..]
             .iter()
             .enumerate()
-            .map(|(i, c)| c * Q::from_integer(BigInt::from(i + 1)))
+            .map(|(i, c)| multiply_big_rationals(c, &Q::from_integer(BigInt::from(i + 1))))
             .collect();
         Self::new(coeffs)
     }
@@ -96,10 +102,11 @@ impl QPoly {
                 rem.pop();
                 continue;
             }
-            let factor = &lc_rem / &lc_other;
+            let factor = divide_big_rationals(&lc_rem, &lc_other);
             let shift = rem.len() - 1 - d_other;
             for (i, c) in other.coeffs.iter().enumerate() {
-                rem[shift + i] = &rem[shift + i] - &factor * c;
+                rem[shift + i] =
+                    subtract_big_rationals(&rem[shift + i], &multiply_big_rationals(&factor, c));
             }
             rem.pop(); // remove leading zero
         }
@@ -176,10 +183,10 @@ fn poly_exact_div(a: &QPoly, b: &QPoly) -> QPoly {
         if lc_rem.is_zero() {
             continue;
         }
-        let q = &lc_rem / &lc_b;
+        let q = divide_big_rationals(&lc_rem, &lc_b);
         quot[i] = q.clone();
         for (j, c) in b.coeffs.iter().enumerate() {
-            rem[i + j] = &rem[i + j] - &q * c;
+            rem[i + j] = subtract_big_rationals(&rem[i + j], &multiply_big_rationals(&q, c));
         }
     }
     QPoly::new(quot)
@@ -195,6 +202,9 @@ fn poly_exact_div(a: &QPoly, b: &QPoly) -> QPoly {
 /// are counted once.  All computations are exact over `Q`.
 pub struct SturmChain {
     chain: Vec<QPoly>,
+    /// Positive integer multiples of the chain polynomials (same signs),
+    /// evaluated homogeneously at rational points.
+    integer_chain: Vec<Vec<BigInt>>,
 }
 
 impl SturmChain {
@@ -222,7 +232,7 @@ impl SturmChain {
 
     fn build(p: QPoly) -> Self {
         if p.is_zero() || p.degree() <= Some(0) {
-            return SturmChain { chain: vec![p] };
+            return Self::with_integer_chain(vec![p]);
         }
         let mut chain = Vec::new();
         let dp = p.derivative();
@@ -237,24 +247,41 @@ impl SturmChain {
             }
             chain.push(rem.neg());
         }
-        SturmChain { chain }
+        Self::with_integer_chain(chain)
+    }
+
+    fn with_integer_chain(chain: Vec<QPoly>) -> Self {
+        let integer_chain = chain
+            .iter()
+            .map(|p| crate::vec_poly::clear_denominators(&p.coeffs))
+            .collect();
+        SturmChain {
+            chain,
+            integer_chain,
+        }
+    }
+
+    /// The sign of the `index`-th chain polynomial at `x`: the sign of the
+    /// integer `d^m P(n / d)` for `x = n / d` (`d > 0`) and the integer
+    /// multiple `P` of degree `m`.
+    fn sign_at(&self, index: usize, x: &Q) -> i8 {
+        let p = &self.integer_chain[index];
+        let Some(degree) = p.len().checked_sub(1) else {
+            return 0;
+        };
+        let value = crate::vec_poly::evaluate_homogeneous(p, x.numer(), x.denom(), degree)
+            .expect("the nominal degree is the degree");
+        match value.sign() {
+            num_bigint::Sign::Plus => 1,
+            num_bigint::Sign::Minus => -1,
+            num_bigint::Sign::NoSign => 0,
+        }
     }
 
     /// Count sign changes in the Sturm chain evaluated at x.
     fn sign_changes_at(&self, x: &Q) -> usize {
-        let signs: Vec<i8> = self
-            .chain
-            .iter()
-            .map(|p| {
-                let v = p.evaluate(x);
-                if v.is_positive() {
-                    1
-                } else if v.is_negative() {
-                    -1
-                } else {
-                    0
-                }
-            })
+        let signs: Vec<i8> = (0..self.chain.len())
+            .map(|index| self.sign_at(index, x))
             .collect();
 
         let mut changes = 0;
@@ -280,7 +307,7 @@ impl SturmChain {
         let sb = self.sign_changes_at(b);
         let mut count = sa.saturating_sub(sb);
         // Sturm's theorem counts roots in (a, b]. Subtract root at b if present.
-        if count > 0 && self.chain[0].evaluate(b).is_zero() {
+        if count > 0 && self.sign_at(0, b) == 0 {
             count -= 1;
         }
         count
@@ -312,7 +339,7 @@ impl SturmChain {
             } else {
                 c.clone()
             };
-            let ratio = &c_abs / &lc_abs + Q::one();
+            let ratio = add_big_rationals(&divide_big_rationals(&c_abs, &lc_abs), &Q::one());
             if ratio > bound {
                 bound = ratio;
             }
@@ -354,10 +381,10 @@ impl SturmChain {
             // Refine this interval by bisection
             let mut lo = a.clone();
             let mut hi = b.clone();
-            while &hi - &lo > *epsilon {
-                let mid = (&lo + &hi) / Q::from_integer(BigInt::from(2));
+            while subtract_big_rationals(&hi, &lo) > *epsilon {
+                let mid = midpoint(&lo, &hi);
                 // If mid is an exact root, return it
-                if self.chain[0].evaluate(&mid).is_zero() {
+                if self.sign_at(0, &mid) == 0 {
                     return vec![(mid.clone(), mid.clone())];
                 }
                 let left = self.count_roots_in(&lo, &mid);
@@ -370,15 +397,20 @@ impl SturmChain {
             return vec![(lo, hi)];
         }
         // Multiple roots: bisect and recurse.
-        let mid = (a + b) / Q::from_integer(BigInt::from(2));
+        let mid = midpoint(a, b);
         let mut roots = self.isolate_in(a, &mid, epsilon);
         // Check if mid itself is a root (it's excluded from both open sub-intervals).
-        if self.chain[0].evaluate(&mid).is_zero() {
+        if self.sign_at(0, &mid) == 0 {
             roots.push((mid.clone(), mid.clone()));
         }
         roots.extend(self.isolate_in(&mid, b, epsilon));
         roots
     }
+}
+
+/// `(a + b) / 2`.
+fn midpoint(a: &Q, b: &Q) -> Q {
+    divide_big_rationals(&add_big_rationals(a, b), &Q::from_integer(BigInt::from(2)))
 }
 
 // ---------------------------------------------------------------------------
@@ -421,6 +453,70 @@ mod tests {
             let b = product(&random((round + 2) % 5), &common);
             for (x, y) in [(&a, &b), (&a, &zero), (&zero, &b), (&zero, &zero)] {
                 assert_eq!(poly_gcd(x, y).coeffs, poly_gcd_euclid(x, y).coeffs);
+            }
+        }
+    }
+
+    /// The sign of a chain polynomial at `x` by rational evaluation.
+    fn rational_sign(p: &QPoly, x: &Q) -> i8 {
+        let value = p.evaluate(x);
+        if value.is_positive() {
+            1
+        } else if value.is_negative() {
+            -1
+        } else {
+            0
+        }
+    }
+
+    #[test]
+    fn integer_chain_signs_match_rational_evaluation() {
+        let mut state = 0x5EED_5701u64;
+        let mut next = |bound: i64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((state >> 33) as i64) % bound
+        };
+        for round in 0..60 {
+            let degree = 1 + round % 9;
+            let mut coefficients: Vec<BigInt> = (0..=degree)
+                .map(|_| {
+                    BigInt::from(next(41) - 20) * BigInt::from(next(1 << 20)).pow(round as u32 % 3)
+                })
+                .collect();
+            if coefficients[degree].is_zero() {
+                coefficients[degree] = BigInt::one();
+            }
+            // Rational roots make exact hits at bisection midpoints.
+            if round % 3 == 0 {
+                coefficients =
+                    crate::vec_poly::mul(&coefficients, &[BigInt::from(-1), BigInt::from(2)]);
+            }
+            let chain = SturmChain::from_bigint_coeffs(&coefficients);
+            let mut points: Vec<Q> = (-12..=12).map(|k| Q::new(k.into(), 4.into())).collect();
+            points.extend((0..20).map(|_| {
+                Q::new(next(2001).into(), (1 + next(97)).into()) - Q::from_integer(10.into())
+            }));
+            points.push(chain.root_bound());
+            points.push(-chain.root_bound());
+            for x in &points {
+                for (index, p) in chain.chain.iter().enumerate() {
+                    assert_eq!(
+                        chain.sign_at(index, x),
+                        rational_sign(p, x),
+                        "round {round}"
+                    );
+                }
+            }
+            let epsilon = Q::new(1.into(), 1_000.into());
+            let roots = chain.isolate_roots(&epsilon);
+            assert_eq!(roots.len(), chain.count_real_roots());
+            for (lo, hi) in &roots {
+                assert!(lo <= hi);
+                if lo == hi {
+                    assert_eq!(rational_sign(&chain.chain[0], lo), 0);
+                }
             }
         }
     }

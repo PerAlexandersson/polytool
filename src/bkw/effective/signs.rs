@@ -1,6 +1,9 @@
 //! Branch signs from exact resultants, Sturm isolation and rational boxes.
 
 use super::*;
+use exact_algebra::rational::{
+    add_big_rationals, divide_big_rationals, multiply_big_rationals, subtract_big_rationals,
+};
 
 /// A box excluding an off-branch resultant zero.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,14 +71,17 @@ impl I {
         Self { lo, hi }
     }
     pub fn add(&self, r: &Self) -> Self {
-        Self::new(&self.lo + &r.lo, &self.hi + &r.hi)
+        Self::new(
+            add_big_rationals(&self.lo, &r.lo),
+            add_big_rationals(&self.hi, &r.hi),
+        )
     }
     pub fn mul(&self, r: &Self) -> Self {
         let v = [
-            &self.lo * &r.lo,
-            &self.lo * &r.hi,
-            &self.hi * &r.lo,
-            &self.hi * &r.hi,
+            multiply_big_rationals(&self.lo, &r.lo),
+            multiply_big_rationals(&self.lo, &r.hi),
+            multiply_big_rationals(&self.hi, &r.lo),
+            multiply_big_rationals(&self.hi, &r.hi),
         ];
         Self::new(
             v.iter().min().unwrap().clone(),
@@ -171,8 +177,8 @@ fn refine_integer_root(integers: &[num_bigint::BigInt], bounds: &I, epsilon: &Q)
     };
     let (mut lo, mut hi) = (bounds.lo.clone(), bounds.hi.clone());
     let lower_sign = sign(&lo);
-    while &hi - &lo > *epsilon {
-        let mid = (&lo + &hi) / q(2);
+    while subtract_big_rationals(&hi, &lo) > *epsilon {
+        let mid = divide_big_rationals(&add_big_rationals(&lo, &hi), &q(2));
         let sm = sign(&mid);
         if sm == 0 {
             lo = mid.clone();

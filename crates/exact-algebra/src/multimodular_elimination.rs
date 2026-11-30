@@ -43,6 +43,9 @@ use super::Q;
 use crate::chinese_remainder::ChineseRemainderAccumulator;
 use crate::modular_arithmetic::PrimeField64;
 use crate::primes::{DescendingPrimes, ValidatedPrime};
+use crate::rational::{
+    divide_big_rationals, lcm_bigint, least_common_denominator, reduced_big_rational,
+};
 use crate::rational_reconstruction::rational_reconstruction_with_bounds;
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -52,7 +55,7 @@ use std::sync::OnceLock;
 
 /// Primes are taken in descending order from this bound; every prime used exceeds
 /// `2^61`, so each contributes at least [`BITS_PER_PRIME`] bits to the modulus.
-const PRIME_UPPER_BOUND: u64 = (1 << 62) - 1;
+pub(crate) const PRIME_UPPER_BOUND: u64 = (1 << 62) - 1;
 const BITS_PER_PRIME: u64 = 61;
 const CACHED_PRIMES: usize = 64;
 /// Primes allowed beyond the Hadamard count, for unlucky primes.
@@ -67,8 +70,9 @@ fn cached_primes() -> &'static [ValidatedPrime] {
     })
 }
 
-/// The descending stream of word-size primes used by this module.
-fn word_primes() -> impl Iterator<Item = ValidatedPrime> {
+/// The descending stream of word-size primes below `2^62` used by this module
+/// and the modular polynomial gcd (the first ones are computed once).
+pub(crate) fn word_primes() -> impl Iterator<Item = ValidatedPrime> {
     let cached = cached_primes();
     let below = cached.last().map_or(PRIME_UPPER_BOUND, |p| p.get() - 1);
     cached.iter().copied().chain(DescendingPrimes::new(below))
@@ -339,6 +343,60 @@ fn reconstruct_rationals(
                 scaled.clone()
             };
             if centered.abs() <= bound {
+                values.push(reduced_big_rational(centered, denominator.clone()));
+                continue;
+            }
+            if let Ok(value) = rational_reconstruction_with_bounds(&scaled, modulus, &bound, &bound)
+            {
+                let value = divide_big_rationals(&value, &Q::from_integer(denominator.clone()));
+                denominator = lcm_bigint(&denominator, value.denom());
+                values.push(value);
+                continue;
+            }
+        }
+        let value = rational_reconstruction_with_bounds(residue, modulus, &bound, &bound).ok()?;
+        if common_denominator {
+            denominator = lcm_bigint(&denominator, value.denom());
+        }
+        values.push(value);
+    }
+    Some(values)
+}
+
+/// The former [`reconstruct_rationals`] with num-integer gcds, kept as the test oracle.
+#[cfg(test)]
+fn reconstruct_rationals_oracle(
+    residues: &[BigInt],
+    modulus: &BigInt,
+    common_denominator: bool,
+) -> Option<Vec<Q>> {
+    if residues.is_empty() {
+        return Some(Vec::new());
+    }
+    let bound: BigInt = ((modulus - 1u8) / 2u8).sqrt();
+    if bound.is_zero() {
+        return None;
+    }
+    let half = modulus / 2u8;
+    let mut denominator = BigInt::one();
+    let mut values = Vec::with_capacity(residues.len());
+    for residue in residues {
+        if residue.is_zero() {
+            values.push(Q::zero());
+            continue;
+        }
+        if common_denominator {
+            let scaled = if denominator.is_one() {
+                residue.clone()
+            } else {
+                (residue * &denominator).mod_floor(modulus)
+            };
+            let centered = if scaled > half {
+                &scaled - modulus
+            } else {
+                scaled.clone()
+            };
+            if centered.abs() <= bound {
                 values.push(Q::new(centered, denominator.clone()));
                 continue;
             }
@@ -361,9 +419,7 @@ fn reconstruct_rationals(
 
 /// Whether `sum_j row[c_j] * v_j = 0` for every row, with `vector` given by its support.
 fn annihilates(rows: &[Vec<BigInt>], vector: &[(usize, Q)]) -> bool {
-    let denominator = vector
-        .iter()
-        .fold(BigInt::one(), |acc, (_, value)| acc.lcm(value.denom()));
+    let denominator = least_common_denominator(vector.iter().map(|(_, value)| value));
     let scaled: Vec<(usize, BigInt)> = vector
         .iter()
         .filter(|(_, value)| !value.is_zero())
@@ -521,9 +577,7 @@ impl ContradictionState {
             ) else {
                 continue;
             };
-            let denominator = values
-                .iter()
-                .fold(BigInt::one(), |acc, value| acc.lcm(value.denom()));
+            let denominator = least_common_denominator(&values);
             let mut weights: Vec<(usize, BigInt)> = pivot_rows
                 .iter()
                 .zip(&values)
@@ -874,6 +928,43 @@ mod tests {
     impl Drop for PrimeLimit {
         fn drop(&mut self) {
             PRIME_LIMIT.with(|cell| cell.set(None));
+        }
+    }
+
+    #[test]
+    fn rational_reconstruction_matches_the_num_integer_oracle() {
+        let mut rng = Rng(0x5EED_0F01);
+        let primes = [
+            (1u64 << 61) - 1,
+            (1u64 << 62) - 57,
+            (1u64 << 62) - 87,
+            4_294_967_291,
+        ];
+        for round in 0..400 {
+            let modulus = primes[..1 + round % 4]
+                .iter()
+                .fold(BigInt::one(), |product, prime| product * prime);
+            let length = 1 + rng.next(8) as usize;
+            let residues: Vec<BigInt> = (0..length)
+                .map(|_| match rng.next(4) {
+                    // Random residues: usually no bounded reconstruction.
+                    0 => rng.big(140).mod_floor(&modulus),
+                    1 => BigInt::zero(),
+                    _ => {
+                        let numerator = rng.big_random_size(1, 40);
+                        let denominator = BigInt::from(1 + rng.next(1 << 20));
+                        let inverse = denominator.extended_gcd(&modulus).x;
+                        (numerator * inverse).mod_floor(&modulus)
+                    }
+                })
+                .collect();
+            for common_denominator in [true, false] {
+                assert_eq!(
+                    reconstruct_rationals(&residues, &modulus, common_denominator),
+                    reconstruct_rationals_oracle(&residues, &modulus, common_denominator),
+                    "round {round}"
+                );
+            }
         }
     }
 

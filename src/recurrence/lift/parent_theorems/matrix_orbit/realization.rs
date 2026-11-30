@@ -108,7 +108,14 @@ fn transformed(
     let seed: Vec<_> = permutation.iter().map(|&i| seed[i].clone()).collect();
     let projection: Vec<_> = permutation.iter().map(|&i| projection[i].clone()).collect();
     let new_projection: Vec<_> = (0..n)
-        .map(|j| (0..n).fold(Q::zero(), |s, i| s + &projection[i] * &inverse[i][j]))
+        .map(|j| {
+            (0..n).fold(Q::zero(), |s, i| {
+                exact_algebra::rational::add_big_rationals(
+                    &s,
+                    &exact_algebra::rational::multiply_big_rationals(&projection[i], &inverse[i][j]),
+                )
+            })
+        })
         .collect();
     Some((
         multiply(

@@ -1,3 +1,7 @@
+use exact_algebra::rational::{
+    add_big_rationals, divide_big_rationals, gcd_bigint, multiply_big_rationals,
+    reduced_big_rational, subtract_big_rationals,
+};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
@@ -24,7 +28,7 @@ pub fn derivative_q(p: &[Q]) -> Vec<Q> {
         p.iter()
             .enumerate()
             .skip(1)
-            .map(|(i, c)| c * BigInt::from(i))
+            .map(|(i, c)| multiply_big_rationals(c, &Q::from_integer(BigInt::from(i))))
             .collect(),
     )
 }
@@ -32,10 +36,10 @@ pub fn derivative_q(p: &[Q]) -> Vec<Q> {
 pub fn add_q(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut result = vec![Q::zero(); a.len().max(b.len())];
     for (i, value) in a.iter().enumerate() {
-        result[i] += value;
+        result[i] = add_big_rationals(&result[i], value);
     }
     for (i, value) in b.iter().enumerate() {
-        result[i] += value;
+        result[i] = add_big_rationals(&result[i], value);
     }
     trim_q(result)
 }
@@ -43,10 +47,10 @@ pub fn add_q(a: &[Q], b: &[Q]) -> Vec<Q> {
 pub fn sub_q(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut result = vec![Q::zero(); a.len().max(b.len())];
     for (i, value) in a.iter().enumerate() {
-        result[i] += value;
+        result[i] = add_big_rationals(&result[i], value);
     }
     for (i, value) in b.iter().enumerate() {
-        result[i] -= value;
+        result[i] = subtract_big_rationals(&result[i], value);
     }
     trim_q(result)
 }
@@ -58,14 +62,18 @@ pub fn mul_q(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut result = vec![Q::zero(); a.len() + b.len() - 1];
     for (i, left) in a.iter().enumerate() {
         for (j, right) in b.iter().enumerate() {
-            result[i + j] += left * right;
+            result[i + j] = add_big_rationals(&result[i + j], &multiply_big_rationals(left, right));
         }
     }
     trim_q(result)
 }
 
 pub fn scale_q(a: &[Q], scalar: &Q) -> Vec<Q> {
-    trim_q(a.iter().map(|value| value * scalar).collect())
+    trim_q(
+        a.iter()
+            .map(|value| multiply_big_rationals(value, scalar))
+            .collect(),
+    )
 }
 
 pub fn div_rem_q(dividend: &[Q], divisor: &[Q]) -> (Vec<Q>, Vec<Q>) {
@@ -79,10 +87,16 @@ pub fn div_rem_q(dividend: &[Q], divisor: &[Q]) -> (Vec<Q>, Vec<Q>) {
     let divisor_leading = divisor.last().expect("nonempty divisor").clone();
     while remainder.len() >= divisor.len() && !remainder.is_empty() {
         let shift = remainder.len() - divisor.len();
-        let multiple = remainder.last().expect("nonempty remainder").clone() / &divisor_leading;
+        let multiple = divide_big_rationals(
+            remainder.last().expect("nonempty remainder"),
+            &divisor_leading,
+        );
         quotient[shift] = multiple.clone();
         for (i, value) in divisor.iter().enumerate() {
-            remainder[i + shift] -= &multiple * value;
+            remainder[i + shift] = subtract_big_rationals(
+                &remainder[i + shift],
+                &multiply_big_rationals(&multiple, value),
+            );
         }
         remainder = trim_q(remainder);
     }
@@ -123,9 +137,9 @@ fn gcd_q_euclid(a: &[Q], b: &[Q]) -> Vec<Q> {
 }
 
 pub fn evaluate_q(p: &[Q], x: &Q) -> Q {
-    p.iter()
-        .rev()
-        .fold(Q::zero(), |value, coefficient| value * x + coefficient)
+    p.iter().rev().fold(Q::zero(), |value, coefficient| {
+        add_big_rationals(&multiply_big_rationals(&value, x), coefficient)
+    })
 }
 
 pub fn primitive_positive(p: &[Q]) -> (Vec<BigInt>, Q) {
@@ -136,14 +150,14 @@ pub fn primitive_positive(p: &[Q]) -> (Vec<BigInt>, Q) {
         .iter()
         .filter(|coefficient| !coefficient.is_zero())
         .fold(BigInt::zero(), |content, coefficient| {
-            content.gcd(&coefficient.abs())
+            gcd_bigint(&content, coefficient)
         });
     if !content.is_zero() {
         for coefficient in &mut integer_coeffs {
             *coefficient /= &content;
         }
     }
-    let mut scalar = Q::new(content, denominator_lcm);
+    let mut scalar = reduced_big_rational(content, denominator_lcm);
     if integer_coeffs
         .last()
         .expect("nonempty polynomial")

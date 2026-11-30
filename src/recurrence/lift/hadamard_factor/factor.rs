@@ -82,8 +82,32 @@ fn is_nonpositive_integer(value: &Q) -> bool {
     value.is_integer() && !value.is_positive()
 }
 
-/// `(alpha)_k`.
+/// `(alpha)_k`: for `alpha = a / b`, the product of `a + j b` over `j < k`
+/// divided by `b^k`, reduced once.
 fn rising(alpha: &Q, k: usize) -> Q {
+    let (numerator, denominator) = (alpha.numer(), alpha.denom());
+    let mut product = num_bigint::BigInt::one();
+    let mut term = numerator.clone();
+    for _ in 0..k {
+        if term.is_zero() {
+            return Q::zero();
+        }
+        product *= &term;
+        term += denominator;
+    }
+    if denominator.is_one() {
+        Q::from_integer(product)
+    } else {
+        exact_algebra::rational::reduced_big_rational(
+            product,
+            num_traits::pow(denominator.clone(), k),
+        )
+    }
+}
+
+/// The former rational product of [`rising`], kept as the test oracle.
+#[cfg(test)]
+fn rising_oracle(alpha: &Q, k: usize) -> Q {
     (0..k).fold(Q::one(), |acc, j| acc * (alpha + q(j as i64)))
 }
 
@@ -285,9 +309,12 @@ impl HadamardFactor {
 
     /// `u(n, k)` for `k >= 0`; `None` where some term is undefined.
     pub fn value(&self, n: usize, k: usize) -> Option<BigRational> {
-        self.terms
-            .iter()
-            .try_fold(Q::one(), |acc, term| Some(acc * term.value(n, k)?))
+        self.terms.iter().try_fold(Q::one(), |acc, term| {
+            Some(exact_algebra::rational::multiply_big_rationals(
+                &acc,
+                &term.value(n, k)?,
+            ))
+        })
     }
 
     /// The Gamma atoms after cancelling equal arguments with opposite
@@ -505,6 +532,29 @@ mod tests {
         HadamardFactorTerm::Binomial {
             index_offset: a,
             coefficient_offset: b,
+        }
+    }
+
+    #[test]
+    fn rising_factorials_match_the_rational_product() {
+        for numerator in -13i64..=13 {
+            for denominator in 1i64..=7 {
+                let alpha = Q::new(numerator.into(), denominator.into());
+                for k in 0..12 {
+                    assert_eq!(rising(&alpha, k), rising_oracle(&alpha, k), "{alpha} {k}");
+                }
+            }
+        }
+        let large = Q::new(
+            num_bigint::BigInt::from(i64::MAX) * 3 + 1,
+            num_bigint::BigInt::from(1u64 << 40) * 5,
+        );
+        for k in 0..8 {
+            assert_eq!(rising(&large, k), rising_oracle(&large, k));
+            assert_eq!(
+                rising(&-large.clone(), k),
+                rising_oracle(&-large.clone(), k)
+            );
         }
     }
 

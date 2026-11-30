@@ -3,6 +3,7 @@
 //! A successful result has coprime numerator and positive denominator, satisfies
 //! both bounds and the modular congruence, and has a denominator coprime to the modulus.
 
+use crate::rational::gcd_bigint;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
@@ -66,15 +67,16 @@ pub fn rational_reconstruction_with_bounds(
     if denominator.is_zero()
         || denominator > *denominator_bound
         || numerator.abs() > *numerator_bound
-        || !numerator.gcd(&denominator).is_one()
-        || !denominator.gcd(modulus).is_one()
+        || !gcd_bigint(&numerator, &denominator).is_one()
+        || !gcd_bigint(&denominator, modulus).is_one()
         || !(&denominator * residue - &numerator)
             .mod_floor(modulus)
             .is_zero()
     {
         return Err(NoReconstruction);
     }
-    Ok(BigRational::new(numerator, denominator))
+    // Coprime with a positive denominator (zero only as 0/1): already reduced.
+    Ok(BigRational::new_raw(numerator, denominator))
 }
 
 /// Reconstruct using the symmetric bound `floor(sqrt((modulus-1)/2))` for both parts.

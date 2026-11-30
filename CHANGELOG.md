@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Fast rational normalization, phase 2 (issue #79): `exact_algebra::rational` adds
+  `divide_big_rationals`, `reduced_big_rational` (the value and form of
+  `BigRational::new`), `lcm_bigint`, `least_common_denominator` and
+  `clear_big_rational_denominators_with_scale`, all with the word-size and Lehmer gcds of
+  `gcd_bigint`. Denominator clearing (`vec_poly::clear_denominators*`,
+  `denominators::clear_row_denominators`, `integer_polynomial`), multimodular rational
+  reconstruction and its kernel checks, rational reconstruction, the fraction-free
+  elimination scales and the remaining `BigRational` operators in hot loops (rational
+  polynomial helpers of `recurrence::base`, `factorization`, `ore-algebra`'s univariate
+  kernels, leading-coefficient certificates, vector-map fitting, basis maps, Hadamard
+  factors, matrix orbits, effective BKW, `integer_range_sign`, Lagrange interpolation)
+  use these kernels. Some loops now avoid per-operation normalization:
+  `BivarPoly::shift_index` shifts integer numerators over one denominator, rising
+  factorials take one reduction, Sturm chains evaluate signs on integer multiples
+  homogeneously, the simplest rational in an enclosure is rebuilt from its continued
+  fraction, and the Newton screen of structural closures compares cross products. The
+  modular polynomial gcd takes its primes from the cached prime stream of the multimodular
+  elimination instead of re-testing primality on every call. Public signatures and
+  outputs are unchanged; the previous code is kept as test oracles with seeded
+  differential tests. Release, `recurrence-prove`: A108263 1.01 s -> 0.65 s, A039692
+  0.55 s -> 0.34 s, A060923 0.42 s -> 0.28 s, A101842 0.33 s -> 0.22 s, A184366
+  7.0 s -> 2.2 s; a 150-entry catalog sample 17.4 s -> 14.5 s with identical output;
+  num-bigint gcd 0.4-1.8% of instructions (was 20-29%), all gcds 2-10%.
+
 - Modular leading principal minors (issue #110): the Bareiss-mod-p update folds the
   division by the previous pivot into its two multipliers and uses the new
   `PrimeField64::mul_sub_mul` (a*b - c*d with one reduction), so each entry costs one
