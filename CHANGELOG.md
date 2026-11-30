@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- SHA-256 now uses the `sha2` crate (hardware SHA instructions where
+  available): `digest::sha256_hex` and the incremental `digest::Sha256` keep
+  their API and results, about 7x faster (298 -> 2,085 MB/s on the reference
+  machine). This speeds up exact-binary container trailers and
+  content-addressed report ids. New dependency: `sha2` 0.10 (MIT/Apache).
+- Opt-in hexadecimal integers in CLI JSON (issue #98): the global
+  `--integer-encoding decimal|hex` (default `decimal`, output unchanged).
+  With `hex`, exact integers in JSON output are canonical hex (`0x1f`,
+  `-0xff`, rationals `0x1/0x2`) and every `schema` identifier gains `+hex`
+  (for example `polytool.oeis-rows.v1+hex`); display text such as
+  `polynomial` stays decimal. Hex input is accepted in coefficient lists and
+  in `root-enclosures` JSON under the same flag, never in polynomial
+  expressions; non-canonical hex is rejected. Commands that write JSON by
+  other routes (listed in `doc/cli.md`) do not yet honour the flag.
+
 - Exact data exchange (issues #97, #99, #100). New `exact_encoding` module:
   canonical decimal and hexadecimal (`-0x1f`, lowercase, mandatory prefix, no
   leading zeros) text for integers and rationals (`numerator/denominator`,
