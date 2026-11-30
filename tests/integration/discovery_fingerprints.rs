@@ -21,6 +21,13 @@
 //! ```
 //!
 //! (`POLYTOOL_DISCOVERY_ENTRY_SECONDS` overrides the per-entry limit of 120 s.)
+//!
+//! Entries are independent and run through the deterministic facade
+//! (`polytool::parallel::ordered_map`): with `POLYTOOL_THREADS=N` up to `N` entries run
+//! concurrently, results are compared in catalog order, and a failure names the first
+//! failing entry in that order. Each entry then runs sequentially inside its own thread
+//! (so the outer pool is never starved), and the per-entry limit is wall-clock time under
+//! that load. With one thread (the default) the sweep is the plain loop.
 
 use polytool::oeis::{by_id, catalog, OeisSequenceDefinition};
 use polytool::recurrence::{
@@ -38,7 +45,7 @@ const FINGERPRINTS: &str = concat!(
 );
 
 /// The quick sample: 48 entries spread over the catalog, chosen among the
-/// cheaper ones (about 4 s in release mode; the full sweep takes about 10 min).
+/// cheaper ones (well under a second in release mode; the full sweep takes about 50 s at one thread).
 const SAMPLE: [&str; 48] = [
     "A001263", "A003982", "A013609", "A013613", "A023531", "A027467", "A029600", "A034870",
     "A038221", "A038255", "A038279", "A038301", "A038319", "A038323", "A038327", "A038331",
@@ -163,10 +170,16 @@ fn limited_fingerprints(
     limit: Duration,
 ) -> Option<EntryFingerprints> {
     let (sender, receiver) = mpsc::channel();
+    let concurrent_sweep = polytool::parallel::thread_count() > 1;
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
-            let _ = sender.send(entry_fingerprints(entry));
+            let fingerprints = if concurrent_sweep {
+                polytool::parallel::sequential(|| entry_fingerprints(entry))
+            } else {
+                entry_fingerprints(entry)
+            };
+            let _ = sender.send(fingerprints);
         })
         .unwrap();
     receiver
@@ -194,19 +207,35 @@ fn recorded() -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The fingerprints of every entry, computed through the facade and returned in entry order.
+fn all_fingerprints(
+    entries: &[&'static OeisSequenceDefinition],
+    limit: Duration,
+) -> Vec<Option<EntryFingerprints>> {
+    let print_times = std::env::var_os("POLYTOOL_DISCOVERY_TIMES").is_some();
+    polytool::parallel::ordered_map(
+        entries,
+        polytool::parallel::WorkEstimate::heavy(),
+        |entry| {
+            let started = Instant::now();
+            let fingerprints = limited_fingerprints(entry, limit);
+            if print_times {
+                eprintln!("time {} {:.3}", entry.id, started.elapsed().as_secs_f64());
+            }
+            fingerprints
+        },
+    )
+}
+
 fn check_entries(entries: Vec<&'static OeisSequenceDefinition>) {
     let expected = recorded();
     let limit = entry_limit();
     let mut checked = 0;
-    let print_times = std::env::var_os("POLYTOOL_DISCOVERY_TIMES").is_some();
-    for entry in entries {
-        let started = Instant::now();
-        let Some(fingerprints) = limited_fingerprints(entry, limit) else {
+    let all = all_fingerprints(&entries, limit);
+    for (entry, fingerprints) in entries.into_iter().zip(all) {
+        let Some(fingerprints) = fingerprints else {
             continue;
         };
-        if print_times {
-            eprintln!("time {} {:.3}", entry.id, started.elapsed().as_secs_f64());
-        }
         let line = expected
             .get(entry.id)
             .unwrap_or_else(|| panic!("{} has no recorded fingerprint", entry.id));
@@ -235,7 +264,7 @@ fn padded_catalog_entries_match_recorded_fingerprints() {
     check_entries(vec![polytool::oeis::A266178(), polytool::oeis::A266298()]);
 }
 
-/// All catalog entries (about 10 minutes in release mode).
+/// All catalog entries (about 50 seconds at one thread in release mode).
 #[test]
 #[ignore = "full catalog sweep; run with --release -- --ignored every_"]
 fn every_catalog_entry_matches_recorded_fingerprints() {
@@ -243,8 +272,9 @@ fn every_catalog_entry_matches_recorded_fingerprints() {
         let limit = entry_limit();
         let started = Instant::now();
         let mut text = String::new();
-        for entry in catalog() {
-            if let Some(fingerprints) = limited_fingerprints(entry, limit) {
+        let entries: Vec<&'static OeisSequenceDefinition> = catalog().iter().collect();
+        for (entry, fingerprints) in entries.iter().zip(all_fingerprints(&entries, limit)) {
+            if let Some(fingerprints) = fingerprints {
                 text.push_str(&format!("{}\t{}\n", entry.id, fingerprints.tsv()));
             }
         }

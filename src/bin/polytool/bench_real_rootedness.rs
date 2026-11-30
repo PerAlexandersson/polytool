@@ -10,6 +10,7 @@
 //! saved JSON run with `--baseline`.
 
 use crate::bench::BenchOutputFormat;
+use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
 use crate::input::strip_trailing_zeros_bigint;
 use num_bigint::BigInt;
 use num_rational::Ratio;
@@ -28,7 +29,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 /// Schema tag of the JSON output; checked when a baseline is read.
-const SCHEMA: &str = "polytool.bench.real-rootedness.v1";
+const SCHEMA: &str = "polytool.bench.real-rootedness.v2";
+
+/// Earlier schema tag (without `jobs` and `threads`), read as one job and one thread.
+const SCHEMA_V1: &str = "polytool.bench.real-rootedness.v1";
 
 /// Baseline medians below this many microseconds are too noisy for the
 /// `--max-slowdown` gate.
@@ -43,6 +47,10 @@ struct Options {
     format: BenchOutputFormat,
     baseline: Option<PathBuf>,
     max_slowdown: Option<f64>,
+    /// Checks computed concurrently (`--jobs`); one runs them in a plain loop.
+    jobs: usize,
+    /// Accept `--jobs` above one (checks then time each other).
+    concurrent_timing: bool,
 }
 
 fn parse_options(args: &[String]) -> Result<Options, String> {
@@ -54,6 +62,8 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         format: BenchOutputFormat::Tsv,
         baseline: None,
         max_slowdown: None,
+        jobs: 1,
+        concurrent_timing: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -105,6 +115,8 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
                 }
                 options.max_slowdown = Some(factor);
             }
+            "--jobs" => options.jobs = parse_jobs(value("--jobs")?)?,
+            "--concurrent-timing" => options.concurrent_timing = true,
             other => return Err(format!("unknown real-rootedness benchmark option: {other}")),
         }
         i += 1;
@@ -112,6 +124,7 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
     if options.max_slowdown.is_some() && options.baseline.is_none() {
         return Err("--max-slowdown requires --baseline".to_string());
     }
+    validate_jobs(options.jobs, true, options.concurrent_timing)?;
     Ok(options)
 }
 
@@ -123,7 +136,7 @@ struct Check {
     degree: usize,
     coeff_bits: u64,
     expected: String,
-    run: Box<dyn Fn() -> String>,
+    run: Box<dyn Fn() -> String + Send + Sync>,
 }
 
 fn bits(polys: &[&[BigInt]]) -> u64 {
@@ -193,7 +206,7 @@ fn identity_check(
     family: &'static str,
     degree: usize,
     coeff_bits: u64,
-    run: impl Fn() -> bool + 'static,
+    run: impl Fn() -> bool + Send + Sync + 'static,
 ) -> Check {
     Check {
         case: case.to_string(),
@@ -541,14 +554,31 @@ struct BaselinePoint {
     median_us: f64,
 }
 
-fn read_baseline(path: &PathBuf) -> Result<BTreeMap<String, BaselinePoint>, String> {
+fn read_baseline(
+    path: &PathBuf,
+    options: &Options,
+) -> Result<BTreeMap<String, BaselinePoint>, String> {
     let text = fs::read_to_string(path)
         .map_err(|e| format!("failed to read baseline `{}`: {e}", path.display()))?;
     let value: Value = serde_json::from_str(&text)
         .map_err(|e| format!("failed to parse baseline `{}`: {e}", path.display()))?;
-    if value.get("schema").and_then(Value::as_str) != Some(SCHEMA) {
+    let schema = value.get("schema").and_then(Value::as_str);
+    if schema != Some(SCHEMA) && schema != Some(SCHEMA_V1) {
         return Err(format!(
             "baseline `{}` is not a `{SCHEMA}` run",
+            path.display()
+        ));
+    }
+    let field = |key: &str| value.get(key).and_then(Value::as_u64).unwrap_or(1);
+    let (baseline_jobs, baseline_threads) = (field("jobs"), field("threads"));
+    let (jobs, threads) = (
+        options.jobs as u64,
+        polytool::parallel::thread_count() as u64,
+    );
+    if (baseline_jobs, baseline_threads) != (jobs, threads) {
+        return Err(format!(
+            "refusing to compare with baseline `{}`: it ran with jobs={baseline_jobs} \
+             threads={baseline_threads}, this run uses jobs={jobs} threads={threads}",
             path.display()
         ));
     }
@@ -586,7 +616,15 @@ pub(crate) fn cmd_bench_real_rootedness(args: &[String]) {
             crate::input::usage_error("bench", &error);
         }
     };
-    let baseline = match options.baseline.as_ref().map(read_baseline).transpose() {
+    if let Err(error) = configure_jobs(options.jobs) {
+        crate::input::usage_error("bench", &error);
+    }
+    let baseline = match options
+        .baseline
+        .as_ref()
+        .map(|path| read_baseline(path, &options))
+        .transpose()
+    {
         Ok(baseline) => baseline,
         Err(error) => {
             eprintln!("{error}");
@@ -601,16 +639,28 @@ pub(crate) fn cmd_bench_real_rootedness(args: &[String]) {
         }
     });
     let repeat = options.repeat.unwrap_or(1);
-    let mut records: Vec<Record> = build_checks(&degrees)
-        .iter()
+    let checks: Vec<Check> = build_checks(&degrees)
+        .into_iter()
         .filter(|check| {
             options
                 .only
                 .as_ref()
                 .is_none_or(|only| check.case.contains(only.as_str()))
         })
-        .map(|check| run_check(check, repeat))
         .collect();
+    let mut records: Vec<Record> = if options.jobs > 1 {
+        // Independent checks through the facade; records come back in check order.
+        polytool::parallel::ordered_map(
+            &checks,
+            polytool::parallel::WorkEstimate::heavy(),
+            |check| run_check(check, repeat),
+        )
+    } else {
+        checks
+            .iter()
+            .map(|check| run_check(check, repeat))
+            .collect()
+    };
 
     // Baseline comparison: verdict changes are failures, slowdowns only when
     // a factor was requested.
@@ -737,6 +787,8 @@ fn print_json(
         "quick": options.quick,
         "degrees": degrees,
         "repeat": repeat,
+        "jobs": options.jobs,
+        "threads": polytool::parallel::thread_count(),
         "checks": records.len(),
         "failures": records.iter().filter(|r| r.failure.is_some()).count(),
         "records": rows,

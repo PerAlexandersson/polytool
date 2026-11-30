@@ -353,6 +353,19 @@ handles can be restored by rerunning discovery. Read tools accept report ids
 only and never arbitrary filesystem paths. The URI is an identifier;
 resource links and resource reads are reserved for a later release.
 
+## Threads
+
+The server can use several threads for one heavy request (the candidate search of
+`find_recurrence`, `find_recurrence_representations` and `discover_recurrence_proofs`).
+Choose the count at start with `--threads N|auto` or `POLYTOOL_MCP_THREADS=N|auto` (the
+flag wins; without either, `POLYTOOL_THREADS` applies, else one thread, as before). The
+count is fixed for the process: there is one pool of one size. Those three tools accept
+`parallel: false`, which runs that request sequentially; a request can only lower the
+setting, never raise it. Results, counters, candidate counts, budget outcomes and
+reports do not depend on the thread count or on `parallel`, only the running time does
+(`tool_help {"tool": "parallelism"}` states this, and the tool regression suite compares
+requests with and without `parallel: false`).
+
 `list_oeis_sequences` defaults to 50 entries and fields `id,name,status`.
 Use `query` (case-insensitive id/name substring), `status`, `layout`, `limit`
 (1–1000), `offset` and `fields` (`["*"]` for all metadata). `count` is this

@@ -11,6 +11,7 @@ mod families;
 mod family;
 pub use families::{GenerateFamilyRowsRequest, GetFamilyRequest, ListFamiliesRequest};
 mod limits;
+pub mod parallel_setting;
 mod parsing;
 mod planar_network;
 mod recurrence_options;

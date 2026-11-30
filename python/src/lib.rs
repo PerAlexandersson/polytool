@@ -12,6 +12,7 @@
 //! - [`recurrence`]: the `Recurrence` class, `find_recurrence`,
 //!   `prove_real_rooted` and `certify_leading_coefficient`;
 //! - [`oeis`]: the bundled OEIS catalog (`polytool.oeis`);
+//! - [`parallel`]: `set_thread_count` and `thread_count`;
 //! - [`errors`]: `PolytoolError` and its subclasses.
 //!
 //! The pure-Python package in `python/polytool/` re-exports this module; the
@@ -27,6 +28,7 @@ use pyo3::prelude::*;
 pub mod convert;
 pub mod errors;
 pub mod oeis;
+pub mod parallel;
 pub mod polynomial;
 pub mod properties;
 pub mod recurrence;
@@ -53,6 +55,8 @@ fn _polytool(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<recurrence::ProofReport>()?;
     m.add_class::<recurrence::LeadingCoefficientCertificate>()?;
 
+    m.add_function(wrap_pyfunction!(parallel::set_thread_count, m)?)?;
+    m.add_function(wrap_pyfunction!(parallel::thread_count, m)?)?;
     m.add_function(wrap_pyfunction!(properties::is_real_rooted, m)?)?;
     m.add_function(wrap_pyfunction!(properties::count_real_roots, m)?)?;
     m.add_function(wrap_pyfunction!(properties::isolate_real_roots, m)?)?;

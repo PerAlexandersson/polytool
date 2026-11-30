@@ -556,9 +556,9 @@ fn successful_json(output: &Output) -> Value {
     serde_json::from_slice(&output.stdout).expect("JSON output")
 }
 
-/// A kernels report without timings and without the run-configuration fields
+/// A benchmark report without timings and without the run-configuration fields
 /// `jobs` and `threads`.
-fn kernels_payload(report: &Value) -> Value {
+fn report_payload(report: &Value) -> Value {
     let mut payload = without_timing_fields(report);
     let object = payload.as_object_mut().expect("report object");
     object.remove("jobs");
@@ -592,8 +592,8 @@ fn bench_kernels_digests_are_identical_for_every_job_count() {
             assert_eq!(report["jobs"].to_string(), jobs);
             assert_eq!(report["threads"].to_string(), jobs);
             assert_eq!(
-                kernels_payload(&report),
-                kernels_payload(&reference),
+                report_payload(&report),
+                report_payload(&reference),
                 "--jobs {jobs} {environment:?}"
             );
         }
@@ -743,13 +743,170 @@ fn recurrence_fixture_bench_output_is_identical_for_every_thread_count() {
             ],
             &[(STRESS_SEED_ENVIRONMENT_VARIABLE, "5")],
         );
-        without_timing_fields(&successful_json(&output))
+        let report = successful_json(&output);
+        assert_eq!(report["schema"], "polytool.bench.recurrence-fixtures.v2");
+        assert_eq!(report["threads"].to_string(), threads);
+        report_payload(&report)
     };
     let reference = run("1");
     assert_eq!(reference["runs"].as_array().expect("runs").len(), 2);
     for threads in ["2", "8"] {
         assert_eq!(run(threads), reference, "--threads {threads}");
     }
+}
+
+/// Substring of the fixture slugs selecting several quick fixtures.
+const SEVERAL_FIXTURES: &str = "denominator";
+
+fn recurrence_fixture_report(args: &[&str], environment: &[(&str, &str)]) -> Output {
+    let mut full = vec![
+        "bench",
+        "recurrence-fixtures",
+        "--base",
+        FIXTURE_BASE,
+        "--only",
+        SEVERAL_FIXTURES,
+        "--repeat",
+        "2",
+    ];
+    full.extend(args);
+    run_cli(&full, environment)
+}
+
+#[test]
+fn recurrence_fixture_bench_is_identical_for_every_job_count() {
+    let tsv_without_timing = |output: &Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(|line| {
+                // Column 4 is `elapsed_ms`.
+                let mut columns: Vec<&str> = line.split('\t').collect();
+                if columns.len() > 3 {
+                    columns.remove(3);
+                }
+                columns.join("\t")
+            })
+            .collect::<Vec<_>>()
+    };
+    let reference_tsv = tsv_without_timing(&recurrence_fixture_report(&[], &[]));
+    assert!(reference_tsv.len() > 3, "{reference_tsv:?}");
+    let run = |jobs: &str, environment: &[(&str, &str)]| {
+        successful_json(&recurrence_fixture_report(
+            &["--json", "--jobs", jobs, "--concurrent-timing"],
+            environment,
+        ))
+    };
+    let reference = run("1", &[]);
+    assert_eq!(reference["jobs"], 1);
+    assert_eq!(reference["threads"], 1);
+    assert!(reference["runs"].as_array().expect("runs").len() >= 4);
+    for jobs in ["2", "8"] {
+        for environment in [vec![], vec![(STRESS_SEED_ENVIRONMENT_VARIABLE, "7")]] {
+            let report = run(jobs, &environment);
+            assert_eq!(report["jobs"].to_string(), jobs);
+            assert_eq!(report["threads"].to_string(), jobs);
+            assert_eq!(
+                report_payload(&report),
+                report_payload(&reference),
+                "--jobs {jobs} {environment:?}"
+            );
+        }
+        let tsv = tsv_without_timing(&recurrence_fixture_report(
+            &["--jobs", jobs, "--concurrent-timing"],
+            &[],
+        ));
+        assert_eq!(tsv, reference_tsv, "--jobs {jobs} TSV");
+    }
+}
+
+#[test]
+fn real_rootedness_bench_verdicts_are_identical_for_every_job_count() {
+    let run = |jobs: &str| {
+        successful_json(&run_cli(
+            &[
+                "bench",
+                "real-rootedness",
+                "--quick",
+                "--json",
+                "--jobs",
+                jobs,
+                "--concurrent-timing",
+            ],
+            &[(STRESS_SEED_ENVIRONMENT_VARIABLE, "3")],
+        ))
+    };
+    let payload = |report: &Value| {
+        let mut payload = report.clone();
+        for record in payload["records"].as_array_mut().expect("records") {
+            let record = record.as_object_mut().expect("record object");
+            record.remove("min_us");
+            record.remove("median_us");
+        }
+        report_payload(&payload)
+    };
+    let reference = run("1");
+    assert_eq!(reference["jobs"], 1);
+    assert_eq!(reference["threads"], 1);
+    assert_eq!(reference["failures"], 0);
+    for jobs in ["2", "8"] {
+        let report = run(jobs);
+        assert_eq!(report["threads"].to_string(), jobs);
+        assert_eq!(payload(&report), payload(&reference), "--jobs {jobs}");
+    }
+}
+
+#[test]
+fn recurrence_and_real_rootedness_benchmarks_apply_the_jobs_rules() {
+    for command in ["recurrence-fixtures", "real-rootedness"] {
+        let refused = run_cli(&["bench", command, "--jobs", "2"], &[]);
+        assert_eq!(refused.status.code(), Some(2), "{command}");
+        assert!(String::from_utf8_lossy(&refused.stderr).contains("--concurrent-timing"));
+        let conflict = run_cli(
+            &[
+                "--threads",
+                "3",
+                "bench",
+                command,
+                "--jobs",
+                "2",
+                "--concurrent-timing",
+            ],
+            &[],
+        );
+        assert_eq!(conflict.status.code(), Some(2), "{command}");
+        assert!(String::from_utf8_lossy(&conflict.stderr).contains("conflicts with --threads 3"));
+    }
+}
+
+#[test]
+fn benchmark_comparison_refuses_runs_with_different_parallelism() {
+    let directory = TemporaryDirectory(
+        std::env::temp_dir().join(format!("polytool-parallel-compare-{}", std::process::id())),
+    );
+    fs::create_dir_all(&directory.0).expect("temporary directory");
+    let save = |name: &str, args: &[&str]| {
+        let output = recurrence_fixture_report(args, &[]);
+        assert!(output.status.success(), "{output:?}");
+        let path = directory.0.join(name);
+        fs::write(&path, output.stdout).expect("write report");
+        path.to_str().expect("UTF-8 path").to_string()
+    };
+    let one = save("one.json", &["--json"]);
+    let again = save("again.json", &["--json"]);
+    let two = save(
+        "two.json",
+        &["--json", "--jobs", "2", "--concurrent-timing"],
+    );
+    let same = run_cli(&["bench", "compare", &one, &again], &[]);
+    assert!(same.status.success(), "{same:?}");
+    let different = run_cli(&["bench", "compare", &one, &two], &[]);
+    assert_eq!(different.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&different.stderr).contains("different parallelism"));
 }
 
 // ---------------------------------------------------------------------------

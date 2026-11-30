@@ -1,6 +1,7 @@
 //! `polytool bench`: recurrence-fixture timings, benchmark comparison and
 //! interlacing timings.
 
+use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
 use crate::bench_real_rootedness::cmd_bench_real_rootedness;
 use crate::input::{polynomial_degree_bigint, strip_trailing_zeros_bigint};
 use crate::json_out::json_bool_option;
@@ -25,6 +26,10 @@ struct BenchRecurrenceOptions {
     parallelism_profile: bool,
     report: Option<PathBuf>,
     format: BenchOutputFormat,
+    /// Fixtures computed concurrently (`--jobs`); one runs them in a plain loop.
+    jobs: usize,
+    /// Accept `--jobs` above one (fixtures then time each other).
+    concurrent_timing: bool,
 }
 
 impl Default for BenchRecurrenceOptions {
@@ -40,6 +45,8 @@ impl Default for BenchRecurrenceOptions {
             parallelism_profile: false,
             report: None,
             format: BenchOutputFormat::Tsv,
+            jobs: 1,
+            concurrent_timing: false,
         }
     }
 }
@@ -181,9 +188,23 @@ fn parse_bench_recurrence_options(args: &[String]) -> Result<BenchRecurrenceOpti
                 options.format = BenchOutputFormat::parse(value)?;
             }
             "--json" => options.format = BenchOutputFormat::Json,
+            "--jobs" => {
+                i += 1;
+                let value = args
+                    .get(i)
+                    .ok_or_else(|| "--jobs expects a value".to_string())?;
+                options.jobs = parse_jobs(value)?;
+            }
+            "--concurrent-timing" => options.concurrent_timing = true,
             other => return Err(format!("unknown recurrence benchmark option: {other}")),
         }
         i += 1;
+    }
+    validate_jobs(options.jobs, true, options.concurrent_timing)?;
+    if options.jobs > 1 && options.parallelism_profile {
+        return Err(
+            "--parallelism-profile records on the calling thread and needs --jobs 1".to_string(),
+        );
     }
     Ok(options)
 }
@@ -706,6 +727,12 @@ fn recurrence_bench_category_summary_json(summary: &BenchRecurrenceCategorySumma
     })
 }
 
+/// Schema tag of the recurrence-fixtures JSON. Version 2 adds `jobs` and `threads`.
+const RECURRENCE_FIXTURES_SCHEMA: &str = "polytool.bench.recurrence-fixtures.v2";
+
+/// Earlier schema tag, read as a run with one job and one thread.
+const RECURRENCE_FIXTURES_SCHEMA_V1: &str = "polytool.bench.recurrence-fixtures.v1";
+
 fn recurrence_bench_json(
     options: &BenchRecurrenceOptions,
     records: &[BenchRecurrenceRun],
@@ -713,8 +740,10 @@ fn recurrence_bench_json(
     let fixture_summaries = recurrence_bench_fixture_summaries(records);
     let category_summaries = recurrence_bench_category_summary_values(records);
     json!({
-        "schema": "polytool.bench.recurrence-fixtures.v1",
+        "schema": RECURRENCE_FIXTURES_SCHEMA,
         "command": "recurrence-fixtures",
+        "jobs": options.jobs,
+        "threads": polytool::parallel::thread_count(),
         "options": {
             "base": options.base.display().to_string(),
             "repeat": options.repeat,
@@ -816,13 +845,32 @@ fn read_benchmark_json(path: &Path) -> Result<Value, String> {
         .get("schema")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("benchmark JSON `{}` has no schema", path.display()))?;
-    if schema != "polytool.bench.recurrence-fixtures.v1" {
+    if schema != RECURRENCE_FIXTURES_SCHEMA && schema != RECURRENCE_FIXTURES_SCHEMA_V1 {
         return Err(format!(
             "unsupported benchmark JSON schema `{schema}` in `{}`",
             path.display()
         ));
     }
     Ok(value)
+}
+
+/// `(jobs, threads)` of a recurrence-fixtures run; version 1 runs had one of each.
+fn benchmark_parallelism(report: &Value) -> (u64, u64) {
+    let field = |key: &str| report.get(key).and_then(Value::as_u64).unwrap_or(1);
+    (field("jobs"), field("threads"))
+}
+
+/// Refuse to compare runs made with different `--jobs` or thread counts.
+fn require_same_parallelism(old: &Value, new: &Value) -> Result<(), String> {
+    let (old_jobs, old_threads) = benchmark_parallelism(old);
+    let (new_jobs, new_threads) = benchmark_parallelism(new);
+    if (old_jobs, old_threads) != (new_jobs, new_threads) {
+        return Err(format!(
+            "refusing to compare runs with different parallelism: old jobs={old_jobs} \
+             threads={old_threads}, new jobs={new_jobs} threads={new_threads}"
+        ));
+    }
+    Ok(())
 }
 
 fn value_usize(value: &Value, key: &str) -> Result<usize, String> {
@@ -1007,6 +1055,11 @@ fn cmd_bench_compare(args: &[String]) {
         }
     };
 
+    if let Err(error) = require_same_parallelism(&old_report, &new_report) {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+
     let old_fixtures = match extract_benchmark_points(&old_report, "fixture_summaries", "slug") {
         Ok(points) => points,
         Err(error) => {
@@ -1081,6 +1134,91 @@ fn parse_fixture_usize(flag: &str, value: Option<&str>) -> Result<usize, String>
         .map_err(|_| format!("{flag} expects a nonnegative integer, got '{value}'"))
 }
 
+/// A fixture read from the manifest, ready to run.
+struct PreparedFixture {
+    fixture: RecurrenceFixtureManifestRow,
+    rows: Vec<Vec<RecurrenceBigRational>>,
+    search: AdaptiveSearchOptions,
+    categories: Vec<String>,
+}
+
+/// Run every repetition of one fixture, in order.
+fn run_prepared_fixture(
+    prepared: &PreparedFixture,
+    options: &BenchRecurrenceOptions,
+) -> Vec<BenchRecurrenceRun> {
+    let PreparedFixture {
+        fixture,
+        rows,
+        search,
+        categories,
+    } = prepared;
+    let mut records = Vec::with_capacity(options.repeat);
+    for run in 1..=options.repeat {
+        if options.parallelism_profile {
+            set_candidate_profiling(true);
+        }
+        let start = Instant::now();
+        let result = find_recurrence_adaptive_rational(black_box(rows), black_box(search));
+        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let candidate_profiles = if options.parallelism_profile {
+            set_candidate_profiling(false);
+            Some(take_candidate_profiles())
+        } else {
+            None
+        };
+        let base = BenchRecurrenceRun {
+            slug: fixture.slug.clone(),
+            title: fixture.title.clone(),
+            description: fixture.description.clone(),
+            categories: categories.clone(),
+            run,
+            found: false,
+            elapsed_ms,
+            candidates: 0,
+            unknowns: 0,
+            weighted_unknowns: 0,
+            fit_rows: 0,
+            verify_rows: 0,
+            recurrence: String::new(),
+            diagnostics: None,
+            candidate_profiles,
+        };
+        records.push(match result {
+            Some(result) => BenchRecurrenceRun {
+                found: true,
+                candidates: result.candidates_tried,
+                unknowns: result.num_unknowns,
+                weighted_unknowns: result.weighted_unknowns,
+                fit_rows: result.fit_polynomials,
+                verify_rows: result.verification_polynomials,
+                recurrence: result.recurrence.to_string(),
+                diagnostics: Some(result.diagnostics),
+                ..base
+            },
+            None => base,
+        });
+    }
+    records
+}
+
+/// Print the TSV line of one run.
+fn print_recurrence_run_tsv(record: &BenchRecurrenceRun) {
+    println!(
+        "{}\t{}\t{}\t{:.3}\t{}\t{}\t{}\t{}\t{}\t{}",
+        record.slug,
+        record.run,
+        record.found,
+        record.elapsed_ms,
+        record.candidates,
+        record.unknowns,
+        record.weighted_unknowns,
+        record.fit_rows,
+        record.verify_rows,
+        record.recurrence,
+    );
+}
+
 fn cmd_bench_recurrence_fixtures(args: &[String]) {
     let options = match parse_bench_recurrence_options(args) {
         Ok(options) => options,
@@ -1095,12 +1233,15 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
             std::process::exit(1);
         }
     };
+    if let Err(error) = configure_jobs(options.jobs) {
+        crate::input::usage_error("bench", &error);
+    }
     if options.format == BenchOutputFormat::Tsv {
         println!(
             "slug\trun\tfound\telapsed_ms\tcandidates\tunknowns\tweighted\tfit_rows\tverify_rows\trecurrence"
         );
     }
-    let mut records = Vec::new();
+    let mut prepared = Vec::new();
     for fixture in manifest {
         if options
             .only
@@ -1128,76 +1269,37 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
             }
         };
         let categories = recurrence_fixture_categories(&fixture, &search);
-        for run in 1..=options.repeat {
-            if options.parallelism_profile {
-                set_candidate_profiling(true);
+        prepared.push(PreparedFixture {
+            fixture,
+            rows,
+            search,
+            categories,
+        });
+    }
+    let tsv = options.format == BenchOutputFormat::Tsv;
+    let mut records = Vec::new();
+    if options.jobs > 1 {
+        // Independent fixtures through the facade; results come back in fixture order.
+        let batches = polytool::parallel::ordered_map(
+            &prepared,
+            polytool::parallel::WorkEstimate::heavy(),
+            |fixture| run_prepared_fixture(fixture, &options),
+        );
+        for batch in batches {
+            for record in batch {
+                if tsv {
+                    print_recurrence_run_tsv(&record);
+                }
+                records.push(record);
             }
-            let start = Instant::now();
-            let result = find_recurrence_adaptive_rational(black_box(&rows), black_box(&search));
-            let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
-            let candidate_profiles = if options.parallelism_profile {
-                set_candidate_profiling(false);
-                Some(take_candidate_profiles())
-            } else {
-                None
-            };
-            if let Some(result) = result {
-                let recurrence = result.recurrence.to_string();
-                if options.format == BenchOutputFormat::Tsv {
-                    println!(
-                        "{}\t{}\ttrue\t{:.3}\t{}\t{}\t{}\t{}\t{}\t{}",
-                        fixture.slug,
-                        run,
-                        elapsed_ms,
-                        result.candidates_tried,
-                        result.num_unknowns,
-                        result.weighted_unknowns,
-                        result.fit_polynomials,
-                        result.verification_polynomials,
-                        recurrence,
-                    );
+        }
+    } else {
+        for fixture in &prepared {
+            for record in run_prepared_fixture(fixture, &options) {
+                if tsv {
+                    print_recurrence_run_tsv(&record);
                 }
-                records.push(BenchRecurrenceRun {
-                    slug: fixture.slug.clone(),
-                    title: fixture.title.clone(),
-                    description: fixture.description.clone(),
-                    categories: categories.clone(),
-                    run,
-                    found: true,
-                    elapsed_ms,
-                    candidates: result.candidates_tried,
-                    unknowns: result.num_unknowns,
-                    weighted_unknowns: result.weighted_unknowns,
-                    fit_rows: result.fit_polynomials,
-                    verify_rows: result.verification_polynomials,
-                    recurrence,
-                    diagnostics: Some(result.diagnostics),
-                    candidate_profiles,
-                });
-            } else {
-                if options.format == BenchOutputFormat::Tsv {
-                    println!(
-                        "{}\t{}\tfalse\t{:.3}\t0\t0\t0\t0\t0\t",
-                        fixture.slug, run, elapsed_ms
-                    );
-                }
-                records.push(BenchRecurrenceRun {
-                    slug: fixture.slug.clone(),
-                    title: fixture.title.clone(),
-                    description: fixture.description.clone(),
-                    categories: categories.clone(),
-                    run,
-                    found: false,
-                    elapsed_ms,
-                    candidates: 0,
-                    unknowns: 0,
-                    weighted_unknowns: 0,
-                    fit_rows: 0,
-                    verify_rows: 0,
-                    recurrence: String::new(),
-                    diagnostics: None,
-                    candidate_profiles,
-                });
+                records.push(record);
             }
         }
     }

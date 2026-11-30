@@ -74,7 +74,7 @@ fn quick_suite_covers_both_verdicts_of_real_rootedness() {
     let output = run_bench(&["--quick", "--format", "json"]);
     assert!(output.status.success(), "{}", stderr_of(&output));
     let report: Value = serde_json::from_str(&stdout_of(&output)).expect("json report");
-    assert_eq!(report["schema"], "polytool.bench.real-rootedness.v1");
+    assert_eq!(report["schema"], "polytool.bench.real-rootedness.v2");
     assert_eq!(report["failures"], 0);
     let records = report["records"].as_array().expect("records");
     let verdicts: BTreeSet<&str> = records

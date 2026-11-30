@@ -85,6 +85,28 @@ jobs:
           cargo clippy --manifest-path crates/exact-stability/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path crates/exact-stability/Cargo.toml
 
+  # The default test tier with the library's thread pool enabled: results must not depend
+  # on POLYTOOL_THREADS (the seeded determinism gates run in the core job).
+  threads:
+    name: Default tests with POLYTOOL_THREADS=4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: threads
+
+      - name: Run the default tests on four threads
+        env:
+          POLYTOOL_THREADS: "4"
+        run: cargo test --locked --all-targets
+
   companions:
     name: Companion packages
     runs-on: ubuntu-latest

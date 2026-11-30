@@ -61,14 +61,6 @@ use num_traits::{One, Signed, Zero};
 /// the primitive remainder sequence.
 pub const MAX_MODULAR_GCD_PRIMES: usize = 256;
 
-/// First prime bound of the modular gcd (primes are taken downwards from
-/// here).
-const MODULAR_GCD_PRIME_BOUND: u64 = (1 << 62) - 1;
-// The modular gcd takes its primes from the cached stream of the
-// multimodular elimination, which starts at the same bound.
-const _: () =
-    assert!(MODULAR_GCD_PRIME_BOUND == crate::multimodular_elimination::PRIME_UPPER_BOUND);
-
 fn stripped(p: &[BigInt]) -> Vec<BigInt> {
     let mut out = p.to_vec();
     while out.last().is_some_and(Zero::is_zero) {
@@ -344,7 +336,7 @@ pub fn gcd_modular(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
     let mut best_degree = degree(&a).min(degree(&b)) + 1;
     let mut accumulator = ChineseRemainderAccumulator::new(0);
     let mut previous: Option<Vec<BigInt>> = None;
-    // The descending primes below `MODULAR_GCD_PRIME_BOUND`, the first ones cached.
+    // The cached descending word-size primes of the multimodular elimination.
     for prime in crate::multimodular_elimination::word_primes().take(MAX_MODULAR_GCD_PRIMES) {
         let p = prime.get();
         let lead_a = bigint_residue_u64(&a[degree(&a)], p);
@@ -619,10 +611,12 @@ mod tests {
             .take(MAX_MODULAR_GCD_PRIMES + 8)
             .map(ValidatedPrime::get)
             .collect();
-        let direct: Vec<u64> = crate::primes::DescendingPrimes::new(MODULAR_GCD_PRIME_BOUND)
-            .take(MAX_MODULAR_GCD_PRIMES + 8)
-            .map(ValidatedPrime::get)
-            .collect();
+        let direct: Vec<u64> = crate::primes::DescendingPrimes::new(
+            crate::multimodular_elimination::PRIME_UPPER_BOUND,
+        )
+        .take(MAX_MODULAR_GCD_PRIMES + 8)
+        .map(ValidatedPrime::get)
+        .collect();
         assert_eq!(cached, direct);
     }
 

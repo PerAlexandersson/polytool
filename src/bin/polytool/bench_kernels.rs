@@ -17,11 +17,12 @@
 //! with more than one job needs `--concurrent-timing`.
 
 use crate::bench::BenchOutputFormat;
+use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
 use exact_algebra::{rational_kernel_with_certificate, RationalKernelLimits};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{One, Zero};
 use polytool::linalg::bareiss_determinant_bigint;
-use polytool::parallel::{ordered_map, ThreadCount, WorkEstimate, MAXIMUM_THREAD_COUNT};
+use polytool::parallel::{ordered_map, WorkEstimate};
 use polytool::real_rootedness::{discriminant_bigint_coeffs, resultant_bigint_coeffs};
 use polytool::vec_poly::mul;
 use polytool::{
@@ -638,19 +639,7 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             "--check-results" => {
                 options.check_results = Some(PathBuf::from(value("--check-results")?));
             }
-            "--jobs" => {
-                let text = value("--jobs")?;
-                options.jobs = text
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|jobs| (1..=MAXIMUM_THREAD_COUNT).contains(jobs))
-                    .ok_or_else(|| {
-                        format!(
-                            "--jobs expects an integer between 1 and {MAXIMUM_THREAD_COUNT}, \
-                             got '{text}'"
-                        )
-                    })?;
-            }
+            "--jobs" => options.jobs = parse_jobs(value("--jobs")?)?,
             "--concurrent-timing" => options.concurrent_timing = true,
             other => return Err(format!("unknown kernels benchmark option: {other}")),
         }
@@ -660,36 +649,8 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         return Err("--emit-cases and --check-results cannot be combined".to_string());
     }
     let timing_run = options.emit_cases.is_none() && options.check_results.is_none();
-    if timing_run && options.jobs > 1 && !options.concurrent_timing {
-        return Err(format!(
-            "--jobs {} times cases concurrently, which distorts their timings; add \
-             --concurrent-timing to accept that, or use --jobs with --emit-cases or \
-             --check-results",
-            options.jobs
-        ));
-    }
-    if options.jobs > 1 {
-        if let Some(threads) = crate::cli::explicit_thread_count() {
-            if threads.resolve() != options.jobs {
-                return Err(format!(
-                    "--jobs {} runs on {} threads and conflicts with --threads {threads}",
-                    options.jobs, options.jobs
-                ));
-            }
-        }
-    }
+    validate_jobs(options.jobs, timing_run, options.concurrent_timing)?;
     Ok(options)
-}
-
-/// Use `jobs` threads for the cases (overriding `POLYTOOL_THREADS`).
-fn configure_jobs(jobs: usize) -> Result<(), String> {
-    match std::num::NonZeroUsize::new(jobs) {
-        Some(jobs) if jobs.get() > 1 => {
-            polytool::parallel::set_thread_count(ThreadCount::Fixed(jobs))
-                .map_err(|error| format!("--jobs: {error}"))
-        }
-        _ => Ok(()),
-    }
 }
 
 /// Apply `operation` to every case, `jobs` at a time, with results in case order.

@@ -8,6 +8,7 @@
 //! fragments and help text.
 
 mod bench;
+mod bench_jobs;
 mod bench_kernels;
 mod bench_real_rootedness;
 mod bicyclic_sieving;

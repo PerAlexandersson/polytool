@@ -39,7 +39,7 @@ schema key.
   polytool.left-production.v1              left-production --json
   polytool.tnn-network.v1                  tnn-network --json
   polytool.pf-pencil.v1                    pf-pencil --json
-  polytool.bench.real-rootedness.v1        bench real-rootedness --json
+  polytool.bench.real-rootedness.v2        bench real-rootedness --json
 
 Exact binary containers (--format cbor, convert) have the format name
 polytool.exact-binary with an integer format_version (1) in their header, which
