@@ -16,7 +16,17 @@ pub(crate) mod search;
 mod sieving;
 mod stability;
 
-use crate::cli::spec::{positional, CommandSpec, OutputKind, COMMAND};
+use crate::cli::spec::{option, positional, CommandSpec, FlagSpec, OutputKind, COMMAND};
+
+/// Options accepted by every command, before or after the command name. They are
+/// applied before the handler runs and are not passed to it.
+pub(crate) const GLOBAL_FLAGS: &[FlagSpec] = &[option(
+    "threads",
+    "N|auto",
+    "Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); \
+results do not depend on it",
+)
+.heading("Global options")];
 
 /// `polytool completions <shell>`.
 const COMPLETIONS: CommandSpec = CommandSpec {

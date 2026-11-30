@@ -4,13 +4,16 @@ Print a completion script for bash, zsh or fish. It completes command names,
 nested subcommands, every flag, flag values with a fixed set of choices, and
 `polytool help <command|topic>`.
 
-Usage: polytool completions <SHELL>
+Usage: polytool completions [OPTIONS] <SHELL>
 
 Arguments:
   <SHELL>  Shell to generate for [possible values: bash, zsh, fish]
 
 Options:
   -h, --help  Print help
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Examples:
   polytool completions bash > ~/.local/share/bash-completion/completions/polytool

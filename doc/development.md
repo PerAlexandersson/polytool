@@ -133,6 +133,44 @@ cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
 The `polytool/test-hooks` feature re-exports that guard as
 `polytool::linalg::ForcedFallback` for consumer tests. Default builds omit it.
 
+The parallel facade (`exact_algebra::parallel`) is off by default in
+`exact-algebra`; test its parallel paths (order, first success under adversarial
+durations, cancellation, panic propagation, hook-forced sequential execution,
+thread-count control) with both features, and its sequential fallback without:
+
+```sh
+cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel,test-hooks
+cargo test --manifest-path crates/exact-algebra/Cargo.toml
+```
+
+## Determinism gate
+
+Every parallel region goes through `polytool::parallel` and must give
+byte-identical output for every thread count. `tests/integration/parallel_determinism.rs`
+holds the gate: `assert_deterministic_across_thread_counts(label, closure)` runs
+the closure under 1, 2 and 8 threads (scoped thread counts of the
+`exact-algebra` test hooks, which polytool's dev-dependency enables in test
+builds), each plainly and under two seeds of the stress schedule that delays
+every task by a seeded pseudo-random amount, and compares the serialized
+outputs byte for byte after removing the documented timing fields (JSON keys
+and `Debug` fields ending in `_ms` or `_seconds`). The default tier applies it to
+the adaptive recurrence search on small fixtures, to a work-budget ladder (five
+work limits around each fixture's exhaustion point and a candidate limit), and,
+through the CLI, to every quick `bench kernels` case at `--jobs 1/2/8` (also with
+`POLYTOOL_TEST_PARALLEL_STRESS_SEED`, honoured by test-hooks builds), to
+`--emit-cases`/`--check-results` with `--jobs` and to a recurrence-fixture run at
+`--threads 1/2/8`. A change that adds a parallel region adds its workloads to
+this module:
+
+```sh
+cargo test -p polytool --test integration parallel_determinism::
+POLYTOOL_THREADS=4 cargo test -p polytool
+```
+
+The second command runs the default tier with a four-thread pool for regions
+outside the gate's scoped thread counts; results must not change. Benchmarks
+record `threads` (and `jobs` where cases run concurrently); time with one job.
+
 Run the MCP server tests:
 
 ```sh

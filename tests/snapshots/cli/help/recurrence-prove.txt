@@ -189,6 +189,9 @@ Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json]
       --json             Emit machine-readable JSON (same as --format json)
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Input:
   A JSON document on stdin (or --input FILE), described on this page.
 

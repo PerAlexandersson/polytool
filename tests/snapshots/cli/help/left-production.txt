@@ -30,6 +30,9 @@ Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json]
       --json             Emit machine-readable JSON (same as --format json)
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Input:
   One polynomial per line on stdin (or --input FILE): ascending integer
   coefficient lists such as `1, 3, 2`, or expanded notation such as

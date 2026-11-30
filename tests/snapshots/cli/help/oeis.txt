@@ -5,7 +5,7 @@ an exact recurrence. `list`, `info` and `generate` use the bundled catalog;
 `add`, `check` and `evidence` maintain the catalog data file in a source
 checkout. `rows` and `entries` read a local OEIS checkout without the catalog.
 
-Usage: polytool oeis <COMMAND>
+Usage: polytool oeis [OPTIONS] <COMMAND>
 
 Commands:
   list      List the bundled recurrence-backed OEIS families.
@@ -19,6 +19,9 @@ Commands:
 
 Options:
   -h, --help  Print help
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Examples:
   polytool oeis list

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Deterministic parallelism facade (issues #89, #90): `polytool::parallel` (from
+  `exact_algebra::parallel`) with `ordered_map` (results in input order) and
+  `ordered_first_success` (speculative windows, cancellation watermark, records up to
+  the first success in input order; the first panic in input order propagates), a
+  work-estimate threshold for inline execution (200 µs), one dedicated lazily built
+  rayon pool (never the global pool), `set_thread_count`/`thread_count`, scoped
+  `sequential(...)`, `POLYTOOL_THREADS=N|auto` and the global CLI option
+  `--threads N|auto` (before or after the command; listed under `global_flags` in
+  `help --json`). The runtime default stays one thread, so results, output and
+  timings are unchanged; no library algorithm is parallel yet. New cargo feature
+  `parallel` (default in polytool, off in exact-algebra; the web crate builds without
+  it, and wasm32 is always sequential); new optional dependency rayon 1.12. Engaged
+  thread-local arithmetic test hooks force regions inline. `exact-algebra`'s
+  `test-hooks` adds `parallel::test_hooks` (scoped thread counts, seeded stress
+  schedule). The determinism gate (`tests/integration/parallel_determinism.rs`)
+  compares outputs at 1, 2 and 8 threads, also under stress, for fixture searches, a
+  work-budget ladder, `bench kernels` and recurrence-fixture runs.
+- `bench kernels --jobs N` computes N cases at a time (issue #93, first use of the
+  facade); output order, results and digests are those of `--jobs 1`. Timing runs
+  refuse `--jobs` above 1 unless `--concurrent-timing` is given. The JSON output gains
+  `jobs` and `threads` (additive; schema stays `polytool.bench.kernels.v1`). Help
+  pages show the new global option; the usage line of commands without options now
+  reads `[OPTIONS]`.
+
 - Parallelism measurement (issue #88): `bench recurrence-fixtures --parallelism-profile`
   adds per-run candidate time shares and multimodular reduction statistics (calls, primes
   per call, elimination versus reconstruct-and-verify) to the JSON output, through opt-in

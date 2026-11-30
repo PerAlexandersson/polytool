@@ -108,6 +108,9 @@ Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json, latex, python, lean]
       --json             Emit machine-readable JSON (same as --format json)
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Input:
   One exact coefficient list per line on stdin (or --input FILE), in
   ascending degree order; entries are integers or rationals such as 3/7.

@@ -11,6 +11,9 @@ Options:
       --repeat <N>       Repeat each pair N times [default: 3]
   -h, --help             Print help
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Examples:
   polytool bench interlacing --sequence eulerian --max-index 12 --repeat 5
 
