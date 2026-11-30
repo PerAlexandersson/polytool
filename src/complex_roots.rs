@@ -260,50 +260,52 @@ pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Opt
         return None;
     }
     let target_bits = bits.max(64);
-    let mut point = FixedGaussian::new(
-        round_to_dyadic(&f64_to_rational(start_re)?, 64),
-        round_to_dyadic(&f64_to_rational(start_im)?, 64),
-    );
+    // Every value is an integer mantissa at the common scale 2^-precision;
+    // each operation rounds its exact result to that scale (nearest, ties away
+    // from zero), exactly as dyadic rationals rounded with `round_to_dyadic`.
     let mut precision = 64u32;
+    let mut point = FixedGaussian::new(
+        dyadic_mantissa(&f64_to_rational(start_re)?, precision),
+        dyadic_mantissa(&f64_to_rational(start_im)?, precision),
+    );
+    let mut point_precision = precision;
     loop {
-        point = point.rounded(precision);
-        let rounded_coefficients: Vec<Q> = coeffs
+        point = point.rescaled(point_precision, precision);
+        point_precision = precision;
+        let rounded_coefficients: Vec<BigInt> = coeffs
             .iter()
-            .map(|coefficient| round_to_dyadic(coefficient, precision))
+            .map(|coefficient| dyadic_mantissa(coefficient, precision))
             .collect();
-        let derivative: Vec<Q> = rounded_coefficients
+        let derivative: Vec<BigInt> = rounded_coefficients
             .iter()
             .enumerate()
             .skip(1)
-            .map(|(degree, coefficient)| {
-                round_to_dyadic(
-                    &(coefficient * Q::from_integer(BigInt::from(degree))),
-                    precision,
-                )
-            })
+            .map(|(degree, coefficient)| coefficient * BigInt::from(degree))
             .collect();
+        let one_squared = BigInt::one() << (2 * precision as usize);
+        let bound = BigInt::one() << (1024 + 2 * precision as usize);
         let mut converged = false;
-        let mut previous_step: Option<Q> = None;
+        let mut previous_step: Option<BigInt> = None;
         for _ in 0..160 {
             let value = evaluate_fixed(&rounded_coefficients, &point, precision);
             let slope = evaluate_fixed(&derivative, &point, precision);
             let step = value.div(&slope, precision)?;
+            // Squared norms at scale 2^(-2 precision).
             let step_size = step.norm_squared();
-            let point_size = point.norm_squared().max(Q::one());
-            let threshold_exponent = precision.saturating_sub(8) as usize;
-            let threshold_squared =
-                Q::new(BigInt::one(), BigInt::one() << (2 * threshold_exponent));
-            point = point.sub(&step, precision);
-            if !point.is_bounded() {
+            let point_size = point.norm_squared().max(one_squared.clone());
+            point = point.sub(&step);
+            if point.norm_squared() >= bound {
                 return None;
             }
-            if step_size <= threshold_squared * point_size {
+            // |step|^2 <= 2^(-2 (precision - 8)) max(|point|^2, 1).
+            let threshold_exponent = precision.saturating_sub(8) as usize;
+            if (&step_size << (2 * threshold_exponent)) <= point_size {
                 converged = true;
                 break;
             }
             if previous_step
                 .as_ref()
-                .is_some_and(|previous| step_size > previous * Q::from_integer(256.into()))
+                .is_some_and(|previous| step_size > (previous << 8usize))
             {
                 return None;
             }
@@ -313,108 +315,115 @@ pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Opt
             return None;
         }
         if precision >= target_bits {
-            return Some((point.re, point.im));
+            let scale = BigInt::one() << precision as usize;
+            return Some((Q::new(point.re, scale.clone()), Q::new(point.im, scale)));
         }
         precision = (precision.saturating_mul(2)).min(target_bits);
     }
 }
 
+/// A Gaussian dyadic `(re + i im) 2^-precision` with integer mantissas.
 #[derive(Clone, Debug)]
 struct FixedGaussian {
-    re: Q,
-    im: Q,
+    re: BigInt,
+    im: BigInt,
 }
 
 impl FixedGaussian {
-    fn new(re: Q, im: Q) -> Self {
+    fn new(re: BigInt, im: BigInt) -> Self {
         Self { re, im }
     }
 
-    fn rounded(&self, bits: u32) -> Self {
-        Self::new(
-            round_to_dyadic(&self.re, bits),
-            round_to_dyadic(&self.im, bits),
-        )
+    /// The same value at a finer scale (exact).
+    fn rescaled(self, from: u32, to: u32) -> Self {
+        let shift = (to - from) as usize;
+        Self::new(self.re << shift, self.im << shift)
     }
 
-    fn add(&self, other: &Self, bits: u32) -> Self {
-        Self::new(
-            round_to_dyadic(&(&self.re + &other.re), bits),
-            round_to_dyadic(&(&self.im + &other.im), bits),
-        )
+    fn add(&self, other: &Self) -> Self {
+        Self::new(&self.re + &other.re, &self.im + &other.im)
     }
 
-    fn sub(&self, other: &Self, bits: u32) -> Self {
-        Self::new(
-            round_to_dyadic(&(&self.re - &other.re), bits),
-            round_to_dyadic(&(&self.im - &other.im), bits),
-        )
+    fn sub(&self, other: &Self) -> Self {
+        Self::new(&self.re - &other.re, &self.im - &other.im)
     }
 
     fn mul(&self, other: &Self, bits: u32) -> Self {
-        let real = round_to_dyadic(&(&self.re * &other.re - &self.im * &other.im), bits);
-        let imaginary = round_to_dyadic(&(&self.re * &other.im + &self.im * &other.re), bits);
-        Self::new(real, imaginary)
+        let real = &self.re * &other.re - &self.im * &other.im;
+        let imaginary = &self.re * &other.im + &self.im * &other.re;
+        Self::new(
+            round_shift_right(&real, bits),
+            round_shift_right(&imaginary, bits),
+        )
     }
 
     fn div(&self, other: &Self, bits: u32) -> Option<Self> {
-        let denominator = round_to_dyadic(&(&other.re * &other.re + &other.im * &other.im), bits);
+        // The denominator |other|^2 rounded to the working scale, as before.
+        let denominator = round_shift_right(&other.norm_squared(), bits);
         if denominator.is_zero() {
             return None;
         }
+        let real = &self.re * &other.re + &self.im * &other.im;
+        let imaginary = &self.im * &other.re - &self.re * &other.im;
         Some(Self::new(
-            round_to_dyadic(
-                &((&self.re * &other.re + &self.im * &other.im) / &denominator),
-                bits,
-            ),
-            round_to_dyadic(
-                &((&self.im * &other.re - &self.re * &other.im) / &denominator),
-                bits,
-            ),
+            round_divide(&real, &denominator),
+            round_divide(&imaginary, &denominator),
         ))
     }
 
-    fn norm_squared(&self) -> Q {
+    /// `re^2 + im^2` at scale `2^(-2 precision)`.
+    fn norm_squared(&self) -> BigInt {
         &self.re * &self.re + &self.im * &self.im
     }
+}
 
-    fn is_bounded(&self) -> bool {
-        let limit = Q::from_integer(BigInt::one() << 1024usize);
-        self.norm_squared() < limit
+/// `value / 2^bits` rounded to the nearest integer, ties away from zero.
+fn round_shift_right(value: &BigInt, bits: u32) -> BigInt {
+    if bits == 0 {
+        return value.clone();
+    }
+    let magnitude = value.abs();
+    let half = BigInt::one() << (bits as usize - 1);
+    let rounded = (magnitude + half) >> bits as usize;
+    if value.is_negative() {
+        -rounded
+    } else {
+        rounded
     }
 }
 
-fn evaluate_fixed(coeffs: &[Q], point: &FixedGaussian, bits: u32) -> FixedGaussian {
-    let mut value = FixedGaussian::new(Q::zero(), Q::zero());
-    for coefficient in coeffs.iter().rev() {
-        value = value.mul(point, bits).add(
-            &FixedGaussian::new(round_to_dyadic(coefficient, bits), Q::zero()),
-            bits,
-        );
-    }
-    value
-}
-
-fn round_to_dyadic(value: &Q, bits: u32) -> Q {
-    if value.is_zero() {
-        return Q::zero();
-    }
-    let scale = BigInt::one() << bits as usize;
-    let numerator = value.numer() * &scale;
-    let denominator = value.denom();
-    let (quotient, remainder) = numerator.div_rem(denominator);
-    let twice_remainder = remainder.abs() * 2;
-    let rounded = if twice_remainder >= *denominator {
-        quotient
-            + if numerator.is_negative() {
-                -BigInt::one()
-            } else {
-                BigInt::one()
-            }
+/// `numerator / denominator` (denominator positive) rounded to the nearest
+/// integer, ties away from zero.
+fn round_divide(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+    let (quotient, remainder) = numerator.abs().div_rem(denominator);
+    let rounded = if remainder * 2 >= *denominator {
+        quotient + 1
     } else {
         quotient
     };
-    Q::new(rounded, scale)
+    if numerator.is_negative() {
+        -rounded
+    } else {
+        rounded
+    }
+}
+
+/// The mantissa of `round_to_dyadic(value, bits)` at scale `2^-bits`.
+fn dyadic_mantissa(value: &Q, bits: u32) -> BigInt {
+    if value.is_zero() {
+        return BigInt::zero();
+    }
+    round_divide(&(value.numer() << bits as usize), value.denom())
+}
+
+fn evaluate_fixed(coeffs: &[BigInt], point: &FixedGaussian, bits: u32) -> FixedGaussian {
+    let mut value = FixedGaussian::new(BigInt::zero(), BigInt::zero());
+    for coefficient in coeffs.iter().rev() {
+        value = value
+            .mul(point, bits)
+            .add(&FixedGaussian::new(coefficient.clone(), BigInt::zero()));
+    }
+    value
 }
 
 pub(crate) fn f64_to_rational(value: f64) -> Option<Q> {
@@ -637,6 +646,190 @@ fn evaluate_complex(coeffs: &[f64], point: Complex64) -> Complex64 {
     value
 }
 
+/// The previous dyadic-rational implementation of [`refine_root`], kept as the
+/// differential-test oracle of the integer-mantissa version.
+#[cfg(test)]
+mod reference {
+    use super::*;
+
+    fn round_to_dyadic(value: &Q, bits: u32) -> Q {
+        if value.is_zero() {
+            return Q::zero();
+        }
+        let scale = BigInt::one() << bits as usize;
+        let numerator = value.numer() * &scale;
+        let denominator = value.denom();
+        let (quotient, remainder) = numerator.div_rem(denominator);
+        let twice_remainder = remainder.abs() * 2;
+        let rounded = if twice_remainder >= *denominator {
+            quotient
+                + if numerator.is_negative() {
+                    -BigInt::one()
+                } else {
+                    BigInt::one()
+                }
+        } else {
+            quotient
+        };
+        Q::new(rounded, scale)
+    }
+
+    fn refine_root_reference(
+        coeffs: &[Q],
+        start_re: f64,
+        start_im: f64,
+        bits: u32,
+    ) -> Option<(Q, Q)> {
+        if coeffs.len() < 2
+            || coeffs.iter().all(Zero::is_zero)
+            || !start_re.is_finite()
+            || !start_im.is_finite()
+            || bits == 0
+        {
+            return None;
+        }
+        let target_bits = bits.max(64);
+        let mut point = ReferenceGaussian::new(
+            round_to_dyadic(&f64_to_rational(start_re)?, 64),
+            round_to_dyadic(&f64_to_rational(start_im)?, 64),
+        );
+        let mut precision = 64u32;
+        loop {
+            point = point.rounded(precision);
+            let rounded_coefficients: Vec<Q> = coeffs
+                .iter()
+                .map(|coefficient| round_to_dyadic(coefficient, precision))
+                .collect();
+            let derivative: Vec<Q> = rounded_coefficients
+                .iter()
+                .enumerate()
+                .skip(1)
+                .map(|(degree, coefficient)| {
+                    round_to_dyadic(
+                        &(coefficient * Q::from_integer(BigInt::from(degree))),
+                        precision,
+                    )
+                })
+                .collect();
+            let mut converged = false;
+            let mut previous_step: Option<Q> = None;
+            for _ in 0..160 {
+                let value = evaluate_reference(&rounded_coefficients, &point, precision);
+                let slope = evaluate_reference(&derivative, &point, precision);
+                let step = value.div(&slope, precision)?;
+                let step_size = step.norm_squared();
+                let point_size = point.norm_squared().max(Q::one());
+                let threshold_exponent = precision.saturating_sub(8) as usize;
+                let threshold_squared =
+                    Q::new(BigInt::one(), BigInt::one() << (2 * threshold_exponent));
+                point = point.sub(&step, precision);
+                if !point.is_bounded() {
+                    return None;
+                }
+                if step_size <= threshold_squared * point_size {
+                    converged = true;
+                    break;
+                }
+                if previous_step
+                    .as_ref()
+                    .is_some_and(|previous| step_size > previous * Q::from_integer(256.into()))
+                {
+                    return None;
+                }
+                previous_step = Some(step_size);
+            }
+            if !converged {
+                return None;
+            }
+            if precision >= target_bits {
+                return Some((point.re, point.im));
+            }
+            precision = (precision.saturating_mul(2)).min(target_bits);
+        }
+    }
+
+    #[derive(Clone, Debug)]
+    struct ReferenceGaussian {
+        re: Q,
+        im: Q,
+    }
+
+    impl ReferenceGaussian {
+        fn new(re: Q, im: Q) -> Self {
+            Self { re, im }
+        }
+
+        fn rounded(&self, bits: u32) -> Self {
+            Self::new(
+                round_to_dyadic(&self.re, bits),
+                round_to_dyadic(&self.im, bits),
+            )
+        }
+
+        fn add(&self, other: &Self, bits: u32) -> Self {
+            Self::new(
+                round_to_dyadic(&(&self.re + &other.re), bits),
+                round_to_dyadic(&(&self.im + &other.im), bits),
+            )
+        }
+
+        fn sub(&self, other: &Self, bits: u32) -> Self {
+            Self::new(
+                round_to_dyadic(&(&self.re - &other.re), bits),
+                round_to_dyadic(&(&self.im - &other.im), bits),
+            )
+        }
+
+        fn mul(&self, other: &Self, bits: u32) -> Self {
+            let real = round_to_dyadic(&(&self.re * &other.re - &self.im * &other.im), bits);
+            let imaginary = round_to_dyadic(&(&self.re * &other.im + &self.im * &other.re), bits);
+            Self::new(real, imaginary)
+        }
+
+        fn div(&self, other: &Self, bits: u32) -> Option<Self> {
+            let denominator =
+                round_to_dyadic(&(&other.re * &other.re + &other.im * &other.im), bits);
+            if denominator.is_zero() {
+                return None;
+            }
+            Some(Self::new(
+                round_to_dyadic(
+                    &((&self.re * &other.re + &self.im * &other.im) / &denominator),
+                    bits,
+                ),
+                round_to_dyadic(
+                    &((&self.im * &other.re - &self.re * &other.im) / &denominator),
+                    bits,
+                ),
+            ))
+        }
+
+        fn norm_squared(&self) -> Q {
+            &self.re * &self.re + &self.im * &self.im
+        }
+
+        fn is_bounded(&self) -> bool {
+            let limit = Q::from_integer(BigInt::one() << 1024usize);
+            self.norm_squared() < limit
+        }
+    }
+
+    fn evaluate_reference(coeffs: &[Q], point: &ReferenceGaussian, bits: u32) -> ReferenceGaussian {
+        let mut value = ReferenceGaussian::new(Q::zero(), Q::zero());
+        for coefficient in coeffs.iter().rev() {
+            value = value.mul(point, bits).add(
+                &ReferenceGaussian::new(round_to_dyadic(coefficient, bits), Q::zero()),
+                bits,
+            );
+        }
+        value
+    }
+
+    pub(super) fn refine(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Option<(Q, Q)> {
+        refine_root_reference(coeffs, start_re, start_im, bits)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -711,5 +904,38 @@ mod tests {
         let tolerance = Q::new(BigInt::one(), BigInt::one() << 90usize);
         assert!(root.0.abs() < tolerance);
         assert!((root.1 - q(1)).abs() < tolerance);
+    }
+
+    /// The integer-mantissa Newton refinement returns exactly the dyadic
+    /// rationals of the previous implementation (same rounding at every
+    /// operation) on random real polynomials, seeds and precisions.
+    #[test]
+    fn refinement_matches_the_dyadic_rational_reference() {
+        let mut state = 0x5eed_c0de_u64;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) as i64
+        };
+        let mut compared = 0;
+        for case in 0..60 {
+            let degree = 2 + case % 7;
+            let coefficients: Vec<Q> = (0..=degree)
+                .map(|_| Q::new(BigInt::from(next() % 41 - 20), BigInt::from(1 + next() % 7)))
+                .collect();
+            if coefficients[degree].is_zero() {
+                continue;
+            }
+            for roots in propose_roots_f64(&coefficients).into_iter().take(3) {
+                for bits in [64, 100, 256] {
+                    let fast = refine_root(&coefficients, roots.re, roots.im, bits);
+                    let slow = reference::refine(&coefficients, roots.re, roots.im, bits);
+                    assert_eq!(fast, slow, "{coefficients:?} from {roots} at {bits}");
+                    compared += usize::from(fast.is_some());
+                }
+            }
+        }
+        assert!(compared > 100, "{compared}");
     }
 }

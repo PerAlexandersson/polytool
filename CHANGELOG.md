@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `complex_roots::refine_root` (Newton refinement behind BKW endpoint
+  certificates) works on integer mantissas at the common `2^-precision` scale
+  instead of reduced dyadic rationals; every operation rounds exactly as
+  before (nearest, ties away from zero), so the refined roots are identical
+  (differential test against the previous implementation). `bkw certify
+  --max-row-index 8` on the quartic real-limit recurrence of the BKW region
+  tests: 18 s -> 0.08 s.
 - Faster hexadecimal integer codec (`exact_encoding::format_integer` and
   `parse_integer` with `IntegerEncoding::Hex`, used by `--integer-encoding
   hex`): digits are packed through bytes instead of `num-bigint`'s radix-16
