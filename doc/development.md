@@ -159,8 +159,15 @@ work limits around each fixture's exhaustion point and a candidate limit), and,
 through the CLI, to every quick `bench kernels` case at `--jobs 1/2/8` (also with
 `POLYTOOL_TEST_PARALLEL_STRESS_SEED`, honoured by test-hooks builds), to
 `--emit-cases`/`--check-results` with `--jobs` and to a recurrence-fixture run at
-`--threads 1/2/8`. A change that adds a parallel region adds its workloads to
-this module:
+`--threads 1/2/8`. Since the adaptive search evaluates candidates speculatively
+(issue #91), the gate also runs work ladders one unit below, at and above the
+work used after a spread of candidates (where a speculative total stops fitting
+and the candidate is replayed), candidate limits alone and with a work limit,
+the denominator escalation and left-hand variation passes, a search without a
+recurrence and the representation search; the unit tests of
+`src/recurrence/fit/adaptive/tests.rs` compare the speculative and sequential
+loops on further ladders and check that windows were dispatched. A change that
+adds a parallel region adds its workloads to this module:
 
 ```sh
 cargo test -p polytool --test integration parallel_determinism::

@@ -106,6 +106,22 @@ fn regions_use_the_pool_only_when_enabled_and_worthwhile() {
 }
 
 #[test]
+fn region_thread_count_follows_the_inline_rules() {
+    with_thread_count(1, || assert_eq!(region_thread_count(), 1));
+    with_thread_count(4, || {
+        let expected = if parallel_execution_available() { 4 } else { 1 };
+        assert_eq!(region_thread_count(), expected);
+        assert_eq!(sequential(region_thread_count), 1);
+        let guard = crate::integer_elimination::ForcedFallback::engage();
+        assert_eq!(region_thread_count(), 1);
+        drop(guard);
+        // Inside a task, the worker's pool.
+        let inside = ordered_map(&[0u8; 2], WorkEstimate::heavy(), |_| region_thread_count());
+        assert_eq!(inside, vec![expected; 2]);
+    });
+}
+
+#[test]
 fn stress_schedule_dispatches_small_regions() {
     let caller = std::thread::current().id();
     let threads = with_thread_count(4, || {

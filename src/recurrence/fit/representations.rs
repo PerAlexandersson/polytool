@@ -346,6 +346,217 @@ fn denominator_fallback(
     })
 }
 
+/// One configuration of the representation search: the scalar fitter, then
+/// the vector denominator fallback.
+fn evaluate_representation_candidate(
+    ctx: &AdaptiveCandidateContext<'_>,
+    opts: &RecurrenceOptions,
+    diagnostics: &mut AdaptiveSearchDiagnostics,
+    tried: &mut usize,
+) -> Option<FoundAdaptiveCandidate> {
+    evaluate_adaptive_candidate(ctx, opts, diagnostics, tried)
+        .or_else(|| denominator_fallback(ctx, opts, tried))
+}
+
+/// Add the representation of a successful configuration to the menu (unless
+/// an identical one is there) and return its index.
+fn retain_representation(
+    found: FoundAdaptiveCandidate,
+    opts: &RecurrenceOptions,
+    input: &[Vec<BigRational>],
+    polys: &[Vec<BigRational>],
+    search: &AdaptiveSearchOptions,
+    representations: &mut Vec<RecurrenceRepresentation>,
+) -> usize {
+    let first = opts.rec_len + 1;
+    let metadata = RecurrenceJsonSearch {
+        recurrence_text: found.recurrence.to_string(),
+        source_rows: input.len(),
+        skip_prefix: search.skip_prefix,
+        unknowns: found.num_unknowns,
+        weighted_unknowns: found.weighted_unknowns,
+        equations: found.num_equations,
+        fit_polynomials: found.fit_polynomials,
+        verification_polynomials: found.verification_polynomials,
+        verification_equations: found.verification_equations,
+        candidates_tried: found.candidates_tried,
+        work_units: None,
+        options: opts.into(),
+    };
+    // Keep *all* rows before the checked domain, not only max_offset().
+    let json = RecurrenceJson::from_recurrence_rational(
+        &found.recurrence,
+        1,
+        &polys[..opts.rec_len],
+        Some(metadata),
+    );
+    let singular = (first..=polys.len())
+        .filter(|&n| {
+            found
+                .recurrence
+                .denominator
+                .as_ref()
+                .is_some_and(|p| poly_is_zero_rational(&bivar_eval_n(p, n)))
+        })
+        .collect();
+    let item = RecurrenceRepresentation {
+        recurrence: found.recurrence.to_string(),
+        latex: found.recurrence.to_latex(),
+        recurrence_json: json,
+        complexity: complexity(&found.recurrence),
+        evidence: "exact_fit".into(),
+        first_checked_index: first,
+        last_checked_index: polys.len(),
+        first_checked_input_row: search.skip_prefix + first,
+        fit_polynomials: found.fit_polynomials,
+        verification_polynomials: found.verification_polynomials,
+        verification_equations: found.verification_equations,
+        singular_checked_indices: singular,
+    };
+    // Exact JSON equality includes initial rows and checked start.
+    // Same formula at a later start remains a separately qualified fit.
+    representations
+        .iter()
+        .position(|r: &RecurrenceRepresentation| {
+            r.recurrence_json.recurrence == item.recurrence_json.recurrence
+                && r.first_checked_index == item.first_checked_index
+        })
+        .unwrap_or_else(|| {
+            representations.push(item);
+            representations.len() - 1
+        })
+}
+
+/// The mutable state of the representation search.
+struct RepresentationSearchState<'a> {
+    input: &'a [Vec<BigRational>],
+    polys: &'a [Vec<BigRational>],
+    search: &'a AdaptiveSearchOptions,
+    coverage: &'a mut BTreeMap<(usize, usize), RepresentationCoverage>,
+    representations: &'a mut Vec<RecurrenceRepresentation>,
+    diagnostics: &'a mut AdaptiveSearchDiagnostics,
+    tried: &'a mut usize,
+    considered: &'a mut usize,
+}
+
+/// One speculatively evaluated configuration: its result (or panic), and its
+/// private counters.
+struct SpeculativeConfiguration {
+    found: std::thread::Result<Option<FoundAdaptiveCandidate>>,
+    diagnostics: AdaptiveSearchDiagnostics,
+    tried: usize,
+}
+
+/// The representation search with ordered speculative evaluation: the result
+/// of the sequential loop for every thread count.
+///
+/// Configurations whose cell is open are pulled in windows (four per thread,
+/// never beyond the candidate limit) and evaluated in parallel, each with an
+/// unlimited private meter and private counters; the records are committed in
+/// order.  A record whose cell was filled by an earlier configuration of the
+/// same window is discarded, as the sequential loop skips it; the others are
+/// counted, merged (`candidates_tried` offset by the committed count) and
+/// retained.  A panic is re-raised when its configuration is committed.
+fn speculative_representation_search(
+    context: &AdaptiveCandidateContext<'_>,
+    mut candidates: impl Iterator<Item = RecurrenceOptions>,
+    budget: AdaptiveSearchBudget,
+    threads: usize,
+    state: RepresentationSearchState<'_>,
+) -> RepresentationSearchStatus {
+    use exact_algebra::parallel::{ordered_map, WorkEstimate};
+    use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+
+    let RepresentationSearchState {
+        input,
+        polys,
+        search,
+        coverage,
+        representations,
+        diagnostics,
+        tried,
+        considered,
+    } = state;
+    let inputs = context.shared_inputs();
+    let window_size = threads.saturating_mul(4).max(2);
+    let cell_open = |coverage: &BTreeMap<(usize, usize), RepresentationCoverage>,
+                     opts: &RecurrenceOptions| {
+        coverage
+            .get(&(opts.rec_len, opts.diff_deg))
+            .expect("requested cell")
+            .representation
+            .is_none()
+    };
+    loop {
+        let mut window: Vec<RecurrenceOptions> = Vec::with_capacity(window_size);
+        // Every earlier configuration of the window adds at most one counted
+        // configuration, so the window stays within the candidate limit.
+        while window.len() < window_size
+            && (window.is_empty() || budget.allows_candidate(*considered + window.len()))
+        {
+            let Some(opts) = candidates.next() else {
+                break;
+            };
+            if !cell_open(coverage, &opts) {
+                continue;
+            }
+            if window.is_empty() && !budget.allows_candidate(*considered) {
+                return RepresentationSearchStatus::BudgetExhausted;
+            }
+            window.push(opts);
+        }
+        if window.is_empty() {
+            return RepresentationSearchStatus::Complete;
+        }
+        #[cfg(test)]
+        super::adaptive::SPECULATIVE_WINDOWS.with(|windows| windows.set(windows.get() + 1));
+        let records = ordered_map(&window, WorkEstimate::per_item_microseconds(50), |opts| {
+            let meter = WorkMeter::new(None);
+            let ctx = inputs.with_meter(&meter);
+            let mut candidate_diagnostics = AdaptiveSearchDiagnostics::default();
+            let mut candidate_tried = 0;
+            let found = catch_unwind(AssertUnwindSafe(|| {
+                evaluate_representation_candidate(
+                    &ctx,
+                    opts,
+                    &mut candidate_diagnostics,
+                    &mut candidate_tried,
+                )
+            }));
+            SpeculativeConfiguration {
+                found,
+                diagnostics: candidate_diagnostics,
+                tried: candidate_tried,
+            }
+        });
+        for (opts, record) in window.iter().zip(records) {
+            if !cell_open(coverage, opts) {
+                continue;
+            }
+            if !budget.allows_candidate(*considered) {
+                return RepresentationSearchStatus::BudgetExhausted;
+            }
+            *considered += 1;
+            let cell = coverage
+                .get_mut(&(opts.rec_len, opts.diff_deg))
+                .expect("requested cell");
+            cell.configurations_considered += 1;
+            let found = record
+                .found
+                .unwrap_or_else(|payload| resume_unwind(payload));
+            super::adaptive::add_candidate_diagnostics(diagnostics, &record.diagnostics);
+            let tried_before = *tried;
+            *tried += record.tried;
+            if let Some(mut found) = found {
+                found.candidates_tried += tried_before;
+                let id = retain_representation(found, opts, input, polys, search, representations);
+                cell.representation = Some(id);
+                cell.status = "found".into();
+            }
+        }
+    }
+}
+
 /// Find a menu of recurrences trading lag length against derivative order.
 ///
 /// For each `(rec_len, diff_deg)` bound pair, retain the first successful
@@ -461,81 +672,46 @@ pub fn find_recurrence_representations_rational(
         pass_label: None,
         work: &WorkMeter::new(None),
     };
-    for opts in candidates {
-        let cell = coverage
-            .get_mut(&(opts.rec_len, opts.diff_deg))
-            .expect("requested cell");
-        if cell.representation.is_some() {
-            continue;
-        }
-        if !budget.allows_candidate(considered) {
-            status = RepresentationSearchStatus::BudgetExhausted;
-            break;
-        }
-        considered += 1;
-        cell.configurations_considered += 1;
-        let found = evaluate_adaptive_candidate(&context, &opts, &mut diagnostics, &mut tried)
-            .or_else(|| denominator_fallback(&context, &opts, &mut tried));
-        if let Some(found) = found {
-            let first = opts.rec_len + 1;
-            let metadata = RecurrenceJsonSearch {
-                recurrence_text: found.recurrence.to_string(),
-                source_rows: input.len(),
-                skip_prefix: search.skip_prefix,
-                unknowns: found.num_unknowns,
-                weighted_unknowns: found.weighted_unknowns,
-                equations: found.num_equations,
-                fit_polynomials: found.fit_polynomials,
-                verification_polynomials: found.verification_polynomials,
-                verification_equations: found.verification_equations,
-                candidates_tried: found.candidates_tried,
-                work_units: None,
-                options: (&opts).into(),
-            };
-            // Keep *all* rows before the checked domain, not only max_offset().
-            let json = RecurrenceJson::from_recurrence_rational(
-                &found.recurrence,
-                1,
-                &polys[..opts.rec_len],
-                Some(metadata),
-            );
-            let singular = (first..=polys.len())
-                .filter(|&n| {
-                    found
-                        .recurrence
-                        .denominator
-                        .as_ref()
-                        .is_some_and(|p| poly_is_zero_rational(&bivar_eval_n(p, n)))
-                })
-                .collect();
-            let item = RecurrenceRepresentation {
-                recurrence: found.recurrence.to_string(),
-                latex: found.recurrence.to_latex(),
-                recurrence_json: json,
-                complexity: complexity(&found.recurrence),
-                evidence: "exact_fit".into(),
-                first_checked_index: first,
-                last_checked_index: polys.len(),
-                first_checked_input_row: search.skip_prefix + first,
-                fit_polynomials: found.fit_polynomials,
-                verification_polynomials: found.verification_polynomials,
-                verification_equations: found.verification_equations,
-                singular_checked_indices: singular,
-            };
-            // Exact JSON equality includes initial rows and checked start.
-            // Same formula at a later start remains a separately qualified fit.
-            let id = representations
-                .iter()
-                .position(|r: &RecurrenceRepresentation| {
-                    r.recurrence_json.recurrence == item.recurrence_json.recurrence
-                        && r.first_checked_index == item.first_checked_index
-                })
-                .unwrap_or_else(|| {
-                    representations.push(item);
-                    representations.len() - 1
-                });
-            cell.representation = Some(id);
-            cell.status = "found".into();
+    let threads = super::adaptive::speculative_thread_count(search);
+    if threads > 1 {
+        status = speculative_representation_search(
+            &context,
+            candidates,
+            budget,
+            threads,
+            RepresentationSearchState {
+                input,
+                polys,
+                search,
+                coverage: &mut coverage,
+                representations: &mut representations,
+                diagnostics: &mut diagnostics,
+                tried: &mut tried,
+                considered: &mut considered,
+            },
+        );
+    } else {
+        for opts in candidates {
+            let cell = coverage
+                .get_mut(&(opts.rec_len, opts.diff_deg))
+                .expect("requested cell");
+            if cell.representation.is_some() {
+                continue;
+            }
+            if !budget.allows_candidate(considered) {
+                status = RepresentationSearchStatus::BudgetExhausted;
+                break;
+            }
+            considered += 1;
+            cell.configurations_considered += 1;
+            let found =
+                evaluate_representation_candidate(&context, &opts, &mut diagnostics, &mut tried);
+            if let Some(found) = found {
+                let id =
+                    retain_representation(found, &opts, input, polys, search, &mut representations);
+                cell.representation = Some(id);
+                cell.status = "found".into();
+            }
         }
     }
     if status == RepresentationSearchStatus::BudgetExhausted {

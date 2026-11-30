@@ -184,6 +184,28 @@ on wasm32. Closures must not read clocks, thread identifiers or completion
 order; budgets and counters belong in the returned record and are committed in
 input order by the caller.
 
+`region_thread_count()` tells a caller how many threads a region entered on its
+thread may use (one whenever regions would run inline), so that it can keep its
+sequential loop at one thread and size speculative windows.
+
+The adaptive recurrence search (`find_recurrence_adaptive*`, including its
+denominator escalation and left-hand variation passes) and the representation
+search (`find_recurrence_representations*`) are the first parallel consumers.
+With more than one thread they evaluate candidates speculatively, four per
+thread at a time, each with a private work meter (limited to the budget left
+when its window starts) and private counters, and commit them in candidate
+order: the candidate limit is checked, the candidate's work is added to the
+search's meter and its counters merged. A candidate whose work no longer fits
+is replayed on the search's meter, which stops exactly where the one-thread
+search stops; once a candidate is known to end the search, later candidates of
+its window stop at their next charge and are discarded. The outcome variant,
+the recurrence, every counter, `candidates_tried` and `work_units` are therefore
+identical for every thread count; only the `*_ms` timing fields differ (they
+sum the committed candidates' times). Verbose searches, searches with candidate
+profiling (`set_candidate_profiling`) on, and one-thread runs use the
+sequential loop. Speculation costs extra work after the winning candidate (at
+most one window), and memory grows with the number of concurrent exact solves.
+
 The `test-hooks` feature adds `exact_algebra::parallel::test_hooks`: scoped
 thread counts (`with_thread_count`, one cached pool per size) and a seeded
 stress schedule (`with_stress_schedule`, or the variable

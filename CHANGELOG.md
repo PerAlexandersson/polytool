@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Ordered speculative candidate evaluation (issue #91): with more than one thread
+  (`--threads N`, `POLYTOOL_THREADS`, `set_thread_count`) the adaptive recurrence search
+  (all three passes) and the representation search evaluate candidates in windows of four
+  per thread through `ordered_first_success`/`ordered_map`, each on a private work meter
+  limited to the budget left when its window starts, and commit them in candidate order
+  (candidate limit, work added to the search's meter, counters merged). A candidate whose
+  work does not fit is replayed on the search's meter, reproducing the one-thread
+  exhaustion point; later candidates of a window stop once an earlier one is known to end
+  the search. Outcomes, recurrences, counters, `candidates_tried` and `work_units` are
+  identical for every thread count and schedule; the `*_ms` timings count committed
+  candidates only. One thread, verbose searches and candidate profiling keep the
+  sequential loop. New `exact_algebra::parallel::region_thread_count()`. The determinism
+  gate adds work ladders around candidate boundaries, candidate limits, the escalation and
+  left-hand passes, a failing search and the representation search. Measured on
+  `bench recurrence-fixtures` (release): the suite takes 14.9 s at one thread (unchanged)
+  and 4.9 / 3.0 / 2.3 s at 4 / 8 / 16 threads; A176204 alone 13.5 s and 4.4 / 2.6 / 1.9 s.
 - Deterministic parallelism facade (issues #89, #90): `polytool::parallel` (from
   `exact_algebra::parallel`) with `ordered_map` (results in input order) and
   `ordered_first_success` (speculative windows, cancellation watermark, records up to

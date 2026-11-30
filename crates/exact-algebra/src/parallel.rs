@@ -35,6 +35,9 @@
 //! [`INLINE_WORK_THRESHOLD_MICROSECONDS`], inside [`sequential`], while a thread-local
 //! arithmetic test hook is engaged on the calling thread, without the `parallel` cargo
 //! feature, and always on wasm32. Regions nested inside a worker use the same pool.
+//! [`region_thread_count`] reports the threads a region entered on the calling thread may
+//! use (one whenever it would run inline), for callers that keep a sequential loop at one
+//! thread or size speculative windows.
 //!
 //! # Test hooks
 //!
@@ -245,6 +248,30 @@ pub fn thread_count() -> usize {
     if parallel_execution_available() {
         configured_thread_count()
     } else {
+        1
+    }
+}
+
+/// The number of threads a parallel region entered on the calling thread may use now.
+///
+/// One when such a region runs inline whatever its size and estimate: one configured thread,
+/// inside [`sequential`], while a thread-local arithmetic test hook is engaged, without
+/// parallel support. Otherwise the size of the pool the region would run on: the pool of the
+/// worker the caller runs on, a scoped test-hook count, or the configured count. Callers use
+/// it to keep their sequential loop when it is one and to size speculative windows; it never
+/// builds the pool, and a region may still run inline (below the work threshold, or when the
+/// pool cannot be built), so the result must not change any output.
+pub fn region_thread_count() -> usize {
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+    {
+        if regions_forced_inline() {
+            1
+        } else {
+            backend::region_threads()
+        }
+    }
+    #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+    {
         1
     }
 }
@@ -613,6 +640,19 @@ mod backend {
                 None
             }
         }
+    }
+
+    /// The threads of the pool a region entered on this thread would use (see
+    /// [`super::region_thread_count`]), without building the pool.
+    pub(super) fn region_threads() -> usize {
+        let threads = if FACADE_WORKER.with(Cell::get) {
+            rayon::current_num_threads()
+        } else if let Some(threads) = hooks::scoped_thread_count() {
+            threads
+        } else {
+            configured_thread_count()
+        };
+        threads.max(1)
     }
 
     /// Where the tasks of a region run.

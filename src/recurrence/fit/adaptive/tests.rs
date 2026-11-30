@@ -525,3 +525,318 @@ fn unbounded_budget_preserves_the_existing_search_result() {
         legacy.diagnostics.considered_candidates
     );
 }
+
+// ---------------------------------------------------------------------------
+// Ordered speculative evaluation against the sequential loop (the oracle).
+
+use exact_algebra::parallel::parallel_execution_available;
+use exact_algebra::parallel::test_hooks::{with_stress_schedule, with_thread_count};
+
+fn without_timings(diagnostics: &AdaptiveSearchDiagnostics) -> AdaptiveSearchDiagnostics {
+    AdaptiveSearchDiagnostics {
+        derivative_precompute_ms: 0.0,
+        modular_cache_build_ms: 0.0,
+        candidate_generation_ms: 0.0,
+        fit_selection_ms: 0.0,
+        equation_count_ms: 0.0,
+        degree_bound_ms: 0.0,
+        structural_zero_ms: 0.0,
+        modular_prefilter_ms: 0.0,
+        modular_lift_ms: 0.0,
+        exact_solve_ms: 0.0,
+        heldout_verify_ms: 0.0,
+        ..diagnostics.clone()
+    }
+}
+
+/// The complete outcome (variant, recurrence, counters, work units) as text,
+/// without its timing fields.
+fn outcome_signature(outcome: &AdaptiveSearchOutcome) -> String {
+    let mut outcome = outcome.clone();
+    match &mut outcome {
+        AdaptiveSearchOutcome::Found(result) => {
+            result.diagnostics = without_timings(&result.diagnostics);
+        }
+        AdaptiveSearchOutcome::NoRecurrence(summary)
+        | AdaptiveSearchOutcome::BudgetExhausted(summary) => {
+            summary.diagnostics = without_timings(&summary.diagnostics);
+        }
+    }
+    format!("{outcome:?}")
+}
+
+fn outcome_diagnostics(outcome: &AdaptiveSearchOutcome) -> &AdaptiveSearchDiagnostics {
+    match outcome {
+        AdaptiveSearchOutcome::Found(result) => &result.diagnostics,
+        AdaptiveSearchOutcome::NoRecurrence(summary)
+        | AdaptiveSearchOutcome::BudgetExhausted(summary) => &summary.diagnostics,
+    }
+}
+
+fn speculative_windows() -> usize {
+    SPECULATIVE_WINDOWS.with(std::cell::Cell::get)
+}
+
+/// Run `run` on one thread (the sequential loop) and speculatively on 2 and 4
+/// threads, plain and under a stress schedule; assert identical outcomes and,
+/// when a candidate was considered, that windows were dispatched.
+fn assert_speculation_matches_sequential(
+    label: &str,
+    run: impl Fn() -> AdaptiveSearchOutcome,
+) -> AdaptiveSearchOutcome {
+    let windows_before = speculative_windows();
+    let reference = with_thread_count(1, &run);
+    assert_eq!(speculative_windows(), windows_before, "{label}: one thread");
+    let expected = outcome_signature(&reference);
+    for threads in [2, 4] {
+        for seed in [None, Some(0x5eed)] {
+            let windows_before = speculative_windows();
+            let outcome = with_thread_count(threads, || match seed {
+                Some(seed) => with_stress_schedule(seed, &run),
+                None => run(),
+            });
+            assert_eq!(
+                outcome_signature(&outcome),
+                expected,
+                "{label}: {threads} threads, stress seed {seed:?}"
+            );
+            if parallel_execution_available()
+                && outcome_diagnostics(&reference).considered_candidates > 0
+            {
+                assert!(
+                    speculative_windows() > windows_before,
+                    "{label}: parallel path"
+                );
+            }
+        }
+    }
+    reference
+}
+
+/// Work-unit totals of the unbounded search after its precomputation and
+/// after each candidate (from the candidate profiles of a sequential run).
+fn candidate_work_boundaries(
+    polys: &[Vec<BigRational>],
+    search: &AdaptiveSearchOptions,
+) -> Vec<u64> {
+    set_candidate_profiling(true);
+    let outcome = find_recurrence_adaptive_rational_with_budget(
+        polys,
+        search,
+        AdaptiveSearchBudget::unbounded(),
+    );
+    set_candidate_profiling(false);
+    let profiles = take_candidate_profiles();
+    let total = outcome_diagnostics(&outcome).work_units;
+    let mut boundary = total - profiles.iter().map(|p| p.work_units).sum::<u64>();
+    let mut boundaries = vec![boundary];
+    for profile in &profiles {
+        boundary += profile.work_units;
+        boundaries.push(boundary);
+    }
+    assert_eq!(boundary, total);
+    boundaries
+}
+
+/// At most `count` items of `items`, evenly spread, always with the last.
+fn spread<T: Copy>(items: &[T], count: usize) -> Vec<T> {
+    let step = items.len().div_ceil(count).max(1);
+    let mut picked: Vec<T> = items.iter().copied().step_by(step).collect();
+    if let Some(&last) = items.last() {
+        picked.push(last);
+    }
+    picked
+}
+
+/// The unbounded search, a work ladder around candidate boundaries and a
+/// candidate-limit ladder, each speculative and sequential.
+fn assert_budget_ladders_match(
+    label: &str,
+    polys: &[Vec<BigRational>],
+    search: &AdaptiveSearchOptions,
+) {
+    let run = |budget: AdaptiveSearchBudget| {
+        let run = || find_recurrence_adaptive_rational_with_budget(polys, search, budget);
+        assert_speculation_matches_sequential(&format!("{label} {budget:?}"), run)
+    };
+    let unbounded = run(AdaptiveSearchBudget::unbounded());
+    let considered = outcome_diagnostics(&unbounded).considered_candidates;
+    let boundaries = candidate_work_boundaries(polys, search);
+    assert_eq!(boundaries.len(), considered + 1, "{label}");
+    let mut exhausted = 0;
+    for boundary in spread(&boundaries, 12) {
+        for limit in [boundary.saturating_sub(1), boundary, boundary + 1] {
+            let outcome = run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+            exhausted += usize::from(matches!(outcome, AdaptiveSearchOutcome::BudgetExhausted(_)));
+        }
+    }
+    assert!(exhausted > 0, "{label}: the work ladder reaches exhaustion");
+    let limits: Vec<usize> = (0..=considered + 1).collect();
+    for limit in spread(&limits, 10) {
+        run(AdaptiveSearchBudget::limited(limit));
+        if let Some(&middle) = boundaries.get(boundaries.len() / 2) {
+            run(AdaptiveSearchBudget::limited(limit).with_max_work(middle));
+        }
+    }
+}
+
+fn rational_rows(rows: &[Vec<i64>]) -> Vec<Vec<BigRational>> {
+    i64_polys_to_rational(rows)
+}
+
+#[test]
+fn speculative_search_matches_the_sequential_loop_on_every_pass() {
+    let eulerian = rational_rows(&crate::sequences::eulerian_polynomials(8));
+    assert_budget_ladders_match("eulerian", &eulerian, &AdaptiveSearchOptions::default());
+
+    let chebyshev = rational_rows(&[
+        vec![1],
+        vec![0, 1],
+        vec![-1, 0, 2],
+        vec![0, -3, 0, 4],
+        vec![1, 0, -8, 0, 8],
+        vec![0, 5, 0, -20, 0, 16],
+    ]);
+    let alternating = AdaptiveSearchOptions {
+        try_alternating_sign: true,
+        try_inhomogeneous: true,
+        ..AdaptiveSearchOptions::default()
+    };
+    assert_budget_ladders_match("chebyshev", &chebyshev, &alternating);
+
+    // Catalan numbers need a left-hand denominator: the escalation pass.
+    let catalan = rational_rows(&[1, 1, 2, 5, 14, 42, 132, 429, 1430, 4862].map(|c| vec![c]));
+    let outcome = find_recurrence_adaptive_rational_with_budget(
+        &catalan,
+        &AdaptiveSearchOptions::default(),
+        AdaptiveSearchBudget::unbounded(),
+    );
+    assert!(outcome_diagnostics(&outcome).denominator_escalation_entered);
+    assert_budget_ladders_match("catalan", &catalan, &AdaptiveSearchOptions::default());
+
+    // The left-hand stage: shifted Legendre polynomials need the `n` chart.
+    let legendre: Vec<Vec<BigRational>> = crate::sequences::shifted_legendre_polynomials_bigint(14)
+        [1..]
+        .iter()
+        .map(|row| row.iter().cloned().map(BigRational::from_integer).collect())
+        .collect();
+    let laurent = AdaptiveSearchOptions {
+        max_rec_len: 2,
+        max_var_deg: 2,
+        max_idx_deg: 1,
+        max_diff_deg: 0,
+        ..AdaptiveSearchOptions::default()
+    }
+    .with_laurent(true);
+    let found = find_recurrence_adaptive_rational_with_budget(
+        &legendre,
+        &laurent,
+        AdaptiveSearchBudget::unbounded(),
+    );
+    assert!(matches!(found, AdaptiveSearchOutcome::Found(_)));
+    assert_budget_ladders_match("legendre", &legendre, &laurent);
+
+    // A search without a recurrence runs every pass to the end.
+    let primes = rational_rows(&[2, 3, 5, 7, 11, 13, 17, 19, 23].map(|c| vec![c]));
+    let small = AdaptiveSearchOptions {
+        max_rec_len: 2,
+        max_var_deg: 1,
+        max_idx_deg: 1,
+        max_diff_deg: 0,
+        ..AdaptiveSearchOptions::default()
+    }
+    .with_laurent(true);
+    let none = assert_speculation_matches_sequential("primes", || {
+        find_recurrence_adaptive_rational_with_budget(
+            &primes,
+            &small,
+            AdaptiveSearchBudget::unbounded(),
+        )
+    });
+    assert!(matches!(none, AdaptiveSearchOutcome::NoRecurrence(_)));
+}
+
+#[test]
+fn verbose_and_profiled_searches_keep_the_sequential_loop() {
+    let polys = rational_rows(&crate::sequences::eulerian_polynomials(6));
+    let windows_before = speculative_windows();
+    with_thread_count(4, || {
+        set_candidate_profiling(true);
+        assert_eq!(
+            speculative_thread_count(&AdaptiveSearchOptions::default()),
+            1
+        );
+        let profiled = find_recurrence_adaptive_rational_with_budget(
+            &polys,
+            &AdaptiveSearchOptions::default(),
+            AdaptiveSearchBudget::unbounded(),
+        );
+        set_candidate_profiling(false);
+        let profiles = take_candidate_profiles();
+        assert_eq!(
+            profiles.len(),
+            outcome_diagnostics(&profiled).considered_candidates
+        );
+        let expected = if parallel_execution_available() { 4 } else { 1 };
+        assert_eq!(
+            speculative_thread_count(&AdaptiveSearchOptions::default()),
+            expected
+        );
+    });
+    assert_eq!(speculative_windows(), windows_before);
+    let verbose = AdaptiveSearchOptions {
+        verbose: true,
+        ..AdaptiveSearchOptions::default()
+    };
+    with_thread_count(4, || assert_eq!(speculative_thread_count(&verbose), 1));
+}
+
+#[test]
+fn speculative_representation_search_matches_the_sequential_loop() {
+    let rows = rational_rows(&crate::sequences::eulerian_polynomials(9));
+    let search = AdaptiveSearchOptions {
+        max_rec_len: 2,
+        max_diff_deg: 2,
+        max_var_deg: 2,
+        max_idx_deg: 1,
+        try_denominator: true,
+        max_denom_idx_deg: 1,
+        max_denom_var_deg: 0,
+        ..AdaptiveSearchOptions::default()
+    };
+    let run = |budget: AdaptiveSearchBudget| {
+        let menu = find_recurrence_representations_rational(&rows, &search, budget).unwrap();
+        serde_json::to_string(&menu).unwrap()
+    };
+    let unbounded = with_thread_count(1, || run(AdaptiveSearchBudget::unbounded()));
+    let considered: usize = serde_json::from_str::<serde_json::Value>(&unbounded).unwrap()
+        ["configurations_considered"]
+        .as_u64()
+        .unwrap() as usize;
+    assert!(considered > 4);
+    let limits: Vec<usize> = (0..=considered + 1).collect();
+    let mut budgets: Vec<AdaptiveSearchBudget> = spread(&limits, 12)
+        .into_iter()
+        .map(AdaptiveSearchBudget::limited)
+        .collect();
+    budgets.push(AdaptiveSearchBudget::unbounded());
+    for budget in budgets {
+        let expected = with_thread_count(1, || run(budget));
+        for threads in [2, 4] {
+            for seed in [None, Some(3)] {
+                let windows_before = speculative_windows();
+                let menu = with_thread_count(threads, || match seed {
+                    Some(seed) => with_stress_schedule(seed, || run(budget)),
+                    None => run(budget),
+                });
+                assert_eq!(
+                    menu, expected,
+                    "{budget:?}: {threads} threads, seed {seed:?}"
+                );
+                if parallel_execution_available() && budget.max_candidates != Some(0) {
+                    assert!(speculative_windows() > windows_before);
+                }
+            }
+        }
+    }
+}

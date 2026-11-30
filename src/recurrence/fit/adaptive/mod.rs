@@ -40,6 +40,26 @@
 //! ordinary [`Recurrence`] with that factor as its denominator, so its JSON
 //! form is unchanged.  The modular prefilter and the degree prechecks model
 //! the historical normalization and are skipped in the third stage.
+//!
+//! # Parallel candidate evaluation
+//!
+//! With more than one thread ([`crate::parallel`]; the default is one) each
+//! pass evaluates its candidates speculatively, a window of four per thread
+//! at a time, and commits them in candidate order, so that the outcome, the
+//! recurrence, every counter, `candidates_tried` and the work units are those
+//! of the one-thread search, for every thread count and schedule.  Each
+//! candidate of a window runs on a private work meter (its limit is the budget
+//! remaining when the window is dispatched) with private counters; committing
+//! a candidate checks the candidate limit, adds its total to the search's
+//! meter and merges its counters.  A candidate whose total no longer fits is
+//! replayed on the search's meter, which reproduces the exhaustion point of
+//! the sequential search exactly (the meter invariant is documented in
+//! `base/work.rs`).  Once a candidate is known to end the search, later
+//! candidates of its window stop at their next charge and are discarded.
+//! Verbose searches and searches with candidate profiling on run the
+//! sequential loop.  [`find_recurrence_representations_rational`] commits its
+//! windows in the same way (configurations of a cell solved earlier in the
+//! window are discarded, as the sequential loop skips them).
 
 use super::*;
 use num_traits::Zero;
@@ -919,7 +939,26 @@ fn evaluate_candidate_stages(
 
 /// Search for the simplest polynomial recurrence by trying parameter
 /// combinations in order of ascending complexity.
+///
+/// With more than one thread ([`crate::parallel`]) the candidates are
+/// evaluated speculatively and committed in candidate order (module
+/// documentation, "Parallel candidate evaluation"); the outcome, counters and
+/// work units are those of the one-thread search.
 pub fn find_recurrence_adaptive_rational_with_budget(
+    polys: &[Vec<BigRational>],
+    search: &AdaptiveSearchOptions,
+    budget: AdaptiveSearchBudget,
+) -> AdaptiveSearchOutcome {
+    if candidate_profiling_enabled() {
+        // The recorders are thread-local: keep every region on this thread.
+        return exact_algebra::parallel::sequential(|| {
+            adaptive_search_with_budget(polys, search, budget)
+        });
+    }
+    adaptive_search_with_budget(polys, search, budget)
+}
+
+fn adaptive_search_with_budget(
     polys: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
     budget: AdaptiveSearchBudget,
@@ -975,6 +1014,7 @@ pub fn find_recurrence_adaptive_rational_with_budget(
         None
     };
     diagnostics.modular_cache_build_ms += elapsed_ms(timer);
+    let threads = speculative_thread_count(search);
 
     // First pass: use the options as given.
     let mut tried = 0;
@@ -989,24 +1029,15 @@ pub fn find_recurrence_adaptive_rational_with_budget(
         pass_label: None,
         work: &work,
     };
-    for opts in candidates {
-        if !budget.allows_candidate(diagnostics.considered_candidates) {
-            return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                candidates_tried: tried,
-                diagnostics,
-            });
-        }
-        if let Some(found) =
-            evaluate_adaptive_candidate(&primary_context, &opts, &mut diagnostics, &mut tried)
-        {
-            return AdaptiveSearchOutcome::Found(found.into_result(diagnostics));
-        }
-        if work.is_exhausted() {
-            return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                candidates_tried: tried,
-                diagnostics,
-            });
-        }
+    if let Some(stop) = search_candidate_pass(
+        &primary_context,
+        candidates.map(|opts| (opts, LeaderChart::CONSTANT)),
+        budget,
+        &mut diagnostics,
+        &mut tried,
+        threads,
+    ) {
+        return stop.into_outcome(diagnostics, tried);
     }
 
     // Second pass: if denominator wasn't already tried, automatically
@@ -1037,29 +1068,19 @@ pub fn find_recurrence_adaptive_rational_with_budget(
             pass_label: Some("rational"),
             work: &work,
         };
-        for opts in rational_candidates {
-            // Skip candidates without a denominator (already tried above).
-            if opts.denom_var_deg == 0 && opts.denom_idx_deg == 0 {
-                continue;
-            }
-
-            if !budget.allows_candidate(diagnostics.considered_candidates) {
-                return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                    candidates_tried: tried,
-                    diagnostics,
-                });
-            }
-            if let Some(found) =
-                evaluate_adaptive_candidate(&rational_context, &opts, &mut diagnostics, &mut tried)
-            {
-                return AdaptiveSearchOutcome::Found(found.into_result(diagnostics));
-            }
-            if work.is_exhausted() {
-                return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                    candidates_tried: tried,
-                    diagnostics,
-                });
-            }
+        // Skip candidates without a denominator (already tried above).
+        let with_denominator = rational_candidates
+            .filter(|opts| opts.denom_var_deg != 0 || opts.denom_idx_deg != 0)
+            .map(|opts| (opts, LeaderChart::CONSTANT));
+        if let Some(stop) = search_candidate_pass(
+            &rational_context,
+            with_denominator,
+            budget,
+            &mut diagnostics,
+            &mut tried,
+            threads,
+        ) {
+            return stop.into_outcome(diagnostics, tried);
         }
     }
 
@@ -1074,6 +1095,7 @@ pub fn find_recurrence_adaptive_rational_with_budget(
             &derivs,
             &prefix_max_degrees,
             &work,
+            threads,
         );
     }
 
@@ -1095,6 +1117,7 @@ fn left_hand_variation_search(
     derivs: &[Vec<Vec<BigRational>>],
     prefix_max_degrees: &[usize],
     work: &WorkMeter,
+    threads: usize,
 ) -> AdaptiveSearchOutcome {
     let m = polys.len();
     // The left-hand factors of the variants are those of the historical
@@ -1123,38 +1146,405 @@ fn left_hand_variation_search(
         pass_label: Some("left-hand"),
         work,
     };
-    while let Some((opts, chart)) = candidates.next_candidate() {
-        // The historical candidates (constant chart, no monomial x^e) were
-        // tried in the first two passes.
-        if chart.is_constant() && opts.leader_x_power == 0 {
-            continue;
-        }
-        if !budget.allows_candidate(diagnostics.considered_candidates) {
-            return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                candidates_tried: tried,
-                diagnostics,
-            });
-        }
-        if let Some(found) = evaluate_adaptive_candidate_in_chart(
-            &context,
-            &opts,
-            chart,
-            &mut diagnostics,
-            &mut tried,
-        ) {
-            return AdaptiveSearchOutcome::Found(found.into_result(diagnostics));
-        }
-        if work.is_exhausted() {
-            return AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
-                candidates_tried: tried,
-                diagnostics,
-            });
-        }
+    // The historical candidates (constant chart, no monomial x^e) were tried
+    // in the first two passes.
+    let variants = std::iter::from_fn(|| candidates.next_candidate())
+        .filter(|(opts, chart)| !(chart.is_constant() && opts.leader_x_power == 0));
+    if let Some(stop) = search_candidate_pass(
+        &context,
+        variants,
+        budget,
+        &mut diagnostics,
+        &mut tried,
+        threads,
+    ) {
+        return stop.into_outcome(diagnostics, tried);
     }
     AdaptiveSearchOutcome::NoRecurrence(AdaptiveSearchSummary {
         candidates_tried: tried,
         diagnostics,
     })
+}
+
+/// How a pass of the candidate loop ended the search.
+enum PassStop {
+    /// A candidate produced a recurrence.
+    Found(Box<FoundAdaptiveCandidate>),
+    /// The candidate limit or the work limit was reached.
+    BudgetExhausted,
+}
+
+impl PassStop {
+    fn into_outcome(
+        self,
+        diagnostics: AdaptiveSearchDiagnostics,
+        candidates_tried: usize,
+    ) -> AdaptiveSearchOutcome {
+        match self {
+            Self::Found(found) => AdaptiveSearchOutcome::Found(found.into_result(diagnostics)),
+            Self::BudgetExhausted => {
+                AdaptiveSearchOutcome::BudgetExhausted(AdaptiveSearchSummary {
+                    candidates_tried,
+                    diagnostics,
+                })
+            }
+        }
+    }
+}
+
+/// One pass of the search over `candidates` (already filtered by the pass's
+/// skip rule), in order: `None` when every candidate failed.  With one thread
+/// this is the sequential loop; otherwise [`speculative_candidate_pass`], with
+/// the same result.
+fn search_candidate_pass(
+    ctx: &AdaptiveCandidateContext<'_>,
+    candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
+    budget: AdaptiveSearchBudget,
+    diagnostics: &mut AdaptiveSearchDiagnostics,
+    tried: &mut usize,
+    threads: usize,
+) -> Option<PassStop> {
+    if threads > 1 {
+        return speculative_candidate_pass(ctx, candidates, budget, diagnostics, tried, threads);
+    }
+    for (opts, chart) in candidates {
+        if !budget.allows_candidate(diagnostics.considered_candidates) {
+            return Some(PassStop::BudgetExhausted);
+        }
+        if let Some(found) =
+            evaluate_adaptive_candidate_in_chart(ctx, &opts, chart, diagnostics, tried)
+        {
+            return Some(PassStop::Found(Box::new(found)));
+        }
+        if ctx.work.is_exhausted() {
+            return Some(PassStop::BudgetExhausted);
+        }
+    }
+    None
+}
+
+/// Candidates per thread in a speculative window.
+const SPECULATIVE_WINDOW_CANDIDATES_PER_THREAD: usize = 4;
+
+/// The facade's estimate of one candidate evaluation, used only to decide
+/// whether a window is worth dispatching (never to change a result).
+const SPECULATIVE_CANDIDATE_ESTIMATE: exact_algebra::parallel::WorkEstimate =
+    exact_algebra::parallel::WorkEstimate::per_item_microseconds(50);
+
+/// Threads of the candidate search: one (the sequential loop) for verbose
+/// searches and while candidate profiling is on, whose output and recorders
+/// belong to the calling thread; otherwise those of a parallel region entered
+/// here.
+pub(super) fn speculative_thread_count(search: &AdaptiveSearchOptions) -> usize {
+    if search.verbose || candidate_profiling_enabled() {
+        1
+    } else {
+        exact_algebra::parallel::region_thread_count()
+    }
+}
+
+/// Whether [`set_candidate_profiling`] is on for this thread.
+pub(super) fn candidate_profiling_enabled() -> bool {
+    CANDIDATE_PROFILING.with(std::cell::Cell::get)
+}
+
+/// The inputs of [`AdaptiveCandidateContext`] without its work meter: shared
+/// (`Sync`) by the tasks of a speculative window, each of which adds its own
+/// private meter.
+#[derive(Clone, Copy)]
+pub(super) struct SharedCandidateInputs<'a> {
+    polys: &'a [Vec<BigRational>],
+    derivs: &'a [Vec<Vec<BigRational>>],
+    prefix_max_degrees: &'a [usize],
+    modular_cache: Option<&'a ModularPrefilterCache>,
+    search: &'a AdaptiveSearchOptions,
+    fit_search: &'a AdaptiveSearchOptions,
+    pass_label: Option<&'static str>,
+}
+
+impl<'a> AdaptiveCandidateContext<'a> {
+    /// The context without its meter.
+    pub(super) fn shared_inputs(&self) -> SharedCandidateInputs<'a> {
+        SharedCandidateInputs {
+            polys: self.polys,
+            derivs: self.derivs,
+            prefix_max_degrees: self.prefix_max_degrees,
+            modular_cache: self.modular_cache,
+            search: self.search,
+            fit_search: self.fit_search,
+            pass_label: self.pass_label,
+        }
+    }
+}
+
+impl<'a> SharedCandidateInputs<'a> {
+    /// A context charging `work`.
+    pub(super) fn with_meter<'m>(self, work: &'m WorkMeter) -> AdaptiveCandidateContext<'m>
+    where
+        'a: 'm,
+    {
+        AdaptiveCandidateContext {
+            polys: self.polys,
+            derivs: self.derivs,
+            prefix_max_degrees: self.prefix_max_degrees,
+            modular_cache: self.modular_cache,
+            search: self.search,
+            fit_search: self.fit_search,
+            pass_label: self.pass_label,
+            work,
+        }
+    }
+}
+
+/// Add the per-candidate counters and timings of `delta` (one candidate's
+/// private diagnostics) to `total`.  The search-level fields
+/// (`generated_candidates`, `work_units`, `denominator_escalation_entered`
+/// and the precomputation timings) are not candidate counters and are left
+/// alone; `work_units` is written when the candidate is committed.
+pub(super) fn add_candidate_diagnostics(
+    total: &mut AdaptiveSearchDiagnostics,
+    delta: &AdaptiveSearchDiagnostics,
+) {
+    // Destructured so that a new field must be classified here.
+    let AdaptiveSearchDiagnostics {
+        generated_candidates: _,
+        considered_candidates,
+        work_units: _,
+        insufficient_fit_rows,
+        equation_bound_rejections,
+        degree_bound_rejections,
+        structural_zero_rejections,
+        modular_prefilter_rejections,
+        exact_solve_attempts,
+        modular_lift_attempts,
+        modular_lift_successes,
+        modular_lift_failures,
+        failed_exact_solves,
+        heldout_verification_failures,
+        denominator_escalation_entered: _,
+        derivative_precompute_ms: _,
+        modular_cache_build_ms: _,
+        candidate_generation_ms: _,
+        fit_selection_ms,
+        equation_count_ms,
+        degree_bound_ms,
+        structural_zero_ms,
+        modular_prefilter_ms,
+        modular_lift_ms,
+        exact_solve_ms,
+        heldout_verify_ms,
+    } = delta;
+    total.considered_candidates += considered_candidates;
+    total.insufficient_fit_rows += insufficient_fit_rows;
+    total.equation_bound_rejections += equation_bound_rejections;
+    total.degree_bound_rejections += degree_bound_rejections;
+    total.structural_zero_rejections += structural_zero_rejections;
+    total.modular_prefilter_rejections += modular_prefilter_rejections;
+    total.exact_solve_attempts += exact_solve_attempts;
+    total.modular_lift_attempts += modular_lift_attempts;
+    total.modular_lift_successes += modular_lift_successes;
+    total.modular_lift_failures += modular_lift_failures;
+    total.failed_exact_solves += failed_exact_solves;
+    total.heldout_verification_failures += heldout_verification_failures;
+    total.fit_selection_ms += fit_selection_ms;
+    total.equation_count_ms += equation_count_ms;
+    total.degree_bound_ms += degree_bound_ms;
+    total.structural_zero_ms += structural_zero_ms;
+    total.modular_prefilter_ms += modular_prefilter_ms;
+    total.modular_lift_ms += modular_lift_ms;
+    total.exact_solve_ms += exact_solve_ms;
+    total.heldout_verify_ms += heldout_verify_ms;
+}
+
+/// The record of one speculatively evaluated candidate: everything its
+/// evaluation would have changed in the sequential search, kept private until
+/// the candidate is committed.
+struct SpeculativeCandidate {
+    /// The evaluation's result, or its panic (re-raised only if the
+    /// sequential search reaches the candidate).
+    found: std::thread::Result<Option<FoundAdaptiveCandidate>>,
+    /// Counters and timings of this candidate alone.
+    diagnostics: AdaptiveSearchDiagnostics,
+    /// Increments of the solved-candidate counter (`tried`) by this candidate;
+    /// `found.candidates_tried` counts from zero too.
+    tried: usize,
+    /// Units charged to the private meter.
+    work_units: u64,
+    /// The private meter ran out (its limit, not a cancellation).
+    out_of_budget: bool,
+    /// The private meter was cancelled by an earlier candidate.
+    cancelled: bool,
+}
+
+impl SpeculativeCandidate {
+    /// Whether committing this candidate ends the search for certain (a
+    /// recurrence, an exhausted budget, or a panic to re-raise), so that later
+    /// candidates of the window can be cancelled.
+    fn ends_search(&self) -> bool {
+        let found_or_panicked = match &self.found {
+            Ok(found) => found.is_some(),
+            Err(_) => true,
+        };
+        !self.cancelled && (self.out_of_budget || found_or_panicked)
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Windows dispatched by the speculative search on this thread (tests).
+    pub(super) static SPECULATIVE_WINDOWS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
+/// [`search_candidate_pass`] with ordered speculative evaluation.
+///
+/// Candidates are pulled in order (after the pass's skip rule) into windows of
+/// [`SPECULATIVE_WINDOW_CANDIDATES_PER_THREAD`] per thread; a window never
+/// holds candidates beyond the candidate limit, and the first candidate of a
+/// window is checked against it before anything is evaluated, exactly as in
+/// the sequential loop.  Every candidate of a window is evaluated (through
+/// [`exact_algebra::parallel::ordered_first_success`]) on a private
+/// [`WorkMeter`] whose limit is the budget remaining when the window is
+/// dispatched, with private diagnostics and `tried` counts.  The records are
+/// then committed in candidate order: the candidate limit is checked, the
+/// candidate's total is added to the real meter
+/// ([`WorkMeter::charge_if_fits`]), its counters are merged and
+/// `diagnostics.work_units` is written.  A candidate whose total does not fit
+/// (or whose evaluation panicked) is discarded and re-run on the real meter
+/// with the real counters, which reproduces the sequential exhaustion point
+/// (`base/work.rs`, "Speculative evaluation"); this ends the search, so it
+/// happens at most once.  The first committed success ends the search;
+/// records after it are discarded.
+fn speculative_candidate_pass(
+    ctx: &AdaptiveCandidateContext<'_>,
+    mut candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
+    budget: AdaptiveSearchBudget,
+    diagnostics: &mut AdaptiveSearchDiagnostics,
+    tried: &mut usize,
+    threads: usize,
+) -> Option<PassStop> {
+    use exact_algebra::parallel::{ordered_first_success, ItemOutcome};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let inputs = ctx.shared_inputs();
+    let window_size = threads
+        .saturating_mul(SPECULATIVE_WINDOW_CANDIDATES_PER_THREAD)
+        .max(2);
+    // Candidates pulled but not yet committed, in order.
+    let mut window: std::collections::VecDeque<(RecurrenceOptions, LeaderChart)> =
+        std::collections::VecDeque::with_capacity(window_size);
+    loop {
+        if window.is_empty() {
+            let first = candidates.next()?;
+            if !budget.allows_candidate(diagnostics.considered_candidates) {
+                return Some(PassStop::BudgetExhausted);
+            }
+            window.push_back(first);
+        }
+        // Every earlier candidate of the window adds one considered candidate
+        // when committed (or ends the search), so these candidates are within
+        // the candidate limit when their turn comes.
+        while window.len() < window_size
+            && budget.allows_candidate(diagnostics.considered_candidates + window.len())
+        {
+            match candidates.next() {
+                Some(candidate) => window.push_back(candidate),
+                None => break,
+            }
+        }
+        #[cfg(test)]
+        SPECULATIVE_WINDOWS.with(|windows| windows.set(windows.get() + 1));
+
+        let limit = ctx.work.remaining();
+        let watermark = CancellationWatermark::new();
+        let evaluation = ordered_first_success(
+            window.iter(),
+            window.len(),
+            SPECULATIVE_CANDIDATE_ESTIMATE,
+            |(opts, chart), cancellation| {
+                let index = cancellation.item_index();
+                let meter = WorkMeter::speculative(limit, watermark.clone(), index);
+                let context = inputs.with_meter(&meter);
+                let mut candidate_diagnostics = AdaptiveSearchDiagnostics::default();
+                let mut candidate_tried = 0;
+                let found = catch_unwind(AssertUnwindSafe(|| {
+                    evaluate_candidate_stages(
+                        &context,
+                        opts,
+                        *chart,
+                        &mut candidate_diagnostics,
+                        &mut candidate_tried,
+                    )
+                }));
+                let record = SpeculativeCandidate {
+                    found,
+                    diagnostics: candidate_diagnostics,
+                    tried: candidate_tried,
+                    work_units: meter.used(),
+                    out_of_budget: meter.is_exhausted() && !meter.was_cancelled(),
+                    cancelled: meter.was_cancelled(),
+                };
+                if record.ends_search() {
+                    watermark.lower_to(index);
+                    ItemOutcome::Success(record)
+                } else {
+                    ItemOutcome::Failure(record)
+                }
+            },
+        );
+
+        for record in evaluation.records {
+            let (opts, chart) = window.pop_front().expect("one record per pulled candidate");
+            debug_assert!(
+                !record.cancelled,
+                "a committed candidate is never cancelled"
+            );
+            if !budget.allows_candidate(diagnostics.considered_candidates) {
+                return Some(PassStop::BudgetExhausted);
+            }
+            let committed = match record.found {
+                Ok(found)
+                    if !record.out_of_budget
+                        && !record.cancelled
+                        && ctx.work.charge_if_fits(record.work_units) =>
+                {
+                    Some(found)
+                }
+                _ => None,
+            };
+            let Some(found) = committed else {
+                // Discard the record and replay the candidate on the real
+                // meter: it re-raises the panic or stops where the sequential
+                // search stops.
+                let replayed =
+                    evaluate_adaptive_candidate_in_chart(ctx, &opts, chart, diagnostics, tried);
+                debug_assert!(
+                    replayed.is_some() || ctx.work.is_exhausted(),
+                    "a replayed candidate ends the search (meter invariant)"
+                );
+                if let Some(found) = replayed {
+                    return Some(PassStop::Found(Box::new(found)));
+                }
+                if ctx.work.is_exhausted() {
+                    return Some(PassStop::BudgetExhausted);
+                }
+                // Not reached while the invariant holds; the later records were
+                // evaluated with a limit at least the remaining budget, so they
+                // stay valid.
+                continue;
+            };
+            add_candidate_diagnostics(diagnostics, &record.diagnostics);
+            diagnostics.work_units = ctx.work.used();
+            let tried_before = *tried;
+            *tried += record.tried;
+            if let Some(mut found) = found {
+                found.candidates_tried += tried_before;
+                return Some(PassStop::Found(Box::new(found)));
+            }
+        }
+        // Candidates after a record that did not end the search on commit
+        // (only possible if the meter invariant fails) stay in the window.
+    }
 }
 
 /// Search without a candidate limit, preserving the historical optional
