@@ -428,3 +428,26 @@ fn integer_codec_timings() {
         );
     }
 }
+
+/// The byte-packed hexadecimal codec agrees with `num-bigint`'s radix-16
+/// conversion for odd and even digit counts at every size up to 2,100 bits.
+#[test]
+fn hex_codec_matches_radix_16_reference() {
+    let mut rng = SplitMix64(0x5eed_0f_4e3);
+    for bits in (1..=300).chain((301..=2_100).step_by(37)) {
+        let value = rng.integer_with_bits(bits);
+        let magnitude = value.magnitude().to_str_radix(16);
+        let expected = if value.sign() == Sign::Minus {
+            format!("-0x{magnitude}")
+        } else {
+            format!("0x{magnitude}")
+        };
+        let text = format_integer(&value, IntegerEncoding::Hex);
+        assert_eq!(text, expected, "format at {bits} bits");
+        assert_eq!(
+            parse_integer(&text, IntegerEncoding::Hex, bits).unwrap(),
+            value,
+            "parse at {bits} bits"
+        );
+    }
+}

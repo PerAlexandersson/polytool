@@ -178,13 +178,15 @@ pub fn format_integer(value: &BigInt, encoding: IntegerEncoding) -> String {
     match encoding {
         IntegerEncoding::Decimal => value.to_string(),
         IntegerEncoding::Hex => {
-            let digits = value.magnitude().to_str_radix(16);
-            let mut text = String::with_capacity(digits.len() + 3);
+            if value.is_zero() {
+                return "0x0".to_string();
+            }
+            let mut text = String::with_capacity(value.bits() as usize / 4 + 4);
             if value.sign() == Sign::Minus {
                 text.push('-');
             }
             text.push_str("0x");
-            text.push_str(&digits);
+            hex_digits(value.magnitude(), &mut text);
             text
         }
     }
@@ -283,29 +285,69 @@ fn parse_hex_magnitude(
     if digits.is_empty() {
         return Err(ExactEncodingError::Empty);
     }
-    let mut values = Vec::with_capacity(digits.len());
-    for (position, byte) in digits.iter().enumerate() {
-        values.push(match byte {
-            b'0'..=b'9' => byte - b'0',
-            b'a'..=b'f' => byte - b'a' + 10,
-            _ => {
-                return Err(ExactEncodingError::InvalidCharacter {
-                    position: offset + 2 + position,
-                })
-            }
+    if let Some(position) = digits
+        .iter()
+        .position(|&byte| HEX_DIGIT_VALUES[usize::from(byte)] == NOT_A_HEX_DIGIT)
+    {
+        return Err(ExactEncodingError::InvalidCharacter {
+            position: offset + 2 + position,
         });
     }
-    if values.len() > 1 && values[0] == 0 {
+    let value = |byte: u8| HEX_DIGIT_VALUES[usize::from(byte)];
+    if digits.len() > 1 && digits[0] == b'0' {
         return Err(ExactEncodingError::LeadingZero);
     }
-    if values == [0] {
+    if digits == b"0" {
         return Ok(BigUint::zero());
     }
     check_bits(
-        power_of_two_radix_bits(values.len(), values[0], 4),
+        power_of_two_radix_bits(digits.len(), value(digits[0]), 4),
         max_bits,
     )?;
-    Ok(BigUint::from_radix_be(&values, 16).expect("validated hexadecimal digits"))
+    // Pack the digits into big-endian bytes (an odd count gets a leading zero
+    // nibble): `from_bytes_be` is several times faster than `from_radix_be`.
+    let mut packed = Vec::with_capacity(digits.len().div_ceil(2));
+    let (head, pairs) = digits.split_at(digits.len() % 2);
+    packed.extend(head.iter().map(|&byte| value(byte)));
+    packed.extend(
+        pairs
+            .chunks_exact(2)
+            .map(|pair| (value(pair[0]) << 4) | value(pair[1])),
+    );
+    Ok(BigUint::from_bytes_be(&packed))
+}
+
+/// Marks a byte that is not a lowercase hexadecimal digit in [`HEX_DIGIT_VALUES`].
+const NOT_A_HEX_DIGIT: u8 = 0xff;
+
+/// The value of every lowercase hexadecimal digit, [`NOT_A_HEX_DIGIT`] for
+/// every other byte.
+const HEX_DIGIT_VALUES: [u8; 256] = {
+    let mut table = [NOT_A_HEX_DIGIT; 256];
+    let mut digit = 0;
+    while digit < 10 {
+        table[b'0' as usize + digit] = digit as u8;
+        digit += 1;
+    }
+    let mut letter = 0;
+    while letter < 6 {
+        table[b'a' as usize + letter] = 10 + letter as u8;
+        letter += 1;
+    }
+    table
+};
+
+/// Lowercase hexadecimal digits of a nonzero magnitude, without leading zeros.
+fn hex_digits(magnitude: &BigUint, text: &mut String) {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let bytes = magnitude.to_bytes_be();
+    let mut digits = Vec::with_capacity(2 * bytes.len());
+    for byte in &bytes {
+        digits.push(DIGITS[usize::from(byte >> 4)]);
+        digits.push(DIGITS[usize::from(byte & 0x0f)]);
+    }
+    let start = usize::from(digits.len() > 1 && digits[0] == b'0');
+    text.push_str(std::str::from_utf8(&digits[start..]).expect("ASCII digits"));
 }
 
 /// Canonical text of `value`: `numerator` for an integer, otherwise

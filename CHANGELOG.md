@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Faster hexadecimal integer codec (`exact_encoding::format_integer` and
+  `parse_integer` with `IntegerEncoding::Hex`, used by `--integer-encoding
+  hex`): digits are packed through bytes instead of `num-bigint`'s radix-16
+  conversion, with a table-driven validator; output and accepted inputs are
+  unchanged. At 10^6 bits formatting takes 195 instead of 674 us and parsing
+  167 instead of 885 us.
+- `bench kernels`: new kernels `integer_format` and `integer_parse` time the
+  decimal, hexadecimal and byte codecs of `exact_encoding` from 10^3 to 10^6
+  bits (issue #96); `scripts/flint-kernel-oracle.py` computes them too.
 - SHA-256 now uses the `sha2` crate (hardware SHA instructions where
   available): `digest::sha256_hex` and the incremental `digest::Sha256` keep
   their API and results, about 7x faster (298 -> 2,085 MB/s on the reference

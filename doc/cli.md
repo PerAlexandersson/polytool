@@ -669,8 +669,12 @@ and a `common` case, the latter with a shared factor of the stated degree),
 product of integer linear factors, by `count_real_roots_prs_bigint_coeffs`),
 `determinant`, `bareiss_determinant` (diagonally dominant integer matrices),
 `leading_minors_poly` (`bareiss_leading_principal_minors_polynomial_bigint`)
-and `rational_kernel` (`exact_algebra::rational_kernel_with_certificate` on a
-rank-deficient rational matrix).  There is no public integer pseudo-division on
+`rational_kernel` (`exact_algebra::rational_kernel_with_certificate` on a
+rank-deficient rational matrix), and `integer_format` / `integer_parse` (the
+codecs of `polytool::exact_encoding` on one random integer of 10^3 to 10^6
+bits, for each of the codecs `decimal`, `hex`, `bytes_le` and `bytes_be`;
+only the codec call is timed, not the conversion of its output to JSON).
+There is no public integer pseudo-division on
 `Polynomial`, so `poly_divrem_q` divides over Q.  Workloads come from a
 splitmix64 generator seeded from the case identifier, so a case does not
 depend on which other cases are selected.  Each case records a *digest*:
@@ -706,7 +710,9 @@ Inputs by kernel: `poly_mul`, `poly_divrem_q`, `poly_gcd_q`, `resultant`:
 `bareiss_determinant`: `matrix` (square integer matrix); `leading_minors_poly`:
 `matrix` (square, entries are integer polynomials, so `matrix[i][j]` is an
 array of strings); `rational_kernel`: `columns` (number) and `matrix` (rows of
-rational strings).
+rational strings); `integer_format`: `x` (integer string); `integer_parse`:
+`encoded` (the codec's output as in the `integer_format` result).  The codec
+is the case parameter `codec`.
 
 The result file is `{"schema": "polytool.bench.kernels.result.v1", "id":
 ..., "kernel": ..., "result": R}` with `R` as follows.
@@ -722,6 +728,8 @@ The result file is `{"schema": "polytool.bench.kernels.result.v1", "id":
 | `determinant`, `bareiss_determinant` | integer string |
 | `leading_minors_poly` | array of integer polynomials: the leading principal minors of orders 1..n |
 | `rational_kernel` | `{"rank": r, "free_columns": [j, ...], "basis": [[q, ...], ...]}`: the reduced-echelon kernel basis, `basis[i]` having entry 1 in `free_columns[i]` and 0 in the other free columns |
+| `integer_format` | string: `decimal` and `hex` give the canonical text of `exact_encoding::format_integer` (`-123`, `-0x7b`); `bytes_le` and `bytes_be` give the bytes of `integer_to_bytes` (sign byte `00`/`01`, then the minimal magnitude) as lowercase hexadecimal, two digits per byte |
+| `integer_parse` | integer string: the decoded value in decimal (the same for every codec of one size) |
 
 `--check-results DIR` re-runs the selected cases (use the same `--quick` and
 `--only` as for `--emit-cases`), reads `<id>.result.json` from `DIR` and compares

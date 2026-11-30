@@ -26,6 +26,10 @@ from pathlib import Path
 
 import flint
 
+# Decimal conversion of large Python ints is capped by default (Python 3.11+).
+if hasattr(sys, "set_int_max_str_digits"):
+    sys.set_int_max_str_digits(0)
+
 
 def integers(values):
     return [int(v) for v in values]
@@ -106,6 +110,29 @@ def rational_kernel(columns, rows):
     return {"rank": int(rank), "free_columns": free, "basis": basis}
 
 
+def codec_encode(value, codec):
+    """polytool's canonical encodings (`exact_encoding`); bytes as lowercase hex."""
+    if codec == "decimal":
+        return str(flint.fmpz(value))
+    if codec == "hex":
+        return hex(int(value))
+    value = int(value)
+    magnitude = abs(value)
+    order = "little" if codec == "bytes_le" else "big"
+    body = magnitude.to_bytes((magnitude.bit_length() + 7) // 8, order)
+    return (bytes([1 if value < 0 else 0]) + body).hex()
+
+
+def codec_decode(text, codec):
+    if codec == "decimal":
+        return flint.fmpz(text)
+    if codec == "hex":
+        return int(text, 16)
+    raw = bytes.fromhex(text)
+    magnitude = int.from_bytes(raw[1:], "little" if codec == "bytes_le" else "big")
+    return -magnitude if raw[0] == 1 else magnitude
+
+
 def compute(case):
     kernel = case["kernel"]
     inputs = case["inputs"]
@@ -149,6 +176,10 @@ def compute(case):
         return leading_minors_poly(inputs["matrix"])
     if kernel == "rational_kernel":
         return rational_kernel(inputs["columns"], inputs["matrix"])
+    if kernel == "integer_format":
+        return codec_encode(flint.fmpz(inputs["x"]), case["parameters"]["codec"])
+    if kernel == "integer_parse":
+        return str(flint.fmpz(codec_decode(inputs["encoded"], case["parameters"]["codec"])))
     raise ValueError(f"unknown kernel {kernel}")
 
 
