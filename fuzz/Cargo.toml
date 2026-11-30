@@ -1,0 +1,41 @@
+# Coverage-guided fuzz targets for polytool's exact decoders (issue #103).
+# A separate workspace, outside the published package; run with cargo-fuzz on a
+# nightly toolchain (see README.md). The weekly `fuzz` workflow runs every target.
+[package]
+name = "polytool-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+num-bigint = "0.4"
+num-rational = "0.4"
+polytool = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "exact_text"
+path = "fuzz_targets/exact_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cbor_value"
+path = "fuzz_targets/cbor_value.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "row_stream"
+path = "fuzz_targets/row_stream.rs"
+test = false
+doc = false
+bench = false

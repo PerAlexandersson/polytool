@@ -134,6 +134,10 @@ jobs:
       - name: Check web package
         run: cargo check --manifest-path web/Cargo.toml
 
+      # The fuzz targets run weekly on nightly (fuzz.yml); keep them compiling.
+      - name: Check fuzz targets
+        run: cargo check --manifest-path fuzz/Cargo.toml --locked --bins
+
   # The MSRV of each package is its declared `rust-version`; the jobs read it
   # from the manifest, so raising it there is enough.  Only the shipped targets
   # (library, binaries, wasm wrapper) are checked, not dev-dependencies.

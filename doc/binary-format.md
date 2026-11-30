@@ -121,7 +121,10 @@ for a stream, the item budget) before anything is allocated; a stream decoder
 grows its buffers only as bytes actually arrive, so a false length costs no
 more memory than the bytes present. A seeded mutation test (bit flips,
 truncations, insertions and edited length fields) checks that the decoders
-never panic and that every accepted input re-encodes identically.
+never panic and that every accepted input re-encodes identically. The
+coverage-guided targets in `fuzz/` (text and byte codecs, single values, row
+streams) check the same properties; the weekly `fuzz.yml` workflow runs each
+for five minutes (see `fuzz/README.md`).
 
 ## JSON mirrors and the CLI
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fuzz targets for the exact decoders (issue #103): `fuzz/` (its own Cargo
+  workspace, not in the published package) has cargo-fuzz targets for the
+  text and byte codecs, single CBOR values and row streams; a weekly
+  `fuzz.yml` workflow runs each for five minutes, and the companions CI job
+  checks that they compile. Two-minute local runs (2.7M, 20M and 10M inputs)
+  found nothing.
 - `complex_roots::refine_root` (Newton refinement behind BKW endpoint
   certificates) works on integer mantissas at the common `2^-precision` scale
   instead of reduced dyadic rationals; every operation rounds exactly as

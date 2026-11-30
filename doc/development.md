@@ -67,7 +67,8 @@ only when the bindings, the library sources or its own files change.
 
 - `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests`, package check,
   `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
-- `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate.
+- `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
+  and of the fuzz targets in `fuzz/`.
 - `msrv`: matrix over `polytool`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
@@ -87,6 +88,9 @@ only when the bindings, the library sources or its own files change.
 All Rust jobs use `Swatinem/rust-cache`. The same commands run locally; for
 example the web job is `wasm-pack build --release --target no-modules
 --out-dir DIR` in `web/` followed by the Node commands above.
+
+`fuzz.yml` runs weekly (and on demand): each fuzz target in `fuzz/` for five
+minutes on nightly with `cargo fuzz`, keeping crashing inputs as artifacts.
 
 `docs.yml` builds the site with `scripts/build-docs.py` (which fails on broken
 local links, unresolved guide links and symbolic links), checks that the front

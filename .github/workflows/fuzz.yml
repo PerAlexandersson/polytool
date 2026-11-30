@@ -1,0 +1,42 @@
+name: Fuzz
+
+# Coverage-guided fuzzing of the exact decoders (fuzz/README.md), weekly and on
+# demand. Each target runs for five minutes; a crashing input is kept as an
+# artifact (reproduce with `cargo +nightly fuzz run TARGET FILE`).
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [exact_text, cbor_value, row_stream]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Run ${{ matrix.target }}
+        run: >-
+          cargo fuzz run ${{ matrix.target }} --
+          -max_total_time=300 -rss_limit_mb=2048 -max_len=4096
+
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}-artifacts
+          path: fuzz/artifacts

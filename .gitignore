@@ -5,3 +5,8 @@ web/pkg/
 # package sources; pytest caches.
 /python/python/polytool/_polytool*
 .pytest_cache/
+# cargo-fuzz output
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
