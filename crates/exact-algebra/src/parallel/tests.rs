@@ -122,6 +122,20 @@ fn region_thread_count_follows_the_inline_rules() {
 }
 
 #[test]
+fn reduction_profiling_forces_regions_inline() {
+    let caller = std::thread::current().id();
+    with_thread_count(4, || {
+        crate::multimodular_elimination::set_reduction_profiling(true);
+        assert_eq!(region_thread_count(), 1);
+        let threads = threads_of_region(WorkEstimate::heavy());
+        crate::multimodular_elimination::set_reduction_profiling(false);
+        assert_eq!(threads, HashSet::from([caller]));
+        let expected = if parallel_execution_available() { 4 } else { 1 };
+        assert_eq!(region_thread_count(), expected);
+    });
+}
+
+#[test]
 fn stress_schedule_dispatches_small_regions() {
     let caller = std::thread::current().id();
     let threads = with_thread_count(4, || {

@@ -700,7 +700,9 @@ thread_local! {
 
 /// Enable or disable per-candidate profiling on this thread (off by default; search
 /// results, counters and work units are unaffected).  Also enables the multimodular
-/// reduction records of `exact-algebra` while on.  Not available on wasm.
+/// reduction records of `exact-algebra` while on.  The records are thread-local, so while
+/// profiling is on every parallel region entered on this thread runs inline.  Not available
+/// on wasm.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn set_candidate_profiling(enabled: bool) {
     CANDIDATE_PROFILING.with(|flag| flag.set(enabled));

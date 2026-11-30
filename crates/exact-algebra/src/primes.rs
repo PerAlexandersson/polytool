@@ -64,6 +64,42 @@ impl Iterator for DescendingPrimes {
 }
 impl std::iter::FusedIterator for DescendingPrimes {}
 
+/// A process-wide cache of the descending primes below a fixed bound, so that repeated
+/// calls test each prime once. Its stream equals [`DescendingPrimes::new`] of the bound.
+pub(crate) struct CachedDescendingPrimes {
+    bound: u64,
+    state: std::sync::OnceLock<std::sync::Mutex<(Vec<ValidatedPrime>, DescendingPrimes)>>,
+}
+
+impl CachedDescendingPrimes {
+    /// A cache for the primes at or below `bound`; nothing is tested until first use.
+    pub(crate) const fn new(bound: u64) -> Self {
+        Self {
+            bound,
+            state: std::sync::OnceLock::new(),
+        }
+    }
+
+    /// The `index`-th prime of the descending stream (`None` past its end).
+    fn get(&self, index: usize) -> Option<ValidatedPrime> {
+        let mut cache = self
+            .state
+            .get_or_init(|| std::sync::Mutex::new((Vec::new(), DescendingPrimes::new(self.bound))))
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while cache.0.len() <= index {
+            let prime = cache.1.next()?;
+            cache.0.push(prime);
+        }
+        Some(cache.0[index])
+    }
+
+    /// The descending primes from the largest one, extending the cache on demand.
+    pub(crate) fn iter(&'static self) -> impl Iterator<Item = ValidatedPrime> {
+        (0..).map_while(|index| self.get(index))
+    }
+}
+
 fn previous_prime_at_or_below(mut n: u64) -> Option<u64> {
     if n < 2 {
         return None;
@@ -154,6 +190,16 @@ mod tests {
             assert!(!is_prime_u64(n));
             assert!(ValidatedPrime::new(n).is_err());
         }
+    }
+    #[test]
+    fn cached_stream_equals_the_uncached_stream() {
+        static CACHE: CachedDescendingPrimes = CachedDescendingPrimes::new((1 << 40) - 1);
+        let direct: Vec<_> = DescendingPrimes::new((1 << 40) - 1).take(40).collect();
+        assert_eq!(CACHE.iter().take(40).collect::<Vec<_>>(), direct);
+        assert_eq!(CACHE.iter().take(20).collect::<Vec<_>>(), direct[..20]);
+        static SMALL: CachedDescendingPrimes = CachedDescendingPrimes::new(12);
+        let all: Vec<u64> = SMALL.iter().map(ValidatedPrime::get).collect();
+        assert_eq!(all, vec![11, 7, 5, 3, 2]);
     }
     #[test]
     fn descending_stream_terminates() {

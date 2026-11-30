@@ -15,7 +15,7 @@ pub use row_echelon::{
 use crate::chinese_remainder::ChineseRemainderAccumulator;
 use crate::modular_arithmetic::PrimeField64;
 use crate::parallel::{self, WorkEstimate};
-use crate::primes::DescendingPrimes;
+use crate::primes::CachedDescendingPrimes;
 use num_bigint::BigInt;
 use num_traits::One;
 
@@ -44,7 +44,8 @@ pub fn modular_leading_principal_minors_bigint(mat: &[Vec<BigInt>]) -> Option<Ve
 
     let hadamard_squared_bounds = leading_principal_hadamard_squared_bounds(mat)?;
     let mut reconstruction = ChineseRemainderAccumulator::new(n);
-    let mut primes = DescendingPrimes::new((1u64 << 61) - 1).take(MAX_MODULAR_PRIMES);
+    static PRIMES: CachedDescendingPrimes = CachedDescendingPrimes::new((1u64 << 61) - 1);
+    let mut primes = PRIMES.iter().take(MAX_MODULAR_PRIMES);
     // Every prime is below 2^61, so the modulus squared of `k` primes is below 2^(122 k):
     // at least this many primes are needed, and the first window never overshoots.
     let largest_bound_bits = hadamard_squared_bounds
@@ -105,10 +106,6 @@ fn per_prime_work_microseconds(n: usize, mat: &[Vec<BigInt>]) -> u64 {
         .saturating_add(1)
 }
 
-/// Largest modulus used by the multimodular determinant: primes are taken in
-/// descending order starting just below `2^62`.
-const DETERMINANT_PRIME_START: u64 = (1u64 << 62) - 1;
-
 /// Compute the determinant of a square integer matrix by multimodular
 /// elimination and Chinese remaindering.
 ///
@@ -166,7 +163,7 @@ fn modular_determinant_core(mat: &[Vec<BigInt>], require_nonzero_leading: bool) 
     let prime_budget = usize::try_from(squared_bound.bits() / 122).ok()? + 3;
 
     let mut reconstruction = ChineseRemainderAccumulator::new(1);
-    let mut primes = DescendingPrimes::new(DETERMINANT_PRIME_START).take(prime_budget);
+    let mut primes = crate::multimodular_elimination::word_primes().take(prime_budget);
     // Every prime is below 2^62, so at least this many are needed.
     let mut window_size = prime_window_size(squared_bound.bits(), 124);
     let work_per_prime = per_prime_work_microseconds(n, mat);

@@ -757,6 +757,35 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
 }
 
 #[test]
+fn profiled_reductions_are_recorded_in_full_with_threads() {
+    let polys = rational_rows(&crate::sequences::eulerian_polynomials(7));
+    let record = |threads: usize| {
+        with_thread_count(threads, || {
+            set_candidate_profiling(true);
+            let _ = find_recurrence_adaptive_rational_with_budget(
+                &polys,
+                &AdaptiveSearchOptions::default(),
+                AdaptiveSearchBudget::unbounded(),
+            );
+            set_candidate_profiling(false);
+            take_candidate_profiles()
+                .iter()
+                .map(|profile| {
+                    profile
+                        .reductions
+                        .iter()
+                        .map(|call| (call.primes_used, call.outcome))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let sequential = record(1);
+    assert!(sequential.iter().any(|calls| !calls.is_empty()));
+    assert_eq!(record(4), sequential);
+}
+
+#[test]
 fn verbose_and_profiled_searches_keep_the_sequential_loop() {
     let polys = rational_rows(&crate::sequences::eulerian_polynomials(6));
     let windows_before = speculative_windows();
