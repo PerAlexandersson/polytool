@@ -99,5 +99,9 @@ Global options (before or after the command):
   --threads <N|auto>  Threads for parallel work (auto: one per core;
                       default: POLYTOOL_THREADS, else 1); results do not
                       depend on it
+  --integer-encoding <decimal|hex>
+                      Encoding of exact integers in JSON output and
+                      coefficient/JSON input (default: decimal); hex
+                      adds +hex to the schema identifier
 
 Run `polytool help <command>` for command-specific help.

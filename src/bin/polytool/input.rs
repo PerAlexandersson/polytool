@@ -158,7 +158,11 @@ pub(crate) fn read_poly_parse_results_bigint() -> Vec<Result<Vec<BigInt>, String
     let input = read_stdin_or_exit();
     polynomial_input_lines(&input)
         .map(|(number, line)| {
-            parse_polynomial_bigint(line).map_err(|error| format!("line {number}: {error}"))
+            match parse_hex_coefficient_list(line) {
+                Some(result) => result,
+                None => parse_polynomial_bigint(line).map_err(|error| error.to_string()),
+            }
+            .map_err(|error| format!("line {number}: {error}"))
         })
         .collect()
 }
@@ -174,12 +178,98 @@ fn polynomial_input_lines(input: &str) -> impl Iterator<Item = (usize, &str)> {
 pub(crate) fn read_polys_rational() -> Vec<Vec<RecurrenceBigRational>> {
     let input = read_stdin_or_exit();
     polynomial_input_lines(&input)
-        .map(|(number, line)| match parse_coeff_list_rational(line) {
-            Ok(polynomial) => polynomial,
-            Err(error) => {
-                eprintln!("Invalid polynomial input at line {number}: {error}");
-                std::process::exit(2);
-            }
+        .map(
+            |(number, line)| match parse_coeff_list_rational_encoded(line) {
+                Ok(polynomial) => polynomial,
+                Err(error) => {
+                    eprintln!("Invalid polynomial input at line {number}: {error}");
+                    std::process::exit(2);
+                }
+            },
+        )
+        .collect()
+}
+
+/// The coefficient tokens of `line` when it is a hexadecimal coefficient list
+/// under `--integer-encoding hex`: some token starts (after an optional `-`)
+/// with `0x`.  Hexadecimal is only ever read here, never as polynomial
+/// expression syntax, so `None` means the ordinary parser applies.
+fn hex_coefficient_tokens(line: &str) -> Option<Vec<&str>> {
+    if crate::json_out::integer_encoding() != polytool::exact_encoding::IntegerEncoding::Hex {
+        return None;
+    }
+    let body = strip_coeff_list_brackets(line);
+    let tokens: Vec<&str> = if body.contains(',') {
+        body.split(',').map(str::trim).collect()
+    } else {
+        body.split_whitespace().collect()
+    };
+    tokens
+        .iter()
+        .any(|token| token.strip_prefix('-').unwrap_or(token).starts_with("0x"))
+        .then_some(tokens)
+}
+
+/// Parse an integer coefficient list with hexadecimal entries (decimal
+/// entries may be mixed in); `None` unless [`hex_coefficient_tokens`] applies.
+fn parse_hex_coefficient_list(line: &str) -> Option<Result<Vec<BigInt>, String>> {
+    use polytool::exact_encoding::{parse_integer, IntegerEncoding};
+    let tokens = hex_coefficient_tokens(line)?;
+    if tokens.len() > MAX_POLYNOMIAL_COEFFICIENTS {
+        return Some(Err(format!(
+            "polynomial has {} coefficients; the limit is {MAX_POLYNOMIAL_COEFFICIENTS}",
+            tokens.len()
+        )));
+    }
+    Some(
+        tokens
+            .iter()
+            .enumerate()
+            .map(|(index, token)| {
+                let encoding = if token.strip_prefix('-').unwrap_or(token).starts_with("0x") {
+                    IntegerEncoding::Hex
+                } else {
+                    IntegerEncoding::Decimal
+                };
+                parse_integer(
+                    token,
+                    encoding,
+                    crate::json_out::MAX_JSON_INPUT_INTEGER_BITS,
+                )
+                .map_err(|error| format!("coefficient {}: {error}", index + 1))
+            })
+            .collect(),
+    )
+}
+
+/// [`parse_coeff_list_rational`], or the hexadecimal list of
+/// [`hex_coefficient_tokens`] with entries `0x1/0x2` (decimal entries may be mixed in).
+fn parse_coeff_list_rational_encoded(input: &str) -> Result<Vec<RecurrenceBigRational>, String> {
+    use polytool::exact_encoding::{parse_rational, IntegerEncoding};
+    let Some(tokens) = hex_coefficient_tokens(input.trim()) else {
+        return parse_coeff_list_rational(input);
+    };
+    if tokens.len() > MAX_POLYNOMIAL_COEFFICIENTS {
+        return Err(format!(
+            "polynomial has {} coefficients; the limit is {MAX_POLYNOMIAL_COEFFICIENTS}",
+            tokens.len()
+        ));
+    }
+    tokens
+        .iter()
+        .enumerate()
+        .map(|(index, token)| {
+            let encoding = if token.contains("0x") {
+                IntegerEncoding::Hex
+            } else {
+                IntegerEncoding::Decimal
+            };
+            parse_rational(
+                token,
+                encoding,
+                crate::json_out::MAX_JSON_INPUT_INTEGER_BITS,
+            )
+            .map_err(|error| format!("coefficient {}: {error}", index + 1))
         })
         .collect()
 }

@@ -1053,12 +1053,13 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
     )]);
     let out = crate::row_output::stdout_writer();
     let result = if format == "json" {
-        polytool::exact_binary::write_json_rows_document(
+        polytool::exact_binary::write_json_rows_document_encoded(
             out,
             polytool::exact_binary::JsonLayout::Pretty,
             &fields,
             "polynomials",
             rows,
+            crate::json_out::integer_encoding(),
         )
     } else {
         let header = polytool::exact_binary::exact_binary_rows_header(

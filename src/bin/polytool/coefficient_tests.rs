@@ -1,15 +1,15 @@
 //! `polytool coefficient-tests`: Newton and Kurtz coefficient criteria.
 
 use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
-use crate::json_out::{json_bigint_vec, json_string};
+use crate::json_out::{json_bigint_vec, json_integer_text, json_string};
 use polytool::*;
 
 fn coefficient_check_json(check: &CoefficientInequalityCheck) -> String {
     format!(
         "{{\"index\":{},\"lhs\":{},\"rhs\":{},\"comparison\":{},\"holds\":{}}}",
         check.index,
-        json_string(&check.lhs.to_string()),
-        json_string(&check.rhs.to_string()),
+        json_string(&json_integer_text(&check.lhs)),
+        json_string(&json_integer_text(&check.rhs)),
         json_string(check.comparison),
         check.holds
     )

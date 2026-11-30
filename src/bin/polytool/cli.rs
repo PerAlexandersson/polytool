@@ -414,8 +414,12 @@ fn global_args() -> Vec<Arg> {
         .iter()
         .flat_map(|flag| flag_args(flag, flag.heading))
         .map(|arg| {
-            // `--threads` is the only global option so far.
-            arg.global(true).value_parser(parse_thread_count_argument)
+            let arg = arg.global(true);
+            if arg.get_id() == "threads" {
+                arg.value_parser(parse_thread_count_argument)
+            } else {
+                arg
+            }
         })
         .collect()
 }
@@ -727,12 +731,27 @@ pub(crate) fn explicit_thread_count() -> Option<ThreadCount> {
 
 /// The last `--threads` value of the innermost command level that has one.
 fn threads_argument(matches: &ArgMatches) -> Option<String> {
+    global_argument(matches, "threads")
+}
+
+/// Record `--integer-encoding` (default decimal) for the JSON writers.
+fn apply_integer_encoding(matches: &ArgMatches) {
+    let encoding = match global_argument(matches, "integer-encoding").as_deref() {
+        Some("hex") => polytool::exact_encoding::IntegerEncoding::Hex,
+        _ => polytool::exact_encoding::IntegerEncoding::Decimal,
+    };
+    crate::json_out::set_integer_encoding(encoding);
+}
+
+/// The last value of the global option `name` at the innermost command level
+/// that was given it on the command line.
+fn global_argument(matches: &ArgMatches, name: &str) -> Option<String> {
     let mut value = None;
     let mut level = Some(matches);
     while let Some(current) = level {
-        if command_line(current, "threads") {
+        if command_line(current, name) {
             if let Some(last) = current
-                .get_many::<String>("threads")
+                .get_many::<String>(name)
                 .and_then(|mut values| values.next_back())
             {
                 value = Some(last.clone());
@@ -746,6 +765,7 @@ fn threads_argument(matches: &ArgMatches) -> Option<String> {
 /// Apply `--threads` (precedence: flag, then `POLYTOOL_THREADS`, then one thread).
 /// An invalid `POLYTOOL_THREADS` is a usage error unless `--threads` overrides it.
 fn apply_global_options(matches: &ArgMatches) {
+    apply_integer_encoding(matches);
     let threads = match threads_argument(matches) {
         Some(text) => text
             .parse::<ThreadCount>()
@@ -925,7 +945,11 @@ pub(crate) fn print_top_level_help(out: &mut dyn Write) {
     text.push_str("Global options (before or after the command):\n");
     text.push_str("  --threads <N|auto>  Threads for parallel work (auto: one per core;\n");
     text.push_str("                      default: POLYTOOL_THREADS, else 1); results do not\n");
-    text.push_str("                      depend on it\n\n");
+    text.push_str("                      depend on it\n");
+    text.push_str("  --integer-encoding <decimal|hex>\n");
+    text.push_str("                      Encoding of exact integers in JSON output and\n");
+    text.push_str("                      coefficient/JSON input (default: decimal); hex\n");
+    text.push_str("                      adds +hex to the schema identifier\n\n");
     text.push_str("Run `polytool help <command>` for command-specific help.\n");
     let _ = out.write_all(text.as_bytes());
 }

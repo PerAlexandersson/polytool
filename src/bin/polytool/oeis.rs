@@ -380,12 +380,23 @@ fn cmd_oeis_generate(args: &[String]) {
             let fields = oeis_rows_document_fields(entry.id, first_row, row_count);
             let out = crate::row_output::stdout_writer();
             let result = if format == OeisOutputFormat::Json {
-                polytool::exact_binary::write_json_rows_document(
+                let mut json_fields = fields.clone();
+                json_fields.insert(
+                    "schema".to_string(),
+                    polytool::exact_binary::ExactValue::from(
+                        crate::json_out::schema_identifier(
+                            polytool::exact_binary::OEIS_ROWS_SCHEMA,
+                        )
+                        .as_str(),
+                    ),
+                );
+                polytool::exact_binary::write_json_rows_document_encoded(
                     out,
                     polytool::exact_binary::JsonLayout::Pretty,
-                    &fields,
+                    &json_fields,
                     "rows",
                     rows,
+                    crate::json_out::integer_encoding(),
                 )
             } else {
                 let header = polytool::exact_binary::exact_binary_rows_header(
