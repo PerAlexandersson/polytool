@@ -13,11 +13,12 @@
 //! JSON → CBOR → JSON reproduces every document with sorted keys byte for
 //! byte, including the CLI's rows documents.
 
-use super::rows::Decimal;
+use super::rows::Encoded;
 use super::{
     ExactBinaryError, ExactBinaryHeader, ExactBinaryLimits, ExactBinaryReader, ExactBinaryTrailer,
     ExactBinaryWriter, ExactRowElement, ExactValue, ExactValueKind, RowStreamError,
 };
+use crate::exact_encoding::IntegerEncoding;
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use serde::ser::{Error as _, SerializeMap, SerializeSeq};
@@ -405,11 +406,43 @@ fn write_json_value<W: Write>(
 /// [`ExactBinaryError::UnsupportedJson`] for a metadata integer outside the
 /// JSON number range, and I/O errors.
 pub fn write_json_rows_document<W, T, Row, E, I>(
+    writer: W,
+    layout: JsonLayout,
+    document_fields: &BTreeMap<String, ExactValue>,
+    rows_field: &str,
+    rows: I,
+) -> Result<(W, u64), RowStreamError<E>>
+where
+    W: Write,
+    T: ExactRowElement,
+    Row: AsRef<[T]>,
+    I: IntoIterator<Item = Result<Row, E>>,
+{
+    write_json_rows_document_encoded(
+        writer,
+        layout,
+        document_fields,
+        rows_field,
+        rows,
+        IntegerEncoding::Decimal,
+    )
+}
+
+/// [`write_json_rows_document`] with the row integers written in `encoding`
+/// (canonical hexadecimal strings such as `-0x1f`, rationals as
+/// `0x1/0x2`).  The caller is responsible for naming the encoding in the
+/// document's own fields (for instance a `+hex` schema suffix).
+///
+/// # Errors
+///
+/// As [`write_json_rows_document`].
+pub fn write_json_rows_document_encoded<W, T, Row, E, I>(
     mut writer: W,
     layout: JsonLayout,
     document_fields: &BTreeMap<String, ExactValue>,
     rows_field: &str,
     rows: I,
+    encoding: IntegerEncoding,
 ) -> Result<(W, u64), RowStreamError<E>>
 where
     W: Write,
@@ -423,6 +456,7 @@ where
         rows: RefCell::new(Some(rows.into_iter())),
         error: RefCell::new(None),
         count: Cell::new(0),
+        encoding,
         element: PhantomData::<fn() -> (T, Row)>,
     };
     let result = match layout {
@@ -443,14 +477,15 @@ struct RowsDocument<'a, T, Row, E, I> {
     rows: RefCell<Option<I>>,
     error: RefCell<Option<E>>,
     count: Cell<u64>,
+    encoding: IntegerEncoding,
     element: PhantomData<fn() -> (T, Row)>,
 }
 
 struct RowsArray<'d, 'a, T, Row, E, I>(&'d RowsDocument<'a, T, Row, E, I>);
 
-struct RowArray<'r, T>(&'r [T]);
+struct RowArray<'r, T>(&'r [T], IntegerEncoding);
 
-struct DecimalString<'r, T>(&'r T);
+struct EncodedString<'r, T>(&'r T, IntegerEncoding);
 
 impl<T, Row, E, I> Serialize for RowsDocument<'_, T, Row, E, I>
 where
@@ -493,7 +528,7 @@ where
         for row in rows {
             match row {
                 Ok(row) => {
-                    sequence.serialize_element(&RowArray(row.as_ref()))?;
+                    sequence.serialize_element(&RowArray(row.as_ref(), self.0.encoding))?;
                     self.0.count.set(self.0.count.get() + 1);
                 }
                 Err(error) => {
@@ -510,14 +545,14 @@ impl<T: ExactRowElement> Serialize for RowArray<'_, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
         for value in self.0 {
-            sequence.serialize_element(&DecimalString(value))?;
+            sequence.serialize_element(&EncodedString(value, self.1))?;
         }
         sequence.end()
     }
 }
 
-impl<T: ExactRowElement> Serialize for DecimalString<'_, T> {
+impl<T: ExactRowElement> Serialize for EncodedString<'_, T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(&Decimal(self.0))
+        serializer.collect_str(&Encoded(self.0, self.1))
     }
 }

@@ -1048,8 +1048,9 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
         return;
     }
     let document_format = if format == "json" {
-        polytool::rows_document::RowsDocumentFormat::Json(
+        polytool::rows_document::RowsDocumentFormat::JsonEncoded(
             polytool::exact_binary::JsonLayout::Pretty,
+            crate::json_out::integer_encoding(),
         )
     } else {
         polytool::rows_document::RowsDocumentFormat::ExactBinary

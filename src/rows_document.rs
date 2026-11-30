@@ -37,9 +37,11 @@
 //! sources), [`crate::row_checks`] (checks on the rows).
 
 use crate::exact_binary::{
-    exact_binary_rows_header, write_json_rows_document, write_rows, ExactValue, JsonLayout,
-    RowStreamError, RowStreamFormat, OEIS_ROWS_SCHEMA, RECURRENCE_ROWS_SCHEMA,
+    exact_binary_rows_header, write_json_rows_document, write_json_rows_document_encoded,
+    write_rows, ExactValue, JsonLayout, RowStreamError, RowStreamFormat, OEIS_ROWS_SCHEMA,
+    RECURRENCE_ROWS_SCHEMA,
 };
+use crate::exact_encoding::IntegerEncoding;
 use crate::oeis::{OeisSequenceDefinition, OeisSequenceError};
 use crate::recurrence::{BigRational, Recurrence, RecurrenceEvaluationError};
 use std::collections::BTreeMap;
@@ -51,6 +53,10 @@ pub enum RowsDocumentFormat {
     /// The JSON document with decimal strings, in the given layout (the CLI
     /// prints [`JsonLayout::Pretty`]).
     Json(JsonLayout),
+    /// The JSON document with integers in the given encoding; with
+    /// [`IntegerEncoding::Hex`] a `schema` field gains the suffix `+hex`
+    /// (the CLI's `--integer-encoding hex`).
+    JsonEncoded(JsonLayout, IntegerEncoding),
     /// An exact binary rows container mirroring the JSON document.
     ExactBinary,
 }
@@ -95,6 +101,18 @@ where
     match format {
         RowsDocumentFormat::Json(layout) => {
             write_json_rows_document(writer, layout, fields, rows_field, rows)
+        }
+        RowsDocumentFormat::JsonEncoded(layout, encoding) => {
+            let mut fields = fields.clone();
+            if encoding == IntegerEncoding::Hex {
+                if let Some(ExactValue::Text(schema)) = fields.get("schema").cloned() {
+                    fields.insert(
+                        "schema".to_string(),
+                        ExactValue::from(format!("{schema}+hex").as_str()),
+                    );
+                }
+            }
+            write_json_rows_document_encoded(writer, layout, &fields, rows_field, rows, encoding)
         }
         RowsDocumentFormat::ExactBinary => {
             let header = exact_binary_rows_header(schema, fields)?;

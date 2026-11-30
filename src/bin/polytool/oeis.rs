@@ -319,7 +319,10 @@ fn cmd_oeis_generate(args: &[String]) {
     }
     if matches!(format, OeisOutputFormat::Json | OeisOutputFormat::Cbor) {
         let document_format = if format == OeisOutputFormat::Json {
-            RowsDocumentFormat::Json(polytool::exact_binary::JsonLayout::Pretty)
+            RowsDocumentFormat::JsonEncoded(
+                polytool::exact_binary::JsonLayout::Pretty,
+                crate::json_out::integer_encoding(),
+            )
         } else {
             crate::row_output::refuse_binary_terminal("oeis generate");
             RowsDocumentFormat::ExactBinary

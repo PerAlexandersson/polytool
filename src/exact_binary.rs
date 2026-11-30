@@ -77,8 +77,8 @@ pub use container::{
 };
 pub use json_mirror::{
     exact_binary_rows_header, json_document_to_exact_binary, write_exact_binary_as_json,
-    write_json_rows_document, JsonLayout, OEIS_ROWS_SCHEMA, RECURRENCE_ROWS_SCHEMA,
-    UNSPECIFIED_SCHEMA,
+    write_json_rows_document, write_json_rows_document_encoded, JsonLayout, OEIS_ROWS_SCHEMA,
+    RECURRENCE_ROWS_SCHEMA, UNSPECIFIED_SCHEMA,
 };
 pub use rows::{write_rows, ExactRowElement, ExactRowReader, RowStreamError, RowStreamFormat};
 pub use value::ExactValue;

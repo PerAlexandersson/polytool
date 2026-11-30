@@ -4,7 +4,10 @@
 use super::{
     ExactBinaryError, ExactBinaryHeader, ExactBinaryLimits, ExactBinaryReader, ExactBinaryWriter,
 };
-use crate::exact_encoding::{parse_integer, parse_rational, ExactEncodingError, IntegerEncoding};
+use crate::exact_encoding::{
+    format_integer, format_rational, parse_integer, parse_rational, ExactEncodingError,
+    IntegerEncoding,
+};
 use num_bigint::BigInt;
 use num_rational::BigRational;
 use num_traits::One;
@@ -26,6 +29,13 @@ mod sealed {
 pub trait ExactRowElement: sealed::Sealed + Sized {
     /// Write the canonical decimal text.
     fn fmt_decimal(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result;
+    /// Write the canonical text in `encoding` (every integer part in the
+    /// same encoding; a rational is `numerator/denominator`).
+    fn fmt_encoded(
+        &self,
+        formatter: &mut fmt::Formatter<'_>,
+        encoding: IntegerEncoding,
+    ) -> fmt::Result;
     /// Parse the canonical decimal text, each integer with at most `max_bits` bits.
     ///
     /// # Errors
@@ -54,6 +64,17 @@ pub trait ExactRowElement: sealed::Sealed + Sized {
 }
 
 impl ExactRowElement for BigInt {
+    fn fmt_encoded(
+        &self,
+        formatter: &mut fmt::Formatter<'_>,
+        encoding: IntegerEncoding,
+    ) -> fmt::Result {
+        match encoding {
+            IntegerEncoding::Decimal => fmt::Display::fmt(self, formatter),
+            IntegerEncoding::Hex => formatter.write_str(&format_integer(self, encoding)),
+        }
+    }
+
     fn fmt_decimal(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self, formatter)
     }
@@ -77,6 +98,17 @@ impl ExactRowElement for BigInt {
 }
 
 impl ExactRowElement for BigRational {
+    fn fmt_encoded(
+        &self,
+        formatter: &mut fmt::Formatter<'_>,
+        encoding: IntegerEncoding,
+    ) -> fmt::Result {
+        match encoding {
+            IntegerEncoding::Decimal => self.fmt_decimal(formatter),
+            IntegerEncoding::Hex => formatter.write_str(&format_rational(self, encoding)),
+        }
+    }
+
     fn fmt_decimal(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.denom().is_one() {
             write!(formatter, "{}", self.numer())
@@ -100,6 +132,15 @@ impl ExactRowElement for BigRational {
         reader: &mut ExactBinaryReader<R>,
     ) -> Result<Option<Vec<Self>>, ExactBinaryError> {
         reader.read_rational_row()
+    }
+}
+
+/// `Display` through [`ExactRowElement::fmt_encoded`].
+pub(super) struct Encoded<'a, T>(pub(super) &'a T, pub(super) IntegerEncoding);
+
+impl<T: ExactRowElement> fmt::Display for Encoded<'_, T> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt_encoded(formatter, self.1)
     }
 }
 

@@ -20,6 +20,7 @@ mod cli_exponential_rows;
 mod cli_families;
 mod cli_family_check_bigint;
 mod cli_help_and_aliases;
+mod cli_integer_encoding;
 mod cli_oeis;
 mod cli_oeis_catalog;
 mod cli_oeis_rows;
