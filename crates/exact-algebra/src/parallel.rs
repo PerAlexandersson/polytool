@@ -33,7 +33,8 @@
 //! A region runs inline (a plain loop on the calling thread) when the thread count is one,
 //! when it has fewer than two items, when its [`WorkEstimate`] is below
 //! [`INLINE_WORK_THRESHOLD_MICROSECONDS`], inside [`sequential`], while a thread-local
-//! arithmetic test hook is engaged on the calling thread, without the `parallel` cargo
+//! arithmetic test hook is engaged or reduction profiling is enabled on the calling thread
+//! (the recorders are thread-local), without the `parallel` cargo
 //! feature, and always on wasm32. Regions nested inside a worker use the same pool.
 //! [`region_thread_count`] reports the threads a region entered on the calling thread may
 //! use (one whenever it would run inline), for callers that keep a sequential loop at one
@@ -336,6 +337,7 @@ pub fn sequential<R>(operation: impl FnOnce() -> R) -> R {
 fn regions_forced_inline() -> bool {
     SEQUENTIAL_DEPTH.with(Cell::get) > 0
         || crate::integer_elimination::multimodular_route_disabled()
+        || crate::multimodular_elimination::reduction_profiling_enabled()
 }
 
 // ---------------------------------------------------------------------------

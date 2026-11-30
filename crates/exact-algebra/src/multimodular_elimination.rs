@@ -700,8 +700,18 @@ thread_local! {
 
 /// Enable or disable recording of [`ReductionCallProfile`] records on this thread
 /// (off by default; the computation itself is unaffected).
+///
+/// The records are thread-local, so while profiling is enabled every parallel region
+/// entered on this thread runs inline (see [`crate::parallel`]); otherwise the work of
+/// worker threads would go unrecorded.
 pub fn set_reduction_profiling(enabled: bool) {
     REDUCTION_PROFILING.with(|flag| flag.set(enabled));
+}
+
+/// Whether reduction profiling is enabled on the calling thread.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+pub(crate) fn reduction_profiling_enabled() -> bool {
+    REDUCTION_PROFILING.with(Cell::get)
 }
 
 /// Remove and return the records collected on this thread, in call order.
