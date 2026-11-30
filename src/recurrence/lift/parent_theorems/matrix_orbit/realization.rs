@@ -112,7 +112,10 @@ fn transformed(
             (0..n).fold(Q::zero(), |s, i| {
                 exact_algebra::rational::add_big_rationals(
                     &s,
-                    &exact_algebra::rational::multiply_big_rationals(&projection[i], &inverse[i][j]),
+                    &exact_algebra::rational::multiply_big_rationals(
+                        &projection[i],
+                        &inverse[i][j],
+                    ),
                 )
             })
         })

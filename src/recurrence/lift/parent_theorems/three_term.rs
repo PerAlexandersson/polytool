@@ -820,9 +820,10 @@ pub(super) fn fit_index_rational_function(points: &[(usize, Q)]) -> Option<Index
         let mut right = Vec::with_capacity(points.len());
         for (index, value) in points {
             let n = Q::from_integer(BigInt::from(*index));
-            let powers: Vec<Q> = std::iter::successors(Some(Q::one()), |p| Some(multiply_big_rationals(p, &n)))
-                .take(numerator_degree.max(denominator_degree) + 1)
-                .collect();
+            let powers: Vec<Q> =
+                std::iter::successors(Some(Q::one()), |p| Some(multiply_big_rationals(p, &n)))
+                    .take(numerator_degree.max(denominator_degree) + 1)
+                    .collect();
             let mut row: Vec<Q> = powers[..=numerator_degree].to_vec();
             row.extend(
                 powers[..denominator_degree]
