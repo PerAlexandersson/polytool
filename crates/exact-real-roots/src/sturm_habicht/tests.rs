@@ -465,6 +465,34 @@ fn bounds_dominate_exact_subresultants() {
             );
         }
     }
+    // Distinct roots spaced 2^s apart, where the pairwise root bound is the
+    // smallest and close to the true size.
+    for spacing_bits in [1u32, 16, 40, 64] {
+        for degree in [2usize, 5, 8] {
+            let spacing = BigInt::one() << spacing_bits;
+            let mut p = vec![BigInt::one()];
+            for index in 0..degree {
+                let root: BigInt = BigInt::from(index as i64 - 3) * &spacing + 1;
+                p = poly_mul(&p, &[-root, BigInt::one()]);
+            }
+            let bounds = subresultant_bound_bits(&p);
+            for (j, &bound) in bounds.iter().enumerate() {
+                let exact = principal_subresultant_by_determinant(&p, j);
+                assert!(
+                    exact.bits() <= bound,
+                    "spaced j={j}, bound={bound}, p={p:?}"
+                );
+            }
+            if spacing_bits >= 40 {
+                let exact = principal_subresultant_by_determinant(&p, 0).bits();
+                assert!(
+                    bounds[0] <= exact + exact / 4 + 64,
+                    "{} vs {exact}",
+                    bounds[0]
+                );
+            }
+        }
+    }
     // For (x - 1) ... (x - 30) the root bound is far below Hadamard's
     // (several thousand bits) at j = 20.
     let mut product = vec![BigInt::one()];
@@ -805,6 +833,57 @@ fn sturm_habicht_timing() {
                     "{shape}\t{degree}\t{bits}\t{prs_ms:.3}\t{mm_ms:.3}\t{routed_ms:.3}\t{:.1}\t{probe_completes}",
                     prs_ms / routed_ms,
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn power_of_two_scaling_divides_exactly() {
+    use crate::prs::divide_exactly;
+    let divisor = BigInt::from(3) << 130;
+    let mut values: Vec<BigInt> = [-7i64, 0, 5, 1 << 40]
+        .iter()
+        .map(|&v| BigInt::from(v) * &divisor)
+        .collect();
+    divide_exactly(&mut values, &divisor);
+    assert_eq!(values, big(&[-7, 0, 5, 1 << 40]));
+    // A pure power of two and an odd divisor.
+    let mut values = vec![BigInt::from(-12) << 70, BigInt::from(5) << 64];
+    divide_exactly(&mut values, &(BigInt::one() << 64));
+    assert_eq!(values, vec![BigInt::from(-12) << 6, BigInt::from(5)]);
+    let mut values = big(&[-21, 14]);
+    divide_exactly(&mut values, &BigInt::from(7));
+    assert_eq!(values, big(&[-3, 2]));
+}
+
+#[test]
+fn power_of_two_spaced_roots_are_counted_on_every_route() {
+    // prod (x - (i 2^s + 1)) has `degree` distinct real roots; its
+    // subresultants carry large powers of two (the shifted exact divisions),
+    // and times (x^2 + 2^(2s)) it keeps that count.
+    for spacing_bits in [1u32, 31, 32, 64, 100] {
+        let spacing = BigInt::one() << spacing_bits;
+        for degree in [16usize, 24, 33] {
+            let mut p = vec![BigInt::one()];
+            for index in 0..degree {
+                let root: BigInt = BigInt::from(index as i64 - (degree as i64) / 2) * &spacing + 1;
+                p = poly_mul(&p, &[-root, BigInt::one()]);
+            }
+            let p = normalized(p);
+            let with_complex = normalized(poly_mul(
+                &p,
+                &[&spacing * &spacing, BigInt::zero(), BigInt::one()],
+            ));
+            for (polynomial, roots) in [(&p, degree), (&with_complex, degree)] {
+                let prs = derivative_sturm_summary_prs(polynomial, true, false);
+                assert_eq!(
+                    prs.real_roots, roots,
+                    "PRS, 2^{spacing_bits}, degree {degree}"
+                );
+                assert_eq!(derivative_sturm_summary(polynomial, true, false), prs);
+                let forced = forced_multimodular_summary(polynomial).expect("consistent signs");
+                assert_eq!(forced.real_roots, roots);
             }
         }
     }

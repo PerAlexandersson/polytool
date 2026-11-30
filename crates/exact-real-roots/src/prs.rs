@@ -364,58 +364,179 @@ pub(super) fn derivative_sturm_summary(
 /// Work accounting that stops the pseudo-remainder sequence once it is
 /// predicted to cost more than the multimodular route.
 ///
-/// Work is counted in coefficient products, `16 + a b` units for `a`- and
-/// `b`-word factors (about a nanosecond each in release builds, like the units
-/// of [`multimodular_work_estimate`]). After each step the spent work is
-/// extrapolated with per-step weights `(d_(s-1) + d_s)(d_(s-1) - d_s + 1) s^2`
-/// (coefficients touched, times a squared coefficient size growing linearly
-/// with the step index `s`), using the degrees `d_s` of the remainder sequence
-/// modulo one prime. The prediction only steers the choice of route.
-pub(super) struct PseudoRemainderProbe {
-    budget: u64,
-    cumulative_weights: Vec<u128>,
+/// Work is counted in coefficient operations, [`product_work`] units for a
+/// product of `a`- and `b`-word factors (about a nanosecond each in release
+/// builds, like the units of [`multimodular_work_estimate`]) and
+/// [`exact_division_work`] for the exact divisions of the subresultant
+/// scaling. Until the spent work reaches [`PROBE_MINIMUM_SHARE`] of the
+/// budget only the work cap stops the sequence: early extrapolations
+/// overshoot when coefficients stop growing (large gcds), and cheap sequences
+/// are never worth abandoning. After that, each step predicts the remaining
+/// work from the degrees of the remainder sequence modulo one prime and the
+/// observed growth of the coefficients (see [`Self::record_step`]). The
+/// prediction only steers the choice of route; both routes are exact.
+pub(super) struct PseudoRemainderProbe<'a> {
+    polynomial: &'a [BigInt],
+    /// The multimodular work estimate, computed when first needed.
+    budget: Option<u64>,
+    /// Degrees of the remainder sequence modulo one prime, computed when the
+    /// first prediction is needed.
+    degrees: Option<Vec<usize>>,
     work: u64,
     steps: usize,
+    /// Significant words of the leading coefficients at the first step.
+    first_words: Option<u64>,
 }
 
-impl PseudoRemainderProbe {
-    fn new(polynomial: &[BigInt]) -> Self {
-        let degrees = modular_remainder_degrees(polynomial);
-        let mut cumulative_weights = Vec::with_capacity(degrees.len());
-        let mut total = 0u128;
-        for (step, pair) in degrees.windows(2).enumerate() {
-            let (previous, current) = (pair[0] as u128, pair[1] as u128);
-            let index = step as u128 + 1;
-            total += (previous + current) * (previous - current + 1) * index * index;
-            cumulative_weights.push(total);
-        }
-        // The step whose remainder vanishes.
-        let last = *degrees.last().expect("nonempty degree sequence") as u128;
-        let index = degrees.len() as u128;
-        total += (2 * last + 1) * index * index;
-        cumulative_weights.push(total);
+impl<'a> PseudoRemainderProbe<'a> {
+    fn new(polynomial: &'a [BigInt]) -> Self {
         Self {
-            budget: multimodular_work_estimate(polynomial),
-            cumulative_weights,
+            polynomial,
+            budget: None,
+            degrees: None,
             work: 0,
             steps: 0,
+            first_words: None,
         }
     }
 
-    /// Record one pseudo-division step; `false` means stop.
-    fn record_step(&mut self, step_work: u64) -> bool {
+    /// Add work that belongs to the current step (exact divisions).
+    fn add_work(&mut self, work: u64) {
+        self.work = self.work.saturating_add(work);
+    }
+
+    /// Record one pseudo-division step whose inputs have leading coefficients
+    /// of `words` significant words; `false` means stop.
+    ///
+    /// The sequence stops when [`PROBE_REMAINING_FACTOR`] times its predicted
+    /// *remaining* work exceeds the multimodular estimate (spent work is
+    /// sunk), or when the spent work exceeds [`PROBE_WORK_CAP`] times the
+    /// estimate (a guard against a poor prediction). The remaining work is predicted from the modular degree
+    /// sequence, step `t` (from degree `d_(t-1)` to `d_t`) costing
+    /// `(d_(t-1) + d_t)(d_(t-1) - d_t + 1)` coefficient products plus `d_t`
+    /// exact divisions, on coefficients whose size grows linearly at the rate
+    /// observed so far.
+    fn record_step(&mut self, step_work: u64, words: u64) -> bool {
         self.work = self.work.saturating_add(step_work);
         self.steps += 1;
-        if self.work > self.budget {
+        let first_words = *self.first_words.get_or_insert(words);
+        if self.work < PROBE_FREE_WORK {
+            return true;
+        }
+        let polynomial = self.polynomial;
+        let budget = *self
+            .budget
+            .get_or_insert_with(|| multimodular_work_estimate(polynomial));
+        if self.work > budget.saturating_mul(PROBE_WORK_CAP) {
             return false;
         }
-        let total = *self.cumulative_weights.last().expect("nonempty weights");
-        let Some(&done) = self.cumulative_weights.get(self.steps - 1) else {
-            // Longer than the modular sequence: no extrapolation left.
+        if self.work < budget / PROBE_MINIMUM_SHARE {
             return true;
-        };
-        u128::from(self.work) * total <= u128::from(self.budget) * done
+        }
+        let degrees = self
+            .degrees
+            .get_or_insert_with(|| modular_remainder_degrees(polynomial));
+        let growth = words.saturating_sub(first_words) as f64 / self.steps as f64;
+        let mut remaining = 0f64;
+        for t in self.steps + 1..=degrees.len() {
+            let size = (words as f64 + (t - self.steps) as f64 * growth).ceil() as u64;
+            let product = product_work(size, size) as f64 + 4.0 * size as f64;
+            let (previous, current) = match degrees.get(t) {
+                Some(&current) => (degrees[t - 1], current),
+                // The step whose remainder vanishes.
+                None => (degrees[t - 1], 0),
+            };
+            // The pseudo-division rows, then the exact division of the
+            // `current` remainder coefficients (about two products each).
+            let products = ((previous + current) * (previous - current + 1) + 2 * current) as f64;
+            remaining += products * product;
+            if PROBE_REMAINING_FACTOR * remaining > budget as f64 {
+                return false;
+            }
+        }
+        true
     }
+}
+
+/// Work below which the probe neither estimates nor stops anything: such a
+/// sequence finishes in some microseconds.
+const PROBE_FREE_WORK: u64 = 4_000;
+
+/// The probe stops a sequence once this multiple of its predicted remaining
+/// work exceeds the multimodular estimate (the prediction tends to be low).
+const PROBE_REMAINING_FACTOR: f64 = 2.0;
+
+/// The probe stops a sequence whose spent work exceeds this multiple of the
+/// multimodular estimate, whatever the prediction.
+const PROBE_WORK_CAP: u64 = 3;
+
+/// The probe extrapolates only once the spent work exceeds this fraction
+/// (one over the value) of the multimodular estimate.
+const PROBE_MINIMUM_SHARE: u64 = 16;
+
+/// Cost units of a product of an `a`-word and a `b`-word integer, following
+/// `num-bigint`'s algorithms: schoolbook below 32 words in the smaller
+/// factor, then Karatsuba (`3^log2` growth) and Toom-3 (`5^log3` growth)
+/// above 256 words, on `max / min` balanced chunks; plus a fixed overhead.
+fn product_work(a: u64, b: u64) -> u64 {
+    let (small, large) = (a.min(b).max(1), a.max(b).max(1));
+    let balanced = if small < 32 {
+        (small * small) as f64
+    } else if small < 256 {
+        1024.0 * (small as f64 / 32.0).powf(1.585)
+    } else {
+        // Karatsuba at 256 words, continued with Toom-3's exponent.
+        1024.0 * 8f64.powf(1.585) * (small as f64 / 256.0).powf(1.465)
+    };
+    16 + (balanced * (large as f64 / small as f64)) as u64
+}
+
+/// Size of a coefficient for the probe's cost model.
+#[derive(Clone, Copy, Debug)]
+struct OperandSize {
+    /// 64-bit words (at least one).
+    words: u64,
+    /// Words above the trailing zero words (at least one).
+    significant: u64,
+}
+
+impl OperandSize {
+    fn of(value: &BigInt) -> Self {
+        Self {
+            words: coefficient_words(value),
+            significant: significant_words(value),
+        }
+    }
+
+    /// A typical coefficient of a sequence member, in constant time: the mean
+    /// of the leading and the constant coefficient (members of the remainder
+    /// sequence have coefficients of similar sizes).
+    fn typical(member: &[BigInt]) -> Self {
+        let (Some(first), Some(last)) = (member.first(), member.last()) else {
+            return Self {
+                words: 1,
+                significant: 1,
+            };
+        };
+        let (first, last) = (Self::of(first), Self::of(last));
+        Self {
+            words: (first.words + last.words).div_ceil(2),
+            significant: (first.significant + last.significant).div_ceil(2),
+        }
+    }
+
+    /// Cost units of a product by `other`: [`product_work`] on the
+    /// significant words, plus writing and accumulating the full-size result.
+    fn product_work(self, other: Self) -> u64 {
+        product_work(self.significant, other.significant) + 2 * (self.words + other.words)
+    }
+}
+
+/// Cost units of the exact division of an `a`-word integer by a `b`-word one:
+/// about twice the product of quotient and divisor (`num-bigint` release
+/// measurements from 4 to 5,000 words).
+fn exact_division_work(a: u64, b: u64) -> u64 {
+    32 + 2 * product_work(a.saturating_sub(b) + 1, b)
 }
 
 /// Smallest degree routed to the multimodular Sturm--Habicht count.
@@ -478,7 +599,7 @@ fn derivative_sturm_summary_prs_normalized(
     polynomial_degree: usize,
     count_real_roots: bool,
     count_positive_roots: bool,
-    mut probe: Option<&mut PseudoRemainderProbe>,
+    mut probe: Option<&mut PseudoRemainderProbe<'_>>,
 ) -> Option<DerivativeSturmSummary> {
     let use_subresultant_scaling = polynomial_degree >= 6;
     let derivative = poly_derivative(&previous);
@@ -521,18 +642,16 @@ fn derivative_sturm_summary_prs_normalized(
             // Each of the delta + 1 pseudo-division rows multiplies every
             // coefficient of `previous` by lc(current) and every coefficient
             // of `current` by a leading coefficient of `previous`.
-            let previous_lead_words = coefficient_words(&previous[previous_degree]);
-            let current_lead_words = coefficient_words(&current[current_degree]);
-            let row: u64 = previous[..previous_degree]
-                .iter()
-                .map(|c| 16 + coefficient_words(c) * current_lead_words)
-                .chain(
-                    current[..current_degree]
-                        .iter()
-                        .map(|c| 16 + coefficient_words(c) * previous_lead_words),
-                )
-                .fold(0u64, u64::saturating_add);
-            if !probe.record_step(row.saturating_mul(delta as u64 + 1)) {
+            let previous_lead = OperandSize::of(&previous[previous_degree]);
+            let current_lead = OperandSize::of(&current[current_degree]);
+            let row = (previous_degree as u64)
+                .saturating_mul(OperandSize::typical(&previous).product_work(current_lead))
+                .saturating_add(
+                    (current_degree as u64)
+                        .saturating_mul(OperandSize::typical(&current).product_work(previous_lead)),
+                );
+            let words = previous_lead.significant.max(current_lead.significant);
+            if !probe.record_step(row.saturating_mul(delta as u64 + 1), words) {
                 return None;
             }
         }
@@ -544,10 +663,15 @@ fn derivative_sturm_summary_prs_normalized(
         if use_subresultant_scaling {
             let divisor = &g * h.pow(delta as u32);
             debug_assert!(divisor.is_positive());
-            for coefficient in &mut scratch {
-                debug_assert!((&*coefficient % &divisor).is_zero());
-                *coefficient /= &divisor;
+            if let Some(probe) = probe.as_deref_mut() {
+                let typical = OperandSize::typical(&scratch);
+                // The shifts and the result touch every word.
+                let division =
+                    exact_division_work(typical.significant, significant_words(&divisor))
+                        + 2 * typical.words;
+                probe.add_work((scratch.len() as u64).saturating_mul(division));
             }
+            divide_exactly(&mut scratch, &divisor);
 
             g = leading(&current).abs();
             h = if delta == 1 {
@@ -584,9 +708,41 @@ fn derivative_sturm_summary_prs_normalized(
     })
 }
 
+/// Divide every coefficient by a positive `divisor` that divides it exactly.
+///
+/// A power of two in the divisor is removed by shifts first: `num-bigint`
+/// division does not skip low zero words, and the subresultant scaling
+/// factors of polynomials with power-of-two root spacings are mostly powers
+/// of two.
+pub(super) fn divide_exactly(coefficients: &mut [BigInt], divisor: &BigInt) {
+    let shift = divisor.trailing_zeros().unwrap_or(0);
+    let odd_part = divisor >> shift;
+    for coefficient in coefficients {
+        debug_assert!((&*coefficient % divisor).is_zero());
+        if shift > 0 {
+            // Exact: the coefficient is divisible by 2^shift, so the
+            // floor shift of a negative value does not round.
+            *coefficient >>= shift;
+        }
+        if !odd_part.is_one() {
+            *coefficient /= &odd_part;
+        }
+    }
+}
+
 /// Size of an integer in 64-bit words (at least one).
 fn coefficient_words(coefficient: &BigInt) -> u64 {
     coefficient.bits().div_ceil(64).max(1)
+}
+
+/// Words of an integer above its trailing zero words (at least one):
+/// `num-bigint` multiplication skips low zero words, and subresultants of
+/// polynomials with power-of-two root spacings carry large powers of two.
+fn significant_words(coefficient: &BigInt) -> u64 {
+    let zero_words = coefficient.trailing_zeros().unwrap_or(0) / 64;
+    coefficient_words(coefficient)
+        .saturating_sub(zero_words)
+        .max(1)
 }
 
 /// Degree of the square-free part of a `BigInt` polynomial.

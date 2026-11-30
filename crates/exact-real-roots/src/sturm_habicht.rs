@@ -417,9 +417,15 @@ impl SubresultantDigits {
 ///   `R = max(1, max |alpha_i|)`, so
 ///   `|psc_j| <= |a|^(2k-1) C(n, k) k^k R^(2k(k-1))`. `R <= 2^rho` comes from
 ///   Fujiwara's bound `|alpha| <= 2 max_i |a_i / a_n|^(1 / (n - i))`.
+/// - The same root formula with `|alpha_i - alpha_l| <= 2 R` for each of the
+///   `k (k - 1) / 2` factors instead of Hadamard's inequality:
+///   `|psc_j| <= |a|^(2k-1) C(n, k) (2R)^(k(k-1))`. Its exponent of `R` is
+///   half the one above, so it wins once `R` exceeds about `2k`; for widely
+///   spaced roots it is close to the true size.
 ///
-/// The second bound is much smaller when the roots are small compared with
-/// the coefficients (products of many linear factors), above all for large `j`.
+/// The root bounds are much smaller than Hadamard's when the roots are small
+/// compared with the coefficients (products of many linear factors), above all
+/// for large `j`.
 pub(super) fn subresultant_bound_bits(polynomial: &[BigInt]) -> Vec<u64> {
     let n = polynomial.len() - 1;
     let polynomial_norm_squared: BigInt = polynomial.iter().map(|c| c * c).sum();
@@ -456,11 +462,11 @@ pub(super) fn subresultant_bound_bits(polynomial: &[BigInt]) -> Vec<u64> {
             let hadamard = ((k - 1) * polynomial_bits + k * derivative_bits).div_ceil(2);
             // log2 C(n, k) <= n, log2 k^k <= k bits(k), log2 |a| < bits(a).
             let k_bits = u64::BITS as u64 - k.leading_zeros() as u64;
-            let roots = (2 * k - 1) * leading_bits
-                + n as u64
-                + k * k_bits
-                + 2 * k * (k - 1) * root_exponent;
-            hadamard.min(roots)
+            let leading_and_subsets = (2 * k - 1) * leading_bits + n as u64;
+            let roots_vandermonde =
+                leading_and_subsets + k * k_bits + 2 * k * (k - 1) * root_exponent;
+            let roots_pairwise = leading_and_subsets + k * (k - 1) * (root_exponent + 1);
+            hadamard.min(roots_vandermonde).min(roots_pairwise)
         })
         .collect()
 }

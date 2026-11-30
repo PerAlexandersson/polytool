@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Real-root counting (issue #111): the multimodular Sturm--Habicht count uses
+  a third subresultant bound, `|a|^(2k-1) C(n, k) (2R)^(k(k-1))` from the
+  pairwise root differences, which is close to the true size for widely
+  spaced roots (about half the primes before); the pseudo-remainder probe
+  costs products and divisions after `num-bigint`'s algorithms on the
+  significant words, predicts the remaining work from the observed
+  coefficient growth and treats spent work as sunk; and the exact divisions
+  of the subresultant scaling strip powers of two by shifts. On the timing
+  grid in `exact-real-roots` the routed count is 2.2x faster in total
+  (4.57 s -> 2.03 s; widely spaced roots up to 5x, products of linear factors
+  up to 3x). Above 0.05 ms only one near tie between the two routes
+  (distinct roots, degree 50, 3.4 ms) is more than 10% slower than the
+  pseudo-remainder sequence alone (12%). Counts are unchanged.
 - SHA-256 now uses the `sha2` crate (hardware SHA instructions where
   available): `digest::sha256_hex` and the incremental `digest::Sha256` keep
   their API and results, about 7x faster (298 -> 2,085 MB/s on the reference
