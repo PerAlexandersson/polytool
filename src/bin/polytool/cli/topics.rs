@@ -227,6 +227,16 @@ there as a no-op.
 Exact values: integers and rationals that can exceed 2^53 are JSON strings \
 (\"12345678901234567890\", \"3/7\"); small counts and indices are numbers.
 
+Exact binary: oeis generate and recurrence-generate also accept --format cbor, \
+a deterministic CBOR sequence (a header, one record per row with native big \
+integers, and a trailer with the row count and a SHA-256). `polytool convert` \
+turns their JSON documents (and other float-free JSON) into such containers and \
+back, byte for byte; the format is specified in doc/binary-format.md.
+
+Rows commands stream: oeis generate and recurrence-generate write each row as it \
+is generated (except --format bfile), so an error in a late row leaves the \
+earlier rows on stdout before status 2; a container then has no trailer.
+
 Streams: the answer goes to stdout; progress notes, deprecation warnings and \
 errors go to stderr, so `polytool ... --json | jq` stays valid. A closed pipe \
 (`polytool ... | head`) ends the program quietly with status 141.";
@@ -261,6 +271,9 @@ schema key.
   polytool.root-enclosures.v1              root-enclosures
   polytool.oeis-catalog.v1                 oeis list --json, oeis info --json
   polytool.oeis-rows.v1                    oeis generate --json
+  polytool.recurrence-rows.v1              recurrence-generate --json (named only in
+                                           exact binary containers; the JSON has
+                                           no schema key)
   polytool.oeis-text.v1                    recurrence-generate --format oeis-json
   polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence
   polytool.brenti-recognize.v1             brenti-recognize --json
@@ -269,6 +282,10 @@ schema key.
   polytool.tnn-network.v1                  tnn-network --json
   polytool.pf-pencil.v1                    pf-pencil --json
   polytool.bench.real-rootedness.v1        bench real-rootedness --json
+
+Exact binary containers (--format cbor, convert) have the format name \
+polytool.exact-binary with an integer format_version (1) in their header, which \
+also names the schema of the JSON document they mirror.
 
 In polytool.bkw-certification.v1, the circle criterion gives result proved with
 empty conditional_on. Its circle.provenance is exactly:

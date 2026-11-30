@@ -14,6 +14,12 @@ Formats (several have aliases):
   csv          comma-separated coefficients
   bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the
                number of terms and never splits a row
+  cbor         exact binary container of the json document: native big
+               integers, a row count and SHA-256 trailer (doc/binary-format.md);
+               binary, so redirect it; `polytool convert` turns it into json
+
+Rows are written as they are generated (all formats but bfile), so memory does
+not grow with --count and `| head` stops generation early.
 
 An experimental catalog entry needs --include-experimental.
 
@@ -30,7 +36,7 @@ Options:
   -h, --help                  Print help
 
 Input and output:
-      --format <FORMAT>  Output format [default: polynomial] [possible values: polynomial, polynomials, poly, rows, coefficients, text, triangle, table, json, jsonl, json-lines, csv, bfile, b-file]
+      --format <FORMAT>  Output format [default: polynomial] [possible values: polynomial, polynomials, poly, rows, coefficients, text, triangle, table, json, jsonl, json-lines, csv, bfile, b-file, cbor]
       --json             Emit machine-readable JSON (same as --format json)
 
 Global options:
@@ -40,6 +46,7 @@ Examples:
   polytool oeis generate A008292 --count 6 --format triangle
   polytool oeis generate A008292 --count 30 --format bfile
   polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted
+  polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor
 
 Exit status:
   0  rows written
@@ -50,4 +57,4 @@ Deprecated spellings (still accepted; they print a warning on stderr):
   --start-row -> --from-index
 
 See also:
-  polytool oeis info, polytool recurrence-generate, polytool help output-formats
+  polytool oeis info, polytool recurrence-generate, polytool convert, polytool help output-formats

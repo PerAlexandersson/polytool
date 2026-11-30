@@ -16,6 +16,7 @@ use num_bigint::BigInt;
 use polytool::recurrence::*;
 use polytool::*;
 use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum OeisOutputFormat {
@@ -26,6 +27,7 @@ enum OeisOutputFormat {
     JsonLines,
     Csv,
     BFile,
+    Cbor,
 }
 
 impl OeisOutputFormat {
@@ -38,6 +40,7 @@ impl OeisOutputFormat {
             "jsonl" | "json-lines" => Ok(Self::JsonLines),
             "csv" => Ok(Self::Csv),
             "bfile" | "b-file" => Ok(Self::BFile),
+            "cbor" => Ok(Self::Cbor),
             other => Err(format!("unknown OEIS output format: {other}")),
         }
     }
@@ -223,12 +226,6 @@ fn cmd_oeis_info(args: &[String]) {
     }
 }
 
-fn bigint_rows_json(rows: &[Vec<BigInt>]) -> Vec<Vec<String>> {
-    rows.iter()
-        .map(|row| row.iter().map(ToString::to_string).collect())
-        .collect()
-}
-
 fn cmd_oeis_generate(args: &[String]) {
     let mut id: Option<&str> = None;
     let mut row_count: Option<usize> = None;
@@ -315,105 +312,163 @@ fn cmd_oeis_generate(args: &[String]) {
         eprintln!("--max-terms is only valid with --format bfile");
         std::process::exit(2);
     }
+    if format == OeisOutputFormat::BFile {
+        print_oeis_bfile(entry, first_row, row_count, max_terms);
+        return;
+    }
+    if format == OeisOutputFormat::Cbor {
+        crate::row_output::refuse_binary_terminal("oeis generate");
+    }
+    // Every other format streams the rows as they are generated.
+    let rows = entry
+        .generate_rows_from_iter(first_row)
+        .unwrap_or_else(|error| {
+            eprintln!("{error}");
+            std::process::exit(2);
+        })
+        .take(row_count);
+    let index = |offset: usize| first_row + offset as i64;
+    match format {
+        OeisOutputFormat::Rows => crate::row_output::stream_text_rows(rows, |out, _, row| {
+            push_joined(out, row, ", ");
+            out.push('\n');
+        }),
+        OeisOutputFormat::Triangle => {
+            crate::row_output::stream_text_rows(rows, |out, offset, row| {
+                write!(out, "{}: ", index(offset)).unwrap();
+                push_joined(out, row, " ");
+                out.push('\n');
+            })
+        }
+        OeisOutputFormat::Polynomial => {
+            crate::row_output::stream_text_rows(rows, |out, offset, row| {
+                writeln!(
+                    out,
+                    "P_{}(t) = {}",
+                    index(offset),
+                    format_poly_bigint_coeffs(row)
+                )
+                .unwrap();
+            })
+        }
+        OeisOutputFormat::JsonLines => {
+            let id = crate::json_out::json_string(entry.id);
+            crate::row_output::stream_text_rows(rows, |out, offset, row| {
+                // The compact serde_json form of {"coefficients","id","n"}.
+                writeln!(
+                    out,
+                    "{{\"coefficients\":{},\"id\":{id},\"n\":{}}}",
+                    crate::json_out::json_bigint_vec(row),
+                    index(offset)
+                )
+                .unwrap();
+            })
+        }
+        OeisOutputFormat::Csv => {
+            let header = std::iter::once(Ok(None));
+            let rows = header.chain(rows.map(|row| row.map(Some)));
+            crate::row_output::stream_text_rows(rows, |out, offset, row| match row {
+                None => out.push_str("n,k,value\n"),
+                Some(row) => {
+                    for (column, value) in row.iter().enumerate() {
+                        writeln!(out, "{},{},{}", index(offset - 1), column, value).unwrap();
+                    }
+                }
+            })
+        }
+        OeisOutputFormat::Json | OeisOutputFormat::Cbor => {
+            let fields = oeis_rows_document_fields(entry.id, first_row, row_count);
+            let out = crate::row_output::stdout_writer();
+            let result = if format == OeisOutputFormat::Json {
+                polytool::exact_binary::write_json_rows_document(
+                    out,
+                    polytool::exact_binary::JsonLayout::Pretty,
+                    &fields,
+                    "rows",
+                    rows,
+                )
+            } else {
+                let header = polytool::exact_binary::exact_binary_rows_header(
+                    polytool::exact_binary::OEIS_ROWS_SCHEMA,
+                    &fields,
+                )
+                .expect("the OEIS rows document is a registered mirror");
+                polytool::exact_binary::write_rows(
+                    out,
+                    polytool::exact_binary::RowStreamFormat::Cbor,
+                    &header,
+                    rows,
+                )
+            };
+            if let Err(error) = result {
+                crate::row_output::exit_on_row_stream_error(error);
+            }
+        }
+        OeisOutputFormat::BFile => unreachable!("handled above"),
+    }
+}
+
+/// The fields of a `polytool.oeis-rows.v1` document other than `rows`.
+fn oeis_rows_document_fields(
+    id: &str,
+    first_row: i64,
+    row_count: usize,
+) -> std::collections::BTreeMap<String, polytool::exact_binary::ExactValue> {
+    use polytool::exact_binary::ExactValue;
+    std::collections::BTreeMap::from([
+        ("first_index".to_string(), ExactValue::from(first_row)),
+        ("first_row".to_string(), ExactValue::from(first_row)),
+        ("id".to_string(), ExactValue::from(id)),
+        ("row_count".to_string(), ExactValue::from(row_count)),
+        (
+            "schema".to_string(),
+            ExactValue::from(polytool::exact_binary::OEIS_ROWS_SCHEMA),
+        ),
+    ])
+}
+
+fn push_joined(out: &mut String, row: &[BigInt], separator: &str) {
+    for (position, value) in row.iter().enumerate() {
+        if position > 0 {
+            out.push_str(separator);
+        }
+        write!(out, "{value}").unwrap();
+    }
+}
+
+fn print_oeis_bfile(
+    entry: &polytool::oeis::OeisSequenceDefinition,
+    first_row: i64,
+    row_count: usize,
+    max_terms: Option<usize>,
+) {
     let rows = entry
         .generate_rows_from(first_row, row_count)
         .unwrap_or_else(|error| {
             eprintln!("{error}");
             std::process::exit(2);
         });
-
-    match format {
-        OeisOutputFormat::Rows => {
-            for row in &rows {
-                println!(
-                    "{}",
-                    row.iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
-            }
-        }
-        OeisOutputFormat::Triangle => {
-            for (offset, row) in rows.iter().enumerate() {
-                println!(
-                    "{}: {}",
-                    first_row + offset as i64,
-                    row.iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                );
-            }
-        }
-        OeisOutputFormat::Polynomial => {
-            for (offset, row) in rows.iter().enumerate() {
-                println!(
-                    "P_{}(t) = {}",
-                    first_row + offset as i64,
-                    format_poly_bigint_coeffs(row)
-                );
-            }
-        }
-        OeisOutputFormat::Json => {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&json!({
-                    "schema": "polytool.oeis-rows.v1",
-                    "id": entry.id,
-                    "first_row": first_row,
-                    "first_index": first_row,
-                    "row_count": rows.len(),
-                    "rows": bigint_rows_json(&rows),
-                }))
-                .unwrap()
-            );
-        }
-        OeisOutputFormat::JsonLines => {
-            for (offset, row) in rows.iter().enumerate() {
-                println!(
-                    "{}",
-                    json!({
-                        "id": entry.id,
-                        "n": first_row + offset as i64,
-                        "coefficients": row.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                    })
-                );
-            }
-        }
-        OeisOutputFormat::Csv => {
-            println!("n,k,value");
-            for (row_offset, row) in rows.iter().enumerate() {
-                for (column, value) in row.iter().enumerate() {
-                    println!("{},{},{}", first_row + row_offset as i64, column, value);
-                }
-            }
-        }
-        OeisOutputFormat::BFile => {
-            if !entry.bfile_prefix_verified {
-                eprintln!(
-                    "strict b-file output for {} is disabled because its OEIS prefix mapping is not verified",
-                    entry.id
-                );
-                std::process::exit(2);
-            }
-            let options = polytool::oeis::BFileOptions {
-                first_index: entry.flattened_offset,
-                max_terms,
-                ..polytool::oeis::BFileOptions::default()
-            };
-            let file =
-                polytool::oeis::flatten_rows_to_bfile(&rows, &options).unwrap_or_else(|error| {
-                    eprintln!("{error}");
-                    std::process::exit(2);
-                });
-            let included_rows = file.rows_included;
-            print!("{}", file.text);
-            if row_count > 0 && included_rows == 0 {
-                eprintln!("--max-terms is smaller than the first complete row");
-                std::process::exit(2);
-            }
-        }
+    if !entry.bfile_prefix_verified {
+        eprintln!(
+            "strict b-file output for {} is disabled because its OEIS prefix mapping is not verified",
+            entry.id
+        );
+        std::process::exit(2);
+    }
+    let options = polytool::oeis::BFileOptions {
+        first_index: entry.flattened_offset,
+        max_terms,
+        ..polytool::oeis::BFileOptions::default()
+    };
+    let file = polytool::oeis::flatten_rows_to_bfile(&rows, &options).unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(2);
+    });
+    let included_rows = file.rows_included;
+    print!("{}", file.text);
+    if row_count > 0 && included_rows == 0 {
+        eprintln!("--max-terms is smaller than the first complete row");
+        std::process::exit(2);
     }
 }
 

@@ -70,7 +70,13 @@ polytool oeis generate A008292 --count 40 --format bfile --max-terms 1000
 ```
 
 Generation formats are `rows`, `triangle`, `polynomial`, `json`, `jsonl`,
-`csv`, and `bfile`.  `--from-index` selects a later displayed OEIS row.  Strict
+`csv`, `bfile` and `cbor`.  Every format except `bfile` writes each row as it is
+generated, so memory does not grow with `--count` and `| head` stops the
+generator early (status 141).  `cbor` writes the `json` document
+(`polytool.oeis-rows.v1`) as an exact binary container with native big
+integers and a SHA-256 trailer; `polytool convert` turns it back into the
+identical JSON (see [binary-format.md](binary-format.md)).
+`--from-index` selects a later displayed OEIS row.  Strict
 b-file output is enabled only when the bundled complete-row prefix has been
 matched against OEIS data; `--max-terms` stops before a row that would cross
 the cap.  The same formatter writes b-files for any recurrence with

@@ -29,6 +29,9 @@ schema key.
   polytool.root-enclosures.v1              root-enclosures
   polytool.oeis-catalog.v1                 oeis list --json, oeis info --json
   polytool.oeis-rows.v1                    oeis generate --json
+  polytool.recurrence-rows.v1              recurrence-generate --json (named only in
+                                           exact binary containers; the JSON has
+                                           no schema key)
   polytool.oeis-text.v1                    recurrence-generate --format oeis-json
   polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence
   polytool.brenti-recognize.v1             brenti-recognize --json
@@ -37,6 +40,10 @@ schema key.
   polytool.tnn-network.v1                  tnn-network --json
   polytool.pf-pencil.v1                    pf-pencil --json
   polytool.bench.real-rootedness.v1        bench real-rootedness --json
+
+Exact binary containers (--format cbor, convert) have the format name
+polytool.exact-binary with an integer format_version (1) in their header, which
+also names the schema of the JSON document they mirror.
 
 In polytool.bkw-certification.v1, the circle criterion gives result proved with
 empty conditional_on. Its circle.provenance is exactly:

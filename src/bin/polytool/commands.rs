@@ -4,6 +4,7 @@
 //! help text, examples, exit statuses); `search` holds the recurrence-search
 //! flags shared by several commands. The types are in `cli::spec`.
 
+mod convert;
 mod developer;
 mod exp_rows;
 mod expansions;
@@ -75,6 +76,7 @@ pub(crate) const COMMANDS: &[CommandSpec] = &[
     recurrence::RECURRENCE_SEARCH_REPRESENTATIONS,
     oeis::OEIS,
     families::FAMILIES,
+    convert::CONVERT,
     expansions::GAMMA_EXPANSION,
     expansions::BERNSTEIN_EXPANSION,
     expansions::HSTAR_TO_EHRHART,

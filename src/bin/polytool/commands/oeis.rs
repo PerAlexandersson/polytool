@@ -117,6 +117,12 @@ Formats (several have aliases):
   csv          comma-separated coefficients
   bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the
                number of terms and never splits a row
+  cbor         exact binary container of the json document: native big
+               integers, a row count and SHA-256 trailer (doc/binary-format.md);
+               binary, so redirect it; `polytool convert` turns it into json
+
+Rows are written as they are generated (all formats but bfile), so memory does
+not grow with --count and `| head` stops generation early.
 
 An experimental catalog entry needs --include-experimental."#,
     input: InputKind::None,
@@ -136,6 +142,7 @@ An experimental catalog entry needs --include-experimental."#,
             "csv",
             "bfile",
             "b-file",
+            "cbor",
         ],
         default: "polynomial",
     },
@@ -158,6 +165,7 @@ An experimental catalog entry needs --include-experimental."#,
         "polytool oeis generate A008292 --count 6 --format triangle",
         "polytool oeis generate A008292 --count 30 --format bfile",
         "polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted",
+        "polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor",
     ],
     exit_codes: &[
         (0, "rows written"),
@@ -166,7 +174,12 @@ An experimental catalog entry needs --include-experimental."#,
             "usage error, unknown or experimental entry, or --max-terms smaller than the first row",
         ),
     ],
-    see_also: &["oeis info", "recurrence-generate", "topic:output-formats"],
+    see_also: &[
+        "oeis info",
+        "recurrence-generate",
+        "convert",
+        "topic:output-formats",
+    ],
     ..COMMAND
 };
 

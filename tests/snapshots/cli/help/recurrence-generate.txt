@@ -11,9 +11,11 @@ one of them. --first-index relabels the first row and shifts the rule
 accordingly (default: keep the JSON record's first_index).
 
 Formats: text (the default; `rows` is an alias) and json print the generated
-rows. The OEIS text formats read the rows from --from-index on as an OEIS
-triangle, with the recurrence index n shifted to the OEIS row number, and show
---count rows (default 10):
+rows, written as they are generated; cbor writes the json document as an exact
+binary container (rationals as [numerator, denominator] arrays, schema
+polytool.recurrence-rows.v1; see `polytool help convert`). The OEIS text formats
+read the rows from --from-index on as an OEIS triangle, with the recurrence
+index n shifted to the OEIS row number, and show --count rows (default 10):
   oeis-example   %e block "Triangle begins:" with aligned columns
   oeis-formula   %F sentence: the recurrence in plain ASCII with its initial
                  rows, e.g. P(n,x) = (2+x)*P(n-1,x) + ...
@@ -52,7 +54,7 @@ B-file output:
 
 Input and output:
       --input <FILE>     Read the input from FILE instead of stdin (`-` is stdin)
-      --format <FORMAT>  Output format [default: text] [possible values: text, rows, json, bfile, b-file, oeis-example, oeis-formula, mathematica, pari, oeis-json]
+      --format <FORMAT>  Output format [default: text] [possible values: text, rows, json, cbor, bfile, b-file, oeis-example, oeis-formula, mathematica, pari, oeis-json]
       --json             Emit machine-readable JSON (same as --format json)
 
 Global options:
@@ -97,4 +99,4 @@ Deprecated spellings (still accepted; they print a warning on stderr):
   --reversed -> --descending
 
 See also:
-  polytool recurrence, polytool oeis, polytool help recurrence-json, polytool help output-formats, polytool help indexing
+  polytool recurrence, polytool oeis, polytool convert, polytool help recurrence-json, polytool help output-formats, polytool help indexing

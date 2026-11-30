@@ -571,6 +571,14 @@ with a different starting index. It does not skip rows or evaluate the original
 rule at a different starting point. Rust callers can use
 `RecurrenceJson::reindexed(first_index)` for the same operation.
 
+The `text`, `json` and `cbor` formats write each row as it is generated, so
+memory does not grow with `--count`. `--format json` prints
+`{"first_index": ..., "polynomials": [["1", "1/2", ...], ...]}`; `--format cbor`
+writes the same document as an exact binary container (schema
+`polytool.recurrence-rows.v1`, each row an array of `[numerator, denominator]`
+pairs with native big integers), which `polytool convert` turns back into the
+identical JSON. See [binary-format.md](binary-format.md).
+
 ### Exact seed requirements and normalization
 
 After fitting, the library replays the exact identity at every supplied row with

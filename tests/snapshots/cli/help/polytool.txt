@@ -48,6 +48,9 @@ OEIS families:
   oeis                               List and generate recurrence-backed OEIS families
   families                           Curated sequence families, proof attestations and OEIS submission drafts
 
+Data exchange:
+  convert                            Convert rows documents and reports between JSON and exact binary (CBOR)
+
 Expansions and conversions:
   gamma-expansion                    Expand palindromic polynomials in the gamma basis
   bernstein-expansion                Expand polynomials in a fixed-degree Bernstein basis

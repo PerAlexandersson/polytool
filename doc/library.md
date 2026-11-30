@@ -14,6 +14,38 @@ See the [README](../README.md#using-as-a-crate) for a short quick start.  This p
 collects the longer library examples; the command-line interface is described in
 [cli.md](cli.md).
 
+## Exact integer encodings and binary containers
+
+`exact_encoding` converts single integers and rationals to canonical decimal,
+hexadecimal (`-0xff`, linear time) or sign-magnitude bytes, with strict parsers
+and a bit limit. `exact_binary` writes and reads exact values, polynomials and
+rows as a deterministic CBOR container (header, records, count and SHA-256
+trailer), streaming in both directions; the format is specified in
+[binary-format.md](binary-format.md).
+
+```rust
+use num_bigint::BigInt;
+use polytool::exact_binary::{
+    write_rows, ExactBinaryHeader, ExactBinaryLimits, ExactRowReader, ExactValueKind,
+    RowStreamFormat,
+};
+use polytool::exact_encoding::{format_integer, parse_integer, IntegerEncoding};
+
+let big = BigInt::from(1) << 200u32;
+let hex = format_integer(&big, IntegerEncoding::Hex);
+assert_eq!(parse_integer(&hex, IntegerEncoding::Hex, 256).unwrap(), big);
+
+let rows = (0..3u32).map(|n| Ok::<_, std::convert::Infallible>(vec![BigInt::from(1) << (100 * n)]));
+let header = ExactBinaryHeader::new("example.rows.v1", ExactValueKind::Rows);
+let (bytes, count) = write_rows(Vec::new(), RowStreamFormat::Cbor, &header, rows).unwrap();
+let read: Vec<Vec<BigInt>> =
+    ExactRowReader::new(bytes.as_slice(), RowStreamFormat::Cbor, ExactBinaryLimits::default())
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+assert_eq!((count, read[2][0].bits()), (3, 201));
+```
+
 ## Exact rational power series
 
 `power_series::{TruncatedSeries, SeriesExpression, SeriesExpressionLimits,

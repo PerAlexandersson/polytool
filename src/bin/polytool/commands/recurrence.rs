@@ -306,9 +306,12 @@ one of them. --first-index relabels the first row and shifts the rule
 accordingly (default: keep the JSON record's first_index).
 
 Formats: text (the default; `rows` is an alias) and json print the generated
-rows. The OEIS text formats read the rows from --from-index on as an OEIS
-triangle, with the recurrence index n shifted to the OEIS row number, and show
---count rows (default 10):
+rows, written as they are generated; cbor writes the json document as an exact
+binary container (rationals as [numerator, denominator] arrays, schema
+polytool.recurrence-rows.v1; see `polytool help convert`). The OEIS text
+formats read the rows from --from-index on as an OEIS triangle, with the
+recurrence index n shifted to the OEIS row number, and show --count rows
+(default 10):
   oeis-example   %e block "Triangle begins:" with aligned columns
   oeis-formula   %F sentence: the recurrence in plain ASCII with its initial
                  rows, e.g. P(n,x) = (2+x)*P(n-1,x) + ...
@@ -327,6 +330,7 @@ and every coefficient must be an integer. A term cap never splits a row."#,
             "text",
             "rows",
             "json",
+            "cbor",
             "bfile",
             "b-file",
             "oeis-example",
@@ -413,6 +417,7 @@ and every coefficient must be an integer. A term cap never splits a row."#,
     see_also: &[
         "recurrence",
         "oeis",
+        "convert",
         "topic:recurrence-json",
         "topic:output-formats",
         "topic:indexing",

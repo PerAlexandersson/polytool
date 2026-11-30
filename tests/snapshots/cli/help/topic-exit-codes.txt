@@ -143,6 +143,9 @@ Per command:
   families validate
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
+  convert
+      0 converted
+      2 unreadable or invalid input, unsupported JSON (floats), a truncated or corrupt container, or binary output to a terminal
   gamma-expansion
       0 every row has a gamma expansion
       1 some row is not palindromic

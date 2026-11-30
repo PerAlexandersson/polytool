@@ -33,6 +33,17 @@ pub(crate) fn read_command_input(what: &str) -> Result<String, String> {
     }
 }
 
+/// Open the command input (stdin, or the `--input` file) as a byte stream,
+/// for commands that read binary data or stream their input.
+pub(crate) fn open_command_input() -> Result<Box<dyn Read>, String> {
+    match INPUT_PATH.get() {
+        Some(path) => std::fs::File::open(path)
+            .map(|file| Box::new(file) as Box<dyn Read>)
+            .map_err(|error| format!("failed to open input file `{path}`: {error}")),
+        None => Ok(Box::new(io::stdin())),
+    }
+}
+
 pub(crate) fn read_limited_text(reader: impl Read, description: &str) -> Result<String, String> {
     let mut input = String::new();
     let mut limited = reader.take((MAX_CLI_INPUT_BYTES as u64) + 1);

@@ -15,6 +15,7 @@ mod cli_bench_real_rootedness;
 mod cli_bigint;
 mod cli_compatibility;
 mod cli_enumerate_real_rooted;
+mod cli_exact_binary;
 mod cli_exponential_rows;
 mod cli_families;
 mod cli_family_check_bigint;

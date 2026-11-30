@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- Exact data exchange (issues #97, #99, #100). New `exact_encoding` module:
+  canonical decimal and hexadecimal (`-0x1f`, lowercase, mandatory prefix, no
+  leading zeros) text for integers and rationals (`numerator/denominator`,
+  lowest terms) and sign-magnitude bytes in either byte order, with strict
+  parsers, typed `ExactEncodingError`s and a `max_bits` limit checked before
+  conversion. New `exact_binary` module: `ExactValue` trees (integers of any
+  size, text, booleans, null, arrays, maps; rationals as `[numerator,
+  denominator]`, polynomials as coefficient arrays) in a strict deterministic
+  CBOR subset (shortest heads, bignum tags 2/3 only above 64 bits, sorted
+  unique text keys, no floats or other tags), with `ExactBinaryLimits` on
+  depth, integer bits and item size; containers as CBOR sequences of a header
+  (format `polytool.exact-binary` version 1, schema, producer, value kind,
+  metadata), records and a trailer with the record count and the SHA-256 of
+  the preceding bytes (`ExactBinaryWriter`, `ExactBinaryReader`; truncation is
+  `MissingTrailer`); streaming rows (`write_rows`, `ExactRowReader`, as
+  containers or JSON lines); and JSON mirrors (`json_document_to_exact_binary`,
+  `write_exact_binary_as_json`, `write_json_rows_document`) for
+  `polytool.oeis-rows.v1`, `polytool.recurrence-rows.v1` (the identifier of
+  the existing `recurrence-generate --format json` document) and generic
+  float-free reports. `digest::Sha256` hashes incrementally. Format
+  specification with a worked hex dump in `doc/binary-format.md`.
+- CLI: `oeis generate --format cbor` and `recurrence-generate --format cbor`
+  write exact binary containers; the new `polytool convert` converts JSON
+  documents to containers and back (JSON → CBOR → JSON is byte-identical for
+  documents with sorted keys, including every rows document). `oeis generate`
+  (all formats but `bfile`) and `recurrence-generate` (`text`, `json`, `cbor`)
+  now write each row as it is generated through one buffered stdout, with the
+  same bytes as before; a closed pipe exits with status 141, and a row that
+  fails to generate now leaves the earlier rows on stdout before status 2
+  (previously nothing was printed).
+
 - Per-prime parallelism of the multimodular routes whose prime count is fixed in advance
   (issue #92): the images modulo the primes of `modular_determinant_bigint`,
   `modular_leading_principal_minors_bigint` and of the Sturm--Habicht real-root count are

@@ -2061,7 +2061,7 @@
     {
       "aliases": [],
       "deprecated_aliases": [],
-      "description": "Generate coefficient rows from recurrence JSON emitted by `polytool recurrence\n--json`. The input also accepts theorem wrappers and representation menus (pick\na menu entry with --candidate, 0-based). Without --recurrence (or with\n`--recurrence -`) the record is read from standard input, or from --input FILE.\n\nRow selection: --count N outputs N rows in total, including the initial rows;\n--additional-count N outputs the initial rows plus N generated rows. Use only\none of them. --first-index relabels the first row and shifts the rule\naccordingly (default: keep the JSON record's first_index).\n\nFormats: text (the default; `rows` is an alias) and json print the generated\nrows. The OEIS text formats read the rows from --from-index on as an OEIS\ntriangle, with the recurrence index n shifted to the OEIS row number, and show\n--count rows (default 10):\n  oeis-example   %e block \"Triangle begins:\" with aligned columns\n  oeis-formula   %F sentence: the recurrence in plain ASCII with its initial\n                 rows, e.g. P(n,x) = (2+x)*P(n-1,x) + ...\n  mathematica    %t program: memoized P[n_, x_] and the flattened rows\n  pari           %o PARI/GP program listing the same rows\n  oeis-json      all four as JSON (schema polytool.oeis-text.v1)\nWithout --first-term-index the first row keeps its own index as its OEIS row\nnumber.\n\nB-file output (--format bfile, alias b-file): the rows are flattened into OEIS\nb-file lines `index value`, coefficients in ascending powers within each row,\nand every coefficient must be an integer. A term cap never splits a row.",
+      "description": "Generate coefficient rows from recurrence JSON emitted by `polytool recurrence\n--json`. The input also accepts theorem wrappers and representation menus (pick\na menu entry with --candidate, 0-based). Without --recurrence (or with\n`--recurrence -`) the record is read from standard input, or from --input FILE.\n\nRow selection: --count N outputs N rows in total, including the initial rows;\n--additional-count N outputs the initial rows plus N generated rows. Use only\none of them. --first-index relabels the first row and shifts the rule\naccordingly (default: keep the JSON record's first_index).\n\nFormats: text (the default; `rows` is an alias) and json print the generated\nrows, written as they are generated; cbor writes the json document as an exact\nbinary container (rationals as [numerator, denominator] arrays, schema\npolytool.recurrence-rows.v1; see `polytool help convert`). The OEIS text\nformats read the rows from --from-index on as an OEIS triangle, with the\nrecurrence index n shifted to the OEIS row number, and show --count rows\n(default 10):\n  oeis-example   %e block \"Triangle begins:\" with aligned columns\n  oeis-formula   %F sentence: the recurrence in plain ASCII with its initial\n                 rows, e.g. P(n,x) = (2+x)*P(n-1,x) + ...\n  mathematica    %t program: memoized P[n_, x_] and the flattened rows\n  pari           %o PARI/GP program listing the same rows\n  oeis-json      all four as JSON (schema polytool.oeis-text.v1)\nWithout --first-term-index the first row keeps its own index as its OEIS row\nnumber.\n\nB-file output (--format bfile, alias b-file): the rows are flattened into OEIS\nb-file lines `index value`, coefficients in ascending powers within each row,\nand every coefficient must be an integer. A term cap never splits a row.",
       "details": "B-file and OEIS text options:\n  --trim-zeros     none keeps everything; low drops zeros at the constant end,\n                   high at the leading end, both at both ends of each row.\n  --regular-triangle  Row i (counted from the first) has exactly L0 + i entries,\n                   where L0 is the length of the first row: shorter rows are\n                   padded with high zeros and generation stops before a longer\n                   row.\n  --first-term-index, --from-index, --descending, --trim-zeros and\n                   --regular-triangle need --format bfile or an OEIS text format.\n  --max-terms and --nearest-row need --format bfile. Without --count or\n                   --additional-count, rows are generated until the cap is\n                   reached. --nearest-row stops at the whole row nearest to N\n                   terms (it may exceed N; ties go to fewer rows) instead of the\n                   longest prefix with at most N terms.",
       "examples": [
         "polytool recurrence --input rows.txt --json > recurrence.json",
@@ -2257,6 +2257,7 @@
             "text",
             "rows",
             "json",
+            "cbor",
             "bfile",
             "b-file",
             "oeis-example",
@@ -2296,6 +2297,7 @@
           "text",
           "rows",
           "json",
+          "cbor",
           "bfile",
           "b-file",
           "oeis-example",
@@ -2309,6 +2311,7 @@
       "see_also": [
         "recurrence",
         "oeis",
+        "convert",
         "topic:recurrence-json",
         "topic:output-formats",
         "topic:indexing"
@@ -3655,12 +3658,13 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Generate OEIS polynomial rows from the bundled exact recurrence of one family.\n--count gives the number of complete rows and is required. --from-index selects\nthe first displayed OEIS row (default: the catalog's start row); strict b-file\noutput must begin at the catalog's start row.\n\nFormats (several have aliases):\n  polynomial   expanded polynomials, one per row (default; poly, polynomials)\n  rows         coefficient lists, ascending degree (coefficients, text)\n  triangle     aligned triangle (table)\n  json         rows as JSON\n  jsonl        one JSON row per line (json-lines)\n  csv          comma-separated coefficients\n  bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the\n               number of terms and never splits a row\n\nAn experimental catalog entry needs --include-experimental.",
+          "description": "Generate OEIS polynomial rows from the bundled exact recurrence of one family.\n--count gives the number of complete rows and is required. --from-index selects\nthe first displayed OEIS row (default: the catalog's start row); strict b-file\noutput must begin at the catalog's start row.\n\nFormats (several have aliases):\n  polynomial   expanded polynomials, one per row (default; poly, polynomials)\n  rows         coefficient lists, ascending degree (coefficients, text)\n  triangle     aligned triangle (table)\n  json         rows as JSON\n  jsonl        one JSON row per line (json-lines)\n  csv          comma-separated coefficients\n  bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the\n               number of terms and never splits a row\n  cbor         exact binary container of the json document: native big\n               integers, a row count and SHA-256 trailer (doc/binary-format.md);\n               binary, so redirect it; `polytool convert` turns it into json\n\nRows are written as they are generated (all formats but bfile), so memory does\nnot grow with --count and `| head` stops generation early.\n\nAn experimental catalog entry needs --include-experimental.",
           "details": "",
           "examples": [
             "polytool oeis generate A008292 --count 6 --format triangle",
             "polytool oeis generate A008292 --count 30 --format bfile",
-            "polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted"
+            "polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted",
+            "polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor"
           ],
           "exit_codes": [
             {
@@ -3741,7 +3745,8 @@
                 "json-lines",
                 "csv",
                 "bfile",
-                "b-file"
+                "b-file",
+                "cbor"
               ],
               "default": null,
               "deprecated_aliases": [],
@@ -3784,7 +3789,8 @@
               "json-lines",
               "csv",
               "bfile",
-              "b-file"
+              "b-file",
+              "cbor"
             ]
           },
           "positionals": [
@@ -3799,6 +3805,7 @@
           "see_also": [
             "oeis info",
             "recurrence-generate",
+            "convert",
             "topic:output-formats"
           ],
           "subcommands": [],
@@ -5315,6 +5322,102 @@
       ],
       "summary": "Curated sequence families, proof attestations and OEIS submission drafts",
       "usage": []
+    },
+    {
+      "aliases": [],
+      "deprecated_aliases": [],
+      "description": "Convert between JSON documents and exact binary containers: deterministic CBOR\nsequences (RFC 8742) of a header, one record per row (or one report) and a\ntrailer with the record count and a SHA-256 of the preceding bytes. Exact\nintegers are native CBOR integers (bignums above 64 bits), so stock CBOR\nreaders get big integers without decimal parsing. The input format is\ndetected: a container starts with byte 0xa6, anything else is read as JSON.\n\nRows documents of `oeis generate --format json` (schema polytool.oeis-rows.v1)\nand `recurrence-generate --format json` (polytool.recurrence-rows.v1) become\nrows containers; any other JSON without floating-point numbers becomes a report\ncontainer (numbers as integers, strings as text). Converting back writes the\nsame JSON byte for byte when its object keys are sorted, as in every polytool\nrows document: `polytool convert --format cbor | polytool convert` is the\nidentity on them.\n\n--format json (the default) writes indented JSON (--compact: one line);\nJSON input is re-validated and rewritten. --format cbor writes a container and\nrefuses a terminal; container input is verified and re-encoded.",
+      "details": "Limits: JSON input up to 256 MiB (parsed in memory); container input is streamed,\nwith nesting depth 128, integers up to 2^26 bits and items up to 1 GiB. Rows\nare written as they are read; a container whose trailer is missing or does not\nmatch fails with status 2 after the rows before the failure. The format is\nspecified in doc/binary-format.md.",
+      "examples": [
+        "polytool oeis generate A008292 --count 100 --format json | polytool convert --format cbor > a008292.cbor",
+        "polytool convert --input a008292.cbor",
+        "polytool recurrence-generate --recurrence rec.json --count 50 --format cbor | polytool convert --compact"
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "converted"
+        },
+        {
+          "code": 2,
+          "meaning": "unreadable or invalid input, unsupported JSON (floats), a truncated or corrupt container, or binary output to a terminal"
+        }
+      ],
+      "flags": [
+        {
+          "arity": 0,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Options",
+          "help": "Write JSON on one line (default: indented like the rows commands)",
+          "hidden": false,
+          "long": "--compact",
+          "name": "compact",
+          "value": null
+        },
+        {
+          "arity": 1,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Read the input from FILE instead of stdin (`-` is stdin)",
+          "hidden": false,
+          "long": "--input",
+          "name": "input",
+          "value": "FILE"
+        },
+        {
+          "arity": 1,
+          "choices": [
+            "json",
+            "cbor"
+          ],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Output format [default: json]",
+          "hidden": false,
+          "long": "--format",
+          "name": "format",
+          "value": "FORMAT"
+        },
+        {
+          "arity": 0,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Emit machine-readable JSON (same as --format json)",
+          "hidden": false,
+          "long": "--json",
+          "name": "json",
+          "value": null
+        }
+      ],
+      "group": "Data exchange",
+      "input": "text",
+      "name": "convert",
+      "output": {
+        "default": "json",
+        "formats": [
+          "json",
+          "cbor"
+        ]
+      },
+      "positionals": [],
+      "see_also": [
+        "oeis generate",
+        "recurrence-generate",
+        "topic:output-formats"
+      ],
+      "subcommands": [],
+      "summary": "Convert rows documents and reports between JSON and exact binary (CBOR)",
+      "usage": [
+        "polytool convert --format cbor [--input <FILE|->] > rows.cbor",
+        "polytool convert [--format json] [--compact] [--input <FILE|->]"
+      ]
     },
     {
       "aliases": [
@@ -8160,12 +8263,12 @@
       "title": "Indices: index, --first-index and --from-index"
     },
     {
-      "body": "Every command with structured output accepts --format FORMAT and the shorthand --json (= --format json); `polytool help <command>` lists its formats and the default. Text output is for reading; JSON output is for scripts and is versioned (see `polytool help json-schemas`).\n\nJSON-only commands (root-enclosures, recurrence-transform, recurrence-implicit, recurrence-search-representations, recurrence --space/--verify-space) print pretty JSON by default and accept --compact for one line; --json is accepted there as a no-op.\n\nExact values: integers and rationals that can exceed 2^53 are JSON strings (\"12345678901234567890\", \"3/7\"); small counts and indices are numbers.\n\nStreams: the answer goes to stdout; progress notes, deprecation warnings and errors go to stderr, so `polytool ... --json | jq` stays valid. A closed pipe (`polytool ... | head`) ends the program quietly with status 141.",
+      "body": "Every command with structured output accepts --format FORMAT and the shorthand --json (= --format json); `polytool help <command>` lists its formats and the default. Text output is for reading; JSON output is for scripts and is versioned (see `polytool help json-schemas`).\n\nJSON-only commands (root-enclosures, recurrence-transform, recurrence-implicit, recurrence-search-representations, recurrence --space/--verify-space) print pretty JSON by default and accept --compact for one line; --json is accepted there as a no-op.\n\nExact values: integers and rationals that can exceed 2^53 are JSON strings (\"12345678901234567890\", \"3/7\"); small counts and indices are numbers.\n\nExact binary: oeis generate and recurrence-generate also accept --format cbor, a deterministic CBOR sequence (a header, one record per row with native big integers, and a trailer with the row count and a SHA-256). `polytool convert` turns their JSON documents (and other float-free JSON) into such containers and back, byte for byte; the format is specified in doc/binary-format.md.\n\nRows commands stream: oeis generate and recurrence-generate write each row as it is generated (except --format bfile), so an error in a late row leaves the earlier rows on stdout before status 2; a container then has no trailer.\n\nStreams: the answer goes to stdout; progress notes, deprecation warnings and errors go to stderr, so `polytool ... --json | jq` stays valid. A closed pipe (`polytool ... | head`) ends the program quietly with status 141.",
       "name": "output-formats",
       "title": "Output: --format, --json, --compact, stdout and stderr"
     },
     {
-      "body": "Machine-readable reports carry a `schema` key `polytool.<name>.v<N>`. Within a version, keys are only added, never removed or renamed; a renamed key keeps being emitted under its old name next to the new one. A breaking change bumps the version. Simple per-polynomial reports (real-rooted, interlacing, properties, gamma-expansion, ...) have the shape {\"items\": [...]} without a schema key.\n\n  polytool.commands.v1                     polytool help --json\n  polytool.recurrence.v1                   recurrence --json (a found recurrence)\n  polytool.recurrence-representations.v1   recurrence --representations --json\n  polytool.recurrence-spaces.v1            recurrence --space / --verify-space\n  polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,\n                                           recurrence-theorems\n  polytool.recurrence-leading-coefficient.v1  recurrence-degree\n  polytool.recurrence-proof-discovery.v1   recurrence-prove\n  polytool.bkw-certification.v1           bkw certify (exact, replayable)\n  polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry\n  polytool.recurrence-real-rootedness-theorem.v1  recurrence-prove reports\n  polytool.recurrence-veronese-lifts.v1    recurrence-veronese-lifts\n  polytool.recurrence-veronese-certificate.v1  recurrence-veronese-lifts\n  polytool.recurrence-transform.v1         recurrence-transform\n  polytool.recurrence-implicit.v1          recurrence-implicit\n  polytool.recurrence-implicit-search.v1   recurrence-implicit --search\n  polytool.recurrence-representation-search.v1  recurrence-search-representations\n  polytool.image_recurrence.v1             implicit image rules\n  polytool.recurrence-*-lift(s).v1         lift searches and certificates\n  polytool.root-enclosures.v1              root-enclosures\n  polytool.oeis-catalog.v1                 oeis list --json, oeis info --json\n  polytool.oeis-rows.v1                    oeis generate --json\n  polytool.oeis-text.v1                    recurrence-generate --format oeis-json\n  polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence\n  polytool.brenti-recognize.v1             brenti-recognize --json\n  polytool.pf-network.v1                   pf-network --json\n  polytool.left-production.v1              left-production --json\n  polytool.tnn-network.v1                  tnn-network --json\n  polytool.pf-pencil.v1                    pf-pencil --json\n  polytool.bench.real-rootedness.v1        bench real-rootedness --json\n\nIn polytool.bkw-certification.v1, the circle criterion gives result proved with\nempty conditional_on. Its circle.provenance is exactly:\n  circle criterion for Hessenberg Toeplitz symbols due to Per Alexandersson and sqrt-of-2, building on Shapiro–Štampach (arXiv:1702.00741)\nA real limit spectrum alone gives inconclusive: it does not imply\nreal-rootedness of every row. conditional_on is reserved and always empty.",
+      "body": "Machine-readable reports carry a `schema` key `polytool.<name>.v<N>`. Within a version, keys are only added, never removed or renamed; a renamed key keeps being emitted under its old name next to the new one. A breaking change bumps the version. Simple per-polynomial reports (real-rooted, interlacing, properties, gamma-expansion, ...) have the shape {\"items\": [...]} without a schema key.\n\n  polytool.commands.v1                     polytool help --json\n  polytool.recurrence.v1                   recurrence --json (a found recurrence)\n  polytool.recurrence-representations.v1   recurrence --representations --json\n  polytool.recurrence-spaces.v1            recurrence --space / --verify-space\n  polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,\n                                           recurrence-theorems\n  polytool.recurrence-leading-coefficient.v1  recurrence-degree\n  polytool.recurrence-proof-discovery.v1   recurrence-prove\n  polytool.bkw-certification.v1           bkw certify (exact, replayable)\n  polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry\n  polytool.recurrence-real-rootedness-theorem.v1  recurrence-prove reports\n  polytool.recurrence-veronese-lifts.v1    recurrence-veronese-lifts\n  polytool.recurrence-veronese-certificate.v1  recurrence-veronese-lifts\n  polytool.recurrence-transform.v1         recurrence-transform\n  polytool.recurrence-implicit.v1          recurrence-implicit\n  polytool.recurrence-implicit-search.v1   recurrence-implicit --search\n  polytool.recurrence-representation-search.v1  recurrence-search-representations\n  polytool.image_recurrence.v1             implicit image rules\n  polytool.recurrence-*-lift(s).v1         lift searches and certificates\n  polytool.root-enclosures.v1              root-enclosures\n  polytool.oeis-catalog.v1                 oeis list --json, oeis info --json\n  polytool.oeis-rows.v1                    oeis generate --json\n  polytool.recurrence-rows.v1              recurrence-generate --json (named only in\n                                           exact binary containers; the JSON has\n                                           no schema key)\n  polytool.oeis-text.v1                    recurrence-generate --format oeis-json\n  polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence\n  polytool.brenti-recognize.v1             brenti-recognize --json\n  polytool.pf-network.v1                   pf-network --json\n  polytool.left-production.v1              left-production --json\n  polytool.tnn-network.v1                  tnn-network --json\n  polytool.pf-pencil.v1                    pf-pencil --json\n  polytool.bench.real-rootedness.v1        bench real-rootedness --json\n\nExact binary containers (--format cbor, convert) have the format name polytool.exact-binary with an integer format_version (1) in their header, which also names the schema of the JSON document they mirror.\n\nIn polytool.bkw-certification.v1, the circle criterion gives result proved with\nempty conditional_on. Its circle.provenance is exactly:\n  circle criterion for Hessenberg Toeplitz symbols due to Per Alexandersson and sqrt-of-2, building on Shapiro–Štampach (arXiv:1702.00741)\nA real limit spectrum alone gives inconclusive: it does not imply\nreal-rootedness of every row. conditional_on is reserved and always empty.",
       "name": "json-schemas",
       "title": "JSON schema identifiers and their versioning policy"
     },

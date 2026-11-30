@@ -18,6 +18,20 @@ suitable for piping into the checking and recurrence commands. Invalid options
 and input return a nonzero exit status; result fields still distinguish
 negative mathematical answers from failed commands.
 
+Exact data exchange: `oeis generate` and `recurrence-generate` accept
+`--format cbor`, a deterministic CBOR container with native big integers, and
+`polytool convert` converts their JSON documents (and other float-free JSON
+reports) to containers and back byte for byte:
+
+```sh
+polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor
+polytool convert --input a008292.cbor > a008292.json
+polytool convert --format cbor --input a008292.json | cmp - a008292.cbor
+```
+
+The format, its limits and a worked hex dump are in
+[binary-format.md](binary-format.md); the default output stays decimal.
+
 `polytool interlacing-refine --input request.json` checks supplied refinements
 and searches bounded polynomial/Weyl coordinates. `--verify` replays a saved
 report. See [interlacing refinements](interlacing-refinements.md) for schemas,

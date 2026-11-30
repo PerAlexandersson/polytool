@@ -66,6 +66,14 @@
 //! # Modules
 //!
 //! - [`digest`] — shared SHA-256 content and provenance fingerprints
+//!   (one-shot and incremental)
+//! - [`exact_encoding`] — canonical decimal, hexadecimal (`-0x1f`) and
+//!   sign-magnitude byte codecs for exact integers and rationals, with strict
+//!   parsers and bit limits
+//! - [`exact_binary`] — a strict deterministic CBOR subset for exact values
+//!   (integers, rationals, polynomials, maps), streaming containers of typed
+//!   records with a digest trailer, streaming rows, and JSON mirrors of the
+//!   CLI's rows documents (`doc/binary-format.md`)
 //! - [`polynomial`] — `Polynomial<C>` with `CoeffRing`/`FieldRing` traits, arithmetic,
 //!   derivative, evaluate, shift, reverse, dilate, GCD, division, Lagrange interpolation
 //! - [`vec_poly`] — Arithmetic on plain coefficient vectors `&[C]`, generic
@@ -177,6 +185,8 @@ pub mod complex_roots;
 pub mod cyclic_sieving;
 pub mod decomposition;
 pub mod digest;
+pub mod exact_binary;
+pub mod exact_encoding;
 pub mod factorization;
 pub mod families;
 pub mod family_check;

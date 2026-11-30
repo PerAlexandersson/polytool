@@ -800,6 +800,7 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
                 format = match value {
                     "text" | "rows" => "text",
                     "json" => "json",
+                    "cbor" => "cbor",
                     "bfile" | "b-file" => "bfile",
                     "oeis-example" => "oeis-example",
                     "oeis-formula" => "oeis-formula",
@@ -807,8 +808,8 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
                     "pari" => "pari",
                     "oeis-json" => "oeis-json",
                     other => usage_error(&format!(
-                        "unknown recurrence-generate format '{other}' (expected text, json, bfile, \
-                         oeis-example, oeis-formula, mathematica, pari or oeis-json)"
+                        "unknown recurrence-generate format '{other}' (expected text, json, cbor, \
+                         bfile, oeis-example, oeis-formula, mathematica, pari or oeis-json)"
                     )),
                 };
             }
@@ -1032,32 +1033,48 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
         eprintln!("recurrence-generate needs --count <n> or --additional-count <n>");
         std::process::exit(2);
     };
-    let generated = match recurrence.generate_rows_rational(&initial_polys, first_index, total_rows)
-    {
-        Ok(rows) => rows,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
-
-    if format == "json" {
-        let rows_json: Vec<Vec<String>> = generated
-            .iter()
-            .map(|row| row.iter().map(format_rational_coeff).collect())
-            .collect();
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
-                "first_index": first_index,
-                "polynomials": rows_json,
-            }))
-            .unwrap()
-        );
+    // The text, JSON and CBOR formats stream the rows as they are generated.
+    if format == "cbor" {
+        crate::row_output::refuse_binary_terminal("recurrence-generate");
+    }
+    let rows = recurrence
+        .generate_rows_rational_iter(&initial_polys, first_index)
+        .take(total_rows);
+    if format == "text" {
+        crate::row_output::stream_text_rows(rows, |out, _, row| {
+            out.push_str(&format_rational_row(row));
+            out.push('\n');
+        });
+        return;
+    }
+    let fields = std::collections::BTreeMap::from([(
+        "first_index".to_string(),
+        polytool::exact_binary::ExactValue::from(first_index),
+    )]);
+    let out = crate::row_output::stdout_writer();
+    let result = if format == "json" {
+        polytool::exact_binary::write_json_rows_document(
+            out,
+            polytool::exact_binary::JsonLayout::Pretty,
+            &fields,
+            "polynomials",
+            rows,
+        )
     } else {
-        for row in &generated {
-            println!("{}", format_rational_row(row));
-        }
+        let header = polytool::exact_binary::exact_binary_rows_header(
+            polytool::exact_binary::RECURRENCE_ROWS_SCHEMA,
+            &fields,
+        )
+        .expect("the recurrence rows document is a registered mirror");
+        polytool::exact_binary::write_rows(
+            out,
+            polytool::exact_binary::RowStreamFormat::Cbor,
+            &header,
+            rows,
+        )
+    };
+    if let Err(error) = result {
+        crate::row_output::exit_on_row_stream_error(error);
     }
 }
 

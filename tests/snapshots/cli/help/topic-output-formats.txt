@@ -13,6 +13,16 @@ there as a no-op.
 Exact values: integers and rationals that can exceed 2^53 are JSON strings
 ("12345678901234567890", "3/7"); small counts and indices are numbers.
 
+Exact binary: oeis generate and recurrence-generate also accept --format cbor, a
+deterministic CBOR sequence (a header, one record per row with native big
+integers, and a trailer with the row count and a SHA-256). `polytool convert`
+turns their JSON documents (and other float-free JSON) into such containers and
+back, byte for byte; the format is specified in doc/binary-format.md.
+
+Rows commands stream: oeis generate and recurrence-generate write each row as it
+is generated (except --format bfile), so an error in a late row leaves the
+earlier rows on stdout before status 2; a container then has no trailer.
+
 Streams: the answer goes to stdout; progress notes, deprecation warnings and
 errors go to stderr, so `polytool ... --json | jq` stays valid. A closed pipe
 (`polytool ... | head`) ends the program quietly with status 141.
