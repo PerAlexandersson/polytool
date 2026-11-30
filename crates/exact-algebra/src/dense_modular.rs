@@ -14,6 +14,7 @@ pub use row_echelon::{
 
 use crate::chinese_remainder::ChineseRemainderAccumulator;
 use crate::modular_arithmetic::PrimeField64;
+use crate::parallel::{self, WorkEstimate};
 use crate::primes::DescendingPrimes;
 use num_bigint::BigInt;
 use num_traits::One;
@@ -43,19 +44,65 @@ pub fn modular_leading_principal_minors_bigint(mat: &[Vec<BigInt>]) -> Option<Ve
 
     let hadamard_squared_bounds = leading_principal_hadamard_squared_bounds(mat)?;
     let mut reconstruction = ChineseRemainderAccumulator::new(n);
-    for prime in DescendingPrimes::new((1u64 << 61) - 1).take(MAX_MODULAR_PRIMES) {
-        let modular_minors = leading_principal_minors_mod_prime(mat, prime.get());
-        reconstruction.combine_prime(&modular_minors, prime).ok()?;
-        if reconstruction
-            .certifies_symmetric_squared_bounds(&hadamard_squared_bounds)
-            .ok()?
-        {
-            return reconstruction
-                .reconstruct_symmetric_with_squared_bounds(&hadamard_squared_bounds)
-                .ok();
+    let mut primes = DescendingPrimes::new((1u64 << 61) - 1).take(MAX_MODULAR_PRIMES);
+    // Every prime is below 2^61, so the modulus squared of `k` primes is below 2^(122 k):
+    // at least this many primes are needed, and the first window never overshoots.
+    let largest_bound_bits = hadamard_squared_bounds
+        .iter()
+        .map(BigInt::bits)
+        .max()
+        .unwrap_or(0);
+    let mut window_size = prime_window_size(largest_bound_bits, 122);
+    let work_per_prime = per_prime_work_microseconds(n, mat);
+    loop {
+        let window: Vec<_> = primes.by_ref().take(window_size).collect();
+        if window.is_empty() {
+            return None;
         }
+        let images = parallel::ordered_map(
+            &window,
+            WorkEstimate::per_item_microseconds(work_per_prime),
+            |prime| leading_principal_minors_mod_prime(mat, prime.get()),
+        );
+        for (prime, modular_minors) in window.into_iter().zip(&images) {
+            reconstruction.combine_prime(modular_minors, prime).ok()?;
+            if reconstruction
+                .certifies_symmetric_squared_bounds(&hadamard_squared_bounds)
+                .ok()?
+            {
+                return reconstruction
+                    .reconstruct_symmetric_with_squared_bounds(&hadamard_squared_bounds)
+                    .ok();
+            }
+        }
+        // Past the lower bound, add one prime at a time: nothing is computed in vain.
+        window_size = 1;
     }
-    None
+}
+
+/// A lower bound on the number of primes needed to certify a squared bound of `bound_bits`
+/// bits when the square of one prime is below `2^bits_per_prime_squared`: the first window
+/// of a multimodular loop, so that no image is computed in vain. At least one.
+fn prime_window_size(bound_bits: u64, bits_per_prime_squared: u64) -> usize {
+    usize::try_from(bound_bits / bits_per_prime_squared)
+        .unwrap_or(usize::MAX)
+        .max(1)
+}
+
+/// Estimated microseconds of one modular image (elimination plus reduction) of a square
+/// matrix of order `n`.
+fn per_prime_work_microseconds(n: usize, mat: &[Vec<BigInt>]) -> u64 {
+    let n = n as u64;
+    let words = mat
+        .iter()
+        .flatten()
+        .map(|entry| entry.bits().div_ceil(64))
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    (n * n * n / 400)
+        .saturating_add(n * n * words / 50)
+        .saturating_add(1)
 }
 
 /// Largest modulus used by the multimodular determinant: primes are taken in
@@ -119,29 +166,47 @@ fn modular_determinant_core(mat: &[Vec<BigInt>], require_nonzero_leading: bool) 
     let prime_budget = usize::try_from(squared_bound.bits() / 122).ok()? + 3;
 
     let mut reconstruction = ChineseRemainderAccumulator::new(1);
-    for (index, prime) in DescendingPrimes::new(DETERMINANT_PRIME_START)
-        .take(prime_budget)
-        .enumerate()
-    {
-        let field = PrimeField64::from_modulus(prime.get());
-        let reduced: Vec<Vec<u64>> = mat.iter().map(|row| field.reduce_bigints(row)).collect();
-        let residue = if require_nonzero_leading && index == 0 {
-            determinant_mod_prime_no_pivot(&reduced, &field)?
-        } else {
-            determinant_mod_prime_prefix(&reduced, n, &field)
-        };
-        reconstruction.combine_prime(&[residue], prime).ok()?;
-        if reconstruction
-            .certifies_symmetric_squared_bounds(std::slice::from_ref(&squared_bound))
-            .ok()?
-        {
-            return reconstruction
-                .reconstruct_symmetric_with_squared_bounds(std::slice::from_ref(&squared_bound))
-                .ok()?
-                .pop();
+    let mut primes = DescendingPrimes::new(DETERMINANT_PRIME_START).take(prime_budget);
+    // Every prime is below 2^62, so at least this many are needed.
+    let mut window_size = prime_window_size(squared_bound.bits(), 124);
+    let work_per_prime = per_prime_work_microseconds(n, mat);
+    let mut index = 0usize;
+    loop {
+        let window: Vec<_> = primes.by_ref().take(window_size).collect();
+        if window.is_empty() {
+            return None;
         }
+        let indexed: Vec<_> = window.iter().enumerate().collect();
+        let first_index = index;
+        let images = parallel::ordered_map(
+            &indexed,
+            WorkEstimate::per_item_microseconds(work_per_prime),
+            |&(offset, prime)| {
+                let field = PrimeField64::from_modulus(prime.get());
+                let reduced: Vec<Vec<u64>> =
+                    mat.iter().map(|row| field.reduce_bigints(row)).collect();
+                if require_nonzero_leading && first_index + offset == 0 {
+                    determinant_mod_prime_no_pivot(&reduced, &field)
+                } else {
+                    Some(determinant_mod_prime_prefix(&reduced, n, &field))
+                }
+            },
+        );
+        for (prime, image) in window.iter().zip(images) {
+            index += 1;
+            reconstruction.combine_prime(&[image?], *prime).ok()?;
+            if reconstruction
+                .certifies_symmetric_squared_bounds(std::slice::from_ref(&squared_bound))
+                .ok()?
+            {
+                return reconstruction
+                    .reconstruct_symmetric_with_squared_bounds(std::slice::from_ref(&squared_bound))
+                    .ok()?
+                    .pop();
+            }
+        }
+        window_size = 1;
     }
-    None
 }
 
 /// Determinant modulo a prime by pivot-free elimination; `None` when a

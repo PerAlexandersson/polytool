@@ -27,6 +27,11 @@ whenever its coefficients stay far below those bounds (large `gcd(P, P')`,
 products of small linear factors). Positive-root counts always
 use the PRS, since they need signs at zero.
 
+With the optional cargo feature `parallel` (off by default; never on wasm32) the per-prime
+residues of the multimodular route are computed on a private rayon pool and combined in
+prime order, so results do not depend on the thread count. The default is one thread;
+choose it with `exact_real_roots::parallel::set_thread_count` or `POLYTOOL_THREADS=N|auto`.
+
 ```rust
 use exact_real_roots::{
     count_real_roots_prs_bigint_coeffs, is_real_rooted_fast_bigint_coeffs,

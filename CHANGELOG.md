@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Per-prime parallelism of the multimodular routes whose prime count is fixed in advance
+  (issue #92): the images modulo the primes of `modular_determinant_bigint`,
+  `modular_leading_principal_minors_bigint` and of the Sturm--Habicht real-root count are
+  computed with `ordered_map` (determinants) or a private ordered map (real-root count) and
+  combined by the unchanged in-order CRT/Garner fold, so results are identical for every
+  thread count. The determinants compute the provable lower bound of primes in one window,
+  then one prime at a time; the real-root count chooses its primes up front. New optional
+  feature `parallel` (and `test-hooks`) of `exact-real-roots`, off by default and enabled
+  by polytool's `parallel`; it has its own lazily built rayon pool (never nested inside the
+  facade's pool) and `exact_real_roots::parallel::{set_thread_count, thread_count}`.
+  `polytool::parallel` is now a module re-exporting the facade whose `set_thread_count`
+  also configures that pool; `POLYTOOL_THREADS` is read by both. The determinism gate
+  covers determinants (n = 20..80), leading minors and root counts (degree 16..200).
+
 - `--jobs` for the benchmark harnesses and catalog sweeps (issue #93) and thread control
   in the adapters (issue #94). `bench recurrence-fixtures` and `bench real-rootedness`
   take `--jobs N` and `--concurrent-timing` like `bench kernels` (shared in
