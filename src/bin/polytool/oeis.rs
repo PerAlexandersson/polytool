@@ -14,6 +14,7 @@ mod supplied;
 use crate::input::parse_usize_option;
 use num_bigint::BigInt;
 use polytool::recurrence::*;
+use polytool::rows_document::{write_oeis_rows_document, RowsDocumentFormat};
 use polytool::*;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -316,8 +317,20 @@ fn cmd_oeis_generate(args: &[String]) {
         print_oeis_bfile(entry, first_row, row_count, max_terms);
         return;
     }
-    if format == OeisOutputFormat::Cbor {
-        crate::row_output::refuse_binary_terminal("oeis generate");
+    if matches!(format, OeisOutputFormat::Json | OeisOutputFormat::Cbor) {
+        let document_format = if format == OeisOutputFormat::Json {
+            RowsDocumentFormat::Json(polytool::exact_binary::JsonLayout::Pretty)
+        } else {
+            crate::row_output::refuse_binary_terminal("oeis generate");
+            RowsDocumentFormat::ExactBinary
+        };
+        let out = crate::row_output::stdout_writer();
+        if let Err(error) =
+            write_oeis_rows_document(out, entry, first_row, row_count, document_format)
+        {
+            crate::row_output::exit_on_row_stream_error(error);
+        }
+        return;
     }
     // Every other format streams the rows as they are generated.
     let rows = entry
@@ -376,55 +389,9 @@ fn cmd_oeis_generate(args: &[String]) {
                 }
             })
         }
-        OeisOutputFormat::Json | OeisOutputFormat::Cbor => {
-            let fields = oeis_rows_document_fields(entry.id, first_row, row_count);
-            let out = crate::row_output::stdout_writer();
-            let result = if format == OeisOutputFormat::Json {
-                polytool::exact_binary::write_json_rows_document(
-                    out,
-                    polytool::exact_binary::JsonLayout::Pretty,
-                    &fields,
-                    "rows",
-                    rows,
-                )
-            } else {
-                let header = polytool::exact_binary::exact_binary_rows_header(
-                    polytool::exact_binary::OEIS_ROWS_SCHEMA,
-                    &fields,
-                )
-                .expect("the OEIS rows document is a registered mirror");
-                polytool::exact_binary::write_rows(
-                    out,
-                    polytool::exact_binary::RowStreamFormat::Cbor,
-                    &header,
-                    rows,
-                )
-            };
-            if let Err(error) = result {
-                crate::row_output::exit_on_row_stream_error(error);
-            }
-        }
+        OeisOutputFormat::Json | OeisOutputFormat::Cbor => unreachable!("handled above"),
         OeisOutputFormat::BFile => unreachable!("handled above"),
     }
-}
-
-/// The fields of a `polytool.oeis-rows.v1` document other than `rows`.
-fn oeis_rows_document_fields(
-    id: &str,
-    first_row: i64,
-    row_count: usize,
-) -> std::collections::BTreeMap<String, polytool::exact_binary::ExactValue> {
-    use polytool::exact_binary::ExactValue;
-    std::collections::BTreeMap::from([
-        ("first_index".to_string(), ExactValue::from(first_row)),
-        ("first_row".to_string(), ExactValue::from(first_row)),
-        ("id".to_string(), ExactValue::from(id)),
-        ("row_count".to_string(), ExactValue::from(row_count)),
-        (
-            "schema".to_string(),
-            ExactValue::from(polytool::exact_binary::OEIS_ROWS_SCHEMA),
-        ),
-    ])
 }
 
 fn push_joined(out: &mut String, row: &[BigInt], separator: &str) {

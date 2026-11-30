@@ -565,6 +565,29 @@ impl OeisSequenceDefinition {
         ))
     }
 
+    /// The catalog recurrence as a `polytool.recurrence.v1` record at the
+    /// recurrence's own indexing ([`Self::recurrence_first_index`]; the
+    /// authoritative prefix rows are not part of it).
+    ///
+    /// This is the record the MCP `discover_recurrence_proofs {oeis_id}` tool
+    /// proves, so passing it to
+    /// [`crate::recurrence::discover_recurrence_proofs_with_stage_options`]
+    /// gives the same report in process.  For a record at the displayed OEIS
+    /// indices, including the prefix, use [`Self::recurrence_export_parts`].
+    ///
+    /// # Errors
+    ///
+    /// The decoding errors of [`Self::recurrence_parts`].
+    pub fn recurrence_json(&self) -> Result<crate::recurrence::RecurrenceJson, OeisSequenceError> {
+        let (rule, seeds) = self.recurrence_parts()?;
+        Ok(crate::recurrence::RecurrenceJson::from_recurrence_rational(
+            &rule,
+            self.recurrence_first_index,
+            &seeds,
+            None,
+        ))
+    }
+
     /// Decode a recurrence for export at the displayed OEIS row indices.
     ///
     /// Catalog recurrence indices may begin before or after the displayed

@@ -53,6 +53,7 @@ mod gamma_lifts;
 mod hadamard_factor_lifts;
 mod hypergeometric_row;
 mod image_recurrences;
+mod in_process_api;
 mod index_section_lifts;
 mod integer_range_sign;
 mod interlacing_api;

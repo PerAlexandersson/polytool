@@ -1037,42 +1037,31 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
     if format == "cbor" {
         crate::row_output::refuse_binary_terminal("recurrence-generate");
     }
-    let rows = recurrence
-        .generate_rows_rational_iter(&initial_polys, first_index)
-        .take(total_rows);
     if format == "text" {
+        let rows = recurrence
+            .generate_rows_rational_iter(&initial_polys, first_index)
+            .take(total_rows);
         crate::row_output::stream_text_rows(rows, |out, _, row| {
             out.push_str(&format_rational_row(row));
             out.push('\n');
         });
         return;
     }
-    let fields = std::collections::BTreeMap::from([(
-        "first_index".to_string(),
-        polytool::exact_binary::ExactValue::from(first_index),
-    )]);
-    let out = crate::row_output::stdout_writer();
-    let result = if format == "json" {
-        polytool::exact_binary::write_json_rows_document(
-            out,
+    let document_format = if format == "json" {
+        polytool::rows_document::RowsDocumentFormat::Json(
             polytool::exact_binary::JsonLayout::Pretty,
-            &fields,
-            "polynomials",
-            rows,
         )
     } else {
-        let header = polytool::exact_binary::exact_binary_rows_header(
-            polytool::exact_binary::RECURRENCE_ROWS_SCHEMA,
-            &fields,
-        )
-        .expect("the recurrence rows document is a registered mirror");
-        polytool::exact_binary::write_rows(
-            out,
-            polytool::exact_binary::RowStreamFormat::Cbor,
-            &header,
-            rows,
-        )
+        polytool::rows_document::RowsDocumentFormat::ExactBinary
     };
+    let result = polytool::rows_document::write_recurrence_rows_document(
+        crate::row_output::stdout_writer(),
+        &recurrence,
+        &initial_polys,
+        first_index,
+        total_rows,
+        document_format,
+    );
     if let Err(error) = result {
         crate::row_output::exit_on_row_stream_error(error);
     }

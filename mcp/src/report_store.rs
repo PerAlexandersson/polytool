@@ -1,18 +1,22 @@
 //! Persistent content-addressed reports and bounded JSON views.
 //! Only validated report ids are accepted; callers cannot supply read paths.
+//! A bounded in-memory cache (`crate::report_cache`) keeps the typed values
+//! behind reports this process stored, so chained calls skip the re-parse.
 
+use crate::report_cache::{CacheHit, CachedReport, ReportCache};
 use polytool::digest::sha256_hex;
 use serde_json::{json, Map, Value};
 use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 const DEFAULT_MAX_BYTES: u64 = 512 * 1024 * 1024;
 const DEFAULT_MAX_AGE: u64 = 14 * 24 * 60 * 60;
 const MAX_REPORT_BYTES: u64 = 64 * 1024 * 1024;
+const DEFAULT_CACHE_MAX_BYTES: u64 = 64 * 1024 * 1024;
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Report storage is opt-in through a directory flag or environment variable.
@@ -21,6 +25,10 @@ pub struct ReportStoreConfig {
     pub directory: Option<PathBuf>,
     pub max_bytes: u64,
     pub max_age: Duration,
+    /// In-memory budget, in bytes of canonical report JSON, for the typed
+    /// values behind reports stored by this process; 0 disables the cache.
+    /// Results never depend on it.
+    pub cache_max_bytes: u64,
 }
 
 impl Default for ReportStoreConfig {
@@ -29,6 +37,7 @@ impl Default for ReportStoreConfig {
             directory: None,
             max_bytes: DEFAULT_MAX_BYTES,
             max_age: Duration::from_secs(DEFAULT_MAX_AGE),
+            cache_max_bytes: DEFAULT_CACHE_MAX_BYTES,
         }
     }
 }
@@ -53,6 +62,10 @@ impl ReportStoreConfig {
                 "POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS",
                 DEFAULT_MAX_AGE,
             )?),
+            cache_max_bytes: number(
+                "POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES",
+                DEFAULT_CACHE_MAX_BYTES,
+            )?,
         })
     }
 }
@@ -61,6 +74,7 @@ impl ReportStoreConfig {
 struct StoreInner {
     config: ReportStoreConfig,
     writes: AtomicU64,
+    cache: Mutex<ReportCache>,
 }
 
 #[derive(Debug, Clone)]
@@ -102,9 +116,11 @@ fn regular_directory(path: &Path) -> io::Result<()> {
 
 impl ReportStore {
     pub(crate) fn new(config: ReportStoreConfig) -> Self {
+        let cache = Mutex::new(ReportCache::new(config.cache_max_bytes));
         let store = Self(Arc::new(StoreInner {
             config,
             writes: AtomicU64::new(0),
+            cache,
         }));
         // Failure is reported with the next computed summary, never as a
         // computation failure or an unexpected startup failure.
@@ -126,6 +142,73 @@ impl ReportStore {
         }
         regular_directory(directory)?;
         Ok(directory)
+    }
+
+    fn cache(&self) -> MutexGuard<'_, ReportCache> {
+        // The cache holds no invariant a panicking holder could break halfway
+        // that matters for correctness: every entry is a complete value.
+        self.0.cache.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Store `bytes` (the canonical JSON of the value `report` builds) and,
+    /// when the write succeeded and the report fits the cache, cache that
+    /// value under the returned id.
+    pub(crate) fn store_report(
+        &self,
+        bytes: &[u8],
+        report: impl FnOnce() -> CachedReport,
+    ) -> Option<Value> {
+        let handle = self.store(bytes)?;
+        if let Some(id) = handle.get("id").and_then(Value::as_str) {
+            if self.0.config.cache_max_bytes >= bytes.len() as u64 {
+                self.cache().insert(id, bytes.len() as u64, report());
+            }
+        }
+        Some(handle)
+    }
+
+    /// The cached value behind `id`, if this process stored it and the stored
+    /// file is still present with the recorded length.  The file's
+    /// modification time is refreshed exactly as [`Self::read`] does, so the
+    /// on-disk LRU eviction sees the same use.  Any discrepancy drops the
+    /// entry and returns `None`; the caller then reads the file, which yields
+    /// the same result or error as with the cache disabled.
+    pub(crate) fn cached(&self, id: &str) -> Option<CacheHit> {
+        let hit = self.cache().get(id)?;
+        if self.confirm_stored(id, hit.length).is_err() {
+            self.cache().remove(id);
+            return None;
+        }
+        Some(hit)
+    }
+
+    /// JSON value and stored length of report `id`: the cached view when
+    /// available (memoized on first use), otherwise the hash-checked file.
+    pub(crate) fn json_value(&self, id: &str) -> Result<(Arc<Value>, u64), String> {
+        if let Some(hit) = self.cached(id) {
+            let value = match hit.json {
+                Some(value) => value,
+                None => {
+                    let value = hit.report.json_value();
+                    self.cache().attach_json(id, Arc::clone(&value));
+                    value
+                }
+            };
+            return Ok((value, hit.length));
+        }
+        let bytes = self.read(id).map_err(|e| e.to_string())?;
+        let value: Value =
+            serde_json::from_slice(&bytes).map_err(|_| "stored report is not JSON".to_owned())?;
+        Ok((Arc::new(value), bytes.len() as u64))
+    }
+
+    fn confirm_stored(&self, id: &str, length: u64) -> io::Result<()> {
+        let path = self.directory()?.join(format!("{id}.json"));
+        let metadata = fs::symlink_metadata(&path)?;
+        if !metadata.is_file() || metadata.len() != length {
+            return Err(error("stored report changed"));
+        }
+        File::open(path)?.set_times(FileTimes::new().set_modified(SystemTime::now()))
     }
 
     pub(crate) fn store(&self, bytes: &[u8]) -> Option<Value> {

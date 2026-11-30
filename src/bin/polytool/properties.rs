@@ -24,57 +24,28 @@ pub(crate) struct PropertyReport {
     pub(crate) ultra_log_concave: bool,
 }
 
-fn property_report_i64(index: usize, coeffs: &[i64]) -> PropertyReport {
-    // The `i64` routine also returns `None` when a gamma coefficient of a
-    // palindromic row overflows `i64`; the `BigInt` routine then gives the
-    // exact answer (and `None` again only for a non-palindromic row).
-    let gamma_coefficients = gamma_coefficients_ignoring_initial_zeros(coeffs)
-        .map(|gamma| gamma.into_iter().map(BigInt::from).collect::<Vec<_>>())
-        .or_else(|| {
-            let big: Vec<BigInt> = coeffs.iter().map(|&c| BigInt::from(c)).collect();
-            gamma_coefficients_ignoring_initial_zeros_bigint_coeffs(&big)
-        });
-    let gamma_positive = gamma_coefficients
-        .as_ref()
-        .is_some_and(|gamma| gamma.iter().all(|g| g >= &BigInt::from(0)));
-    PropertyReport {
-        index,
-        coefficients: coeffs.iter().map(|&c| BigInt::from(c)).collect(),
-        polynomial: format_poly(coeffs),
-        degree: polynomial_degree(coeffs),
-        real_rooted: is_real_rooted(coeffs),
-        simple_roots: has_simple_roots(coeffs),
-        palindromic: is_palindromic_ignoring_initial_zeros(coeffs),
-        gamma_positive,
-        gamma_coefficients,
-        unimodal: is_unimodal(coeffs),
-        log_concave: is_log_concave(coeffs),
-        ultra_log_concave: is_ultra_log_concave(coeffs),
-    }
-}
-
 pub(crate) fn property_report(index: usize, coeffs: &[BigInt]) -> PropertyReport {
-    if let Some(coeffs_i64) = bigint_coeffs_to_i64(coeffs) {
-        return property_report_i64(index, &coeffs_i64);
-    }
-
-    let gamma_coefficients = gamma_coefficients_ignoring_initial_zeros_bigint_coeffs(coeffs);
-    let gamma_positive = gamma_coefficients
-        .as_ref()
-        .is_some_and(|gamma| gamma.iter().all(|g| g >= &BigInt::from(0)));
+    let verdicts = polytool::row_checks::polynomial_property_verdicts_bigint_coeffs(coeffs);
+    let (polynomial, degree) = match bigint_coeffs_to_i64(coeffs) {
+        Some(small) => (format_poly(&small), polynomial_degree(&small)),
+        None => (
+            format_poly_bigint_coeffs(coeffs),
+            polynomial_degree_bigint(coeffs),
+        ),
+    };
     PropertyReport {
         index,
         coefficients: coeffs.to_vec(),
-        polynomial: format_poly_bigint_coeffs(coeffs),
-        degree: polynomial_degree_bigint(coeffs),
-        real_rooted: is_real_rooted_bigint_coeffs(coeffs),
-        simple_roots: has_simple_roots_bigint_coeffs(coeffs),
-        palindromic: is_palindromic_ignoring_initial_zeros_bigint_coeffs(coeffs),
-        gamma_positive,
-        gamma_coefficients,
-        unimodal: is_unimodal_bigint_coeffs(coeffs),
-        log_concave: is_log_concave_bigint_coeffs(coeffs),
-        ultra_log_concave: is_ultra_log_concave_bigint_coeffs(coeffs),
+        polynomial,
+        degree,
+        real_rooted: verdicts.real_rooted,
+        simple_roots: verdicts.simple_roots,
+        palindromic: verdicts.palindromic,
+        gamma_positive: verdicts.gamma_positive,
+        gamma_coefficients: verdicts.gamma_coefficients,
+        unimodal: verdicts.unimodal,
+        log_concave: verdicts.log_concave,
+        ultra_log_concave: verdicts.ultra_log_concave,
     }
 }
 

@@ -188,7 +188,9 @@ fn compute(
             "stability time guard exceeded; no exact result returned",
         ));
     }
-    let handle = store.store(&bytes);
+    let handle = store.store_report(&bytes, || {
+        crate::report_cache::CachedReport::Json(std::sync::Arc::new(result.clone()))
+    });
     if let Some(handle) = handle {
         if let Some(id) = handle.get("id") {
             result["report_id"] = id.clone();

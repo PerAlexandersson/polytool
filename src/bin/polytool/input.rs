@@ -231,13 +231,7 @@ fn strip_coeff_list_brackets(s: &str) -> &str {
     }
 }
 
-pub(crate) fn strip_trailing_zeros_bigint(coeffs: &[BigInt]) -> &[BigInt] {
-    let end = coeffs
-        .iter()
-        .rposition(|c| c != &BigInt::from(0))
-        .map_or(0, |i| i + 1);
-    &coeffs[..end]
-}
+pub(crate) use polytool::row_checks::strip_trailing_zeros_bigint;
 
 pub(crate) fn polynomial_degree(coeffs: &[i64]) -> usize {
     coeffs.iter().rposition(|&c| c != 0).unwrap_or(0)

@@ -350,7 +350,21 @@ above 512 MiB. Override these defaults with `--report-max-age-seconds N` and
 `POLYTOOL_MCP_REPORT_MAX_BYTES`. A failed write gives `report.stored: false`
 without failing discovery; disabled storage omits the report block. Missing
 handles can be restored by rerunning discovery. Read tools accept report ids
-only and never arbitrary filesystem paths. The URI is an identifier;
+only and never arbitrary filesystem paths.
+
+The server also keeps the typed values behind the reports it stored itself in a
+bounded in-memory cache, so a chained `verify_recurrence_proofs {report_id}` or
+`read_report` skips re-reading, re-hashing and re-parsing the file (and
+`read_report` reuses one parsed view across calls). The bound counts report JSON
+bytes, default 64 MiB, least recently used first; set it with
+`--report-cache-max-bytes N` or `POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES` (0
+disables it). Results never depend on it: a hit requires the stored file to
+still exist with the recorded length (and refreshes its modification time like
+a read); otherwise, after a restart, and for reports written by another process,
+the file is read with the hash check as before. Measured on a 400 KB report
+(A184366), `read_report` drops from 2.8 ms to 0.25 ms, while
+`verify_recurrence_proofs` is dominated by the exact replay (2.2 s; parsing is
+about 0.1% of it). The URI is an identifier;
 resource links and resource reads are reserved for a later release.
 
 ## Threads

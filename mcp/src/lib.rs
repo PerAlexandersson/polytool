@@ -15,6 +15,7 @@ pub mod parallel_setting;
 mod parsing;
 mod planar_network;
 mod recurrence_options;
+mod report_cache;
 mod report_items;
 mod report_store;
 mod requests;
@@ -26,6 +27,8 @@ pub use stability::StabilityUnivariateRequest;
 mod tests;
 #[cfg(test)]
 mod tests_budgets;
+#[cfg(test)]
+mod tests_report_cache;
 #[cfg(test)]
 mod tests_validation;
 mod theorems;

@@ -74,6 +74,12 @@
 //!   (integers, rationals, polynomials, maps), streaming containers of typed
 //!   records with a digest trailer, streaming rows, and JSON mirrors of the
 //!   CLI's rows documents (`doc/binary-format.md`)
+//! - [`rows_document`] — streaming writers of the CLI's rows documents
+//!   (`polytool.oeis-rows.v1`, `polytool.recurrence-rows.v1`) as JSON or
+//!   exact binary containers, for tools that call polytool in process
+//!   (`doc/library.md`, "Using polytool from another Rust tool")
+//! - [`row_checks`] — exact property verdicts, real-rootedness, consecutive
+//!   interlacing and interlacing profiles of many integer rows at once
 //! - [`polynomial`] — `Polynomial<C>` with `CoeffRing`/`FieldRing` traits, arithmetic,
 //!   derivative, evaluate, shift, reverse, dilate, GCD, division, Lagrange interpolation
 //! - [`vec_poly`] — Arithmetic on plain coefficient vectors `&[C]`, generic
@@ -203,6 +209,8 @@ pub mod parallel;
 pub mod pf_network;
 pub mod polynomial;
 mod polynomial_product;
+pub mod row_checks;
+pub mod rows_document;
 pub mod stability;
 pub mod sturm;
 pub mod sturm_cf;

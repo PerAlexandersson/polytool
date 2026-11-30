@@ -33,6 +33,7 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             "--report-dir",
             "--report-max-bytes",
             "--report-max-age-seconds",
+            "--report-cache-max-bytes",
             "--threads",
         ]
         .contains(&flag.as_str())
@@ -53,6 +54,11 @@ fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             "--report-dir" => config.directory = Some(value.into()),
             "--report-max-bytes" => {
                 config.max_bytes = value
+                    .parse()
+                    .map_err(|_| format!("invalid value for {flag}"))?
+            }
+            "--report-cache-max-bytes" => {
+                config.cache_max_bytes = value
                     .parse()
                     .map_err(|_| format!("invalid value for {flag}"))?
             }
@@ -94,12 +100,16 @@ Options:
   --no-report-store             Disable storage, even with a configured directory
   --report-max-bytes N          Store capacity in bytes (default 536870912)
   --report-max-age-seconds N    Report lifetime in seconds (default 1209600)
+  --report-cache-max-bytes N    In-memory cache of reports stored by this process, in
+                                report JSON bytes (default 67108864; 0 disables;
+                                results never depend on it)
   --threads N|auto              Threads for parallel regions (default 1; results never
                                 depend on it; a request can lower it with parallel:false)
 
 Environment:
   POLYTOOL_MCP_REPORT_DIR, POLYTOOL_MCP_REPORT_MAX_BYTES,
-  POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS. No directory is chosen implicitly.
+  POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS, POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES.
+  No directory is chosen implicitly.
   POLYTOOL_MCP_THREADS (N or auto; --threads wins; then POLYTOOL_THREADS).
 
 MCP usage:
@@ -239,12 +249,15 @@ mod tests {
             "1024",
             "--report-max-age-seconds",
             "60",
+            "--report-cache-max-bytes",
+            "0",
         ])) else {
             panic!("valid report flags");
         };
         assert_eq!(config.directory, Some("reports".into()));
         assert_eq!(config.max_bytes, 1024);
         assert_eq!(config.max_age, std::time::Duration::from_secs(60));
+        assert_eq!(config.cache_max_bytes, 0);
         let Ok(StartupMode::Serve(config, _)) = parse_args(&args(&[
             "polytool-mcp",
             "--no-report-store",
@@ -259,6 +272,7 @@ mod tests {
             vec!["--report-dir", ""],
             vec!["--report-max-bytes", "bad"],
             vec!["--report-max-age-seconds", "-1"],
+            vec!["--report-cache-max-bytes", "-1"],
         ] {
             let mut values = vec!["polytool-mcp"];
             values.extend(flags);

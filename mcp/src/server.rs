@@ -1069,6 +1069,13 @@ impl PolynomialToolsServer {
         match (input.report_json, input.report_id) {
             (Some(text), None) => crate::theorems::verify_proofs(&text).map(Json),
             (None, Some(id)) => {
+                if let Some(crate::report_cache::CacheHit {
+                    report: crate::report_cache::CachedReport::RecurrenceProofDiscovery(report),
+                    ..
+                }) = self.report_store.cached(&id)
+                {
+                    return crate::theorems::verify_proof_report(&report).map(Json);
+                }
                 let bytes = self
                     .report_store
                     .read(&id)
@@ -1093,13 +1100,11 @@ impl PolynomialToolsServer {
         let limit =
             crate::report_store::validate_selection(input.select.as_deref(), input.max_bytes)
                 .map_err(invalid_params)?;
-        let bytes = self
+        let (value, length) = self
             .report_store
-            .read(&input.report_id)
-            .map_err(|e| invalid_params(e.to_string()))?;
-        let value: serde_json::Value = serde_json::from_slice(&bytes)
-            .map_err(|_| invalid_params("stored report is not JSON"))?;
-        let mut response = json!({"report_id":input.report_id,"schema":value.get("schema"),"bytes":bytes.len(),"truncated":false});
+            .json_value(&input.report_id)
+            .map_err(invalid_params)?;
+        let mut response = json!({"report_id":input.report_id,"schema":value.get("schema"),"bytes":length,"truncated":false});
         let (view, truncated) = if let Some(pointers) = input.select {
             let envelope_bytes = serde_json::to_vec(&response).unwrap().len() + 16;
             if limit < envelope_bytes + 2 {

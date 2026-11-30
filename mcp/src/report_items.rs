@@ -270,23 +270,16 @@ pub(crate) fn interlacing_result(
     p: NormalizedBigIntPolynomial,
     q: NormalizedBigIntPolynomial,
 ) -> InterlacingPairResult {
-    let strict = check_interlacing_bigint_coeffs(&p.coefficients, &q.coefficients);
-    let weak = check_weak_interlacing_bigint_coeffs(&p.coefficients, &q.coefficients);
-    let status = match (strict, weak) {
-        (Some(true), _) => "strictly_interlace",
-        (_, Some(true)) => "weakly_interlace",
-        (Some(false), Some(false)) => "do_not_interlace",
-        (Some(false), None) => "not_real_rooted_or_incompatible",
-        (None, Some(false)) => "not_real_rooted_or_incompatible",
-        (None, None) => "not_real_rooted_or_incompatible",
-    }
-    .to_string();
+    let check = polytool::row_checks::check_interlacing_pair_bigint_coeffs(
+        &p.coefficients,
+        &q.coefficients,
+    );
     InterlacingPairResult {
         p: p.display,
         q: q.display,
-        strict,
-        weak,
-        status,
+        strict: check.strict,
+        weak: check.weak,
+        status: check.status.as_str().to_string(),
     }
 }
 
@@ -335,52 +328,12 @@ pub(crate) fn interlacing_pair_item(
     }
 }
 
-/// The exact property verdicts of one integer polynomial.
-pub(crate) struct PolynomialPropertyValues {
-    pub(crate) real_rooted: bool,
-    pub(crate) simple_roots: bool,
-    pub(crate) palindromic: bool,
-    pub(crate) gamma_positive: bool,
-    pub(crate) gamma_coefficients: Option<Vec<BigInt>>,
-    pub(crate) unimodal: bool,
-    pub(crate) log_concave: bool,
-    pub(crate) ultra_log_concave: bool,
-}
-
-/// Compute the property verdicts for ascending `BigInt` coefficients.
-///
-/// Rows that fit in `i64` use the `i64` routines for the yes/no checks; the
-/// gamma expansion is always computed with `BigInt` arithmetic, so a
-/// palindromic row whose gamma coefficients exceed `i64` still reports them
-/// (and its gamma-positivity) exactly.
-pub(crate) fn polynomial_property_values(coefficients: &[BigInt]) -> PolynomialPropertyValues {
-    let gamma_coefficients = gamma_coefficients_ignoring_initial_zeros_bigint_coeffs(coefficients);
-    let zero = BigInt::from(0);
-    let gamma_positive = gamma_coefficients
-        .as_ref()
-        .is_some_and(|gamma| gamma.iter().all(|value| value >= &zero));
-    if let Some(small) = bigint_coeffs_to_i64(coefficients) {
-        return PolynomialPropertyValues {
-            real_rooted: is_real_rooted(&small),
-            simple_roots: has_simple_roots(&small),
-            palindromic: is_palindromic_ignoring_initial_zeros(&small),
-            gamma_positive,
-            gamma_coefficients,
-            unimodal: is_unimodal(&small),
-            log_concave: is_log_concave(&small),
-            ultra_log_concave: is_ultra_log_concave(&small),
-        };
-    }
-    PolynomialPropertyValues {
-        real_rooted: is_real_rooted_bigint_coeffs(coefficients),
-        simple_roots: has_simple_roots_bigint_coeffs(coefficients),
-        palindromic: is_palindromic_ignoring_initial_zeros_bigint_coeffs(coefficients),
-        gamma_positive,
-        gamma_coefficients,
-        unimodal: is_unimodal_bigint_coeffs(coefficients),
-        log_concave: is_log_concave_bigint_coeffs(coefficients),
-        ultra_log_concave: is_ultra_log_concave_bigint_coeffs(coefficients),
-    }
+/// The exact property verdicts of one integer polynomial (the library's
+/// shared row check, also used by the CLI).
+pub(crate) fn polynomial_property_values(
+    coefficients: &[BigInt],
+) -> polytool::row_checks::PolynomialPropertyVerdicts {
+    polytool::row_checks::polynomial_property_verdicts_bigint_coeffs(coefficients)
 }
 
 pub(crate) fn polynomial_properties_item_bigint(

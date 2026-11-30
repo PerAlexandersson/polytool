@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- In-process paths (issue #101). New `rows_document` module: streaming
+  writers `write_oeis_rows_document` and `write_recurrence_rows_document` of
+  the `polytool.oeis-rows.v1` and `polytool.recurrence-rows.v1` documents as
+  JSON or exact binary containers (`RowsDocumentFormat`), byte-identical to
+  `oeis generate` / `recurrence-generate --format json|cbor`, which now call
+  them; `oeis_rows_document_fields` and `recurrence_rows_document_fields`.
+  New `row_checks` module: `polynomial_property_verdicts_bigint_coeffs` and
+  `_rows`, `real_rootedness_of_bigint_rows`,
+  `check_interlacing_pair_bigint_coeffs`, `InterlacingStatus`,
+  `check_consecutive_interlacing_bigint_rows`,
+  `interlacing_profile_bigint_rows` and `strip_trailing_zeros_bigint`, the
+  shared cores of `properties`, `interlacing` and `interlacing-profile` and of
+  the MCP property and interlacing tools (batches use `parallel::ordered_map`;
+  outputs unchanged). `OeisSequenceDefinition::recurrence_json` gives the
+  catalog record that MCP proof discovery uses. `doc/library.md` has a new
+  section "Using polytool from another Rust tool".
+- MCP: a byte-bounded in-memory cache from `report_id` to the typed report a
+  computation stored (`--report-cache-max-bytes`,
+  `POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES`, default 64 MiB, 0 disables;
+  `ReportStoreConfig::cache_max_bytes`). Chained `verify_recurrence_proofs`
+  and `read_report` calls reuse it; a miss reads the stored JSON with the hash
+  check. Tool outputs are identical with the cache disabled, enabled and
+  evicted.
+
 - Exact data exchange (issues #97, #99, #100). New `exact_encoding` module:
   canonical decimal and hexadecimal (`-0x1f`, lowercase, mandatory prefix, no
   leading zeros) text for integers and rationals (`numerator/denominator`,

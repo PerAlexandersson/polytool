@@ -14,6 +14,70 @@ See the [README](../README.md#using-as-a-crate) for a short quick start.  This p
 collects the longer library examples; the command-line interface is described in
 [cli.md](cli.md).
 
+## Using polytool from another Rust tool
+
+Everything the CLI and the MCP server compute is reachable as typed library
+calls, so a tool that links polytool (a sequence recognizer, an atlas engine,
+another MCP server) never needs to spawn `polytool` or round-trip through
+decimal JSON.  The adapters are thin; these are the entry points they use:
+
+| Task | In-process entry point |
+| --- | --- |
+| Rows of a bundled OEIS family | `oeis::by_id(id)` then `generate_rows_from(first_row, count)`, or the lazy `generate_rows_from_iter(first_row)` |
+| The catalog recurrence as a `polytool.recurrence.v1` record | `OeisSequenceDefinition::recurrence_json()` (the record `discover_recurrence_proofs {oeis_id}` proves) |
+| Rows of a recurrence record | `serde_json::from_str::<recurrence::RecurrenceJson>(text)`, `to_recurrence_parts()`, then `Recurrence::generate_rows_rational(_iter)` |
+| The CLI's rows documents, as JSON or exact binary | `rows_document::write_oeis_rows_document`, `rows_document::write_recurrence_rows_document` (streaming; same bytes as `oeis generate` / `recurrence-generate --format json\|cbor`) |
+| Proof discovery with a report | `recurrence::discover_recurrence_proofs_with_stage_options(&record, &options, &stages)` returns the `RecurrenceProofDiscoveryReport`; `summary()`, `verify()` and `refute_if_possible()` are methods |
+| Real-rootedness and interlacing of many rows | `row_checks::real_rootedness_of_bigint_rows`, `polynomial_property_verdicts_bigint_rows`, `check_consecutive_interlacing_bigint_rows`, `interlacing_profile_bigint_rows` (exact; parallel when enabled, results independent of the thread count) |
+| JSON documents and containers | `exact_binary::json_document_to_exact_binary`, `write_exact_binary_as_json`, `ExactRowReader` |
+| Threads | `parallel::set_thread_count` (one setting for every parallel region) |
+
+The MCP server stores a proof report as the compact `serde_json::to_vec`
+bytes of the report value; its `report_id` is `r-` followed by the first 32
+hexadecimal digits of their SHA-256 (`digest::sha256_hex`), so a tool that
+ran the discovery in process can name the same report.
+
+The example generates Narayana rows as an exact binary container, reads them
+back without any decimal conversion, checks them, and proves real-rootedness
+for every row from the catalog recurrence:
+
+```rust
+use num_bigint::BigInt;
+use polytool::exact_binary::{ExactBinaryLimits, ExactRowReader, RowStreamFormat, OEIS_ROWS_SCHEMA};
+use polytool::recurrence::{discover_recurrence_proofs, RealRootednessTheoremOptions};
+use polytool::row_checks::{check_consecutive_interlacing_bigint_rows, real_rootedness_of_bigint_rows};
+use polytool::rows_document::{write_oeis_rows_document, RowsDocumentFormat};
+
+let entry = polytool::oeis::by_id("A001263").expect("bundled Narayana triangle");
+let (bytes, written) = write_oeis_rows_document(
+    Vec::new(),
+    entry,
+    entry.first_row,
+    20,
+    RowsDocumentFormat::ExactBinary,
+)?;
+let reader = ExactRowReader::<BigInt, _>::new(
+    bytes.as_slice(),
+    RowStreamFormat::Cbor,
+    ExactBinaryLimits::default(),
+)?;
+assert_eq!(reader.header().map(|h| h.schema.as_str()), Some(OEIS_ROWS_SCHEMA));
+let rows: Vec<Vec<BigInt>> = reader.collect::<Result<_, _>>()?; // trailer digest verified
+assert_eq!(rows.len() as u64, written);
+
+// Finite evidence on the rows ...
+assert!(real_rootedness_of_bigint_rows(&rows).iter().all(|&real_rooted| real_rooted));
+let pairs = check_consecutive_interlacing_bigint_rows(&rows);
+assert!(pairs.iter().all(|pair| pair.check.status.interlaces()));
+
+// ... and a proof for all rows from the catalog recurrence.
+let record = entry.recurrence_json()?;
+let report = discover_recurrence_proofs(&record, &RealRootednessTheoremOptions::default())?;
+assert_eq!(report.status, "proved");
+report.verify()?;
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
 ## Exact integer encodings and binary containers
 
 `exact_encoding` converts single integers and rationals to canonical decimal,

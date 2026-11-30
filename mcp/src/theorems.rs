@@ -122,9 +122,12 @@ pub(crate) fn discover_proofs(
             .map_err(|e| invalid_params(e.to_string()))?;
     }
     let bytes = serde_json::to_vec(&report).expect("serialize proof report");
-    let handle = store.store(&bytes);
+    let report = std::sync::Arc::new(report);
+    let handle = store.store_report(&bytes, || {
+        crate::report_cache::CachedReport::RecurrenceProofDiscovery(std::sync::Arc::clone(&report))
+    });
     let value = match input.detail {
-        crate::Detail::Full => serde_json::to_value(&report),
+        crate::Detail::Full => serde_json::to_value(report.as_ref()),
         crate::Detail::Summary => serde_json::to_value(report.summary()),
     }
     .expect("serialize proof view");
@@ -137,7 +140,7 @@ pub(crate) fn discover_proofs(
             fields.insert("report".into(), handle);
         }
         if let Some(pointers) = &input.select {
-            let value = serde_json::to_value(&report).unwrap();
+            let value = serde_json::to_value(report.as_ref()).unwrap();
             let (selected, truncated) = crate::report_store::selected(&value, pointers, 8192);
             fields.insert("selected".into(), selected);
             fields.insert("truncated".into(), serde_json::json!(truncated));
@@ -147,17 +150,10 @@ pub(crate) fn discover_proofs(
 }
 
 pub(crate) fn catalog_record(id: &str) -> Result<RecurrenceJson, McpError> {
-    let entry = polytool::oeis::by_id(id)
-        .ok_or_else(|| invalid_params(format!("unknown bundled OEIS sequence: {id}")))?;
-    let (rule, seeds) = entry
-        .recurrence_parts()
-        .map_err(|e| invalid_params(e.to_string()))?;
-    Ok(RecurrenceJson::from_recurrence_rational(
-        &rule,
-        entry.recurrence_first_index,
-        &seeds,
-        None,
-    ))
+    polytool::oeis::by_id(id)
+        .ok_or_else(|| invalid_params(format!("unknown bundled OEIS sequence: {id}")))?
+        .recurrence_json()
+        .map_err(|e| invalid_params(e.to_string()))
 }
 
 pub(crate) fn verify_proofs(text: &str) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
@@ -173,6 +169,13 @@ pub(crate) fn verify_stored_proofs(
     use polytool::recurrence::RecurrenceProofDiscoveryReport;
     let report: RecurrenceProofDiscoveryReport =
         serde_json::from_str(text).map_err(|e| invalid_params(e.to_string()))?;
+    verify_proof_report(&report)
+}
+
+/// Replay a parsed (or cached) proof-discovery report.
+pub(crate) fn verify_proof_report(
+    report: &polytool::recurrence::RecurrenceProofDiscoveryReport,
+) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
     let (rule, _, seeds) = report
         .recurrence
         .to_recurrence_parts()

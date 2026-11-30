@@ -212,8 +212,14 @@ and 512 MiB. Flags `--report-max-age-seconds` and `--report-max-bytes` override
 `POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS` and `POLYTOOL_MCP_REPORT_MAX_BYTES`.
 Failed writes leave the summary available with `report.stored: false`.
 An evicted or unknown handle can be restored by rerunning the deterministic
-computation. Hash checking detects corruption; verification still replays
-the mathematical evidence. Resources and resource links are not yet exposed.
+computation. Reports read from disk are hash-checked, which detects
+corruption. Reports this server process wrote itself are also kept, typed,
+in an in-memory cache (64 MiB of report JSON by default;
+`--report-cache-max-bytes` / `POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES`, 0
+disables it); a cache hit checks that the file still exists with the
+recorded length but serves the in-memory value without re-hashing, so a
+same-length corruption of the stored file is not reported while the entry is
+cached. Verification still replays the mathematical evidence. Resources and resource links are not yet exposed.
 
 `list_oeis_sequences` defaults to 50 entries with fields `id,name,status`.
 Use `query` for a case-insensitive substring of id/name, `status` for

@@ -17,18 +17,6 @@ pub(crate) struct InterlacingReport {
     pub(crate) status: String,
 }
 
-fn interlacing_status(strict: Option<bool>, weak: Option<bool>) -> String {
-    match (strict, weak) {
-        (Some(true), _) => "strictly_interlace",
-        (_, Some(true)) => "weakly_interlace",
-        (Some(false), Some(false)) => "do_not_interlace",
-        (Some(false), None) => "not_real_rooted_or_incompatible",
-        (None, Some(false)) => "not_real_rooted_or_incompatible",
-        (None, None) => "not_real_rooted_or_incompatible",
-    }
-    .to_string()
-}
-
 pub(crate) fn interlacing_report(
     pair_index: usize,
     left_index: usize,
@@ -36,47 +24,27 @@ pub(crate) fn interlacing_report(
     p: &[BigInt],
     q: &[BigInt],
 ) -> InterlacingReport {
-    let strict = check_interlacing_bigint_coeffs(p, q);
-    // Strict interlacing implies weak interlacing, including the library's
-    // zero-polynomial convention. Avoid a gcd and a second Bézout test.
-    let weak = if strict == Some(true) {
-        Some(true)
-    } else {
-        check_weak_interlacing_bigint_coeffs(p, q)
-    };
+    let check = polytool::row_checks::check_interlacing_pair_bigint_coeffs(p, q);
+    report_from_check(pair_index, left_index, right_index, p, q, check)
+}
+
+fn report_from_check(
+    pair_index: usize,
+    left_index: usize,
+    right_index: usize,
+    p: &[BigInt],
+    q: &[BigInt],
+    check: polytool::row_checks::InterlacingCheck,
+) -> InterlacingReport {
     InterlacingReport {
         pair_index,
         left_index,
         right_index,
         p: format_poly_bigint_coeffs(p),
         q: format_poly_bigint_coeffs(q),
-        strict,
-        weak,
-        status: interlacing_status(strict, weak),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn report_reuse_matches_independent_checks_including_degeneracies() {
-        let mut polynomials = vec![vec![]];
-        for a in -1..=1 {
-            for b in -1..=1 {
-                for c in -1..=1 {
-                    polynomials.push(vec![BigInt::from(a), BigInt::from(b), BigInt::from(c)]);
-                }
-            }
-        }
-        for p in &polynomials {
-            for q in &polynomials {
-                let report = interlacing_report(0, 0, 1, p, q);
-                assert_eq!(report.strict, check_interlacing_bigint_coeffs(p, q));
-                assert_eq!(report.weak, check_weak_interlacing_bigint_coeffs(p, q));
-            }
-        }
+        strict: check.strict,
+        weak: check.weak,
+        status: check.status.as_str().to_string(),
     }
 }
 
@@ -202,13 +170,19 @@ pub(crate) fn cmd_interlacing(args: &[String]) {
         eprintln!("Need at least two polynomials for interlacing check.");
         std::process::exit(2);
     }
-    let reports = polys
-        .windows(2)
-        .enumerate()
-        .map(|(i, pair)| {
-            let p = strip_trailing_zeros_bigint(&pair[0]);
-            let q = strip_trailing_zeros_bigint(&pair[1]);
-            interlacing_report(i, i, i + 1, p, q)
+    let reports = polytool::row_checks::check_consecutive_interlacing_bigint_rows(&polys)
+        .into_iter()
+        .map(|pair| {
+            let p = strip_trailing_zeros_bigint(&polys[pair.left_index]);
+            let q = strip_trailing_zeros_bigint(&polys[pair.right_index]);
+            report_from_check(
+                pair.left_index,
+                pair.left_index,
+                pair.right_index,
+                p,
+                q,
+                pair.check,
+            )
         })
         .collect::<Vec<_>>();
     if format == OutputFormat::Json {
@@ -245,21 +219,26 @@ pub(crate) fn cmd_interlacing_profile(args: &[String]) {
 
     let mut pair_index = 0;
     let mut reports = Vec::with_capacity(polys.len());
-    for current in 0..polys.len() {
-        let mut previous = Vec::new();
-        for left in (0..current).rev() {
-            let report =
-                interlacing_report(pair_index, left, current, &polys[left], &polys[current]);
-            pair_index += 1;
-            let interlaces = interlacing_report_has_interlacing(&report);
-            previous.push(report);
-            if !interlaces {
-                break;
-            }
-        }
+    for row in polytool::row_checks::interlacing_profile_bigint_rows(&polys) {
+        let previous = row
+            .previous
+            .iter()
+            .map(|pair| {
+                let report = report_from_check(
+                    pair_index,
+                    pair.left_index,
+                    pair.right_index,
+                    &polys[pair.left_index],
+                    &polys[pair.right_index],
+                    pair.check,
+                );
+                pair_index += 1;
+                report
+            })
+            .collect();
         reports.push(interlacing_profile_report(
-            current,
-            &polys[current],
+            row.index,
+            &polys[row.index],
             previous,
         ));
     }
