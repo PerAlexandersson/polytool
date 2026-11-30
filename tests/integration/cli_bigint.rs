@@ -300,7 +300,7 @@ fn bench_recurrence_fixture_reports_json_and_compare() {
 
     assert!(output.status.success());
     let stdout = String::from_utf8(output.stdout).expect("stdout is utf8");
-    assert!(stdout.contains("\"schema\": \"polytool.bench.recurrence-fixtures.v1\""));
+    assert!(stdout.contains("\"schema\": \"polytool.bench.recurrence-fixtures.v2\""));
     assert!(stdout.contains("\"fixture_summaries\""));
     assert!(stdout.contains("\"diagnostics\""));
     assert!(stdout.contains("\"generated_candidates\""));

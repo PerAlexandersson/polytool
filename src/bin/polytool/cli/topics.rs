@@ -268,7 +268,7 @@ schema key.
   polytool.left-production.v1              left-production --json
   polytool.tnn-network.v1                  tnn-network --json
   polytool.pf-pencil.v1                    pf-pencil --json
-  polytool.bench.real-rootedness.v1        bench real-rootedness --json
+  polytool.bench.real-rootedness.v2        bench real-rootedness --json
 
 In polytool.bkw-certification.v1, the circle criterion gives result proved with
 empty conditional_on. Its circle.provenance is exactly:
