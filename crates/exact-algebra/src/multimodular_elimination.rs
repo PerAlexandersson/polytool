@@ -50,8 +50,10 @@ use crate::rational_reconstruction::rational_reconstruction_with_bounds;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::sync::OnceLock;
+use std::time::Instant;
 
 /// Primes are taken in descending order from this bound; every prime used exceeds
 /// `2^61`, so each contributes at least [`BITS_PER_PRIME`] bits to the modulus.
@@ -671,6 +673,49 @@ fn gauss_jordan_modular(
     Some(())
 }
 
+/// Diagnostics of one call of the multimodular reduction, recorded only while
+/// [`set_reduction_profiling`] is enabled on the calling thread.
+#[derive(Debug, Clone)]
+pub struct ReductionCallProfile {
+    /// Number of matrix rows.
+    pub rows: usize,
+    /// Number of coefficient columns (excluding a right-hand side).
+    pub columns: usize,
+    /// Primes processed before the call returned.
+    pub primes_used: usize,
+    /// Prime budget derived from the Hadamard bound.
+    pub prime_budget: usize,
+    /// Total wall time of the call in nanoseconds.
+    pub total_nanoseconds: u64,
+    /// Time reducing the matrix modulo the primes and eliminating, in nanoseconds.
+    pub modular_elimination_nanoseconds: u64,
+    /// Outcome: `certified`, `inconsistent` or `undecided`.
+    pub outcome: &'static str,
+}
+
+thread_local! {
+    static REDUCTION_PROFILING: Cell<bool> = const { Cell::new(false) };
+    static REDUCTION_PROFILES: RefCell<Vec<ReductionCallProfile>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Enable or disable recording of [`ReductionCallProfile`] records on this thread
+/// (off by default; the computation itself is unaffected).
+pub fn set_reduction_profiling(enabled: bool) {
+    REDUCTION_PROFILING.with(|flag| flag.set(enabled));
+}
+
+/// Remove and return the records collected on this thread, in call order.
+pub fn take_reduction_profiles() -> Vec<ReductionCallProfile> {
+    REDUCTION_PROFILES.with(|records| std::mem::take(&mut *records.borrow_mut()))
+}
+
+/// Per-call counters of the reduction loop; inert unless profiling is enabled.
+struct ReductionProbe {
+    enabled: bool,
+    primes_used: usize,
+    elimination_nanoseconds: u128,
+}
+
 /// Certify the pivot columns of the first `columns` columns of the integer `rows`, with
 /// the kernel basis, and (if `augmented`, the last column being a right-hand side) the
 /// particular solution or the inconsistency of the system. Rows must all have
@@ -679,6 +724,53 @@ pub(super) fn multimodular_reduction(
     rows: &[Vec<BigInt>],
     columns: usize,
     augmented: bool,
+) -> MultimodularOutcome {
+    if !REDUCTION_PROFILING.with(Cell::get) {
+        let mut probe = ReductionProbe {
+            enabled: false,
+            primes_used: 0,
+            elimination_nanoseconds: 0,
+        };
+        return multimodular_reduction_probed(rows, columns, augmented, &mut probe);
+    }
+    let mut probe = ReductionProbe {
+        enabled: true,
+        primes_used: 0,
+        elimination_nanoseconds: 0,
+    };
+    let start = Instant::now();
+    let outcome = multimodular_reduction_probed(rows, columns, augmented, &mut probe);
+    let total_nanoseconds = u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX);
+    let row_exponents = rows
+        .iter()
+        .map(|row| norm_exponent(row, None))
+        .collect::<Vec<_>>();
+    let width = columns + usize::from(augmented);
+    let needed_bits = 2 * largest_exponent_sum(row_exponents, rows.len().min(width)) + 2;
+    REDUCTION_PROFILES.with(|records| {
+        records.borrow_mut().push(ReductionCallProfile {
+            rows: rows.len(),
+            columns,
+            primes_used: probe.primes_used,
+            prime_budget: prime_budget(needed_bits),
+            total_nanoseconds,
+            modular_elimination_nanoseconds: u64::try_from(probe.elimination_nanoseconds)
+                .unwrap_or(u64::MAX),
+            outcome: match outcome {
+                MultimodularOutcome::Certified(_) => "certified",
+                MultimodularOutcome::Inconsistent => "inconsistent",
+                MultimodularOutcome::Undecided => "undecided",
+            },
+        });
+    });
+    outcome
+}
+
+fn multimodular_reduction_probed(
+    rows: &[Vec<BigInt>],
+    columns: usize,
+    augmented: bool,
+    probe: &mut ReductionProbe,
 ) -> MultimodularOutcome {
     if super::integer_elimination::multimodular_route_disabled() || rows.is_empty() {
         return MultimodularOutcome::Undecided;
@@ -694,9 +786,14 @@ pub(super) fn multimodular_reduction(
     let mut state: Option<ProfileState> = None;
     let mut contradiction: Option<ContradictionState> = None;
     for prime in word_primes().take(prime_budget(needed_bits)) {
+        let eliminate_start = probe.enabled.then(Instant::now);
+        probe.primes_used += 1;
         let field = PrimeField64::new(prime);
         let mut matrix = ResidueMatrix::reduce(&field, rows, None);
         let echelon = forward_eliminate(&field, &mut matrix, columns);
+        if let Some(start) = eliminate_start {
+            probe.elimination_nanoseconds += start.elapsed().as_nanos();
+        }
         let rank = echelon.pivots.len();
         let profile_order = state.as_ref().map_or(Ordering::Less, |s| {
             compare_profiles(&echelon.pivots, &s.pivots)

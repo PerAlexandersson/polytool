@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Parallelism measurement (issue #88): `bench recurrence-fixtures --parallelism-profile`
+  adds per-run candidate time shares and multimodular reduction statistics (calls, primes
+  per call, elimination versus reconstruct-and-verify) to the JSON output, through opt-in
+  thread-local recorders (`set_candidate_profiling`, `exact_algebra::set_reduction_profiling`);
+  results, counters and output without the flag are unchanged.
+
 - Fast rational normalization, phase 2 (issue #79): `exact_algebra::rational` adds
   `divide_big_rationals`, `reduced_big_rational` (the value and form of
   `BigRational::new`), `lcm_bigint`, `least_common_denominator` and

@@ -560,7 +560,16 @@ polytool bench recurrence-fixtures --only oeis --repeat 3 \
 polytool bench recurrence-fixtures --only oeis --repeat 3 --format json \
   > bench-results/recurrence-fixtures/oeis.json
 polytool bench compare old.json new.json --top 10
+polytool bench recurrence-fixtures --only a176204 --format json --parallelism-profile
 ```
+
+`--parallelism-profile` (JSON output) adds a `parallelism_profile` object to
+each run: time share of the costliest and of the winning candidate, the number
+of candidates evaluated before the winner (with every candidate's time, `candidate_ms`),
+and the multimodular reductions
+(calls, primes per call, time per call, modular elimination versus
+reconstruct-and-verify).  It is measurement only: results and counters are
+unchanged, and the extra clock reads slightly inflate the timings.
 
 Run consecutive interlacing timings for a generated sequence:
 

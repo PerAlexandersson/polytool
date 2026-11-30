@@ -6807,6 +6807,18 @@
               "value": null
             },
             {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Add per-run candidate time shares and multimodular reduction statistics (JSON)",
+              "hidden": false,
+              "long": "--parallelism-profile",
+              "name": "parallelism-profile",
+              "value": null
+            },
+            {
               "arity": 1,
               "choices": [],
               "default": null,

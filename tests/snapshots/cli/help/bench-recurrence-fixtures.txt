@@ -13,6 +13,7 @@ Options:
       --repeat <N>            Repeat each fixture N times [default: 1]
       --no-modular-prefilter  Disable the default modular recurrence prefilter
       --summary               Append fixture and category summaries to stdout
+      --parallelism-profile   Add per-run candidate time shares and multimodular reduction statistics (JSON)
       --report <FILE>         Write a Markdown benchmark report
   -h, --help                  Print help
 
