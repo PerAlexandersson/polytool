@@ -433,7 +433,7 @@ fn integer_codec_timings() {
 /// conversion for odd and even digit counts at every size up to 2,100 bits.
 #[test]
 fn hex_codec_matches_radix_16_reference() {
-    let mut rng = SplitMix64(0x5eed_0f_4e3);
+    let mut rng = SplitMix64(0x5eed_0f4e);
     for bits in (1..=300).chain((301..=2_100).step_by(37)) {
         let value = rng.integer_with_bits(bits);
         let magnitude = value.magnitude().to_str_radix(16);
