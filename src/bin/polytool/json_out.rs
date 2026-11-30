@@ -2,8 +2,8 @@
 //!
 //! This is also the one place that knows the global `--integer-encoding`:
 //! every writer of exact integer strings goes through [`json_integer_text`],
-//! [`json_bigint_vec`] or [`encode_integer_strings`], and every schema
-//! identifier through [`schema_identifier`].  With `hex` the integer strings
+//! [`json_bigint_vec`] or [`encode_integer_strings`] (row documents go
+//! through `polytool::rows_document` with the same encoding).  With `hex` the integer strings
 //! are canonical hexadecimal (`0x1f`, `-0xff`, rationals `0x1/0x2`) and the
 //! schema identifier gains the suffix [`HEX_SCHEMA_SUFFIX`].
 
@@ -50,14 +50,6 @@ pub(crate) fn integer_encoding() -> IntegerEncoding {
 /// The text of `value` in the global encoding (without quotes).
 pub(crate) fn json_integer_text(value: &BigInt) -> String {
     format_integer(value, integer_encoding())
-}
-
-/// A schema identifier as written in output: `+hex` is appended under hex.
-pub(crate) fn schema_identifier(schema: &str) -> String {
-    match integer_encoding() {
-        IntegerEncoding::Decimal => schema.to_string(),
-        IntegerEncoding::Hex => format!("{schema}{HEX_SCHEMA_SUFFIX}"),
-    }
 }
 
 /// True for a canonical decimal integer or rational (`-12`, `3/4`).
