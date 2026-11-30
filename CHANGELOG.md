@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Faster hexadecimal integer codec (`exact_encoding::format_integer` and
+  `parse_integer` with `IntegerEncoding::Hex`, used by `--integer-encoding
+  hex`): digits are packed through bytes instead of `num-bigint`'s radix-16
+  conversion, with a table-driven validator; output and accepted inputs are
+  unchanged. At 10^6 bits formatting takes 195 instead of 674 us and parsing
+  167 instead of 885 us.
+- `bench kernels`: new kernels `integer_format` and `integer_parse` time the
+  decimal, hexadecimal and byte codecs of `exact_encoding` from 10^3 to 10^6
+  bits (issue #96); `scripts/flint-kernel-oracle.py` computes them too.
 - Real-root counting (issue #111): the multimodular Sturm--Habicht count uses
   a third subresultant bound, `|a|^(2k-1) C(n, k) (2R)^(k(k-1))` from the
   pairwise root differences, which is close to the true size for widely

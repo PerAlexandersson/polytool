@@ -1,7 +1,9 @@
 //! `polytool bench kernels`: a deterministic micro-benchmark suite of the exact
 //! arithmetic kernels (polynomial multiplication, division and gcd over Q,
 //! resultants, discriminants, exact real-root counting, integer determinants,
-//! leading principal minors over Z[t] and rational kernels).
+//! leading principal minors over Z[t] and rational kernels) and of the exact
+//! integer codecs of `polytool::exact_encoding` (decimal and hexadecimal text,
+//! little- and big-endian bytes).
 //!
 //! Workloads come from a fixed splitmix64 generator seeded per case from the
 //! case identifier, so every case is reproducible and independent of which
@@ -21,6 +23,9 @@ use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
 use exact_algebra::{rational_kernel_with_certificate, RationalKernelLimits};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{One, Zero};
+use polytool::exact_encoding::{
+    format_integer, integer_from_bytes, integer_to_bytes, parse_integer, ByteOrder, IntegerEncoding,
+};
 use polytool::linalg::bareiss_determinant_bigint;
 use polytool::parallel::{ordered_map, WorkEstimate};
 use polytool::real_rootedness::{discriminant_bigint_coeffs, resultant_bigint_coeffs};
@@ -59,6 +64,8 @@ const KERNELS: &[&str] = &[
     "bareiss_determinant",
     "leading_minors_poly",
     "rational_kernel",
+    "integer_format",
+    "integer_parse",
 ];
 
 /// Deterministic splitmix64 generator.
@@ -196,7 +203,12 @@ struct Case {
     kernel: &'static str,
     parameters: Value,
     inputs: Value,
+    /// The computation and its result.
     run: Box<dyn Fn() -> Value + Send + Sync>,
+    /// For kernels whose result is a large text or byte buffer: the timed
+    /// core alone (returning the output length), so that turning the output
+    /// into JSON is not timed.  `run` gives the result for digests.
+    timed: Option<Box<dyn Fn() -> usize + Send + Sync>>,
 }
 
 fn rng_for(id: &str) -> SplitMix64 {
@@ -326,6 +338,13 @@ fn build_cases(selected: &[&str], quick: bool) -> Vec<Case> {
                     cases.push(kernel_case(size, bits));
                 }
             }
+            "integer_format" | "integer_parse" => {
+                for bits in codec_bits_grid(quick) {
+                    for codec in INTEGER_CODECS {
+                        cases.push(codec_case(kernel, bits, codec));
+                    }
+                }
+            }
             _ => unreachable!("kernel list and builders agree"),
         }
     }
@@ -365,6 +384,7 @@ fn degree_case(kernel: &'static str, degree: usize, bits: u32) -> Case {
                 kernel,
                 parameters: params(&parameters),
                 inputs,
+                timed: None,
                 run,
             }
         }
@@ -376,6 +396,7 @@ fn degree_case(kernel: &'static str, degree: usize, bits: u32) -> Case {
                 kernel,
                 parameters: params(&parameters),
                 inputs,
+                timed: None,
                 run: Box::new(move || poly_json(&black_box(mul(&a, &a)))),
             }
         }
@@ -387,6 +408,7 @@ fn degree_case(kernel: &'static str, degree: usize, bits: u32) -> Case {
                 kernel,
                 parameters: params(&parameters),
                 inputs,
+                timed: None,
                 run: Box::new(move || int_json(&black_box(discriminant_bigint_coeffs(&f)))),
             }
         }
@@ -412,6 +434,7 @@ fn degree_case(kernel: &'static str, degree: usize, bits: u32) -> Case {
                 kernel,
                 parameters: params(&parameters),
                 inputs,
+                timed: None,
                 run: Box::new(move || json!(black_box(count_real_roots_prs_bigint_coeffs(&f)))),
             }
         }
@@ -452,6 +475,7 @@ fn gcd_case(degree: usize, bits: u32, common: bool) -> Case {
         kernel: "poly_gcd_q",
         parameters,
         inputs,
+        timed: None,
         run: Box::new(move || rational_poly_json(&black_box(pa.gcd(&pb)))),
     }
 }
@@ -483,6 +507,7 @@ fn determinant_case(kernel: &'static str, size: usize, bits: u32) -> Case {
         kernel,
         parameters,
         inputs,
+        timed: None,
         run,
     }
 }
@@ -512,6 +537,7 @@ fn minors_case(size: usize, degree: usize, bits: u32) -> Case {
         kernel: "leading_minors_poly",
         parameters,
         inputs,
+        timed: None,
         run: Box::new(move || {
             match black_box(bareiss_leading_principal_minors_polynomial_bigint(&matrix)) {
                 Some(minors) => {
@@ -557,6 +583,7 @@ fn kernel_case(size: usize, bits: u32) -> Case {
         kernel: "rational_kernel",
         parameters,
         inputs,
+        timed: None,
         run: Box::new(move || {
             let limits = RationalKernelLimits {
                 max_entries: 1 << 24,
@@ -574,6 +601,97 @@ fn kernel_case(size: usize, bits: u32) -> Case {
                 Err(error) => json!({"error": format!("{error:?}")}),
             }
         }),
+    }
+}
+
+/// Integer codecs of the `integer_format` and `integer_parse` kernels.
+const INTEGER_CODECS: [&str; 4] = ["decimal", "hex", "bytes_le", "bytes_be"];
+
+/// Bit sizes of the codec kernels.
+fn codec_bits_grid(quick: bool) -> Vec<u32> {
+    if quick {
+        vec![1_000, 10_000]
+    } else {
+        vec![1_000, 10_000, 100_000, 1_000_000]
+    }
+}
+
+/// Lowercase hexadecimal of a byte string, two digits per byte.
+fn bytes_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The codec's encoding of `value`: canonical text, or the bytes of
+/// `integer_to_bytes` as lowercase hexadecimal.
+fn encode_with(value: &BigInt, codec: &str) -> String {
+    match codec {
+        "decimal" => format_integer(value, IntegerEncoding::Decimal),
+        "hex" => format_integer(value, IntegerEncoding::Hex),
+        "bytes_le" => bytes_hex(&integer_to_bytes(value, ByteOrder::LittleEndian)),
+        "bytes_be" => bytes_hex(&integer_to_bytes(value, ByteOrder::BigEndian)),
+        _ => unreachable!("codec list and encoders agree"),
+    }
+}
+
+/// Encoding (`integer_format`) or decoding (`integer_parse`) of one random
+/// integer of `bits` bits with one codec.  Only the codec call is timed: the
+/// format result is the encoding itself (bytes as lowercase hexadecimal), the
+/// parse result the decoded integer in decimal, so all codecs of one size give
+/// the same parse result.
+fn codec_case(kernel: &'static str, bits: u32, codec: &'static str) -> Case {
+    let id = format!("{kernel}-b{bits}-{codec}");
+    // The integer depends on the size only, not on the kernel or codec.
+    let value = rng_for(&format!("integer-b{bits}")).nonzero_int(bits);
+    let parameters = params(&[("coeff_bits", json!(bits)), ("codec", json!(codec))]);
+    let order = match codec {
+        "bytes_be" => ByteOrder::BigEndian,
+        _ => ByteOrder::LittleEndian,
+    };
+    let encoding = match codec {
+        "hex" => IntegerEncoding::Hex,
+        _ => IntegerEncoding::Decimal,
+    };
+    let is_bytes = codec.starts_with("bytes");
+    if kernel == "integer_format" {
+        let inputs = json!({"x": int_json(&value)});
+        let shared = std::sync::Arc::new(value);
+        let for_timed = std::sync::Arc::clone(&shared);
+        let timed: Box<dyn Fn() -> usize + Send + Sync> = if is_bytes {
+            Box::new(move || black_box(integer_to_bytes(&for_timed, order)).len())
+        } else {
+            Box::new(move || black_box(format_integer(&for_timed, encoding)).len())
+        };
+        Case {
+            id,
+            kernel,
+            parameters,
+            inputs,
+            timed: Some(timed),
+            run: Box::new(move || Value::String(encode_with(&shared, codec))),
+        }
+    } else {
+        let encoded = encode_with(&value, codec);
+        let inputs = json!({"encoded": encoded});
+        let max_bits = u64::from(bits);
+        let decode: std::sync::Arc<dyn Fn() -> BigInt + Send + Sync> = if is_bytes {
+            let bytes = integer_to_bytes(&value, order);
+            std::sync::Arc::new(move || {
+                integer_from_bytes(black_box(&bytes), order, max_bits).expect("canonical bytes")
+            })
+        } else {
+            std::sync::Arc::new(move || {
+                parse_integer(black_box(&encoded), encoding, max_bits).expect("canonical text")
+            })
+        };
+        let for_timed = std::sync::Arc::clone(&decode);
+        Case {
+            id,
+            kernel,
+            parameters,
+            inputs,
+            timed: Some(Box::new(move || black_box(for_timed()).bits() as usize)),
+            run: Box::new(move || int_json(&decode())),
+        }
     }
 }
 
@@ -770,9 +888,20 @@ fn time_case(case: &Case, repeat: usize) -> Record {
     let mut seconds = Vec::with_capacity(repeat);
     let mut digests = Vec::new();
     for _ in 0..repeat {
-        let start = Instant::now();
-        let result = (case.run)();
-        seconds.push(start.elapsed().as_secs_f64());
+        let result = match &case.timed {
+            Some(timed) => {
+                let start = Instant::now();
+                black_box(timed());
+                seconds.push(start.elapsed().as_secs_f64());
+                (case.run)()
+            }
+            None => {
+                let start = Instant::now();
+                let result = (case.run)();
+                seconds.push(start.elapsed().as_secs_f64());
+                result
+            }
+        };
         digests.push(digest(&result));
     }
     seconds.sort_by(f64::total_cmp);

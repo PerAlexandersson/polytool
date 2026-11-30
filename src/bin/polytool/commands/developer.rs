@@ -273,7 +273,8 @@ tools and `--check-results` compares externally computed results with polytool's
     ],
     details: "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, \
 discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, \
-rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by \
+rational_kernel, integer_format, integer_parse (decimal, hex and byte codecs of exact \
+integers). The JSON output (`polytool.bench.kernels.v1`) is not readable by \
 `bench compare`. Use the same --quick/--only with --emit-cases and --check-results. \
 --check-results exits with status 1 on any mismatch.
 
