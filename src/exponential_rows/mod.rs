@@ -21,6 +21,8 @@ pub use routes::*;
 use crate::numeric::{binomial_bigint, factorial_bigint};
 use crate::recurrence::parse_rational_coeff;
 use crate::vec_poly;
+use num_bigint::BigInt;
+use num_integer::Integer;
 use num_rational::BigRational as Q;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
@@ -311,14 +313,7 @@ impl ExponentialFamily {
             (Some(a), Some(b)) => a.max(b).max(1),
             _ => max_n.saturating_add(1),
         };
-        Ok(ExponentialRowIterator {
-            a,
-            b,
-            history: VecDeque::new(),
-            next: 0,
-            max_n,
-            window,
-        })
+        Ok(ExponentialRowIterator::new(&a, &b, max_n, window))
     }
     /// Dense rows, indexed by rank from zero through `max_n` inclusive.
     pub fn rows(&self, max_n: usize) -> Result<Vec<Vec<Q>>, ExponentialRowError> {
@@ -402,7 +397,207 @@ impl ExponentialFamily {
 }
 
 /// Bounded insertion-row iterator, retaining only the block-support window.
+///
+/// The insertion recurrence `F_n = sum_r C(n-1, r-1) (a_r + t b_r) F_{n-r}`
+/// runs on integer polynomials: each block weight is cleared once
+/// (`a_r = alpha_r / delta_r`, `b_r = beta_r / delta_r`), each retained row is
+/// integer numerators over one positive denominator (one for integer
+/// weights), and a new row is accumulated over the least common multiple of
+/// its term denominators and reduced once.
 pub struct ExponentialRowIterator {
+    weights: Vec<Option<ClearedBlockWeights>>,
+    history: VecDeque<IntegerRow>,
+    next: usize,
+    max_n: usize,
+    window: usize,
+}
+
+/// The weights `(a_r, b_r) = (alpha, beta) / delta` of one block size.
+struct ClearedBlockWeights {
+    unmarked: BigInt,
+    marked: BigInt,
+    denominator: BigInt,
+}
+
+impl ClearedBlockWeights {
+    /// `None` when both weights vanish (the size never contributes).
+    fn new(unmarked: &Q, marked: &Q) -> Option<Self> {
+        if unmarked.is_zero() && marked.is_zero() {
+            return None;
+        }
+        let denominator = unmarked.denom().lcm(marked.denom());
+        let scaled = |weight: &Q| {
+            if weight.denom() == &denominator {
+                weight.numer().clone()
+            } else {
+                weight.numer() * (&denominator / weight.denom())
+            }
+        };
+        Some(Self {
+            unmarked: scaled(unmarked),
+            marked: scaled(marked),
+            denominator,
+        })
+    }
+}
+
+/// `numerators / denominator` with `denominator > 0`, no trailing zeros and
+/// no common factor of the denominator with all numerators.
+struct IntegerRow {
+    numerators: Vec<BigInt>,
+    denominator: BigInt,
+}
+
+impl IntegerRow {
+    fn reduced(mut numerators: Vec<BigInt>, mut denominator: BigInt) -> Self {
+        while numerators.last().is_some_and(Zero::is_zero) {
+            numerators.pop();
+        }
+        if numerators.is_empty() {
+            return Self {
+                numerators,
+                denominator: BigInt::one(),
+            };
+        }
+        if !denominator.is_one() {
+            let mut common = denominator.clone();
+            for coefficient in &numerators {
+                if common.is_one() {
+                    break;
+                }
+                if !coefficient.is_zero() {
+                    common = common.gcd(coefficient);
+                }
+            }
+            if !common.is_one() {
+                for coefficient in &mut numerators {
+                    *coefficient = &*coefficient / &common;
+                }
+                denominator /= common;
+            }
+        }
+        Self {
+            numerators,
+            denominator,
+        }
+    }
+
+    /// Reduced rational coefficients, `[0]` for the zero row.
+    fn to_rational(&self) -> Vec<Q> {
+        if self.numerators.is_empty() {
+            return vec![Q::zero()];
+        }
+        self.numerators
+            .iter()
+            .map(|coefficient| {
+                if self.denominator.is_one() {
+                    Q::from_integer(coefficient.clone())
+                } else if coefficient.is_zero() {
+                    Q::zero()
+                } else {
+                    Q::new(coefficient.clone(), self.denominator.clone())
+                }
+            })
+            .collect()
+    }
+}
+
+impl ExponentialRowIterator {
+    fn new(a: &[Q], b: &[Q], max_n: usize, window: usize) -> Self {
+        Self {
+            weights: a
+                .iter()
+                .zip(b)
+                .map(|(a, b)| ClearedBlockWeights::new(a, b))
+                .collect(),
+            history: VecDeque::new(),
+            next: 0,
+            max_n,
+            window,
+        }
+    }
+
+    fn integer_row(&self, n: usize) -> IntegerRow {
+        if n == 0 {
+            return IntegerRow {
+                numerators: vec![BigInt::one()],
+                denominator: BigInt::one(),
+            };
+        }
+        let available = n.min(self.history.len());
+        // Contributing sizes with C(n-1, r-1), built multiplicatively.
+        let mut terms: Vec<(&ClearedBlockWeights, &IntegerRow, BigInt, BigInt)> = Vec::new();
+        let mut binomial = BigInt::one();
+        for r in 1..=available {
+            if r > 1 {
+                binomial = binomial * (n - r + 1) / (r - 1);
+            }
+            let Some(weights) = &self.weights[r] else {
+                continue;
+            };
+            let previous = &self.history[self.history.len() - r];
+            if previous.numerators.is_empty() {
+                continue;
+            }
+            // The term denominator is that of the weights times the row's.
+            let denominator = &weights.denominator * &previous.denominator;
+            terms.push((weights, previous, binomial.clone(), denominator));
+        }
+        let mut common = BigInt::one();
+        for (_, _, _, denominator) in &terms {
+            if !denominator.is_one() && !(&common % denominator).is_zero() {
+                common = common.lcm(denominator);
+            }
+        }
+        let mut row = vec![BigInt::zero(); n + 1];
+        for (weights, previous, binomial, denominator) in terms {
+            let mut scale = binomial;
+            if denominator != common {
+                scale *= &common / denominator;
+            }
+            for (factor, shift) in [(&weights.unmarked, 0), (&weights.marked, 1)] {
+                if factor.is_zero() {
+                    continue;
+                }
+                let factor = &scale * factor;
+                for (target, coefficient) in row[shift..].iter_mut().zip(&previous.numerators) {
+                    if !coefficient.is_zero() {
+                        *target += &factor * coefficient;
+                    }
+                }
+            }
+        }
+        IntegerRow::reduced(row, common)
+    }
+}
+
+impl Iterator for ExponentialRowIterator {
+    type Item = Vec<Q>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.next > self.max_n {
+            return None;
+        }
+        let row = self.integer_row(self.next);
+        let rational = row.to_rational();
+        self.history.push_back(row);
+        if self.history.len() > self.window {
+            self.history.pop_front();
+        }
+        self.next += 1;
+        Some(rational)
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let remaining = self.max_n.saturating_add(1).saturating_sub(self.next);
+        (remaining, Some(remaining))
+    }
+}
+impl ExactSizeIterator for ExponentialRowIterator {}
+impl std::iter::FusedIterator for ExponentialRowIterator {}
+
+/// The previous rational insertion iterator, kept as the oracle of the
+/// differential tests.
+#[cfg(test)]
+pub(crate) struct ExponentialRowOracle {
     a: Vec<Q>,
     b: Vec<Q>,
     history: VecDeque<Vec<Q>>,
@@ -410,7 +605,8 @@ pub struct ExponentialRowIterator {
     max_n: usize,
     window: usize,
 }
-impl Iterator for ExponentialRowIterator {
+#[cfg(test)]
+impl Iterator for ExponentialRowOracle {
     type Item = Vec<Q>;
     fn next(&mut self) -> Option<Self::Item> {
         if self.next > self.max_n {
@@ -445,5 +641,25 @@ impl Iterator for ExponentialRowIterator {
         (remaining, Some(remaining))
     }
 }
-impl ExactSizeIterator for ExponentialRowIterator {}
-impl std::iter::FusedIterator for ExponentialRowIterator {}
+
+#[cfg(test)]
+impl ExponentialFamily {
+    /// Rows through `max_n` from the previous rational iterator.
+    pub(crate) fn rows_oracle(&self, max_n: usize) -> Result<Vec<Vec<Q>>, ExponentialRowError> {
+        let a = self.unmarked.block_weights(max_n)?;
+        let b = self.marked.block_weights(max_n)?;
+        let window = match (self.unmarked.finite_support(), self.marked.finite_support()) {
+            (Some(a), Some(b)) => a.max(b).max(1),
+            _ => max_n.saturating_add(1),
+        };
+        Ok(ExponentialRowOracle {
+            a,
+            b,
+            history: VecDeque::new(),
+            next: 0,
+            max_n,
+            window,
+        }
+        .collect())
+    }
+}

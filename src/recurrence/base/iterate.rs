@@ -17,7 +17,10 @@ use std::iter::FusedIterator;
 ///
 /// * **Rows yielded.** The supplied seed rows (`initial_rows`) are yielded
 ///   first, in order, as the rows `P_{first_index}, ...`; every later row is
-///   computed with [`Recurrence::evaluate_next_rational`].  Collecting the first
+///   computed as by [`Recurrence::evaluate_next_rational`] (the retained rows
+///   are kept as integer numerators over one denominator, so the
+///   coefficient denominators of the recurrence are cleared only once per
+///   iterator).  Collecting the first
 ///   `k` items therefore gives exactly the `k` rows of
 ///   [`Recurrence::generate_rows_rational`].  The stream is infinite unless a
 ///   step fails.
@@ -68,7 +71,11 @@ pub struct RecurrenceRowIterator {
     history_limit: usize,
     seed_count: usize,
     pending_seeds: VecDeque<Vec<BigRational>>,
-    history: VecDeque<Vec<BigRational>>,
+    /// The recurrence with cleared coefficient denominators, built on the
+    /// first evaluated step.
+    step: Option<IntegerRecurrenceStep>,
+    /// The retained rows as integer numerators over one denominator.
+    history: VecDeque<IntegerRowPolynomial>,
     rows_yielded: usize,
     steps_evaluated: usize,
     finished: bool,
@@ -91,6 +98,7 @@ impl RecurrenceRowIterator {
             history_limit,
             seed_count: initial_rows.len(),
             pending_seeds: initial_rows.into(),
+            step: None,
             history: VecDeque::new(),
             rows_yielded: 0,
             steps_evaluated: 0,
@@ -134,17 +142,17 @@ impl RecurrenceRowIterator {
         self.history.len() + self.pending_seeds.len()
     }
 
-    fn remember(&mut self, row: &[BigRational]) {
+    fn remember(&mut self, row: IntegerRowPolynomial) {
         if self.history_limit == 0 {
             return;
         }
         if self.history.len() == self.history_limit {
             self.history.pop_front();
         }
-        self.history.push_back(row.to_vec());
+        self.history.push_back(row);
     }
 
-    fn evaluate_step(&mut self) -> Result<Vec<BigRational>, RecurrenceEvaluationError> {
+    fn evaluate_step(&mut self) -> Result<IntegerRowPolynomial, RecurrenceEvaluationError> {
         if self.seed_count < self.history_limit {
             return Err(RecurrenceEvaluationError::InsufficientInitialRows {
                 required: self.history_limit,
@@ -159,9 +167,11 @@ impl RecurrenceRowIterator {
             })?;
         // `history` holds the rows `P_{next_index - len}, ..., P_{next_index - 1}`.
         let window_first_index = next_index - self.history.len();
+        let step = self
+            .step
+            .get_or_insert_with(|| IntegerRecurrenceStep::new(&self.recurrence));
         let window = self.history.make_contiguous();
-        self.recurrence
-            .evaluate_next_rational(window, window_first_index)
+        step.evaluate_next(window, window_first_index)
             .map_err(|error| match error {
                 // Report indices relative to the whole stream, as the batch
                 // evaluation over all rows does.
@@ -185,16 +195,19 @@ impl Iterator for RecurrenceRowIterator {
             return None;
         }
         if let Some(seed) = self.pending_seeds.pop_front() {
-            self.remember(&seed);
+            if self.history_limit > 0 {
+                self.remember(IntegerRowPolynomial::from_rational(&seed));
+            }
             self.rows_yielded += 1;
             return Some(Ok(seed));
         }
         match self.evaluate_step() {
             Ok(row) => {
-                self.remember(&row);
+                let rational = row.to_rational();
+                self.remember(row);
                 self.rows_yielded += 1;
                 self.steps_evaluated += 1;
-                Some(Ok(row))
+                Some(Ok(rational))
             }
             Err(error) => {
                 self.finished = true;
