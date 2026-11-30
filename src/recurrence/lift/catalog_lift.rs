@@ -108,7 +108,6 @@ use crate::recurrence::{
 };
 use crate::vec_poly;
 use num_bigint::BigInt;
-use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -1417,7 +1416,9 @@ fn row_fingerprint(row: &[Q]) -> Option<Vec<BigInt>> {
         return None;
     }
     let integers = vec_poly::clear_denominators(row);
-    let content = integers.iter().fold(BigInt::zero(), |g, c| g.gcd(c));
+    let content = integers.iter().fold(BigInt::zero(), |g, c| {
+        exact_algebra::rational::gcd_bigint(&g, c)
+    });
     let sign = if integers.last().is_some_and(|c| c.is_negative()) {
         -BigInt::one()
     } else {

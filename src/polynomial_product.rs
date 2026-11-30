@@ -27,8 +27,8 @@
 //! The schoolbook loop of [`crate::vec_poly::mul`] stays the default for
 //! every other coefficient ring and the test oracle for these routes.
 
+use exact_algebra::rational::gcd_bigint;
 use num_bigint::{BigInt, BigUint, Sign};
-use num_integer::Integer;
 use num_rational::Ratio;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
@@ -195,7 +195,13 @@ fn common_denominator(p: &[Ratio<BigInt>]) -> (Vec<BigInt>, BigInt) {
     let mut d = BigInt::one();
     for c in p {
         if !c.denom().is_one() {
-            d = d.lcm(c.denom());
+            // lcm(d, denominator) with the word-size and Lehmer gcd routes.
+            let g = gcd_bigint(&d, c.denom());
+            d = if g.is_one() {
+                d * c.denom()
+            } else {
+                d / g * c.denom()
+            };
         }
     }
     let integral = p
@@ -229,7 +235,7 @@ pub(crate) fn rational_product(a: &[Ratio<BigInt>], b: &[Ratio<BigInt>]) -> Vec<
             if c.is_zero() {
                 Ratio::zero()
             } else {
-                let g = c.gcd(&d);
+                let g = gcd_bigint(&c, &d);
                 let (numerator, denominator) = (c / &g, &d / &g);
                 // `d > 0`, so the reduced denominator is positive.
                 debug_assert!(denominator.is_positive());

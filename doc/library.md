@@ -145,6 +145,51 @@ The rational reconstruction API checks its bounds, coprimality and congruence.
 The optional `test-hooks` feature exposes `linalg::ForcedFallback`, a
 thread-local guard for exercising rational fallback paths in consumer tests.
 
+### Inline-small rationals
+
+`exact_algebra::rational::Rational` is an exact rational with the same values
+and text as `BigRational`, tuned for the many small coefficients of recurrence
+searches and certificates. A reduced fraction whose numerator fits in `i64` and
+whose denominator fits in `u64` is stored inline (24 bytes, no heap memory);
+any other value is a boxed `BigRational`. Every result is reduced and demoted to
+the inline form when it fits, so the representation of a value is unique and
+`Eq`, `Hash` and `Ord` are those of the value. Word-size operations use
+`i128`/`u128` intermediates and a native binary gcd; an overflowing sum is redone
+with big integers, so arithmetic never wraps or panics on overflow (division by
+zero panics, as for `BigRational`). Larger operands use Henrici's formulas with
+`gcd_bigint`, which reduces modulo a word-size operand when one fits and uses
+Lehmer's algorithm otherwise.
+
+Conversions to and from `BigRational`/`BigInt` are exact, and `Display`,
+`Debug` and `FromStr` match `BigRational` character for character, so a module
+can compute with `Rational` and convert at its boundary without changing any
+output. `Rational` implements `CoeffRing` and `FieldRing`, so `vec_poly` and
+`Polynomial<Rational>` work with it (polynomial gcd and division go through the
+`BigRational` integer kernels). `clear_denominators_with_scale` returns the
+same scale and integers as `vec_poly::clear_denominators_with_scale`.
+
+```rust
+use exact_algebra::rational::{clear_denominators, Rational};
+use num_bigint::BigInt;
+use num_rational::BigRational;
+
+let x = Rational::from_i64_fraction(3, 4);
+let y: Rational = "-5/6".parse().unwrap();
+assert_eq!((&x + &y).to_string(), "-1/12");
+assert_eq!(BigRational::from(&x * &y), BigRational::new((-5).into(), 8.into()));
+assert_eq!(clear_denominators(&[x, y]), vec![BigInt::from(9), BigInt::from(-10)]);
+```
+
+`add_big_rationals`, `subtract_big_rationals` and `multiply_big_rationals`
+apply the same kernels to `BigRational` operands and return exactly the
+operators' results (any input, also an unreduced `new_raw` value); the
+`CoeffRing` hooks of `Ratio<BigInt>` use them, so generic `vec_poly` arithmetic
+on `BigRational` coefficients benefits as well.
+
+Public polytool signatures keep `BigRational`; the type is used internally in
+the hottest recurrence paths (annihilator-system and row-relation equations,
+rectangular vector-map checks).
+
 ## Rational row generating functions
 
 `recurrence::generating_function::rational_generating_function(rule,

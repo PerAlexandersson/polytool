@@ -194,6 +194,51 @@ impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
     fn from_i64(n: i64) -> Self {
         num_rational::Ratio::from_integer(num_bigint::BigInt::from(n))
     }
+    // Sums, differences and products of word-size operands use the
+    // word-size kernels of `exact_algebra::rational` (native gcds); the
+    // results are the same reduced fractions as with the operators.
+    fn add_ref(&self, other: &Self) -> Self {
+        exact_algebra::rational::add_big_rationals(self, other)
+    }
+    fn sub_ref(&self, other: &Self) -> Self {
+        exact_algebra::rational::subtract_big_rationals(self, other)
+    }
+    fn mul_ref(&self, other: &Self) -> Self {
+        exact_algebra::rational::multiply_big_rationals(self, other)
+    }
+    fn neg_ref(&self) -> Self {
+        -self
+    }
+    fn add_assign_ref(&mut self, other: &Self) {
+        *self = exact_algebra::rational::add_big_rationals(self, other);
+    }
+    fn sub_assign_ref(&mut self, other: &Self) {
+        *self = exact_algebra::rational::subtract_big_rationals(self, other);
+    }
+    fn add_mul_assign(&mut self, a: &Self, b: &Self) {
+        let product = exact_algebra::rational::multiply_big_rationals(a, b);
+        *self = exact_algebra::rational::add_big_rationals(self, &product);
+    }
+    fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
+        crate::polynomial_product::rational_product(a, b)
+    }
+}
+
+/// The inline-small exact rational of `exact-algebra`: the same values and
+/// text as `Ratio<BigInt>`, with word-size arithmetic for small entries.
+impl CoeffRing for exact_algebra::rational::Rational {
+    fn zero() -> Self {
+        num_traits::Zero::zero()
+    }
+    fn one() -> Self {
+        num_traits::One::one()
+    }
+    fn is_zero(&self) -> bool {
+        num_traits::Zero::is_zero(self)
+    }
+    fn from_i64(n: i64) -> Self {
+        exact_algebra::rational::Rational::from_i64(n)
+    }
     fn add_ref(&self, other: &Self) -> Self {
         self + other
     }
@@ -214,9 +259,6 @@ impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
     }
     fn add_mul_assign(&mut self, a: &Self, b: &Self) {
         *self += a * b;
-    }
-    fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
-        crate::polynomial_product::rational_product(a, b)
     }
 }
 
@@ -338,6 +380,49 @@ impl FieldRing for num_rational::Ratio<i64> {
     fn field_div(self, other: Self) -> Self {
         self / other
     }
+}
+
+/// Polynomial gcd, division and the simple-roots test go through the
+/// `Ratio<BigInt>` routes (integer kernels without rational coefficient
+/// growth) and return the same polynomials.
+impl FieldRing for exact_algebra::rational::Rational {
+    fn field_div(self, other: Self) -> Self {
+        self / other
+    }
+
+    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
+        let gcd = exact_algebra::integer_polynomial::rational_gcd(
+            &to_big_rationals(a.coeffs()),
+            &to_big_rationals(b.coeffs()),
+        );
+        Polynomial::new(gcd.into_iter().map(Self::from).collect())
+    }
+
+    fn polynomial_div_rem(
+        a: &Polynomial<Self>,
+        b: &Polynomial<Self>,
+    ) -> (Polynomial<Self>, Polynomial<Self>) {
+        let (q, r) = exact_algebra::integer_polynomial::rational_division_with_remainder(
+            &to_big_rationals(a.coeffs()),
+            &to_big_rationals(b.coeffs()),
+        );
+        (
+            Polynomial::new(q.into_iter().map(Self::from).collect()),
+            Polynomial::new(r.into_iter().map(Self::from).collect()),
+        )
+    }
+
+    fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
+        crate::real_rootedness::has_simple_roots_bigint_coeffs(
+            &exact_algebra::rational::clear_denominators(coefficients),
+        )
+    }
+}
+
+fn to_big_rationals(
+    values: &[exact_algebra::rational::Rational],
+) -> Vec<num_rational::BigRational> {
+    values.iter().map(Into::into).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -978,6 +1063,54 @@ impl<C: CoeffRing> fmt::Display for Polynomial<C> {
 mod tests {
     use super::*;
     use num_rational::BigRational;
+
+    #[test]
+    fn inline_rational_coefficients_match_big_rational_coefficients() {
+        use exact_algebra::rational::Rational;
+        let q = |n: i64, d: i64| BigRational::new(n.into(), d.into());
+        let large = BigRational::from_integer(num_bigint::BigInt::from(i64::MAX)) * q(3, 1);
+        let polynomials: Vec<Vec<BigRational>> = vec![
+            vec![q(1, 2), q(-3, 4), q(1, 1)],
+            vec![q(-1, 1), q(0, 1), q(1, 1)],
+            vec![large.clone(), q(1, 3), q(0, 1), q(-7, 5)],
+            vec![q(1, 1), q(2, 1), q(1, 1)],
+            vec![q(0, 1), q(i64::MIN, 3), large],
+            vec![q(5, 7)],
+        ];
+        let fast = |p: &[BigRational]| -> Polynomial<Rational> {
+            Polynomial::new(p.iter().map(Rational::from).collect())
+        };
+        let back = |p: &Polynomial<Rational>| -> Vec<BigRational> {
+            p.coeffs().iter().map(BigRational::from).collect()
+        };
+        for a in &polynomials {
+            let (big_a, fast_a) = (Polynomial::new(a.clone()), fast(a));
+            assert_eq!(back(&fast_a.derivative()), big_a.derivative().coeffs());
+            assert_eq!(back(&fast_a.pow(3)), big_a.pow(3).coeffs());
+            assert_eq!(
+                Rational::from(big_a.evaluate(&q(-2, 3))),
+                fast_a.evaluate(&Rational::from_i64_fraction(-2, 3))
+            );
+            assert_eq!(fast_a.has_simple_roots(), big_a.has_simple_roots());
+            assert_eq!(fast_a.to_string(), big_a.to_string());
+            for b in &polynomials {
+                let (big_b, fast_b) = (Polynomial::new(b.clone()), fast(b));
+                assert_eq!(
+                    back(&(fast_a.clone() * fast_b.clone())),
+                    (big_a.clone() * big_b.clone()).coeffs()
+                );
+                assert_eq!(
+                    back(&(fast_a.clone() - fast_b.clone())),
+                    (big_a.clone() - big_b.clone()).coeffs()
+                );
+                assert_eq!(back(&fast_a.gcd(&fast_b)), big_a.gcd(&big_b).coeffs());
+                let (quotient, remainder) = fast_a.div_rem(&fast_b);
+                let (big_quotient, big_remainder) = big_a.div_rem(&big_b);
+                assert_eq!(back(&quotient), big_quotient.coeffs());
+                assert_eq!(back(&remainder), big_remainder.coeffs());
+            }
+        }
+    }
 
     #[test]
     fn test_basic_ops() {

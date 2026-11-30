@@ -8,6 +8,7 @@ It is available in-tree and is not currently published to crates.io.
 | --- | --- |
 | `groebner` | Generic sparse division, Lex/GrLex/GrevLex orders, Buchberger with product/chain criteria and batched reducer rows; owned rational polynomials and borrowed consumer term maps |
 | `primes` | Deterministic word-size primality validation and descending prime streams |
+| `rational` | `Rational`, an exact rational stored inline as reduced `i64/u64` when it fits (boxed `BigRational` otherwise) with word-size gcds; `BigRational`-identical text and conversions; `gcd_bigint` (word-size, mixed-size and Lehmer routes) |
 | `modular_arithmetic` | Overflow-safe word-size residue operations and the Barrett-reduced `PrimeField64` context |
 | `chinese_remainder` | Batched BigInt CRT with signed, squared-Hadamard and nonnegative bounds |
 | `rational_reconstruction` | Bounded BigInt rational reconstruction with congruence and uniqueness checks |

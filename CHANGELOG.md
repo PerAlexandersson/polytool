@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Inline-small exact rationals (issue #79, phase 1): new
+  `exact_algebra::rational::Rational`, a reduced fraction stored inline as
+  `i64`/`u64` when it fits (24 bytes, no heap memory) and as a boxed
+  `BigRational` otherwise, with canonical demotion (valid `Eq`/`Hash`/`Ord`),
+  `i128`/`u128` word-size kernels with native binary gcds, overflow promotion
+  instead of wrapping, exact `BigRational`/`BigInt` conversions and
+  `Display`/`Debug`/`FromStr` identical to `BigRational`. `gcd_bigint` replaces
+  num-bigint's binary gcd with word-size, mixed-size (reduce modulo the word
+  operand) and Lehmer routes; `add_big_rationals`, `subtract_big_rationals` and
+  `multiply_big_rationals` return `BigRational` results identical to the
+  operators; `clear_denominators_with_scale` mirrors the `vec_poly` version.
+  `Rational` implements `CoeffRing` and `FieldRing`, and the `CoeffRing` hooks of
+  `Ratio<BigInt>` now use the word-size kernels. Internal adoption (public
+  signatures unchanged, previous code kept as test oracles): annihilator-system
+  pivot equations, hypergeometric row-relation fitting, rectangular vector-map
+  evaluation and identity checks, integer sign tests for root multiplicities, and
+  `gcd_bigint` in rational polynomial products, row content and catalog
+  fingerprints. Outputs and discovery fingerprints are unchanged. Release,
+  `recurrence-prove`: A108263 3.03 s -> 0.98 s, A039692 1.88 s -> 0.53 s,
+  A060923 1.89 s -> 0.41 s, A101842 1.60 s -> 0.32 s; `bench recurrence-fixtures`
+  unchanged (15.2 s).
+
 - Multimodular Sturm--Habicht real-root counting (issue #87): from degree 16,
   `count_real_roots_prs_bigint_coeffs`, `squarefree_degree_bigint_coeffs`,
   `is_real_rooted_prs_bigint_coeffs` and the one-signed fast path read the

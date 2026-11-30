@@ -20,6 +20,7 @@ pub mod multimodular;
 mod multimodular_elimination;
 pub mod nonnegative_matrix_product;
 pub mod primes;
+pub mod rational;
 pub mod rational_reconstruction;
 pub mod sparse_modular;
 

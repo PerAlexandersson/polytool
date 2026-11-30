@@ -1,6 +1,7 @@
 //! Hypergeometric row relations and linear-factor matching.
 
 use super::*;
+use exact_algebra::rational::{clear_denominators, Rational};
 
 /// `a_0 + a_1 n`.
 pub(super) type Affine = (Q, Q);
@@ -160,8 +161,95 @@ pub(super) fn linear_factors(p: &Biv) -> Result<LinearFactors, String> {
 /// The relation `p(n, k) T_k + q(n, k) T_(k-1) = 0` of smallest total degree
 /// (at most [`MAX_RELATION_DEGREE`]) satisfied by every coefficient of the
 /// rows `rows[i] = P_(first + i)` with index `>= from`; `None` when there is
-/// none.  Checked exactly on every row used.
+/// none.  Checked exactly on every row used.  The equations and the check
+/// use the inline-small [`Rational`] (word-size gcds for small entries); the
+/// cleared integer rows are those of the `BigRational` construction.
 pub(super) fn fit_row_relation(rows: &[Vec<Q>], first: usize, from: usize) -> Option<(Biv, Biv)> {
+    let used: Vec<(usize, Vec<Rational>)> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (first + i, row))
+        .filter(|(n, _)| *n >= from)
+        .map(|(n, row)| (n, row.iter().map(Rational::from).collect()))
+        .collect();
+    let coefficient = |row: &[Rational], k: i64| -> Rational {
+        if k < 0 {
+            Rational::zero()
+        } else {
+            row.get(k as usize).cloned().unwrap_or_else(Rational::zero)
+        }
+    };
+    let powers = |value: Rational, degree: usize| -> Vec<Rational> {
+        (0..=degree).map(|a| value.pow(a as i32)).collect()
+    };
+    for degree in 1..=MAX_RELATION_DEGREE {
+        let monomials: Vec<(usize, usize)> = (0..=degree)
+            .flat_map(|a| (0..=degree - a).map(move |b| (a, b)))
+            .collect();
+        let width = 2 * monomials.len();
+        let mut equations: Vec<Vec<Rational>> = Vec::new();
+        for (n, row) in &used {
+            let n_powers = powers(Rational::from(*n), degree);
+            for k in 0..=row.len() as i64 {
+                let (current, previous) = (coefficient(row, k), coefficient(row, k - 1));
+                if current.is_zero() && previous.is_zero() {
+                    continue;
+                }
+                let k_powers = powers(Rational::from(k), degree);
+                let mut equation = Vec::with_capacity(width);
+                for value in [&current, &previous] {
+                    for (a, b) in &monomials {
+                        equation.push(value * &n_powers[*a] * &k_powers[*b]);
+                    }
+                }
+                equations.push(equation);
+            }
+        }
+        if equations.len() < width + 8 {
+            return None;
+        }
+        let integral: Vec<Vec<BigInt>> = equations
+            .iter()
+            .map(|equation| clear_denominators(equation))
+            .collect();
+        let Some(vector) = exact_kernel_vectors_by_group(&integral, &vec![0; width], 1)
+            .into_iter()
+            .next()
+            .flatten()
+        else {
+            continue;
+        };
+        let fast_vector: Vec<Rational> = vector.iter().map(Rational::from).collect();
+        let solves = equations.iter().all(|equation| {
+            equation
+                .iter()
+                .zip(&fast_vector)
+                .fold(Rational::zero(), |acc, (a, b)| acc + a * b)
+                .is_zero()
+        });
+        if !solves {
+            continue;
+        }
+        let build = |offset: usize| {
+            let mut rows = vec![vec![Q::zero(); degree + 1]; degree + 1];
+            for (index, (a, b)) in monomials.iter().enumerate() {
+                rows[*a][*b] = vector[offset + index].clone();
+            }
+            Biv::new(rows)
+        };
+        let (p, q) = (build(0), build(monomials.len()));
+        if p.is_zero() || q.is_zero() {
+            continue;
+        }
+        return Some((p, q));
+    }
+    None
+}
+
+/// The previous `BigRational` construction of [`fit_row_relation`], kept as
+/// the differential-test oracle.
+#[cfg(test)]
+fn fit_row_relation_big_rational(rows: &[Vec<Q>], first: usize, from: usize) -> Option<(Biv, Biv)> {
     let used: Vec<(usize, &Vec<Q>)> = rows
         .iter()
         .enumerate()
@@ -472,4 +560,59 @@ pub(super) fn ratio_in_coordinates(
         }
         (Coordinates::Reversal, None) => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(n: i64, d: i64) -> Q {
+        Q::new(n.into(), d.into())
+    }
+
+    #[test]
+    fn row_relations_match_the_big_rational_construction() {
+        let binomial = |n: u32, k: u32| -> BigInt {
+            (0..k).fold(BigInt::one(), |acc, i| acc * (n - i) / (i + 1))
+        };
+        // Pascal rows, scaled Narayana-like rows, rows with large entries,
+        // rows with fractions and rows without a relation.
+        let families: Vec<Vec<Vec<Q>>> = vec![
+            (0..16u32)
+                .map(|n| (0..=n).map(|k| Q::from_integer(binomial(n, k))).collect())
+                .collect(),
+            (1..16u32)
+                .map(|n| {
+                    (0..n)
+                        .map(|k| {
+                            Q::from_integer(binomial(n, k) * binomial(n, k + 1))
+                                / Q::from_integer(BigInt::from(n))
+                        })
+                        .collect()
+                })
+                .collect(),
+            (0..14u32)
+                .map(|n| {
+                    (0..=n)
+                        .map(|k| Q::from_integer(binomial(n, k) * BigInt::from(7).pow(20 + k)))
+                        .collect()
+                })
+                .collect(),
+            (0..14i64)
+                .map(|n| (0..=n).map(|k| q(1, k + 1) * q(n + 1, 3)).collect())
+                .collect(),
+            (0..14i64)
+                .map(|n| (0..=n).map(|k| q(k * k + n + 1, (k % 3) + 1)).collect())
+                .collect(),
+        ];
+        for rows in &families {
+            for (first, from) in [(0, 0), (0, 3), (2, 2)] {
+                assert_eq!(
+                    fit_row_relation(rows, first, from),
+                    fit_row_relation_big_rational(rows, first, from)
+                );
+            }
+        }
+        assert!(fit_row_relation(&families[0], 0, 0).is_some());
+    }
 }

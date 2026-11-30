@@ -398,7 +398,7 @@ impl IntegerRowPolynomial {
                     break;
                 }
                 if !coeff.is_zero() {
-                    common = common.gcd(coeff);
+                    common = exact_algebra::rational::gcd_bigint(&common, coeff);
                 }
             }
             if !common.is_one() {

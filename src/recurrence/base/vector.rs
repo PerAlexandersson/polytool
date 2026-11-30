@@ -2,6 +2,7 @@
 //! error enums and exact evaluation of fitted systems.
 
 use super::*;
+use exact_algebra::rational::Rational;
 use num_traits::One;
 use num_traits::Zero;
 use std::fmt;
@@ -188,19 +189,25 @@ impl SharedDenominatorVectorRecurrence {
         next_state: &[Vec<BigRational>],
         source_index: usize,
     ) -> bool {
-        let Ok(numerator) = evaluate_rectangular_vector_map_rational(
+        let state: Vec<Vec<Rational>> = state
+            .iter()
+            .map(|component| inline_rational::convert(component))
+            .collect();
+        let Ok(numerator) = inline_rational::evaluate_rectangular_vector_map(
             &self.matrix,
             self.forcing.as_deref(),
-            state,
+            &state,
             source_index,
         ) else {
             return false;
         };
-        let denominator = bivar_eval_n(&self.denominator, source_index);
+        let denominator = inline_rational::bivar_eval_n(&self.denominator, source_index);
         numerator.len() == next_state.len()
             && numerator.iter().zip(next_state).all(|(lhs, target)| {
-                trim_poly_rational(poly_mul_rational(&denominator, target))
-                    == trim_poly_rational(lhs.clone())
+                inline_rational::trim(inline_rational::mul(
+                    &denominator,
+                    &inline_rational::convert(target),
+                )) == inline_rational::trim(lhs.clone())
             })
     }
 
@@ -578,7 +585,8 @@ pub(in crate::recurrence) fn extract_vector_bivar(
     }
 }
 
-fn apply_weyl_operator_rational(
+#[cfg(test)]
+fn apply_weyl_operator_big_rational(
     operator: &WeylOperator,
     source: &[BigRational],
     source_index: usize,
@@ -596,7 +604,10 @@ fn apply_weyl_operator_rational(
     trim_poly_rational(result)
 }
 
-pub(in crate::recurrence) fn evaluate_rectangular_vector_map_rational(
+/// The previous `BigRational` evaluation, kept as the differential-test
+/// oracle of [`evaluate_rectangular_vector_map_rational`].
+#[cfg(test)]
+fn evaluate_rectangular_vector_map_big_rational(
     matrix: &[Vec<WeylOperator>],
     forcing: Option<&[BivarPoly]>,
     state: &[Vec<BigRational>],
@@ -621,7 +632,7 @@ pub(in crate::recurrence) fn evaluate_rectangular_vector_map_rational(
     for (output, row) in matrix.iter().enumerate() {
         let mut polynomial = rational_zero_poly();
         for (operator, source) in row.iter().zip(state) {
-            let term = apply_weyl_operator_rational(operator, source, source_index);
+            let term = apply_weyl_operator_big_rational(operator, source, source_index);
             poly_add_scaled_assign(&mut polynomial, &term, &BigRational::one());
         }
         if let Some(forcing) = forcing {
@@ -631,6 +642,192 @@ pub(in crate::recurrence) fn evaluate_rectangular_vector_map_rational(
         result.push(trim_poly_rational(polynomial));
     }
     Ok(result)
+}
+
+/// `matrix(n, x, D_x) state + forcing(n, x)` at `n = source_index`, each
+/// component trimmed.  Evaluated with the inline-small [`Rational`]
+/// (word-size gcds for small entries) and converted back.
+pub(in crate::recurrence) fn evaluate_rectangular_vector_map_rational(
+    matrix: &[Vec<WeylOperator>],
+    forcing: Option<&[BivarPoly]>,
+    state: &[Vec<BigRational>],
+    source_index: usize,
+) -> Result<Vec<Vec<BigRational>>, VectorRecurrenceEvaluationError> {
+    let state: Vec<Vec<Rational>> = state
+        .iter()
+        .map(|component| inline_rational::convert(component))
+        .collect();
+    let result =
+        inline_rational::evaluate_rectangular_vector_map(matrix, forcing, &state, source_index)?;
+    Ok(result
+        .into_iter()
+        .map(|component| component.into_iter().map(BigRational::from).collect())
+        .collect())
+}
+
+/// The rectangular vector map over the inline-small [`Rational`], with the
+/// coefficient-vector conventions of `poly_ops` (the zero polynomial is
+/// `[0]`, results are trimmed).
+mod inline_rational {
+    use super::*;
+
+    pub(super) fn convert(values: &[BigRational]) -> Vec<Rational> {
+        values.iter().map(Rational::from).collect()
+    }
+
+    fn zero_poly() -> Vec<Rational> {
+        vec![Rational::zero()]
+    }
+
+    fn is_zero_poly(coeffs: &[Rational]) -> bool {
+        coeffs.iter().all(Rational::is_zero)
+    }
+
+    /// `trim_poly_rational`.
+    pub(super) fn trim(mut coeffs: Vec<Rational>) -> Vec<Rational> {
+        while coeffs.len() > 1 && coeffs.last().is_some_and(Rational::is_zero) {
+            coeffs.pop();
+        }
+        if coeffs.is_empty() {
+            zero_poly()
+        } else {
+            coeffs
+        }
+    }
+
+    /// `poly_add_scaled_assign` with scale one.
+    fn add_assign(target: &mut Vec<Rational>, source: &[Rational]) {
+        if is_zero_poly(source) {
+            return;
+        }
+        if target.len() < source.len() {
+            target.resize(source.len(), Rational::zero());
+        }
+        for (index, coeff) in source.iter().enumerate() {
+            if !coeff.is_zero() {
+                target[index] += coeff;
+            }
+        }
+    }
+
+    /// `poly_mul_rational`.
+    pub(super) fn mul(lhs: &[Rational], rhs: &[Rational]) -> Vec<Rational> {
+        if is_zero_poly(lhs) || is_zero_poly(rhs) {
+            return zero_poly();
+        }
+        let mut result = vec![Rational::zero(); lhs.len() + rhs.len() - 1];
+        for (i, a) in lhs.iter().enumerate() {
+            if a.is_zero() {
+                continue;
+            }
+            for (j, b) in rhs.iter().enumerate() {
+                if !b.is_zero() {
+                    result[i + j] += a * b;
+                }
+            }
+        }
+        trim(result)
+    }
+
+    /// `poly_nth_derivative_rational`.
+    fn nth_derivative(coeffs: &[Rational], order: usize) -> Vec<Rational> {
+        let mut result = coeffs.to_vec();
+        for _ in 0..order {
+            result = if result.len() <= 1 {
+                zero_poly()
+            } else {
+                result[1..]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| c * &Rational::from(i + 1))
+                    .collect()
+            };
+        }
+        if result.is_empty() {
+            zero_poly()
+        } else {
+            result
+        }
+    }
+
+    /// `bivar_eval_n`.
+    pub(super) fn bivar_eval_n(poly: &BivarPoly, n: usize) -> Vec<Rational> {
+        let width = poly.coeffs.iter().map(Vec::len).max().unwrap_or(0);
+        if width == 0 {
+            return zero_poly();
+        }
+        let base = Rational::from(n);
+        let mut power = Rational::one();
+        let mut result = vec![Rational::zero(); width];
+        for (i, row) in poly.coeffs.iter().enumerate() {
+            if i > 0 {
+                power = &power * &base;
+            }
+            for (j, coeff) in row.iter().enumerate() {
+                if !coeff.is_zero() {
+                    result[j] += Rational::from(coeff) * &power;
+                }
+            }
+        }
+        trim(result)
+    }
+
+    fn apply_weyl_operator(
+        operator: &WeylOperator,
+        source: &[Rational],
+        source_index: usize,
+    ) -> Vec<Rational> {
+        let mut result = zero_poly();
+        for (order, coeff) in operator.coefficients.iter().enumerate() {
+            if coeff.is_zero() {
+                continue;
+            }
+            let derivative = nth_derivative(source, order);
+            let evaluated = bivar_eval_n(coeff, source_index);
+            add_assign(&mut result, &mul(&evaluated, &derivative));
+        }
+        trim(result)
+    }
+
+    pub(super) fn evaluate_rectangular_vector_map(
+        matrix: &[Vec<WeylOperator>],
+        forcing: Option<&[BivarPoly]>,
+        state: &[Vec<Rational>],
+        source_index: usize,
+    ) -> Result<Vec<Vec<Rational>>, VectorRecurrenceEvaluationError> {
+        if matrix.iter().any(|row| row.len() != state.len()) {
+            return Err(VectorRecurrenceEvaluationError::StateDimension {
+                expected: matrix.first().map_or(0, Vec::len),
+                found: state.len(),
+            });
+        }
+        if let Some(forcing) = forcing {
+            if forcing.len() != matrix.len() {
+                return Err(VectorRecurrenceEvaluationError::ForcingDimension {
+                    expected: matrix.len(),
+                    found: forcing.len(),
+                });
+            }
+        }
+        let mut result = Vec::with_capacity(matrix.len());
+        for (output, row) in matrix.iter().enumerate() {
+            let mut polynomial = zero_poly();
+            for (operator, source) in row.iter().zip(state) {
+                add_assign(
+                    &mut polynomial,
+                    &apply_weyl_operator(operator, source, source_index),
+                );
+            }
+            if let Some(forcing) = forcing {
+                add_assign(
+                    &mut polynomial,
+                    &bivar_eval_n(&forcing[output], source_index),
+                );
+            }
+            result.push(trim(polynomial));
+        }
+        Ok(result)
+    }
 }
 
 impl VectorRecurrence {
@@ -679,4 +876,135 @@ pub(in crate::recurrence) fn vector_states_equal(
         && lhs.iter().zip(rhs).all(|(left, right)| {
             trim_poly_rational(left.clone()) == trim_poly_rational(right.clone())
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A deterministic generator of small, word-boundary and multi-word
+    /// rationals.
+    struct Values(u64);
+
+    impl Values {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            self.0 >> 11
+        }
+
+        fn rational(&mut self) -> BigRational {
+            let choice = self.next() % 7;
+            let numerator = match choice {
+                0 | 1 => BigInt::zero(),
+                2 => BigInt::from(self.next() % 7) - 3,
+                3 => BigInt::from(i64::MAX) - (self.next() % 3),
+                4 => BigInt::from(self.next()).pow(3) * if self.next() % 2 == 0 { 1 } else { -1 },
+                _ => BigInt::from(self.next() % 1_000) - 500,
+            };
+            let denominator = match self.next() % 4 {
+                0 | 1 => BigInt::one(),
+                2 => BigInt::from(self.next() % 12 + 1),
+                _ => BigInt::from(u64::MAX - self.next() % 5),
+            };
+            BigRational::new(numerator, denominator)
+        }
+
+        fn bivar(&mut self) -> BivarPoly {
+            let rows = (self.next() % 3) as usize;
+            BivarPoly::from_coefficients_raw(
+                (0..rows)
+                    .map(|_| {
+                        (0..(self.next() % 4) as usize)
+                            .map(|_| self.rational())
+                            .collect()
+                    })
+                    .collect(),
+            )
+        }
+
+        fn polynomial(&mut self) -> Vec<BigRational> {
+            let length = (self.next() % 6) as usize;
+            (0..length).map(|_| self.rational()).collect()
+        }
+    }
+
+    impl BivarPoly {
+        /// Ragged and empty coefficient arrays are allowed here.
+        fn from_coefficients_raw(coeffs: Vec<Vec<BigRational>>) -> Self {
+            Self { coeffs }
+        }
+    }
+
+    #[test]
+    fn rectangular_maps_match_the_big_rational_evaluation() {
+        let mut values = Values(0x5EED);
+        for round in 0..150 {
+            let (outputs, inputs) = (1 + round % 3, 1 + round % 2);
+            let matrix: Vec<Vec<WeylOperator>> = (0..outputs)
+                .map(|_| {
+                    (0..inputs)
+                        .map(|_| {
+                            WeylOperator::new(
+                                (0..(values.next() % 3) as usize)
+                                    .map(|_| values.bivar())
+                                    .collect(),
+                            )
+                        })
+                        .collect()
+                })
+                .collect();
+            let forcing: Option<Vec<BivarPoly>> = (round % 2 == 0).then(|| {
+                (0..outputs + usize::from(round % 10 == 0))
+                    .map(|_| values.bivar())
+                    .collect()
+            });
+            let state_length = inputs + usize::from(round % 15 == 0);
+            let state: Vec<Vec<BigRational>> =
+                (0..state_length).map(|_| values.polynomial()).collect();
+            let index = (values.next() % 9) as usize;
+            let expected = evaluate_rectangular_vector_map_big_rational(
+                &matrix,
+                forcing.as_deref(),
+                &state,
+                index,
+            );
+            let actual = evaluate_rectangular_vector_map_rational(
+                &matrix,
+                forcing.as_deref(),
+                &state,
+                index,
+            );
+            assert_eq!(actual, expected, "round {round}");
+            let Ok(image) = expected else { continue };
+            // The identity check against the image times the denominator.
+            let recurrence = SharedDenominatorVectorRecurrence {
+                denominator: if round % 2 == 0 {
+                    BivarPoly::from_coefficients_raw(vec![vec![BigRational::one()]])
+                } else {
+                    values.bivar()
+                },
+                matrix,
+                forcing,
+            };
+            let denominator = bivar_eval_n(&recurrence.denominator, index);
+            let holds_oracle = |next: &[Vec<BigRational>]| {
+                image.len() == next.len()
+                    && image.iter().zip(next).all(|(lhs, target)| {
+                        trim_poly_rational(poly_mul_rational(&denominator, target))
+                            == trim_poly_rational(lhs.clone())
+                    })
+            };
+            let wrong: Vec<Vec<BigRational>> = image.iter().map(|_| values.polynomial()).collect();
+            for next in [image.clone(), wrong] {
+                assert_eq!(
+                    recurrence.holds_rectangular_identity_rational(&state, &next, index),
+                    holds_oracle(&next),
+                    "round {round}"
+                );
+            }
+        }
+    }
 }

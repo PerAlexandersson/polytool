@@ -28,6 +28,7 @@ use crate::recurrence::lift::section_operators::check_term_budget;
 use crate::recurrence::RecurrenceError;
 use crate::vec_poly;
 use crate::BigRational;
+use exact_algebra::rational::{clear_denominators, Rational};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::Zero;
@@ -224,6 +225,121 @@ pub(in crate::recurrence::lift) struct RemainderDecomposition {
     pub(in crate::recurrence::lift) quotients: Vec<DOp>,
 }
 
+/// The integer conditions `(A P)_n = 0` of [`guess_pivots`] on the rows
+/// `rows[i] = P_(first + i)` from the base `from` on (denominators cleared
+/// row by row); `None` when the rows do not give enough equations.  The
+/// equations are built with the inline-small [`Rational`] (word-size gcds
+/// for small entries) and cleared to the same integer rows as with
+/// `BigRational`.
+fn pivot_equations(
+    rows: &[Vec<Q>],
+    (first, from, k): (usize, usize, usize),
+    (order, n_degree, x_degree): (usize, usize, usize),
+    unknowns: &[(usize, usize, usize, usize)],
+) -> Option<Vec<Vec<BigInt>>> {
+    // Derivatives of every row up to `order`.
+    let derivatives: Vec<Vec<Vec<Rational>>> = rows
+        .iter()
+        .map(|row| {
+            let mut out = vec![row.iter().map(Rational::from).collect::<Vec<_>>()];
+            for _ in 0..order {
+                let next = vec_poly::derivative(out.last().map_or(&[][..], Vec::as_slice));
+                out.push(vec_poly::trim(&next));
+            }
+            out
+        })
+        .collect();
+    let target = unknowns.len() + unknowns.len() / 2 + 8;
+    let mut equations: Vec<Vec<BigInt>> = Vec::new();
+    let mut base = from.max(first);
+    while equations.len() < target {
+        if base + k > first + rows.len() {
+            return None;
+        }
+        let powers: Vec<Rational> = (0..=n_degree)
+            .map(|a| Rational::from(base).pow(a as i32))
+            .collect();
+        let width = (0..k)
+            .map(|i| derivatives[base + i - first][0].len())
+            .max()
+            .unwrap_or(0)
+            + x_degree;
+        for j in 0..width {
+            let equation: Vec<Rational> = unknowns
+                .iter()
+                .map(|&(i, d, a, b)| {
+                    j.checked_sub(b)
+                        .and_then(|t| derivatives[base + i - first][d].get(t))
+                        .map_or_else(Rational::zero, |c| c * &powers[a])
+                })
+                .collect();
+            if equation.iter().any(|c| !c.is_zero()) {
+                equations.push(clear_denominators(&equation));
+            }
+        }
+        base += 1;
+    }
+    Some(equations)
+}
+
+/// The previous `BigRational` construction of [`pivot_equations`], kept as
+/// the differential-test oracle.
+#[cfg(test)]
+fn pivot_equations_big_rational(
+    rows: &[Vec<Q>],
+    (first, from, k): (usize, usize, usize),
+    (order, n_degree, x_degree): (usize, usize, usize),
+    unknowns: &[(usize, usize, usize, usize)],
+) -> Option<Vec<Vec<BigInt>>> {
+    let derivatives: Vec<Vec<Vec<Q>>> = rows
+        .iter()
+        .map(|row| {
+            let mut out = vec![row.clone()];
+            for _ in 0..order {
+                let next = vec_poly::derivative(out.last().map_or(&[][..], Vec::as_slice));
+                out.push(vec_poly::trim(&next));
+            }
+            out
+        })
+        .collect();
+    let target = unknowns.len() + unknowns.len() / 2 + 8;
+    let mut equations: Vec<Vec<Q>> = Vec::new();
+    let mut base = from.max(first);
+    while equations.len() < target {
+        if base + k > first + rows.len() {
+            return None;
+        }
+        let powers: Vec<Q> = (0..=n_degree)
+            .map(|a| Q::from_integer(base.into()).pow(a as i32))
+            .collect();
+        let width = (0..k)
+            .map(|i| derivatives[base + i - first][0].len())
+            .max()
+            .unwrap_or(0)
+            + x_degree;
+        for j in 0..width {
+            let equation: Vec<Q> = unknowns
+                .iter()
+                .map(|&(i, d, a, b)| {
+                    j.checked_sub(b)
+                        .and_then(|t| derivatives[base + i - first][d].get(t))
+                        .map_or_else(Q::zero, |c| c * &powers[a])
+                })
+                .collect();
+            if equation.iter().any(|c| !c.is_zero()) {
+                equations.push(equation);
+            }
+        }
+        base += 1;
+    }
+    Some(
+        equations
+            .iter()
+            .map(|equation| crate::vec_poly::clear_denominators(equation))
+            .collect(),
+    )
+}
+
 /// The pivots guessed from the parent rows with the ansatz
 /// `sum c_(i,d,a,b) n^a x^b D^d S^i` (`i < k`, `d <= order`, `a <= n_degree`,
 /// `b <= x_degree`), one per shift where the kernel has a vector led by
@@ -251,53 +367,14 @@ fn guess_pivots(
     let first = parent.first_index;
     let available = MAX_SYSTEM_ROWS.min(super::search::MAX_HADAMARD_FACTOR_ROWS);
     let rows = parent.rows(available)?;
-    // Derivatives of every row up to `order`.
-    let derivatives: Vec<Vec<Vec<Q>>> = rows
-        .iter()
-        .map(|row| {
-            let mut out = vec![row.clone()];
-            for _ in 0..order {
-                let next = vec_poly::derivative(out.last().map_or(&[][..], Vec::as_slice));
-                out.push(vec_poly::trim(&next));
-            }
-            out
-        })
-        .collect();
-    let target = unknowns.len() + unknowns.len() / 2 + 8;
-    let mut equations: Vec<Vec<Q>> = Vec::new();
-    let mut base = from.max(first);
-    while equations.len() < target {
-        if base + k > first + rows.len() {
-            return Ok(None);
-        }
-        let powers: Vec<Q> = (0..=n_degree)
-            .map(|a| Q::from_integer(base.into()).pow(a as i32))
-            .collect();
-        let width = (0..k)
-            .map(|i| derivatives[base + i - first][0].len())
-            .max()
-            .unwrap_or(0)
-            + x_degree;
-        for j in 0..width {
-            let equation: Vec<Q> = unknowns
-                .iter()
-                .map(|&(i, d, a, b)| {
-                    j.checked_sub(b)
-                        .and_then(|t| derivatives[base + i - first][d].get(t))
-                        .map_or_else(Q::zero, |c| c * &powers[a])
-                })
-                .collect();
-            if equation.iter().any(|c| !c.is_zero()) {
-                equations.push(equation);
-            }
-        }
-        base += 1;
-    }
-    // Integer equations (denominators cleared row by row).
-    let integral: Vec<Vec<BigInt>> = equations
-        .iter()
-        .map(|equation| crate::vec_poly::clear_denominators(equation))
-        .collect();
+    let Some(integral) = pivot_equations(
+        &rows,
+        (first, from, k),
+        (order, n_degree, x_degree),
+        &unknowns,
+    ) else {
+        return Ok(None);
+    };
     // Unknowns ascend by (shift, derivative order, ...): the vector led by
     // the smallest free column of a shift has the smallest leading term
     // among the kernel vectors led by that shift.
@@ -475,5 +552,51 @@ mod tests {
         let mut restarted = system;
         restarted.step_multipliers[0] = biv(&[&[-3], &[1]]);
         assert_eq!(restarted.restart_bases(0), vec![3]);
+    }
+
+    #[test]
+    fn pivot_equations_match_the_big_rational_construction() {
+        // Rows with small fractions, word-boundary and multi-word entries.
+        let rows: Vec<Vec<Q>> = (0..14i64)
+            .map(|n| {
+                (0..=(n as usize % 5 + 3))
+                    .map(|t| {
+                        let t = t as i64;
+                        let small = Q::new((n * t + 1).into(), (t + 2).into());
+                        let large = Q::from_integer(BigInt::from(3).pow((9 * n + t) as u32));
+                        match (n + t) % 3 {
+                            0 => small,
+                            1 => large,
+                            _ => small * large / Q::from_integer((i64::MAX - t).into()),
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        for (k, size) in [
+            (1, (1, 1, 2)),
+            (2, (1, 2, 2)),
+            (2, (2, 2, 3)),
+            (3, (1, 1, 1)),
+        ] {
+            let (order, n_degree, x_degree) = size;
+            let mut unknowns = Vec::new();
+            for i in 0..k {
+                for d in 0..=order {
+                    for a in 0..=n_degree {
+                        for b in 0..=x_degree {
+                            unknowns.push((i, d, a, b));
+                        }
+                    }
+                }
+            }
+            for (first, from) in [(0, 0), (2, 3), (1, 0)] {
+                assert_eq!(
+                    pivot_equations(&rows, (first, from, k), size, &unknowns),
+                    pivot_equations_big_rational(&rows, (first, from, k), size, &unknowns),
+                    "k = {k}, size = {size:?}, first = {first}, from = {from}"
+                );
+            }
+        }
     }
 }

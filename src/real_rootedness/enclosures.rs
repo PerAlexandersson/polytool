@@ -373,6 +373,29 @@ fn sign_at_dyadic_scale(p: &[BigInt], n: &BigInt, k: u64) -> i8 {
     }
 }
 
+/// Sign of `p(x)` for integer coefficients `p` (ascending) at a rational
+/// `x = n / d` (`d > 0`), by exact homogeneous Horner evaluation of
+/// `d^degree p(n / d)`.
+fn sign_at_rational(p: &[BigInt], x: &Q) -> i8 {
+    let Some((leading, lower)) = p.split_last() else {
+        return 0;
+    };
+    let (numerator, denominator) = (x.numer(), x.denom());
+    let mut accumulator = leading.clone();
+    let mut denominator_power = BigInt::one();
+    for c in lower.iter().rev() {
+        denominator_power *= denominator;
+        accumulator = accumulator * numerator + c * &denominator_power;
+    }
+    if accumulator.is_positive() {
+        1
+    } else if accumulator.is_negative() {
+        -1
+    } else {
+        0
+    }
+}
+
 /// Bisect one enclosure with integer endpoints over the common denominator
 /// `d0 * 2^k`; `p` holds the integer coefficients already multiplied by
 /// `d0^(degree - i)`.
@@ -518,6 +541,12 @@ pub fn isolate_real_roots_rational_coeffs(coeffs: &[BigRational]) -> RealRootIso
         .fold(Polynomial::one(), |acc, f| acc * f.clone());
     let isolated =
         isolate_real_roots_bigint_coeffs(&crate::vec_poly::clear_denominators(polynomial.coeffs()));
+    // Positive integer multiples of the factors: their signs at a rational
+    // point come from integer homogeneous Horner, without rational gcds.
+    let integer_factors: Vec<Vec<BigInt>> = factors
+        .iter()
+        .map(|factor| scaled_integer_coefficients(factor.coeffs()).0)
+        .collect();
     let mut roots = Vec::with_capacity(isolated.len());
     for root in isolated {
         let (mut lower, mut upper) = match &root {
@@ -529,13 +558,13 @@ pub fn isolate_real_roots_rational_coeffs(coeffs: &[BigRational]) -> RealRootIso
             lower = Q::zero();
             upper = Q::zero();
         }
-        let multiplicity = factors
+        let multiplicity = integer_factors
             .iter()
             .position(|factor| {
                 if lower == upper {
-                    factor.evaluate(&lower).is_zero()
+                    sign_at_rational(factor, &lower) == 0
                 } else {
-                    sign(&factor.evaluate(&lower)) != sign(&factor.evaluate(&upper))
+                    sign_at_rational(factor, &lower) != sign_at_rational(factor, &upper)
                 }
             })
             .map(|i| i + 1)
@@ -558,10 +587,11 @@ pub fn isolate_real_roots_rational_coeffs(coeffs: &[BigRational]) -> RealRootIso
         BigInt::from(DEFAULT_WIDTH_DENOMINATOR),
     ));
     // A simple rational root (such as -1 or -1/2) is reported exactly.
+    let (integer_squarefree, _) = scaled_integer_coefficients(&isolation.squarefree);
     for root in &mut isolation.roots {
         if !root.is_exact() {
             let candidate = simplest_rational_between(&root.lower, &root.upper);
-            if evaluate(&isolation.squarefree, &candidate).is_zero() {
+            if sign_at_rational(&integer_squarefree, &candidate) == 0 {
                 root.lower = candidate.clone();
                 root.upper = candidate;
             }
@@ -844,5 +874,37 @@ mod tests {
             &[Q::new(BigInt::one(), BigInt::one() << 300usize)],
         );
         assert_refinement_matches(&poly(&[-1, -1, 0, 0, 0, 1]), &[r(1, 1 << 40)]);
+    }
+
+    #[test]
+    fn integer_signs_at_rational_points_match_rational_evaluation() {
+        let mut state = 0x5EEDu64;
+        let mut next = move |bound: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % bound
+        };
+        for _ in 0..400 {
+            let degree = 1 + next(6) as usize;
+            let factor: Vec<Q> = (0..=degree)
+                .map(|_| r(next(41) as i64 - 20, 1 + next(6) as i64))
+                .collect();
+            if factor.last().is_some_and(Zero::is_zero) {
+                continue;
+            }
+            let (integer, _) = scaled_integer_coefficients(&factor);
+            let mut points = vec![q(0), q(1), q(-1), r(1, 2), r(-3, 4)];
+            points.push(r(next(2_001) as i64 - 1_000, 1 << next(30)));
+            points.push(r(next(21) as i64 - 10, 1 + next(9) as i64));
+            for x in &points {
+                assert_eq!(
+                    sign_at_rational(&integer, x),
+                    sign(&evaluate(&factor, x)),
+                    "{factor:?} at {x}"
+                );
+            }
+        }
+        assert_eq!(sign_at_rational(&[], &q(3)), 0);
     }
 }
