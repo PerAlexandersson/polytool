@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Modular leading principal minors (issue #110): the Bareiss-mod-p update folds the
+  division by the previous pivot into its two multipliers and uses the new
+  `PrimeField64::mul_sub_mul` (a*b - c*d with one reduction), so each entry costs one
+  Barrett reduction instead of three; identical minors (existing oracle tests, plus
+  exhaustive and seeded differential tests of the primitive). Release `bench interlacing`
+  on Eulerian, index 38: 72 ms -> 44 ms; index 58: 1.73 s -> 1.58 s.
+
+- Faster big JSON output (issue #109): digit-only strings skip per-character escaping,
+  `json_bigint_vec` and the polynomial display write straight into one buffer, and short
+  integer coefficients parse through `i64`; byte-identical output. Release,
+  `sequence hermite 600 --json` (52 MB) 0.376 s -> 0.292 s; `coefficient-tests --json` on
+  400 Hermite rows 0.126 s -> 0.095 s. The remainder is num-bigint decimal conversion.
+
 - Inline-small exact rationals (issue #79, phase 1): new
   `exact_algebra::rational::Rational`, a reduced fraction stored inline as
   `i64`/`u64` when it fits (24 bytes, no heap memory) and as a boxed
