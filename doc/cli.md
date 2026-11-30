@@ -61,6 +61,25 @@ proof obligations, bounds and exact rejection witnesses.
   Results never depend on the thread count. An invalid `--threads` or
   `POLYTOOL_THREADS` is a usage error (a valid `--threads` overrides an invalid
   variable). `polytool help --json` lists the option under `global_flags`.
+- **Integer encoding.** The global option `--integer-encoding decimal|hex`
+  (default `decimal`) switches every exact integer string in JSON output to
+  canonical hexadecimal (`0x1f`, `-0xff`, `0x0`; rationals `0x1/0x2`), which
+  is linear-time to write and read for large integers. With `hex` a `schema`
+  identifier gains the suffix `+hex` (`polytool.oeis-rows.v1+hex`), so readers
+  that check the schema refuse the output; JSON without a `schema` key relies
+  on the `0x` prefix. Display text (`polynomial`, labels) stays decimal and the
+  CBOR output ignores the option. Under `hex`, coefficient-list input lines and
+  JSON request/report input (`root-enclosures`) may use hexadecimal integers
+  (decimal entries may be mixed in); polynomial expressions never do, and
+  non-canonical hex (`0xFF`, `0x01`) is an error. Writers that hold the
+  integers format them directly (`oeis generate`, `recurrence-generate`,
+  `sequence`, `properties`, `coefficient-tests` and the other commands that
+  use the shared vector writer); reports a library renders as decimal strings
+  (`root-enclosures`, the other commands that print through the shared result
+  printer) are converted afterwards, which is correct but pays the decimal
+  conversion cost. Commands that write their JSON by other routes (for
+  example `oeis info`/`list`, `ehrhart`, `cyclic-sieving`, `interlacing`,
+  `tnn-network`) are not yet audited and may still print decimal.
 - **Errors.** A usage error is reported on stderr with exit status 2, suggests
   the nearest flag, command or topic (`did you mean`), and ends with
   ``Run `polytool help <command>` for usage.``

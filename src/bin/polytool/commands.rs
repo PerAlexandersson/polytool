@@ -21,13 +21,25 @@ use crate::cli::spec::{option, positional, CommandSpec, FlagSpec, OutputKind, CO
 
 /// Options accepted by every command, before or after the command name. They are
 /// applied before the handler runs and are not passed to it.
-pub(crate) const GLOBAL_FLAGS: &[FlagSpec] = &[option(
-    "threads",
-    "N|auto",
-    "Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); \
+pub(crate) const GLOBAL_FLAGS: &[FlagSpec] = &[
+    option(
+        "threads",
+        "N|auto",
+        "Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); \
 results do not depend on it",
-)
-.heading("Global options")];
+    )
+    .heading("Global options"),
+    option(
+        "integer-encoding",
+        "decimal|hex",
+        "Text encoding of exact integers in JSON output and in coefficient-list and \
+JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON \
+schema identifier gains +hex",
+    )
+    .default("decimal")
+    .choices(&["decimal", "hex"])
+    .heading("Global options"),
+];
 
 /// `polytool completions <shell>`.
 const COMPLETIONS: CommandSpec = CommandSpec {

@@ -8287,6 +8287,21 @@
       "long": "--threads",
       "name": "threads",
       "value": "N|auto"
+    },
+    {
+      "arity": 1,
+      "choices": [
+        "decimal",
+        "hex"
+      ],
+      "default": "decimal",
+      "deprecated_aliases": [],
+      "heading": "Global options",
+      "help": "Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex",
+      "hidden": false,
+      "long": "--integer-encoding",
+      "name": "integer-encoding",
+      "value": "decimal|hex"
     }
   ],
   "schema": "polytool.commands.v1",
