@@ -18,6 +18,9 @@ Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json]
       --json             Emit machine-readable JSON (same as --format json)
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Examples:
   polytool oeis info A008292
   polytool oeis info A008292 --json

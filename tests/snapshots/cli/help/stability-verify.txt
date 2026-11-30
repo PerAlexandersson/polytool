@@ -14,6 +14,9 @@ Input and output:
       --format <FORMAT>  Output format [default: json] [possible values: json]
       --json             Emit JSON (the default; accepted for uniformity)
 
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+
 Input:
   A JSON document on stdin (or --input FILE), described on this page.
 

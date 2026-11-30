@@ -70,6 +70,7 @@ mod normalized_equality;
 mod oeis_text_mathematica;
 mod operator_factorization;
 mod ore_algebra_workloads;
+mod parallel_determinism;
 mod parent_theorems;
 mod preserver_image_lifts;
 mod rational_generating_function;

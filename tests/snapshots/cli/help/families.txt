@@ -5,7 +5,7 @@ Canonical OEIS generators/statuses are inherited, with curated JSON metadata and
 non-OEIS exp-rows or recurrence generators. This catalog is separate from an
 automated discovery census.
 
-Usage: polytool families <COMMAND>
+Usage: polytool families [OPTIONS] <COMMAND>
 
 Commands:
   list         List OEIS and submission-bound sequence families.
@@ -16,6 +16,9 @@ Commands:
 
 Options:
   -h, --help  Print help
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Examples:
   polytool families list --query packing

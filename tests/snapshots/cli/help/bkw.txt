@@ -3,7 +3,7 @@ Exact BKW certificates, theorem proofs and limit-set decisions.
 Certify stationary recurrences with rational polynomial coefficients and
 supplied seeds. Use bkw certify; the numerical bkw-scout remains evidence only.
 
-Usage: polytool bkw <COMMAND>
+Usage: polytool bkw [OPTIONS] <COMMAND>
 
 Commands:
   certify    Decide sparse tie pencils, check the circle criterion, and search exact rows.
@@ -11,6 +11,9 @@ Commands:
 
 Options:
   -h, --help  Print help
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Examples:
   polytool bkw certify --recurrence recurrence.json --json

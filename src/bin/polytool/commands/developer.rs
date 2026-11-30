@@ -226,14 +226,31 @@ tools and `--check-results` compares externally computed results with polytool's
             "DIR",
             "Compare `<id>.result.json` files in DIR with polytool's results",
         ),
+        option(
+            "jobs",
+            "N",
+            "Compute N cases at a time (on N threads); results and digests do not change",
+        )
+        .default("1"),
+        switch(
+            "concurrent-timing",
+            "Allow --jobs above 1 in a timing run (concurrent cases distort the timings)",
+        ),
     ],
     details: "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, \
 discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, \
 rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by \
 `bench compare`. Use the same --quick/--only with --emit-cases and --check-results. \
---check-results exits with status 1 on any mismatch.",
+--check-results exits with status 1 on any mismatch.
+
+--jobs N computes N independent cases at a time on N threads (it overrides POLYTOOL_THREADS \
+and must agree with an explicit --threads); the output order, results and digests are those of \
+--jobs 1. Timings of concurrent cases are not comparable with sequential ones, so a timing run \
+refuses --jobs above 1 unless --concurrent-timing is given; --emit-cases and --check-results \
+accept --jobs freely. The JSON output records `jobs` and `threads`.",
     examples: &[
         "polytool bench kernels --quick",
+        "polytool bench kernels --quick --check-results cases --jobs 8",
         "polytool bench kernels --only resultant,discriminant --repeat 5 --json",
         "polytool bench kernels --quick --emit-cases cases",
         "polytool bench kernels --quick --check-results cases",

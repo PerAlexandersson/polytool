@@ -1,7 +1,8 @@
 # exact-algebra
 
 Exact integer and rational arithmetic kernels, with generic sparse polynomial adapters.
-The crate requires Rust 1.82 and depends only on the `num-*` crates.
+The crate requires Rust 1.82 and depends only on the `num-*` crates (plus rayon with
+the optional `parallel` feature).
 It is available in-tree and is not currently published to crates.io.
 
 | Module | Purpose |
@@ -20,6 +21,7 @@ It is available in-tree and is not currently published to crates.io.
 | `nonnegative_matrix_product` | Division-free products with inclusive column bounds, nonnegative CRT and an unused verification prime |
 | `integer_polynomial` | Content, primitive part, exact division, subresultant resultant, modular gcd over `Z[x]` and the monic rational gcd `rational_gcd` |
 | `dense_modular` | Prime-field row reduction and CRT reconstruction of leading principal minors |
+| `parallel` | Deterministic parallel regions (`ordered_map`, `ordered_first_success`) on one dedicated pool; thread-count control, `sequential` scopes; feature `parallel` (off by default; never on wasm32) |
 
 Matrices are row-major `Vec<Vec<_>>`; kernel basis vectors are stored separately.
 All indices are zero-based. Reconstruction requires a justified bound on the true
@@ -38,7 +40,9 @@ assert_eq!(reconstruction.reconstruct_symmetric(&[2.into()])?, vec![num_bigint::
 ```
 
 The optional `test-hooks` feature exposes a thread-local `ForcedFallback` guard
-for exercising rational fallback paths. It is absent from normal builds.
+for exercising rational fallback paths, and `parallel::test_hooks` (scoped thread
+counts and a seeded stress schedule for determinism gates). It is absent from
+normal builds.
 
 The checked `examples/sparse_consistency.rs` constructs and solves a sparse system.
 

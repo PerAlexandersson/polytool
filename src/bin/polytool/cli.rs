@@ -16,18 +16,23 @@
 //!   structured output and normalized to what the handler understands.
 //! - Usage errors go to stderr with exit status 2 and end with a pointer to
 //!   `polytool help <command>`; stdout stays empty.
+//! - The global options (`--threads N|auto`, from `commands::GLOBAL_FLAGS`) are
+//!   accepted before or after the command name, applied before the handler runs
+//!   and not passed to it.
 
 pub(crate) mod spec;
 pub(crate) mod topics;
 
 use crate::cli::spec::{CommandSpec, FlagSpec, InputKind, OutputKind};
-use crate::commands::COMMANDS;
+use crate::commands::{COMMANDS, GLOBAL_FLAGS};
 use clap::builder::PossibleValuesParser;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command};
+use polytool::parallel::{ThreadCount, THREADS_ENVIRONMENT_VARIABLE};
 use serde_json::{json, Value};
 use std::io::Write;
+use std::sync::OnceLock;
 
 const DEPRECATION_WARNINGS_VARIABLE: &str = "POLYTOOL_DEPRECATION_WARNINGS";
 const START_HERE: &[&str] = &[
@@ -396,6 +401,25 @@ fn indent(text: &str) -> String {
         .join("\n")
 }
 
+/// Validate a `--threads` value (`N` or `auto`).
+fn parse_thread_count_argument(text: &str) -> Result<String, String> {
+    text.parse::<ThreadCount>()
+        .map(|_| text.to_string())
+        .map_err(|error| error.to_string())
+}
+
+/// The global options as clap arguments, propagated to every subcommand.
+fn global_args() -> Vec<Arg> {
+    GLOBAL_FLAGS
+        .iter()
+        .flat_map(|flag| flag_args(flag, flag.heading))
+        .map(|arg| {
+            // `--threads` is the only global option so far.
+            arg.global(true).value_parser(parse_thread_count_argument)
+        })
+        .collect()
+}
+
 /// The full clap command tree (used for parsing, help pages and completion).
 pub(crate) fn root_command() -> Command {
     let mut root = Command::new("polytool")
@@ -404,6 +428,9 @@ pub(crate) fn root_command() -> Command {
         .disable_help_subcommand(true)
         .disable_version_flag(true)
         .subcommand_required(true);
+    for arg in global_args() {
+        root = root.arg(arg);
+    }
     for spec in COMMANDS {
         root = root.subcommand(build_command(spec));
     }
@@ -578,8 +605,32 @@ fn normalize_output(
 // ---------------------------------------------------------------------------
 // Errors.
 
+/// The arguments after the global options given before the command name.
+fn after_leading_global_flags(args: &[String]) -> &[String] {
+    let mut rest = args;
+    loop {
+        let Some(first) = rest.first() else {
+            return rest;
+        };
+        let Some(name) = first.strip_prefix("--") else {
+            return rest;
+        };
+        if GLOBAL_FLAGS.iter().any(|flag| flag.name == name) {
+            rest = rest.get(2..).unwrap_or(&[]);
+        } else if GLOBAL_FLAGS
+            .iter()
+            .any(|flag| name.starts_with(flag.name) && name[flag.name.len()..].starts_with('='))
+        {
+            rest = &rest[1..];
+        } else {
+            return rest;
+        }
+    }
+}
+
 /// The command path (`oeis generate`) an argument list addresses.
 fn command_path(args: &[String]) -> String {
+    let args = after_leading_global_flags(args);
     let Some(first) = args.first() else {
         return String::new();
     };
@@ -664,6 +715,58 @@ fn report_parse_error(error: clap::Error, args: &[String]) -> ! {
 }
 
 // ---------------------------------------------------------------------------
+// Global options.
+
+/// The thread count given with `--threads`, if any.
+static EXPLICIT_THREAD_COUNT: OnceLock<ThreadCount> = OnceLock::new();
+
+/// The thread count given on the command line with `--threads`, if any.
+pub(crate) fn explicit_thread_count() -> Option<ThreadCount> {
+    EXPLICIT_THREAD_COUNT.get().copied()
+}
+
+/// The last `--threads` value of the innermost command level that has one.
+fn threads_argument(matches: &ArgMatches) -> Option<String> {
+    let mut value = None;
+    let mut level = Some(matches);
+    while let Some(current) = level {
+        if command_line(current, "threads") {
+            if let Some(last) = current
+                .get_many::<String>("threads")
+                .and_then(|mut values| values.next_back())
+            {
+                value = Some(last.clone());
+            }
+        }
+        level = current.subcommand().map(|(_, sub)| sub);
+    }
+    value
+}
+
+/// Apply `--threads` (precedence: flag, then `POLYTOOL_THREADS`, then one thread).
+/// An invalid `POLYTOOL_THREADS` is a usage error unless `--threads` overrides it.
+fn apply_global_options(matches: &ArgMatches) {
+    let threads = match threads_argument(matches) {
+        Some(text) => text
+            .parse::<ThreadCount>()
+            .expect("--threads is validated by the parser"),
+        None => {
+            if let Err(error) = polytool::parallel::environment_thread_count() {
+                eprintln!("error: {THREADS_ENVIRONMENT_VARIABLE}: {error}");
+                eprintln!("Run `polytool --help` for usage.");
+                exit_usage();
+            }
+            return;
+        }
+    };
+    let _ = EXPLICIT_THREAD_COUNT.set(threads);
+    if let Err(error) = polytool::parallel::set_thread_count(threads) {
+        eprintln!("error: --threads: {error}");
+        exit_usage();
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Dispatch.
 
 /// Parse `args` (without the program name) and run the command.
@@ -674,10 +777,13 @@ pub(crate) fn run(args: &[String]) {
         Ok(matches) => matches,
         Err(error) => report_parse_error(error, args),
     };
+    apply_global_options(&matches);
     let (name, sub_matches) = matches.subcommand().expect("a subcommand is required");
     let spec = crate::commands::find(name).expect("clap only returns declared commands");
-    if spec.name != args[0] && spec.deprecated_aliases.contains(&args[0].as_str()) {
-        warn_deprecated(&args[0], &args[0], &format!("polytool {}", spec.name));
+    if let Some(word) = after_leading_global_flags(args).first() {
+        if spec.name != word && spec.deprecated_aliases.contains(&word.as_str()) {
+            warn_deprecated(word, word, &format!("polytool {}", spec.name));
+        }
     }
     let tokens = normalize(spec, sub_matches, spec.name);
     let run = spec.run.expect("top-level commands have a handler");
@@ -816,6 +922,10 @@ pub(crate) fn print_top_level_help(out: &mut dyn Write) {
     text.push_str("\nOptions:\n");
     text.push_str("  -h, --help     Print help\n");
     text.push_str("  -V, --version  Print version and build commit\n\n");
+    text.push_str("Global options (before or after the command):\n");
+    text.push_str("  --threads <N|auto>  Threads for parallel work (auto: one per core;\n");
+    text.push_str("                      default: POLYTOOL_THREADS, else 1); results do not\n");
+    text.push_str("                      depend on it\n\n");
     text.push_str("Run `polytool help <command>` for command-specific help.\n");
     let _ = out.write_all(text.as_bytes());
 }
@@ -910,9 +1020,17 @@ pub(crate) fn print_help_json() {
             "title": topic.title,
             "body": topic.body,
         })).collect::<Vec<_>>(),
+        "global_flags": GLOBAL_FLAGS
+            .iter()
+            .map(|flag| flag_json(flag, flag.heading))
+            .collect::<Vec<_>>(),
         "environment": [{
             "name": DEPRECATION_WARNINGS_VARIABLE,
             "help": "Set to 0 to silence deprecation warnings for old spellings",
+        }, {
+            "name": THREADS_ENVIRONMENT_VARIABLE,
+            "help": "Threads for parallel work (N or auto) when --threads is not given; \
+                     the default is 1. Results do not depend on it",
         }],
     });
     println!(

@@ -7207,9 +7207,10 @@
           "aliases": [],
           "deprecated_aliases": [],
           "description": "Time the exact arithmetic kernels on deterministic seeded workloads over grids of degree, coefficient size and matrix size: polynomial multiplication and squaring, division and gcd over Q (including a large common factor), resultant, discriminant, distinct real-root counting, integer determinants, leading principal minors over Z[t] and rational kernels. Every case records a digest of its exact result so runs can be compared for correctness. `--emit-cases` writes the exact inputs as neutral JSON for external tools and `--check-results` compares externally computed results with polytool's.",
-          "details": "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by `bench compare`. Use the same --quick/--only with --emit-cases and --check-results. --check-results exits with status 1 on any mismatch.",
+          "details": "Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant, discriminant, real_root_count, determinant, bareiss_determinant, leading_minors_poly, rational_kernel. The JSON output (`polytool.bench.kernels.v1`) is not readable by `bench compare`. Use the same --quick/--only with --emit-cases and --check-results. --check-results exits with status 1 on any mismatch.\n\n--jobs N computes N independent cases at a time on N threads (it overrides POLYTOOL_THREADS and must agree with an explicit --threads); the output order, results and digests are those of --jobs 1. Timings of concurrent cases are not comparable with sequential ones, so a timing run refuses --jobs above 1 unless --concurrent-timing is given; --emit-cases and --check-results accept --jobs freely. The JSON output records `jobs` and `threads`.",
           "examples": [
             "polytool bench kernels --quick",
+            "polytool bench kernels --quick --check-results cases --jobs 8",
             "polytool bench kernels --only resultant,discriminant --repeat 5 --json",
             "polytool bench kernels --quick --emit-cases cases",
             "polytool bench kernels --quick --check-results cases"
@@ -7288,6 +7289,30 @@
               "long": "--check-results",
               "name": "check-results",
               "value": "DIR"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "1",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Compute N cases at a time (on N threads); results and digests do not change",
+              "hidden": false,
+              "long": "--jobs",
+              "name": "jobs",
+              "value": "N"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Allow --jobs above 1 in a timing run (concurrent cases distort the timings)",
+              "hidden": false,
+              "long": "--concurrent-timing",
+              "name": "concurrent-timing",
+              "value": null
             },
             {
               "arity": 1,
@@ -8092,6 +8117,24 @@
     {
       "help": "Set to 0 to silence deprecation warnings for old spellings",
       "name": "POLYTOOL_DEPRECATION_WARNINGS"
+    },
+    {
+      "help": "Threads for parallel work (N or auto) when --threads is not given; the default is 1. Results do not depend on it",
+      "name": "POLYTOOL_THREADS"
+    }
+  ],
+  "global_flags": [
+    {
+      "arity": 1,
+      "choices": [],
+      "default": null,
+      "deprecated_aliases": [],
+      "heading": "Global options",
+      "help": "Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it",
+      "hidden": false,
+      "long": "--threads",
+      "name": "threads",
+      "value": "N|auto"
     }
   ],
   "schema": "polytool.commands.v1",

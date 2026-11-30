@@ -21,7 +21,8 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [dependencies]
-polytool = { path = ".." }
+# No `parallel` feature: the WebAssembly build stays single-threaded (no rayon).
+polytool = { path = "..", default-features = false }
 num-bigint = "0.4"
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }

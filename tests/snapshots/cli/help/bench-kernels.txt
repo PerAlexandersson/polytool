@@ -17,11 +17,16 @@ Options:
       --only <KERNEL,...>    Run only the named kernels
       --emit-cases <DIR>     Write case inputs, polytool results and a manifest to DIR
       --check-results <DIR>  Compare `<id>.result.json` files in DIR with polytool's results
+      --jobs <N>             Compute N cases at a time (on N threads); results and digests do not change [default: 1]
+      --concurrent-timing    Allow --jobs above 1 in a timing run (concurrent cases distort the timings)
   -h, --help                 Print help
 
 Input and output:
       --format <FORMAT>  Output format [default: tsv] [possible values: tsv, json, text]
       --json             Emit machine-readable JSON (same as --format json)
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Details:
   Kernels: poly_mul, poly_square, poly_divrem_q, poly_gcd_q, resultant,
@@ -31,8 +36,16 @@ Details:
   --quick/--only with --emit-cases and --check-results. --check-results exits with
   status 1 on any mismatch.
 
+  --jobs N computes N independent cases at a time on N threads (it overrides
+  POLYTOOL_THREADS and must agree with an explicit --threads); the output order,
+  results and digests are those of --jobs 1. Timings of concurrent cases are not
+  comparable with sequential ones, so a timing run refuses --jobs above 1 unless
+  --concurrent-timing is given; --emit-cases and --check-results accept --jobs
+  freely. The JSON output records `jobs` and `threads`.
+
 Examples:
   polytool bench kernels --quick
+  polytool bench kernels --quick --check-results cases --jobs 8
   polytool bench kernels --only resultant,discriminant --repeat 5 --json
   polytool bench kernels --quick --emit-cases cases
   polytool bench kernels --quick --check-results cases

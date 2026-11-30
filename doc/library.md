@@ -133,7 +133,8 @@ fraction-free rational solving and modular leading principal minors.
 Its `inertia::{symmetric_ldlt, symmetric_inertia}` functions handle exact
 symmetric rational matrices, including singular matrices and zero diagonals.
 `SymmetricLdlt::verify` checks the pivot permutation and block factorization.
-It requires Rust 1.82 and depends only on `num-*` crates.
+It requires Rust 1.82 and depends only on `num-*` crates, plus rayon with its
+optional `parallel` feature.
 
 The existing `polytool::linalg` solving and kernel paths re-export these
 implementations with the same signatures. CRT reconstruction accepts explicit
@@ -144,6 +145,51 @@ The rational reconstruction API checks its bounds, coprimality and congruence.
 
 The optional `test-hooks` feature exposes `linalg::ForcedFallback`, a
 thread-local guard for exercising rational fallback paths in consumer tests.
+
+## Deterministic parallelism
+
+`polytool::parallel` (the `exact_algebra::parallel` facade) is the only entry
+point for thread-level parallelism. Its two primitives return exactly the result
+of the sequential loop for every thread count, including which item succeeds
+first and which panic propagates:
+
+- `ordered_map(items, estimate, f)` maps a slice and returns the results in input
+  order;
+- `ordered_first_success(items, window, estimate, f)` evaluates an iterator
+  speculatively, `window` items at a time (`0`: four per thread), and returns the
+  records up to and including the first `ItemOutcome::Success` in input order.
+  Items after a known success see `Cancellation::is_cancelled` and may stop early;
+  their records and panics are discarded.
+
+```rust
+use polytool::parallel::{ordered_map, WorkEstimate};
+
+let squares = ordered_map(&[1u64, 2, 3], WorkEstimate::per_item_microseconds(500), |x| x * x);
+assert_eq!(squares, vec![1, 4, 9]);
+```
+
+The runtime default is one thread, so every region is a plain loop. The thread
+count comes from `set_thread_count(ThreadCount)` (the CLI's global
+`--threads N|auto`), else from `POLYTOOL_THREADS=N|auto` (read once), else one.
+Regions run on one dedicated, lazily built rayon pool (never rayon's global
+pool); once it exists its size is fixed and `set_thread_count` refuses another
+size. Set the thread count before the first parallel region; a forked child
+(for example under Python `multiprocessing`) must not use a pool built before
+the fork. A region runs inline below `INLINE_WORK_THRESHOLD_MICROSECONDS` of
+estimated work (200 µs), with fewer than two items, inside `sequential(|| ...)`,
+while a thread-local arithmetic test hook such as `ForcedFallback` is engaged
+(thread-local state does not reach workers), without the `parallel` feature
+(default in polytool, off in exact-algebra; the web crate disables it) and always
+on wasm32. Closures must not read clocks, thread identifiers or completion
+order; budgets and counters belong in the returned record and are committed in
+input order by the caller.
+
+The `test-hooks` feature adds `exact_algebra::parallel::test_hooks`: scoped
+thread counts (`with_thread_count`, one cached pool per size) and a seeded
+stress schedule (`with_stress_schedule`, or the variable
+`POLYTOOL_TEST_PARALLEL_STRESS_SEED` in test-hooks builds) that delays tasks to
+force out-of-order completion. See the determinism gate in
+[development.md](development.md#determinism-gate).
 
 ### Inline-small rationals
 

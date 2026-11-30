@@ -10,12 +10,18 @@
 //! neutral JSON for external tools; `--check-results` compares results read
 //! from such a directory with the ones computed here.  The file formats are
 //! specified in `doc/cli.md`.
+//!
+//! `--jobs N` computes independent cases concurrently through
+//! `polytool::parallel::ordered_map`; output order, results and digests do not
+//! depend on it. Concurrent cases distort each other's timings, so a timing run
+//! with more than one job needs `--concurrent-timing`.
 
 use crate::bench::BenchOutputFormat;
 use exact_algebra::{rational_kernel_with_certificate, RationalKernelLimits};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{One, Zero};
 use polytool::linalg::bareiss_determinant_bigint;
+use polytool::parallel::{ordered_map, ThreadCount, WorkEstimate, MAXIMUM_THREAD_COUNT};
 use polytool::real_rootedness::{discriminant_bigint_coeffs, resultant_bigint_coeffs};
 use polytool::vec_poly::mul;
 use polytool::{
@@ -189,7 +195,7 @@ struct Case {
     kernel: &'static str,
     parameters: Value,
     inputs: Value,
-    run: Box<dyn Fn() -> Value>,
+    run: Box<dyn Fn() -> Value + Send + Sync>,
 }
 
 fn rng_for(id: &str) -> SplitMix64 {
@@ -337,7 +343,7 @@ fn degree_case(kernel: &'static str, degree: usize, bits: u32) -> Case {
             let b = rng.poly(second_degree, bits);
             parameters.push(("second_degree", json!(second_degree)));
             let inputs = json!({"a": poly_json(&a), "b": poly_json(&b)});
-            let run: Box<dyn Fn() -> Value> = match kernel {
+            let run: Box<dyn Fn() -> Value + Send + Sync> = match kernel {
                 "poly_mul" => Box::new(move || poly_json(&black_box(mul(&a, &b)))),
                 "resultant" => {
                     Box::new(move || int_json(&black_box(resultant_bigint_coeffs(&a, &b))))
@@ -461,7 +467,7 @@ fn determinant_case(kernel: &'static str, size: usize, bits: u32) -> Case {
     }
     let parameters = params(&[("size", json!(size)), ("entry_bits", json!(bits))]);
     let inputs = json!({"matrix": matrix_json(&matrix)});
-    let run: Box<dyn Fn() -> Value> = if kernel == "determinant" {
+    let run: Box<dyn Fn() -> Value + Send + Sync> = if kernel == "determinant" {
         Box::new(move || int_json(&black_box(determinant(&matrix))))
     } else {
         Box::new(
@@ -580,6 +586,10 @@ struct Options {
     format: BenchOutputFormat,
     emit_cases: Option<PathBuf>,
     check_results: Option<PathBuf>,
+    /// Cases computed concurrently (`--jobs`); one runs them in a plain loop.
+    jobs: usize,
+    /// Accept `--jobs` above one in a timing run.
+    concurrent_timing: bool,
 }
 
 fn parse_options(args: &[String]) -> Result<Options, String> {
@@ -590,6 +600,8 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         format: BenchOutputFormat::Tsv,
         emit_cases: None,
         check_results: None,
+        jobs: 1,
+        concurrent_timing: false,
     };
     let mut i = 0;
     while i < args.len() {
@@ -626,6 +638,20 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
             "--check-results" => {
                 options.check_results = Some(PathBuf::from(value("--check-results")?));
             }
+            "--jobs" => {
+                let text = value("--jobs")?;
+                options.jobs = text
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|jobs| (1..=MAXIMUM_THREAD_COUNT).contains(jobs))
+                    .ok_or_else(|| {
+                        format!(
+                            "--jobs expects an integer between 1 and {MAXIMUM_THREAD_COUNT}, \
+                             got '{text}'"
+                        )
+                    })?;
+            }
+            "--concurrent-timing" => options.concurrent_timing = true,
             other => return Err(format!("unknown kernels benchmark option: {other}")),
         }
         i += 1;
@@ -633,7 +659,50 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
     if options.emit_cases.is_some() && options.check_results.is_some() {
         return Err("--emit-cases and --check-results cannot be combined".to_string());
     }
+    let timing_run = options.emit_cases.is_none() && options.check_results.is_none();
+    if timing_run && options.jobs > 1 && !options.concurrent_timing {
+        return Err(format!(
+            "--jobs {} times cases concurrently, which distorts their timings; add \
+             --concurrent-timing to accept that, or use --jobs with --emit-cases or \
+             --check-results",
+            options.jobs
+        ));
+    }
+    if options.jobs > 1 {
+        if let Some(threads) = crate::cli::explicit_thread_count() {
+            if threads.resolve() != options.jobs {
+                return Err(format!(
+                    "--jobs {} runs on {} threads and conflicts with --threads {threads}",
+                    options.jobs, options.jobs
+                ));
+            }
+        }
+    }
     Ok(options)
+}
+
+/// Use `jobs` threads for the cases (overriding `POLYTOOL_THREADS`).
+fn configure_jobs(jobs: usize) -> Result<(), String> {
+    match std::num::NonZeroUsize::new(jobs) {
+        Some(jobs) if jobs.get() > 1 => {
+            polytool::parallel::set_thread_count(ThreadCount::Fixed(jobs))
+                .map_err(|error| format!("--jobs: {error}"))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Apply `operation` to every case, `jobs` at a time, with results in case order.
+fn map_cases<R: Send>(
+    cases: &[Case],
+    jobs: usize,
+    operation: impl Fn(&Case) -> R + Sync,
+) -> Vec<R> {
+    if jobs > 1 {
+        ordered_map(cases, WorkEstimate::heavy(), operation)
+    } else {
+        cases.iter().map(operation).collect()
+    }
 }
 
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
@@ -646,8 +715,8 @@ fn write_json(path: &Path, value: &Value) -> Result<(), String> {
 fn emit_cases(dir: &Path, cases: &[Case], options: &Options) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let mut manifest = Vec::new();
-    for case in cases {
-        let result = (case.run)();
+    let results = map_cases(cases, options.jobs, |case| (case.run)());
+    for (case, result) in cases.iter().zip(results) {
         write_json(
             &dir.join(format!("{}.json", case.id)),
             &json!({
@@ -688,9 +757,10 @@ fn emit_cases(dir: &Path, cases: &[Case], options: &Options) -> Result<(), Strin
 
 /// Compare results in `dir` with freshly computed ones; return the number of
 /// mismatches.
-fn check_results(dir: &Path, cases: &[Case]) -> usize {
+fn check_results(dir: &Path, cases: &[Case], jobs: usize) -> usize {
     let mut mismatches = 0;
-    for case in cases {
+    let results = map_cases(cases, jobs, |case| normalize(&(case.run)()));
+    for (case, actual) in cases.iter().zip(results) {
         let path = dir.join(format!("{}.result.json", case.id));
         let expected = fs::read_to_string(&path)
             .map_err(|e| format!("cannot read {}: {e}", path.display()))
@@ -702,7 +772,6 @@ fn check_results(dir: &Path, cases: &[Case]) -> usize {
                 Some(result) => Ok(normalize(result)),
                 None => Err(format!("{} has no `result` field", path.display())),
             });
-        let actual = normalize(&(case.run)());
         match expected {
             Ok(expected) if expected == actual => println!("{}\tok", case.id),
             Ok(expected) => {
@@ -792,6 +861,8 @@ fn print_json(records: &[Record], options: &Options) {
         "schema": SCHEMA,
         "quick": options.quick,
         "repeat": options.repeat,
+        "jobs": options.jobs,
+        "threads": polytool::parallel::thread_count(),
         "seed": format!("{BASE_SEED:016x}"),
         "cases": cases,
     });
@@ -806,6 +877,9 @@ pub(crate) fn cmd_bench_kernels(args: &[String]) {
         Ok(options) => options,
         Err(error) => crate::input::usage_error("bench", &error),
     };
+    if let Err(error) = configure_jobs(options.jobs) {
+        crate::input::usage_error("bench", &error);
+    }
     let selected: Vec<&str> = match &options.only {
         Some(names) => names.iter().map(String::as_str).collect(),
         None => KERNELS.to_vec(),
@@ -824,7 +898,7 @@ pub(crate) fn cmd_bench_kernels(args: &[String]) {
         return;
     }
     if let Some(dir) = &options.check_results {
-        let mismatches = check_results(dir, &cases);
+        let mismatches = check_results(dir, &cases, options.jobs);
         eprintln!(
             "kernels suite: {} cases checked, {mismatches} mismatches",
             cases.len()
@@ -834,10 +908,8 @@ pub(crate) fn cmd_bench_kernels(args: &[String]) {
         }
         return;
     }
-    let records: Vec<Record> = cases
-        .iter()
-        .map(|case| time_case(case, options.repeat))
-        .collect();
+    let records: Vec<Record> =
+        map_cases(&cases, options.jobs, |case| time_case(case, options.repeat));
     match options.format {
         BenchOutputFormat::Tsv => print_tsv(&records),
         BenchOutputFormat::Json => print_json(&records, &options),

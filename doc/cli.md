@@ -41,6 +41,12 @@ proof obligations, bounds and exact rejection witnesses.
   (`--json` = `--format json`); JSON-only commands accept `--format json` and
   `--compact`. Every command that reads input accepts `--input <file|->`
   instead of standard input.
+- **Threads.** The global option `--threads N|auto` (before or after the
+  command name) sets the number of threads for parallel work; `auto` uses one
+  per core. Without it, `POLYTOOL_THREADS=N|auto` decides, else one thread.
+  Results never depend on the thread count. An invalid `--threads` or
+  `POLYTOOL_THREADS` is a usage error (a valid `--threads` overrides an invalid
+  variable). `polytool help --json` lists the option under `global_flags`.
 - **Errors.** A usage error is reported on stderr with exit status 2, suggests
   the nearest flag, command or topic (`did you mean`), and ends with
   ``Run `polytool help <command>` for usage.``
@@ -619,6 +625,7 @@ polytool bench kernels --repeat 5 --json > kernels.json
 polytool bench kernels --only resultant,discriminant
 polytool bench kernels --quick --emit-cases cases # exact inputs + polytool results
 polytool bench kernels --quick --check-results cases
+polytool bench kernels --quick --check-results cases --jobs 8   # 8 cases at a time
 ```
 
 Kernels (`--only` takes a comma-separated list): `poly_mul`, `poly_square`
@@ -638,9 +645,10 @@ FNV-1a (64 bit) of the compact JSON text of its result, as 16 hex digits.
 
 Timing output is TSV (`case kernel repetitions min_seconds median_seconds
 digest`) or, with `--json`, an object with `"schema":
-"polytool.bench.kernels.v1"`, `quick`, `repeat`, `seed` and `cases`, each
-case having `id`, `kernel`, `parameters`, `repetitions`, `min_seconds`,
-`median_seconds` and `digest`.  `bench compare` only reads
+"polytool.bench.kernels.v1"`, `quick`, `repeat`, `jobs`, `threads`, `seed` and
+`cases`, each case having `id`, `kernel`, `parameters`, `repetitions`,
+`min_seconds`, `median_seconds` and `digest` (`jobs` and `threads` were added
+without a schema change).  `bench compare` only reads
 `polytool.bench.recurrence-fixtures.v1` runs and does not accept this schema;
 compare kernel runs by `id`.  Repeats whose digests differ make the command
 exit with status 1.
@@ -689,6 +697,16 @@ The result file is `{"schema": "polytool.bench.kernels.result.v1", "id":
 result files) on stderr and exits with status 1 if there is any.  An external
 tool (for instance a python-flint script) reads the `<id>.json` files and
 overwrites the `<id>.result.json` files with its own results.
+
+*Jobs.*  `--jobs N` (default 1) computes N independent cases at a time through
+`polytool::parallel::ordered_map` on N threads; it overrides `POLYTOOL_THREADS`
+and must agree with an explicit `--threads`. The output order, results, digests,
+case files and manifest are those of `--jobs 1`
+(`tests/integration/parallel_determinism.rs` checks every quick case at 1, 2 and
+8 jobs). Concurrent cases slow each other down, so their timings are not
+comparable with sequential runs: a timing run refuses `--jobs` above 1 unless
+`--concurrent-timing` is given, while `--emit-cases` and `--check-results`
+accept it freely. Record timings with `--jobs 1`.
 
 The recurrence and interlacing benchmark subcommands print tab-separated
 output so results can be redirected to a log or pasted into project notes. The

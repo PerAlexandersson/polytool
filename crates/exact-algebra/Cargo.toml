@@ -21,10 +21,19 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [features]
+# Thread-local test hooks: forced rational fallbacks, scoped thread counts and the
+# seeded stress schedule of the parallel facade.
 test-hooks = []
+# Thread-level parallelism in the `parallel` facade (a dedicated rayon pool). Off by
+# default; without it, and always on wasm32, every parallel region is a plain loop.
+parallel = ["dep:rayon"]
 
 [dependencies]
 num-bigint = "0.4"
 num-integer = "0.1"
 num-rational = "0.4"
 num-traits = "0.2"
+
+# The parallel backend is never built for wasm32, even with the feature enabled.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = { version = "1.12", optional = true }

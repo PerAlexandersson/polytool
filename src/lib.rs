@@ -157,6 +157,11 @@
 //!   criterion with exact sign decisions)
 //! - [`hurwitz`] — Exact Hurwitz matrices, Hurwitz determinants and the
 //!   Routh--Hurwitz stability test (all roots in the open left half-plane)
+//! - [`parallel`] — deterministic parallel regions (`ordered_map`,
+//!   `ordered_first_success`) on one dedicated pool, thread-count control
+//!   (`set_thread_count`, `POLYTOOL_THREADS`, the CLI's `--threads`) and scoped
+//!   `sequential` execution; results never depend on the thread count, and the
+//!   default is one thread (feature `parallel`, on by default; never on wasm32)
 //! - [`version`] — build-version formatting shared by the CLI
 //! - [`tnn_network`] — Constructive planar-network certificates for
 //!   lower-unitriangular totally nonnegative matrices and monic polynomial
@@ -184,6 +189,11 @@ pub mod left_production;
 pub mod linalg;
 pub mod numeric;
 pub mod oeis;
+/// Deterministic thread-level parallelism (the `exact-algebra` facade): order-preserving
+/// parallel regions, thread-count control (`set_thread_count`, `POLYTOOL_THREADS`) and
+/// scoped `sequential` execution. The runtime default is one thread.
+#[doc(inline)]
+pub use exact_algebra::parallel;
 pub mod pf_network;
 pub mod polynomial;
 mod polynomial_product;

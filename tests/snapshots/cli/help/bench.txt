@@ -3,7 +3,7 @@ Run built-in timing suites.
 Run built-in timing suites and print tab-separated results. Choose a suite with
 a subcommand; run `polytool help bench <subcommand>` for its options.
 
-Usage: polytool bench <COMMAND>
+Usage: polytool bench [OPTIONS] <COMMAND>
 
 Commands:
   recurrence-fixtures  Time adaptive recurrence search on fixture rows. [aliases: recurrence]
@@ -14,6 +14,9 @@ Commands:
 
 Options:
   -h, --help  Print help
+
+Global options:
+      --threads <N|auto>  Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
 
 Examples:
   polytool bench interlacing --max-index 10
