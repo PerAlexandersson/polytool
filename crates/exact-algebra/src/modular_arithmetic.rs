@@ -293,6 +293,31 @@ impl PrimeField64 {
         self.sub(a, self.mul(b, c))
     }
 
+    /// Compute `a * b - c * d` for canonical residues with a single reduction.
+    ///
+    /// Both products are formed unreduced; their difference (a non-negative
+    /// value below `2^128`, negated afterwards when the second product is
+    /// larger) is reduced once. This costs one Barrett reduction instead of the
+    /// three of `sub(mul(a, b), mul(c, d))`.
+    #[inline]
+    pub fn mul_sub_mul(&self, a: u64, b: u64, c: u64, d: u64) -> u64 {
+        if self.modulus <= u64::from(u32::MAX) {
+            let (left, right) = (a * b, c * d);
+            if left >= right {
+                self.reduce_u64(left - right)
+            } else {
+                self.neg(self.reduce_u64(right - left))
+            }
+        } else {
+            let (left, right) = (u128::from(a) * u128::from(b), u128::from(c) * u128::from(d));
+            if left >= right {
+                self.reduce_u128(left - right)
+            } else {
+                self.neg(self.reduce_u128(right - left))
+            }
+        }
+    }
+
     /// Raise a canonical residue to a power.
     pub fn pow(&self, mut base: u64, mut exponent: u64) -> u64 {
         let mut result = 1 % self.modulus;
@@ -420,6 +445,77 @@ mod tests {
                 } else {
                     assert_eq!(f.inverse(a), None);
                 }
+            }
+        }
+    }
+
+    fn naive_mul_sub_mul(a: u64, b: u64, c: u64, d: u64, modulus: u64) -> u64 {
+        let m = u128::from(modulus);
+        let left = u128::from(a) * u128::from(b) % m;
+        let right = u128::from(c) * u128::from(d) % m;
+        ((left + m - right) % m) as u64
+    }
+
+    #[test]
+    fn mul_sub_mul_exhaustive_for_tiny_moduli() {
+        for modulus in 2u64..=13 {
+            let field = PrimeField64::from_modulus(modulus);
+            for a in 0..modulus {
+                for b in 0..modulus {
+                    for c in 0..modulus {
+                        for d in 0..modulus {
+                            assert_eq!(
+                                field.mul_sub_mul(a, b, c, d),
+                                naive_mul_sub_mul(a, b, c, d, modulus)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mul_sub_mul_matches_naive_for_seeded_values_and_edges() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let moduli = [
+            (1u64 << 31) - 1,
+            u64::from(u32::MAX),
+            (1u64 << 32) + 15,
+            (1u64 << 61) - 1,
+            (1u64 << 62) - 57,
+            (1u64 << 63) - 25,
+            u64::MAX - 58,
+            u64::MAX,
+        ];
+        for modulus in moduli {
+            let field = PrimeField64::from_modulus(modulus);
+            let edges = [0, 1, 2, modulus / 2, modulus - 2, modulus - 1];
+            for &a in &edges {
+                for &b in &edges {
+                    for &c in &edges {
+                        for &d in &edges {
+                            assert_eq!(
+                                field.mul_sub_mul(a, b, c, d),
+                                naive_mul_sub_mul(a, b, c, d, modulus),
+                                "modulus {modulus}: {a} {b} {c} {d}"
+                            );
+                        }
+                    }
+                }
+            }
+            for _ in 0..20_000 {
+                let [a, b, c, d] = [(); 4].map(|()| next() % modulus);
+                assert_eq!(
+                    field.mul_sub_mul(a, b, c, d),
+                    naive_mul_sub_mul(a, b, c, d, modulus)
+                );
             }
         }
     }

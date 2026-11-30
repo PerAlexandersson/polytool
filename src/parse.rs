@@ -315,10 +315,17 @@ fn parse_coeff_list_bigint(s: &str) -> Result<Vec<BigInt>, ParsePolynomialError>
     parts
         .iter()
         .map(|p| {
-            p.trim()
-                .parse::<BigInt>()
+            let text = p.trim();
+            // Fast path: up to 18 characters fit an `i64` without overflow, and
+            // `i64` parsing accepts exactly the sign and digit syntax of `BigInt`.
+            if text.len() <= 18 {
+                if let Ok(small) = text.parse::<i64>() {
+                    return Ok(BigInt::from(small));
+                }
+            }
+            text.parse::<BigInt>()
                 .map_err(|reason| ParsePolynomialError::InvalidInteger {
-                    text: p.trim().to_string(),
+                    text: text.to_string(),
                     reason,
                 })
         })

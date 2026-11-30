@@ -4,7 +4,7 @@
 //! all-zero vector) is displayed as `0`.
 
 use num_bigint::BigInt;
-use num_traits::Zero;
+use num_traits::{One, Zero};
 
 /// Format an `i64` coefficient vector as a human-readable polynomial string.
 ///
@@ -59,36 +59,35 @@ pub fn format_poly_bigint_coeffs(coeffs: &[BigInt]) -> String {
 
 /// Format a `BigInt` coefficient vector with a custom variable name.
 pub fn format_poly_bigint_var(coeffs: &[BigInt], var: &str) -> String {
-    let one = BigInt::from(1);
-    let minus_one = BigInt::from(-1);
-    let mut terms = Vec::new();
+    use num_bigint::Sign;
+    use std::fmt::Write;
+    // Written term by term into one buffer; the magnitude of a coefficient is
+    // formatted in place instead of through an intermediate string.
+    let mut result = String::new();
     for (i, c) in coeffs.iter().enumerate() {
         if c.is_zero() {
             continue;
         }
-        let term = match i {
-            0 => c.to_string(),
-            1 if c == &one => var.to_string(),
-            1 if c == &minus_one => format!("-{}", var),
-            1 => format!("{}{}", c, var),
-            e if c == &one => format!("{}^{}", var, e),
-            e if c == &minus_one => format!("-{}^{}", var, e),
-            e => format!("{}{}^{}", c, var, e),
-        };
-        terms.push(term);
-    }
-    if terms.is_empty() {
-        return "0".to_string();
-    }
-    let mut result = terms[0].clone();
-    for term in &terms[1..] {
-        if let Some(rest) = term.strip_prefix('-') {
-            result.push_str(" - ");
-            result.push_str(rest);
-        } else {
-            result.push_str(" + ");
-            result.push_str(term);
+        let negative = c.sign() == Sign::Minus;
+        match (result.is_empty(), negative) {
+            (true, true) => result.push('-'),
+            (true, false) => {}
+            (false, true) => result.push_str(" - "),
+            (false, false) => result.push_str(" + "),
         }
+        let magnitude = c.magnitude();
+        let unit = magnitude.is_one();
+        if i == 0 || !unit {
+            write!(result, "{magnitude}").expect("writing to a String cannot fail");
+        }
+        match i {
+            0 => {}
+            1 => result.push_str(var),
+            e => write!(result, "{var}^{e}").expect("writing to a String cannot fail"),
+        }
+    }
+    if result.is_empty() {
+        result.push('0');
     }
     result
 }

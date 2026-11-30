@@ -225,11 +225,13 @@ fn leading_principal_minors_mod_prime_bareiss(
         let denom_inverse = field.inverse(denom)?;
         let (pivot_rows, below) = a.split_at_mut(k + 1);
         let pivot_row = &pivot_rows[k];
+        // (target * pivot - row_factor * source) / denom, with the division
+        // folded into the two multipliers so each entry needs one reduction.
+        let scaled_pivot = field.mul(pivot, denom_inverse);
         for row in below {
-            let row_factor = row[k];
+            let scaled_factor = field.mul(row[k], denom_inverse);
             for (target, &source) in row[(k + 1)..].iter_mut().zip(&pivot_row[(k + 1)..]) {
-                let numerator = field.sub(field.mul(*target, pivot), field.mul(row_factor, source));
-                *target = field.mul(numerator, denom_inverse);
+                *target = field.mul_sub_mul(*target, scaled_pivot, scaled_factor, source);
             }
         }
         denom = pivot;
