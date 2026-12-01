@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `export_poisson_replay` recognizes homogeneous single-lag differential
+  recurrences by exact factorial coefficient identities in the row index
+  and polynomial variable, including every required derivative coefficient.
+  Its versioned record and Lean renderer retain the entire seed prefix,
+  the PF obligations for factors and seeds, and the explicit
+  `lean_replay: "not_attempted"` status. The grouped-cubic example replays
+  through the companion RealRooted Poisson recurrence certificate.
+
 - Polynomial products and thread pools (issue #115, step 4):
   - The fast exact products (word accumulation, Kronecker substitution, one
     common denominator) moved from polytool into

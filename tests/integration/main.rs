@@ -75,6 +75,7 @@ mod operator_factorization;
 mod ore_algebra_workloads;
 mod parallel_determinism;
 mod parent_theorems;
+mod poisson_replay;
 mod preserver_image_lifts;
 mod rational_generating_function;
 mod rational_pf_riordan;
