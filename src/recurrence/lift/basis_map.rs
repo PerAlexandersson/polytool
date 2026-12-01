@@ -362,7 +362,9 @@
 //! published families and their recognition), `transport` (`Phi`),
 //! `riordan` (the index-side transport), `certify` (identity, root
 //! location, summary), `library`, `search`, `forward` and `lean_replay`
-//! (a finite structural export for reverse-Hermite recurrence transport).
+//! (a finite structural export for reverse-Hermite recurrence transport), and
+//! `poisson_replay` (complete coefficient identities and conditional Poisson
+//! recurrence certificates).
 
 mod even_derivative;
 pub use even_derivative::{
@@ -393,6 +395,7 @@ pub use certify::{
 mod forward;
 mod lean_replay;
 mod library;
+mod poisson_replay;
 mod search;
 pub use forward::{
     apply_basis_map_to_family, BasisMapImage, BasisMapImageConstruction, BasisMapImageOptions,
@@ -403,6 +406,10 @@ pub use lean_replay::{
     REVERSE_HERMITE_REPLAY_SCHEMA,
 };
 pub use library::{BasisMapLibrary, BasisMapLibraryEntry, BasisMapLibraryOptions};
+pub use poisson_replay::{
+    export_poisson_replay, PoissonCoefficientIdentity, PoissonReplayExport,
+    MAX_POISSON_REPLAY_COEFFICIENT_CELLS, POISSON_REPLAY_SCHEMA,
+};
 pub use search::{
     find_basis_map_lifts, BasisMapLiftRejection, BasisMapLiftReport, BasisMapLiftSearchOptions,
     BASIS_MAP_LIFTS_SCHEMA,
