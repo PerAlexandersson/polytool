@@ -125,18 +125,7 @@ pub(crate) fn mul(a: &[Rational], b: &[Rational]) -> Vec<Rational> {
     let (Some(da), Some(db)) = (degree(a), degree(b)) else {
         return vec![Rational::zero()];
     };
-    let mut r = vec![Rational::zero(); da + db + 1];
-    for (i, x) in a[..=da].iter().enumerate() {
-        if x.is_zero() {
-            continue;
-        }
-        for (j, y) in b[..=db].iter().enumerate() {
-            if !y.is_zero() {
-                add_product_into(&mut r[i + j], x, y);
-            }
-        }
-    }
-    canonical(r)
+    canonical(exact_algebra::polynomial_product::rational_polynomial_product(&a[..=da], &b[..=db]))
 }
 
 pub(crate) fn scale(p: &[Rational], c: &Rational) -> Vec<Rational> {

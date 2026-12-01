@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Polynomial products and thread pools (issue #115, step 4):
+  - The fast exact products (word accumulation, Kronecker substitution, one
+    common denominator) moved from polytool into
+    `exact_algebra::polynomial_product::{integer_polynomial_product,
+    rational_polynomial_product}`; `vec_poly::mul` is unchanged, and the
+    schoolbook products of `exact-real-roots` and `ore-algebra` now use them.
+  - `exact-real-roots` drops its private rayon pool, its `parallel` module and
+    its own `ThreadCountError`: the multimodular Sturm--Habicht count runs on
+    the shared pool of `exact_algebra::parallel` through the new
+    `ordered_map_with_state`. `polytool::parallel` is now a plain re-export of
+    that facade, and one `set_thread_count` or `POLYTOOL_THREADS` controls
+    every region. Breaking: `exact_real_roots::parallel` is gone; use
+    `exact_algebra::parallel` (or `polytool::parallel`). Results are unchanged.
+
 - Square-free parts (issue #115, step 3): `exact-real-roots` now depends on
   `exact-algebra`, and its square-free part (used by root isolation, the
   Uspensky route and the PRS Sturm chains) takes the gcd with the derivative by

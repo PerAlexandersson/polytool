@@ -70,18 +70,7 @@ pub(super) fn poly_mul(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
     if a.is_empty() || b.is_empty() {
         return vec![];
     }
-    let mut r = vec![BigInt::zero(); a.len() + b.len() - 1];
-    for (i, ca) in a.iter().enumerate() {
-        if ca.is_zero() {
-            continue;
-        }
-        for (j, cb) in b.iter().enumerate() {
-            if !cb.is_zero() {
-                r[i + j] += ca * cb;
-            }
-        }
-    }
-    trim(r)
+    trim(exact_algebra::polynomial_product::integer_polynomial_product(a, b))
 }
 
 /// Pseudo-remainder with a positive multiplier.

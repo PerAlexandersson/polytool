@@ -208,7 +208,6 @@ pub mod oeis;
 pub mod parallel;
 pub mod pf_network;
 pub mod polynomial;
-mod polynomial_product;
 pub mod row_checks;
 pub mod rows_document;
 pub mod stability;
