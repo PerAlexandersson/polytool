@@ -959,3 +959,25 @@ fn isolates_repeated_and_close_roots() {
     }
     assert_eq!(assert_valid_isolation(&wilkinson).len(), 14);
 }
+
+/// Every public entry point accepts the zero polynomial (empty or all-zero
+/// coefficients) without panicking.
+#[test]
+fn zero_polynomial_is_accepted_everywhere() {
+    for zero in [vec![], vec![BigInt::from(0)], vec![BigInt::from(0); 3]] {
+        let _ = crate::isolate_real_roots_bigint_coeffs(&zero);
+        let _ = crate::count_positive_roots_uspensky_bigint_coeffs(&zero);
+        let _ = crate::count_real_roots_uspensky_bigint_coeffs(&zero);
+        let _ = crate::is_real_rooted_uspensky_bigint_coeffs(&zero);
+        let _ = crate::squarefree_degree_bigint_coeffs(&zero);
+        let _ = crate::count_real_roots_prs_bigint_coeffs(&zero);
+        let _ = crate::count_positive_roots_prs_bigint_coeffs(&zero);
+        let _ = crate::tarski_query_prs_bigint_coeffs(&zero, &[BigInt::from(1)]);
+        let _ = crate::tarski_query_prs_bigint_coeffs(&[BigInt::from(1), BigInt::from(1)], &zero);
+        let _ = crate::is_real_rooted_prs_bigint_coeffs(&zero);
+        let _ = crate::primitive_sturm_chain_bigint_coeffs(&zero);
+        let _ = crate::primitive_sturm_max_coefficient_bits(&zero);
+        let _ = crate::squarefree_part_primitive_bigint_coeffs(&zero);
+    }
+    assert!(crate::is_real_rooted_uspensky_i64(&[]));
+}
