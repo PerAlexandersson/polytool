@@ -204,7 +204,7 @@ fn primes_up_to(n: usize) -> impl Iterator<Item = usize> {
         .filter_map(|(value, is_composite)| (!is_composite).then_some(value))
 }
 
-fn balanced_product(factors: &[BigUint]) -> BigUint {
+pub(crate) fn balanced_product(factors: &[BigUint]) -> BigUint {
     match factors {
         [] => BigUint::from(1u8),
         [single] => single.clone(),

@@ -66,18 +66,15 @@ pub fn binomial_u128(n: usize, k: usize) -> Option<u128> {
     exact_algebra::binomial::binomial_u128(n, k)
 }
 
-/// The factorial `n!` as an exact [`BigInt`] (`0! = 1`).
+/// The factorial `n!` as an exact [`BigInt`] (`0! = 1`), by a balanced product of
+/// word-packed factors ([`exact_algebra::factorial::factorial_bigint`]).
 ///
 /// ```
 /// use polytool::numeric::factorial_bigint;
 /// assert_eq!(factorial_bigint(20).to_string(), "2432902008176640000");
 /// ```
 pub fn factorial_bigint(n: usize) -> BigInt {
-    let mut result = BigInt::one();
-    for i in 2..=n {
-        result *= BigInt::from(i);
-    }
-    result
+    exact_algebra::factorial::factorial_bigint(n)
 }
 
 /// The falling factorial `x (x-1) ... (x-k+1)` as an exact [`BigInt`].
@@ -92,11 +89,7 @@ pub fn factorial_bigint(n: usize) -> BigInt {
 /// assert_eq!(falling_factorial_bigint(&BigInt::from(5), 2), BigInt::from(20));
 /// ```
 pub fn falling_factorial_bigint(x: &BigInt, k: usize) -> BigInt {
-    let mut result = BigInt::one();
-    for offset in 0..k {
-        result *= x - BigInt::from(offset);
-    }
-    result
+    exact_algebra::factorial::falling_factorial_bigint(x, k)
 }
 
 /// The multinomial coefficient `(p_1 + ... + p_m)! / (p_1! ... p_m!)`.
@@ -109,13 +102,7 @@ pub fn falling_factorial_bigint(x: &BigInt, k: usize) -> BigInt {
 /// assert_eq!(multinomial_bigint(&[2, 1, 1]).to_string(), "12");
 /// ```
 pub fn multinomial_bigint(parts: &[usize]) -> BigInt {
-    let mut total = 0usize;
-    let mut result = BigInt::one();
-    for &part in parts {
-        total += part;
-        result *= binomial_bigint(total, part);
-    }
-    result
+    exact_algebra::factorial::multinomial_bigint(parts)
 }
 
 // ---------------------------------------------------------------------------

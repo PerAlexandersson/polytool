@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Factorials (issue #115): `exact_algebra::factorial::{factorial_bigint,
+  falling_factorial_bigint, multinomial_bigint}` behind the `numeric`
+  functions of the same names. Factors are packed into words and multiplied in
+  a balanced product tree; falling factorials of a positive machine-word range
+  use the same route. Results are unchanged.
+
 - Binomials (issue #115, step 2): one exact kernel,
   `exact_algebra::binomial::{binomial_bigint, binomial_row_bigint,
   binomial_u128}`, behind `numeric::binomial_bigint`, the new

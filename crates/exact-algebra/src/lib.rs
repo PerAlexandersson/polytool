@@ -11,6 +11,7 @@ pub mod binomial;
 pub mod chinese_remainder;
 pub mod denominators;
 pub mod dense_modular;
+pub mod factorial;
 pub mod groebner;
 pub mod inertia;
 pub mod integer_elimination;
