@@ -2,7 +2,7 @@
 
 use exact_algebra::modular_arithmetic::PrimeField64;
 use num_bigint::BigInt;
-use num_traits::{One, ToPrimitive, Zero};
+use num_traits::{One, ToPrimitive};
 
 use super::arithmetic::{centered_mod_bigint, mod_bigint};
 type Fp = Vec<u64>;
