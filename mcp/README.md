@@ -12,7 +12,7 @@ or see [the stability guide](../doc/stability.md).
 clients over stdio.
 
 `bkw_certify` accepts a `polytool.recurrence.v1` object with seeds,
-`maximum_row_index` (optional, default and maximum 200), and `circle_radius`
+`max_row_index` (optional, default and maximum 200), and `radius`
 (optional rational string). It returns `polytool.bkw-certification.v1`:
 exact sparse BKW decisions, separate finite refutations, and public
 quadratic-product proofs or Toeplitz circle proofs. The circle route gives
@@ -523,7 +523,7 @@ triple:
   ],
   "lace": {
     "block_rows": 1,
-    "block_cols": 3,
+    "block_columns": 3,
     "max_minor_size": 3,
     "include_matrix": true
   }
@@ -543,7 +543,7 @@ strings; the gamma expansion of a palindromic row is exact even when its gamma
 coefficients exceed 64 bits.  The bounded-minors Lace check and the recurrence
 search use exact arithmetic for any size.
 The `lace` truncation is limited to 16384 matrix rows and 16384 block columns
-(each on its own, so `block_cols: 0` does not admit an arbitrary `block_rows`),
+(each on its own, so `block_columns: 0` does not admit an arbitrary `block_rows`),
 16384 matrix cells and 250000 checked minors; a larger request is reported in
 `lace.error`.
 

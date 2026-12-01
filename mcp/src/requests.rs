@@ -21,8 +21,10 @@ pub struct BkwCertificationToolRequest {
     /// A polytool.recurrence.v1 record, including every seed row.
     pub recurrence_json: serde_json::Value,
     /// Inclusive absolute row-search bound (default 200, at most 200).
+    #[serde(rename = "max_row_index", alias = "maximum_row_index")]
     pub maximum_row_index: Option<usize>,
     /// Optional positive exact rational circle radius.
+    #[serde(rename = "radius", alias = "circle_radius")]
     pub circle_radius: Option<String>,
 }
 
@@ -157,6 +159,10 @@ pub struct FamilyCheckOptions {
     pub require_log_concave: Option<bool>,
     pub require_ultra_log_concave: Option<bool>,
     pub check_consecutive_interlacing: Option<bool>,
+    #[serde(
+        rename = "require_weak_interlacing",
+        alias = "require_consecutive_weak_interlacing"
+    )]
     pub require_consecutive_weak_interlacing: Option<bool>,
     pub find_recurrence: Option<bool>,
 }
@@ -164,9 +170,10 @@ pub struct FamilyCheckOptions {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LaceCheckRequest {
-    /// Number of block rows (default: one per polynomial); the matrix may have at most 16384 rows (polynomial count times `block_rows`), whatever `block_cols` is.
+    /// Number of block rows (default: one per polynomial); the matrix may have at most 16384 rows (polynomial count times `block_rows`), whatever `block_columns` is.
     pub block_rows: Option<usize>,
     /// Number of block columns (default: `block_rows + max_degree + 1`); at most 16384.
+    #[serde(rename = "block_columns", alias = "block_cols")]
     pub block_cols: Option<usize>,
     pub max_minor_size: Option<usize>,
     pub include_matrix: Option<bool>,

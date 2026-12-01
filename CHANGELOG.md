@@ -15,6 +15,15 @@
   bundled catalog's provenance records carry both spellings. The key names of the
   `polytool.recurrence.v1` record itself (`search.options.rec_len`, ...) are
   unchanged.
+- MCP/CLI naming parity (issue #41): a test checks every MCP tool with a CLI
+  twin against the CLI specification (the `help --json` snapshot): no input
+  field may use a deprecated spelling of the twin's flags, and every field is a
+  flag of the twin, a request-body field or a recorded MCP-only field with its
+  reason. Three MCP fields now use the CLI's words, the old names stay accepted:
+  `bkw_certify` `max_row_index` and `radius` (were `maximum_row_index`,
+  `circle_radius`), the lace option `block_columns` (was `block_cols`) and the
+  family-check option `require_weak_interlacing` (was
+  `require_consecutive_weak_interlacing`).
 
 - `recurrence` is a command tree (issue #41, phase 4): `recurrence find`,
   `generate`, `prove`, `theorems`, `transform`, `implicit`,

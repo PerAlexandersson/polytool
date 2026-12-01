@@ -35,8 +35,9 @@ Available MCP tools:
   `inconclusive`: it does not imply real-rootedness of every row. The stable
   `conditional_on` field is reserved and always empty. Region evaluations
   include rational coordinates and input/output SHA-256 hashes.
-  Takes a seeded recurrence object, optional `maximum_row_index` (at most
-  200) and optional rational `circle_radius`. The report embeds its input for
+  Takes a seeded recurrence object, optional `max_row_index` (at most
+  200) and optional rational `radius` (the older `maximum_row_index` and
+  `circle_radius` are accepted too). The report embeds its input for
   exact library or CLI replay; no Lean replay is claimed.
 
 - `parse_polynomials`
