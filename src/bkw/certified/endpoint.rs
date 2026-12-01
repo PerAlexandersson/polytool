@@ -234,16 +234,21 @@ fn parse_screen_rational(value: &str) -> Result<Q, RecurrenceError> {
     if negative {
         numerator = -numerator;
     }
-    let decimal_places = fraction.len() as i32 - exponent;
+    // A decimal exponent beyond this bound would only build huge powers of ten
+    // (`1.5e2147483647` asked for about a gigabyte); `f64` values need at most
+    // a few hundred digits.
+    const MAX_DECIMAL_SCALE: i64 = 4096;
+    let decimal_places = i64::try_from(fraction.len()).unwrap_or(i64::MAX) - i64::from(exponent);
+    if decimal_places.abs() > MAX_DECIMAL_SCALE {
+        return Err(RecurrenceError::LimitExceeded(format!(
+            "decimal scale of {value:?} exceeds 10^{MAX_DECIMAL_SCALE}"
+        )));
+    }
+    let power = BigInt::from(10).pow(decimal_places.unsigned_abs() as u32);
     if decimal_places >= 0 {
-        Ok(Q::new(
-            numerator,
-            BigInt::from(10).pow(decimal_places as u32),
-        ))
+        Ok(Q::new(numerator, power))
     } else {
-        Ok(Q::from_integer(
-            numerator * BigInt::from(10).pow((-decimal_places) as u32),
-        ))
+        Ok(Q::from_integer(numerator * power))
     }
 }
 
@@ -688,6 +693,28 @@ fn evaluate_seed_f64(coefficients: &[f64], point: Complex64) -> Complex64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screen_rationals_parse_decimals_and_bound_the_scale() {
+        assert_eq!(
+            parse_screen_rational("1.25e2").unwrap(),
+            Q::from_integer(BigInt::from(125))
+        );
+        assert_eq!(
+            parse_screen_rational("-0.5e-1").unwrap(),
+            Q::new(BigInt::from(-5), BigInt::from(100))
+        );
+        assert_eq!(
+            parse_screen_rational("3/4").unwrap(),
+            Q::new(BigInt::from(3), BigInt::from(4))
+        );
+        for huge in ["1.5e2147483647", "1.5e-2147483647", "1.0e5000"] {
+            assert!(matches!(
+                parse_screen_rational(huge),
+                Err(RecurrenceError::LimitExceeded(_))
+            ));
+        }
+    }
 
     fn q(n: i64) -> String {
         n.to_string()

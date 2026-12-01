@@ -89,12 +89,28 @@ pub fn strip_trailing_zeros<C: CoeffRing>(p: &mut Vec<C>) {
     p.truncate(len);
 }
 
-/// Canonicalize an owned vector without copying it.
-fn canonical<C: CoeffRing>(mut p: Vec<C>) -> Vec<C> {
-    strip_trailing_zeros(&mut p);
+/// Put `p` in the canonical form of [`trim`] in place: trailing zeros
+/// removed, with the zero polynomial (including the empty vector) as `[0]`.
+///
+/// ```
+/// use polytool::vec_poly;
+/// let mut p = vec![1i64, 2, 0, 0];
+/// vec_poly::trim_in_place(&mut p);
+/// assert_eq!(p, vec![1, 2]);
+/// let mut zero: Vec<i64> = Vec::new();
+/// vec_poly::trim_in_place(&mut zero);
+/// assert_eq!(zero, vec![0]);
+/// ```
+pub fn trim_in_place<C: CoeffRing>(p: &mut Vec<C>) {
+    strip_trailing_zeros(p);
     if p.is_empty() {
         p.push(C::zero());
     }
+}
+
+/// Canonicalize an owned vector without copying it.
+fn canonical<C: CoeffRing>(mut p: Vec<C>) -> Vec<C> {
+    trim_in_place(&mut p);
     p
 }
 

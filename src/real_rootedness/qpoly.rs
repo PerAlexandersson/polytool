@@ -99,42 +99,12 @@ fn poly_rem_q(a: &[Q], b: &[Q]) -> Vec<Q> {
     rem
 }
 
+/// The quotient of `a` by `b` (exact in every use: `b` is a gcd of `a`);
+/// `[0]` for a zero quotient. Panics on a zero divisor.
 pub(super) fn poly_exact_div_q(a: &[Q], b: &[Q]) -> Vec<Q> {
-    let zero = Q::from_integer(BigInt::from(0));
-    let da = q_degree(a);
-    let db = q_degree(b);
-    if da < db {
-        return vec![zero];
-    }
-    let mut rem = a.to_vec();
-    let lc_b = b[db].clone();
-    let dq = da - db;
-    let mut quot = vec![zero.clone(); dq + 1];
-
-    for i in (0..=dq).rev() {
-        let lc_rem = if i + db < rem.len() {
-            rem[i + db].clone()
-        } else {
-            zero.clone()
-        };
-        if lc_rem == zero {
-            continue;
-        }
-        let q_coeff = lc_rem / lc_b.clone();
-        quot[i] = q_coeff.clone();
-        for (j, c) in b.iter().enumerate() {
-            if i + j < rem.len() {
-                rem[i + j] = rem[i + j].clone() - q_coeff.clone() * c.clone();
-            }
-        }
-    }
-    while quot.last().is_some_and(|c| *c == zero) {
-        quot.pop();
-    }
-    if quot.is_empty() {
-        quot.push(zero);
-    }
-    quot
+    let (quotient, _) =
+        crate::Polynomial::new(a.to_vec()).div_rem(&crate::Polynomial::new(b.to_vec()));
+    crate::vec_poly::trim(quotient.coeffs())
 }
 
 /// Convert a Q polynomial to primitive BigInt coefficients by clearing denominators.

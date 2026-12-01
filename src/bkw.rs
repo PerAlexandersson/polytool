@@ -85,6 +85,11 @@ impl Complex64 {
     pub fn is_near_zero(self, tolerance: f64) -> bool {
         self.abs() <= tolerance
     }
+
+    /// Whether both parts are finite (neither infinite nor NaN).
+    pub fn is_finite(self) -> bool {
+        self.re.is_finite() && self.im.is_finite()
+    }
 }
 
 impl fmt::Display for Complex64 {
@@ -693,12 +698,18 @@ fn durand_kerner_roots(
 ) -> Result<BkwRootComputation, BkwError> {
     let degree = coeffs.len() - 1;
     let leading = coeffs[degree];
+    if !coeffs.iter().all(|c| c.is_finite()) {
+        return Err(nonfinite_failure("coefficient"));
+    }
     if leading.is_near_zero(options.leading_zero_tolerance) {
         return Err(BkwError::LeadingCoefficientVanishes);
     }
     if degree == 1 {
         let root = -coeffs[0] / leading;
         let residual = evaluate_complex_polynomial(coeffs, root).abs();
+        if !root.is_finite() || !residual.is_finite() {
+            return Err(nonfinite_failure("root"));
+        }
         return Ok(BkwRootComputation {
             roots: vec![root],
             converged: true,
@@ -708,11 +719,10 @@ fn durand_kerner_roots(
     }
 
     let monic: Vec<Complex64> = coeffs.iter().map(|&c| c / leading).collect();
-    let radius = 1.0
-        + monic[..degree]
-            .iter()
-            .map(|c| c.abs())
-            .fold(0.0_f64, f64::max);
+    if !monic.iter().all(|c| c.is_finite()) {
+        return Err(nonfinite_failure("coefficient"));
+    }
+    let radius = fujiwara_root_bound(&monic);
     let angle_offset = 0.37;
     let mut roots: Vec<Complex64> = (0..degree)
         .map(|k| {
@@ -739,6 +749,10 @@ fn durand_kerner_roots(
             }
             let delta = evaluate_complex_polynomial(&monic, old_roots[i]) / denominator;
             roots[i] = old_roots[i] - delta;
+            // `f64::max` ignores NaN, so a nonfinite update must be caught here.
+            if !roots[i].is_finite() {
+                return Err(nonfinite_failure("update"));
+            }
             max_delta = max_delta.max(delta.abs());
         }
         if max_delta <= options.tolerance {
@@ -747,14 +761,13 @@ fn durand_kerner_roots(
         }
     }
 
-    let max_residual = roots
-        .iter()
-        .map(|&root| evaluate_complex_polynomial(coeffs, root).abs())
-        .fold(0.0_f64, f64::max);
-    if !converged && !max_residual.is_finite() {
-        return Err(BkwError::RootFinderFailure(
-            "nonfinite residual in Durand--Kerner iteration".to_string(),
-        ));
+    let mut max_residual = 0.0_f64;
+    for &root in &roots {
+        let residual = evaluate_complex_polynomial(coeffs, root).abs();
+        if !residual.is_finite() {
+            return Err(nonfinite_failure("residual"));
+        }
+        max_residual = max_residual.max(residual);
     }
     Ok(BkwRootComputation {
         roots,
@@ -764,22 +777,45 @@ fn durand_kerner_roots(
     })
 }
 
+fn nonfinite_failure(what: &str) -> BkwError {
+    BkwError::RootFinderFailure(format!("nonfinite {what} in Durand--Kerner iteration"))
+}
+
+/// Fujiwara's root bound `2 max_k |a_{n-k}|^(1/k)` of a monic polynomial `monic`
+/// (ascending coefficients, `monic[n] = 1`). It is far tighter than the Cauchy bound
+/// `1 + max_k |a_k|` when the lower coefficients are large, so the starting circle of
+/// Durand--Kerner stays where the roots are and its powers do not overflow. Returns `1`
+/// for `x^n`, whose bound is zero, so that the starting points stay distinct.
+fn fujiwara_root_bound(monic: &[Complex64]) -> f64 {
+    let degree = monic.len() - 1;
+    let bound = (1..=degree)
+        .map(|k| {
+            let modulus = monic[degree - k].abs();
+            let modulus = if k == degree { modulus / 2.0 } else { modulus };
+            modulus.powf(1.0 / k as f64)
+        })
+        .fold(0.0_f64, f64::max);
+    if bound > 0.0 {
+        2.0 * bound
+    } else {
+        1.0
+    }
+}
+
 fn sort_candidates(candidates: &mut [BkwScoutCandidate]) {
+    // `total_cmp` is a total order even with NaN (sorted last for these
+    // nonnegative quantities); `partial_cmp(..).unwrap_or(Equal)` is not, and an
+    // inconsistent order may make `sort_by` panic.
     candidates.sort_by(|a, b| {
         a.relative_modulus_gap
-            .partial_cmp(&b.relative_modulus_gap)
-            .unwrap_or(Ordering::Equal)
+            .total_cmp(&b.relative_modulus_gap)
             .then_with(|| match (a.dominance_ratio, b.dominance_ratio) {
                 (Some(ra), Some(rb)) => descending_f64(ra, rb),
                 (Some(_), None) => Ordering::Less,
                 (None, Some(_)) => Ordering::Greater,
                 (None, None) => Ordering::Equal,
             })
-            .then_with(|| {
-                a.root_residual
-                    .partial_cmp(&b.root_residual)
-                    .unwrap_or(Ordering::Equal)
-            })
+            .then_with(|| a.root_residual.total_cmp(&b.root_residual))
     });
 }
 
@@ -790,7 +826,7 @@ fn candidate_is_better(candidate: &BkwScoutCandidate, best: &BkwScoutCandidate) 
 }
 
 fn descending_f64(a: f64, b: f64) -> Ordering {
-    b.partial_cmp(&a).unwrap_or(Ordering::Equal)
+    b.total_cmp(&a)
 }
 
 fn join_signed_terms(terms: &[String]) -> String {
@@ -837,6 +873,75 @@ fn format_mathematica_polynomial(coeffs: &[i64], var: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Issue #43: the degree-47 symbol `-x^2 (1 + z + ... + z^14) - 2x z^23 - z^46 + z^47`.
+    fn issue_43_symbol() -> BkwSymbol {
+        let mut entries = vec!["-x^2"; 15];
+        entries.extend(["0"; 8]);
+        entries.push("-2x");
+        entries.extend(["0"; 22]);
+        entries.extend(["-1", "1"]);
+        BkwSymbol::parse_z_coefficient_symbol(&entries.join("; ")).unwrap()
+    }
+
+    #[test]
+    fn large_lower_coefficients_converge_to_finite_roots() {
+        let symbol = issue_43_symbol();
+        assert_eq!(symbol.z_degree(), 47);
+        let options = BkwRootOptions {
+            max_iterations: 500,
+            ..BkwRootOptions::default()
+        };
+        let roots = symbol
+            .roots_at(Complex64::new(-100_000.0, 60_000.0), &options)
+            .unwrap();
+        assert!(roots.converged);
+        assert!(roots.roots.iter().all(|root| root.is_finite()));
+        let mut moduli: Vec<f64> = roots.roots.iter().map(|root| root.abs()).collect();
+        moduli.sort_by(|a, b| b.partial_cmp(a).unwrap());
+        // numpy.roots: 2.1080834872272 and 2.1065432306885.
+        assert!((moduli[0] - 2.108_083_487_2).abs() < 1e-8, "{moduli:?}");
+        assert!((moduli[1] - 2.106_543_230_7).abs() < 1e-8, "{moduli:?}");
+    }
+
+    #[test]
+    fn nonfinite_iterates_are_errors_not_convergence() {
+        let options = BkwRootOptions::default();
+        let nan = [
+            Complex64::new(f64::NAN, 0.0),
+            Complex64::ZERO,
+            Complex64::ONE,
+        ];
+        assert!(matches!(
+            durand_kerner_roots(&nan, &options),
+            Err(BkwError::RootFinderFailure(_))
+        ));
+        // Coefficients near f64::MAX overflow during the iteration.
+        let huge = [
+            Complex64::new(f64::MAX, 0.0),
+            Complex64::new(-f64::MAX, 0.0),
+            Complex64::ZERO,
+            Complex64::ONE,
+        ];
+        match durand_kerner_roots(&huge, &options) {
+            Err(BkwError::RootFinderFailure(_)) => {}
+            Ok(roots) => assert!(roots.roots.iter().all(|root| root.is_finite())),
+            Err(error) => panic!("unexpected error {error}"),
+        }
+    }
+
+    #[test]
+    fn monomial_starts_on_distinct_points() {
+        // z^3 at any x: the Fujiwara bound is zero, so the start circle falls back to radius 1.
+        let symbol = BkwSymbol::parse_z_coefficient_symbol("0; 0; 0; 1").unwrap();
+        let roots = symbol
+            .roots_at(Complex64::new(1.0, 0.0), &BkwRootOptions::default())
+            .unwrap();
+        assert!(roots
+            .roots
+            .iter()
+            .all(|root| root.is_finite() && root.abs() < 1e-3));
+    }
 
     #[test]
     fn parses_z_coefficient_symbol() {

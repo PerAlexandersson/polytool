@@ -5,6 +5,7 @@
 //! index-free rule whose generating function is `g(z) / (1 - u f(z))`.
 
 use super::map::{apply_with_rows, BasisMap};
+use crate::numeric::binomial_bigint;
 use crate::recurrence::implicit::algebra::{Biv, BivarConversion, DOp};
 use crate::recurrence::lift::hadamard_factor::prepare::PreparedLiftRule;
 use crate::recurrence::RecurrenceError;
@@ -176,7 +177,7 @@ fn zop_compose(a: &ZOp, b: &ZOp) -> ZOp {
             for i in 0..=p {
                 let coefficient = r
                     .mul(&derivative)
-                    .scale(&Q::from_integer(binomial(p, i).into()));
+                    .scale(&Q::from_integer(binomial_bigint(p, i)));
                 let entry = out.entry(p - i + c).or_insert_with(Rat::zero);
                 *entry = entry.add(&coefficient);
                 derivative = derivative.theta();
@@ -185,14 +186,6 @@ fn zop_compose(a: &ZOp, b: &ZOp) -> ZOp {
     }
     out.retain(|_, v| !v.is_zero());
     out
-}
-
-fn binomial(n: usize, k: usize) -> u128 {
-    let mut value: u128 = 1;
-    for i in 0..k {
-        value = value * (n - i) as u128 / (i + 1) as u128;
-    }
-    value
 }
 
 // ---------------------------------------------------------------------------
@@ -318,7 +311,7 @@ pub(super) struct RiordanTransport {
 fn shifted_power_term(value: &Q, j: usize, b: usize, c: &Q) -> Biv {
     let mut rows = vec![Vec::new(); b + 1];
     for (i, row) in rows.iter_mut().enumerate() {
-        let mut coefficient = value * Q::from_integer(binomial(b, i).into());
+        let mut coefficient = value * Q::from_integer(binomial_bigint(b, i));
         for _ in 0..b - i {
             coefficient *= c;
         }

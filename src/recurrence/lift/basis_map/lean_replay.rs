@@ -369,7 +369,7 @@ impl ReverseHermiteReplayExport {
             "  intro i hi\n\
              \x20 interval_cases i <;>\n\
              \x20   norm_num [source, target, reverseHermiteTransform_add,\n\
-             \x20     reverseHermiteTransform_C_mul, reverseHermiteBasis] <;> ring"
+             \x20     reverseHermiteTransform_C_mul, reverseHermiteBasis]; ring"
                 .into(),
             String::new(),
             format!("end {namespace}"),

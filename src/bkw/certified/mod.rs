@@ -381,7 +381,11 @@ pub fn certify_recurrence(
             .filter(|(_, p)| !p.is_zero())
             .map(|(j, _)| j)
             .collect();
-        let gcd = active.iter().copied().reduce(gcd_usize).unwrap_or(1);
+        let gcd = active
+            .iter()
+            .copied()
+            .reduce(|a, b| num_integer::Integer::gcd(&a, &b))
+            .unwrap_or(1);
         if gcd > 1 {
             report.limit_set_status = LimitSetStatus::Degenerate;
             report.reason=format!("constant unit-phase ratios: split into residue classes modulo {gcd} before applying BKW");
@@ -548,13 +552,6 @@ pub fn certify_recurrence(
         }
     }
     Ok(report)
-}
-
-fn gcd_usize(mut a: usize, mut b: usize) -> usize {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
 }
 
 fn scalar_monomial_symbol(d: &[P]) -> bool {

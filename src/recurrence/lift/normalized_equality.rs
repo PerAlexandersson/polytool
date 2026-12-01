@@ -89,6 +89,7 @@ use crate::integer_range_sign::{
     decide_index_rational_function_sign, IndexSignCondition, IndexSignDecision, IntegerRange,
 };
 use crate::linalg::{rational_kernel_with_certificate, RationalKernelLimits};
+use crate::numeric::binomial_bigint;
 use crate::vec_poly;
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
@@ -444,14 +445,6 @@ fn bivar_add(a: &BivarPoly, b: &BivarPoly) -> BivarPoly {
     BivarPoly::from_coefficients_normalized(out)
 }
 
-fn binomial(n: usize, k: usize) -> Q {
-    let mut value = Q::one();
-    for i in 0..k {
-        value = value * q_int((n - i) as i64) / q_int((i + 1) as i64);
-    }
-    value
-}
-
 /// The falling factorial `(m)_i = m (m - 1) ... (m - i + 1)` of the affine
 /// polynomial `m(n) = a n + b`, as a polynomial in `n`.
 fn falling_factorial(a: i64, b: i64, i: usize) -> Vec<Q> {
@@ -614,7 +607,7 @@ fn normalized_rule(
         for i in 0..=term.deriv_order {
             // m(n) = -e(n - r) = -alpha n + (alpha r - beta).
             let factor = vec_poly::mul(
-                &[binomial(term.deriv_order, i)],
+                &[Q::from_integer(binomial_bigint(term.deriv_order, i))],
                 &falling_factorial(-alpha, alpha * r - beta, i),
             );
             if vec_poly::is_zero(&factor) {
