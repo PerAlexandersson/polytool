@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `exp-rows` recognizes general PF polynomial substitutions
+  `P(B)-P(0)` as theorem-backed closures using the checked RealRooted
+  `SubstitutionPolynomial` declarations. This includes every positive
+  integer power, keeps the fixed nonnegative unmarked series of a proved
+  seed, and transfers weak interlacing only when the seed supplies it.
+  Existing power-of-two and even-quartic route identifiers are unchanged;
+  the separate non-PF quartic closure remains paper-only. JSON fields and
+  schema are unchanged, but saved reports whose proof metadata changes
+  must be regenerated from their requests before complete-report replay.
 - Fuzz targets for the exact decoders (issue #103): `fuzz/` (its own Cargo
   workspace, not in the published package) has cargo-fuzz targets for the
   text and byte codecs, single CBOR values and row streams; a weekly
@@ -385,8 +394,8 @@
   with exact declarations and public permalinks pinned to RealRooted commit
   `b09ae7ff6`. Transfer directed weak interlacing only with the cited theorem
   and a suitable seed; retain paper evidence for paper-dependent premises.
-  General PF outer-polynomial substitution, arbitrary powers such as `B^3`,
-  and full quartic substitution remain paper-only, without interlacing claims.
+  The separate full non-PF quartic substitution remains paper-only, without
+  interlacing claims; general PF polynomial substitutions are covered above.
 
 - Add a curated sequence-family catalog over the existing OEIS generators, with
   strict JSON sidecars, public commit-pinned Lean attestations, exact row replay

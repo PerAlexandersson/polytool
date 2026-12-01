@@ -285,7 +285,7 @@ fn finite_rank_normalization_and_pencil_replay() {
 }
 
 #[test]
-fn polynomial_paper_route_checks_zeros_and_never_upgrades_evidence() {
+fn pf_polynomial_route_checks_outer_zeros_and_requires_a_proved_seed() {
     let transform = |coefficients: Vec<&str>| BlockWeightSpec::PolynomialSubstitution {
         seed: Box::new(sizes(&[2])),
         coefficients: coefficients.into_iter().map(str::to_string).collect(),
@@ -295,7 +295,9 @@ fn polynomial_paper_route_checks_zeros_and_never_upgrades_evidence() {
         marked: transform(vec!["2", "3", "1"]),
     };
     let routes = exponential_row_routes(&good).unwrap();
-    assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::PaperProof);
+    assert_eq!(routes[0].route, "pf_polynomial_substitution");
+    assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::TheoremBacked);
+    assert!(!routes[0].consecutive_weak_interlacing);
     let composed = ExponentialFamily {
         unmarked: good.unmarked.clone(),
         marked: BlockWeightSpec::OdeSubstitution {
@@ -307,7 +309,7 @@ fn polynomial_paper_route_checks_zeros_and_never_upgrades_evidence() {
     };
     assert_eq!(
         exponential_row_routes(&composed).unwrap()[0].evidence,
-        ExponentialEvidenceLevel::PaperProof
+        ExponentialEvidenceLevel::TheoremBacked
     );
     let invalid = ExponentialFamily {
         unmarked: sizes(&[1]),
@@ -722,7 +724,8 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
         seed: Box::new(seed),
         coefficients: coefficients.iter().map(|c| c.to_string()).collect(),
     };
-    let paper_seed = polynomial(sizes(&[1]), &["0", "0", "0", "1"]);
+    // This non-PF quartic retains its independent, unreviewed closure claim.
+    let paper_seed = polynomial(sizes(&[1]), &["0", "0", "1", "1", "1"]);
     for coefficients in [
         vec![],
         vec!["0"],
@@ -741,7 +744,8 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
     }
     for marked in [
         paper_seed.clone(),
-        polynomial(sizes(&[1]), &["0", "0", "1", "3", "1"]),
+        polynomial(sizes(&[1]), &["0", "0", "2", "1", "2"]),
+        polynomial(paper_seed.clone(), &["0", "1", "2", "1"]),
         polynomial(paper_seed.clone(), &["0", "0", "0", "0", "1"]),
         polynomial(paper_seed.clone(), &["0", "0", "1", "0", "1"]),
         BlockWeightSpec::RationalOdeSubstitution {
@@ -760,7 +764,7 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
         assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::PaperProof);
         assert_eq!(routes[0].status, "paper_proof");
     }
-    for outer in ["x/(1-x)", "x^4", "x^2+x^4"] {
+    for outer in ["x/(1-x)", "x^4", "x^2+x^4", "x*(1+x)^2"] {
         let routes = exponential_row_routes(&ExponentialFamily {
             unmarked: sizes(&[1]),
             marked: expression(&format!("compose({outer},z^2+z^3)")),
@@ -774,7 +778,7 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
             .any(|s| s.contains(".insertionRow_interl_")));
     }
     // The new theorems also permit non-unit singleton A, including zero rows.
-    for outer in ["x/(1-x)", "x^4", "x^2+x^4"] {
+    for outer in ["x/(1-x)", "x^4", "x^2+x^4", "x^3"] {
         for a in ["0", "2*z"] {
             let routes = exponential_row_routes(&ExponentialFamily {
                 unmarked: expression(a),
@@ -784,7 +788,7 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
             assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::TheoremBacked);
         }
     }
-    for outer in ["x^3", "x^6", "x^2+3*x^3+x^4", "x^2+x^3+x^4"] {
+    for outer in ["x^2+x^3+x^4", "2*x^2+x^3+2*x^4"] {
         let routes = exponential_row_routes(&ExponentialFamily {
             unmarked: sizes(&[1]),
             marked: expression(&format!("compose({outer},exp(z)-1)")),
@@ -803,6 +807,118 @@ fn substitution_closures_preserve_seed_evidence_and_interlacing_scope() {
         .is_empty());
     }
 }
+
+#[test]
+fn pf_polynomial_substitution_transfers_arbitrary_powers_and_interlacing() {
+    for outer in ["x^3", "x^6", "x^2+3*x^3+x^4", "x*(1+x)^2"] {
+        for a in ["0", "2*z", "z/2"] {
+            let f = ExponentialFamily {
+                unmarked: expression(a),
+                marked: expression(&format!("compose({outer},exp(z)-1)")),
+            };
+            let report = check_exponential_rows(&request(
+                f,
+                (0..=10).collect(),
+                ExponentialRowCheck::RealRooted,
+            ))
+            .unwrap();
+            let route = &report.routes[0];
+            assert_eq!(route.route, "pf_polynomial_substitution", "{a}; {outer}");
+            assert_eq!(route.evidence, ExponentialEvidenceLevel::TheoremBacked);
+            assert_eq!(route.status, "proved");
+            assert!(route.consecutive_weak_interlacing);
+            assert!(route.references[0].contains("/blob/2691f2efdfdf662dbd4b58d4420f2ac6f5db48bd/"));
+            for name in [
+                "insertionRow_splits_polynomial_subst",
+                "insertionRow_interl_polynomial_subst",
+            ] {
+                assert!(route
+                    .references
+                    .contains(&format!("RealRooted.ExponentialRows.{name}")));
+            }
+            assert_eq!(route.premises[0].route, "ode_substitution");
+            assert!(report.first_failure.is_none(), "{a}; {outer}");
+        }
+    }
+    // Implicit powers retain the same exact inner witness as compose().
+    let f = ExponentialFamily {
+        unmarked: expression("2*z"),
+        marked: expression("(exp(z)-1)^3"),
+    };
+    let report = check_exponential_rows(&request(
+        f,
+        (0..=12).collect(),
+        ExponentialRowCheck::Interlacing,
+    ))
+    .unwrap();
+    assert_eq!(report.routes[0].route, "pf_polynomial_substitution");
+    assert!(report
+        .interlacing
+        .iter()
+        .all(|pair| pair.forward == Some(true)));
+    assert!(report.first_failure.is_none());
+}
+
+#[test]
+fn pf_polynomial_substitution_distinguishes_zero_aware_and_finite_interlacing() {
+    // exp(t*z^3) has F_3=6t and F_4=0. Lean's Interl permits zero in either
+    // position; the existing numerical forward check does not permit (6t,0).
+    let f = ExponentialFamily {
+        unmarked: expression("0"),
+        marked: expression("compose(x^3,z)"),
+    };
+    assert_eq!(f.row(3).unwrap(), [q(0), q(6)]);
+    assert_eq!(f.row(4).unwrap(), [q(0)]);
+    let report =
+        check_exponential_rows(&request(f, vec![3, 4], ExponentialRowCheck::Interlacing)).unwrap();
+    assert_eq!(report.routes[0].route, "pf_polynomial_substitution");
+    assert!(report.routes[0].consecutive_weak_interlacing);
+    assert_eq!(report.interlacing[0].forward, Some(false));
+    assert_eq!(report.interlacing[0].reverse, Some(true));
+    assert!(report.first_failure.is_none());
+}
+
+#[test]
+fn pf_polynomial_substitution_checks_full_symbol_and_fixed_seed_hypotheses() {
+    // P=(x+1)^2(x+2), including its nonzero constant coefficient.
+    let marked = BlockWeightSpec::PolynomialSubstitution {
+        seed: Box::new(BlockWeightSpec::Tail { minimum: 1 }),
+        coefficients: ["2", "5", "4", "1", "0"].map(str::to_string).to_vec(),
+    };
+    let f = ExponentialFamily {
+        unmarked: expression("2*z"),
+        marked,
+    };
+    let routes = exponential_row_routes(&f).unwrap();
+    assert_eq!(routes[0].route, "pf_polynomial_substitution");
+    assert!(routes[0].consecutive_weak_interlacing);
+    assert_eq!(
+        f.rows(8).unwrap(),
+        ExponentialFamily {
+            unmarked: expression("2*z"),
+            marked: expression("(exp(z)-1)^3+4*(exp(z)-1)^2+5*(exp(z)-1)"),
+        }
+        .rows(8)
+        .unwrap()
+    );
+    for (a, inner, outer) in [
+        ("2*z", "exp(z)-1", "x+x^3"),    // Nonreal outer zeros.
+        ("2*z", "exp(z)-1", "x^3+x^10"), // Not just a low-degree prefix check.
+        ("2*z", "exp(z)-1", "x-x^3"),    // Negative outer coefficient.
+        ("-z", "exp(z)-1", "x^3"),       // Negative unmarked coefficients.
+        ("z", "z-z^2", "x^3"),           // Negative inner coefficients.
+        ("z", "z^2+z^6", "x^3"),         // No proved inner family.
+        ("z+z^2", "z", "x^3"),           // Changing A requires its own seed proof.
+    ] {
+        let routes = exponential_row_routes(&ExponentialFamily {
+            unmarked: expression(a),
+            marked: expression(&format!("compose({outer},{inner})")),
+        })
+        .unwrap();
+        assert!(routes.is_empty(), "{a}; {inner}; {outer}: {routes:?}");
+    }
+}
+
 #[test]
 fn expressions_check_full_identities_and_sign_hypotheses() {
     for b in [
@@ -882,8 +998,9 @@ fn expression_preserves_supplied_polynomial_substitution_witness() {
         marked: expression("compose(x*(1+x)^2,z^2+z^3+z^4)"),
     };
     let routes = exponential_row_routes(&family).unwrap();
-    assert_eq!(routes[0].route, "polynomial_substitution_paper");
-    assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::PaperProof);
+    assert_eq!(routes[0].route, "pf_polynomial_substitution");
+    assert_eq!(routes[0].evidence, ExponentialEvidenceLevel::TheoremBacked);
+    assert!(!routes[0].consecutive_weak_interlacing);
     assert_eq!(routes[0].premises[0].route, "nonnegative_quartic_seed");
     assert_eq!(
         family.rows(16).unwrap(),
