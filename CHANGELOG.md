@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `bkw-scout`, `BkwSymbol::roots_at` and `dominant_tie_at` (issue #43): the
+  Durand--Kerner start circle uses Fujiwara's root bound
+  `2 max_k |a_{n-k}|^(1/k)` instead of the Cauchy bound `1 + max_k |a_k|`,
+  whose powers overflowed for large lower coefficients, and a nonfinite
+  coefficient, update, root or residual is now `BkwError::RootFinderFailure`
+  instead of a "converged" result with NaN roots (`f64::max` ignores NaN). The
+  degree-47 symbol of the issue now converges in 48 sweeps to the moduli
+  `numpy.roots` gives. New `Complex64::is_finite`.
+
 - Exact solvers (issue #113): a consistent system with free columns modulo a
   prime now goes straight to the fraction-free elimination; the multimodular
   route could only certify its pivot profile through the whole kernel basis,
