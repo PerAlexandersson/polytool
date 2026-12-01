@@ -263,9 +263,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      POLYTOOL_WASM_DIR: ${{ runner.temp }}/web-pkg
-      POLYTOOL_SITE_DIR: ${{ runner.temp }}/polytool-web-site
     steps:
+      # The runner context is not available in job-level env.
+      - name: Set bundle and site directories
+        run: |
+          echo "POLYTOOL_WASM_DIR=$RUNNER_TEMP/web-pkg" >> "$GITHUB_ENV"
+          echo "POLYTOOL_SITE_DIR=$RUNNER_TEMP/polytool-web-site" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@v5
 
