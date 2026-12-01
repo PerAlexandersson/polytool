@@ -398,8 +398,8 @@ cargo build --release --bin polytool --manifest-path ../Cargo.toml
 POLYTOOL_CLI=<target directory>/release/polytool pytest tests
 ```
 
-The GitHub workflow `.github/workflows/python.yml` builds the wheels on Linux,
-macOS and Windows, runs the suite on Linux with the oldest and newest
+The GitHub workflow `.github/workflows/python.yml` builds the wheels on Linux
+and Windows (macOS too for release tags and manual runs), runs the suite on Linux with the oldest and newest
 supported CPython, and checks the crate (formatting, Clippy, Rust unit tests).
 Publishing to PyPI is a separate, manually approved step reserved for the
 repository owner.
