@@ -88,7 +88,7 @@ The verdict is one of:\n\n\
             "max-target-span",
             "K",
             "At most K consecutive target heights per height",
-        )
+        ).natural()
         .default("no bound")
         .deprecated(&["max-span"]),
         option("weights", "KIND", "Nonnegative rational or integer weights")
@@ -160,9 +160,12 @@ The verdict is one of:\n\n\
         .default("1")
         .deprecated(&["first-row"]),
         option("max-step-length", "L", "Largest step length")
+            .natural()
             .default("3")
             .deprecated(&["max-length"]),
-        option("max-rise", "R", "Largest rise").default("3"),
+        option("max-rise", "R", "Largest rise")
+            .natural()
+            .default("3"),
         option("weights", "KIND", "Nonnegative rational or integer weights")
             .default("rational")
             .choices(&["rational", "integer"]),

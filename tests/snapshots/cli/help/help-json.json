@@ -120,7 +120,8 @@
           "hidden": false,
           "long": "--region",
           "name": "region",
-          "value": "REGION"
+          "value": "REGION",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -132,7 +133,8 @@
           "hidden": false,
           "long": "--mobius",
           "name": "mobius",
-          "value": "A,B,C,D"
+          "value": "A,B,C,D",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -144,7 +146,8 @@
           "hidden": false,
           "long": "--disk-center",
           "name": "disk-center",
-          "value": "CENTER"
+          "value": "CENTER",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -156,7 +159,8 @@
           "hidden": false,
           "long": "--radius",
           "name": "radius",
-          "value": "R"
+          "value": "R",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -171,7 +175,8 @@
           "hidden": false,
           "long": "--convention",
           "name": "convention",
-          "value": "CONVENTION"
+          "value": "CONVENTION",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -183,7 +188,8 @@
           "hidden": false,
           "long": "--certificate",
           "name": "certificate",
-          "value": "FILE"
+          "value": "FILE",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -195,7 +201,8 @@
           "hidden": false,
           "long": "--max-degree",
           "name": "max-degree",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -207,7 +214,8 @@
           "hidden": false,
           "long": "--max-coefficient-bits",
           "name": "max-coefficient-bits",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -624,7 +632,8 @@
           "hidden": false,
           "long": "--find-recurrence",
           "name": "find-recurrence",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -636,7 +645,8 @@
           "hidden": false,
           "long": "--require-real-rooted",
           "name": "require-real-rooted",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -648,7 +658,8 @@
           "hidden": false,
           "long": "--require-palindromic",
           "name": "require-palindromic",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -660,7 +671,8 @@
           "hidden": false,
           "long": "--require-gamma-positive",
           "name": "require-gamma-positive",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -672,7 +684,8 @@
           "hidden": false,
           "long": "--require-unimodal",
           "name": "require-unimodal",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -684,7 +697,8 @@
           "hidden": false,
           "long": "--require-log-concave",
           "name": "require-log-concave",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -696,7 +710,8 @@
           "hidden": false,
           "long": "--require-ultra-log-concave",
           "name": "require-ultra-log-concave",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -708,7 +723,8 @@
           "hidden": false,
           "long": "--require-weak-interlacing",
           "name": "require-weak-interlacing",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -881,7 +897,8 @@
           "hidden": false,
           "long": "--degree",
           "name": "degree",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -895,7 +912,8 @@
           "hidden": false,
           "long": "--leading-coefficients-descending",
           "name": "leading-coefficients-descending",
-          "value": "LIST"
+          "value": "LIST",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -907,7 +925,8 @@
           "hidden": false,
           "long": "--max-results",
           "name": "max-results",
-          "value": "K|none"
+          "value": "K|none",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -919,7 +938,8 @@
           "hidden": false,
           "long": "--max-nodes",
           "name": "max-nodes",
-          "value": "K|none"
+          "value": "K|none",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -931,7 +951,8 @@
           "hidden": false,
           "long": "--max-coefficient-bits",
           "name": "max-coefficient-bits",
-          "value": "B|none"
+          "value": "B|none",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -1012,7 +1033,8 @@
           "hidden": false,
           "long": "--verify",
           "name": "verify",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -1024,7 +1046,8 @@
           "hidden": false,
           "long": "--compact",
           "name": "compact",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -1361,7 +1384,8 @@
           "hidden": false,
           "long": "--unmarked",
           "name": "unmarked",
-          "value": "SPEC"
+          "value": "SPEC",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -1373,7 +1397,8 @@
           "hidden": false,
           "long": "--marked",
           "name": "marked",
-          "value": "SPEC"
+          "value": "SPEC",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -1385,7 +1410,8 @@
           "hidden": false,
           "long": "--rows",
           "name": "rows",
-          "value": "INDICES"
+          "value": "INDICES",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -1402,7 +1428,8 @@
           "hidden": false,
           "long": "--check",
           "name": "check",
-          "value": "PROPERTY"
+          "value": "PROPERTY",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -1414,7 +1441,8 @@
           "hidden": false,
           "long": "--input",
           "name": "input",
-          "value": "FILE"
+          "value": "FILE",
+          "value_kind": "text"
         },
         {
           "arity": 0,
@@ -1426,7 +1454,8 @@
           "hidden": false,
           "long": "--summary",
           "name": "summary",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -1438,7 +1467,8 @@
           "hidden": false,
           "long": "--verify",
           "name": "verify",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -1558,7 +1588,8 @@
               "hidden": false,
               "long": "--first-index",
               "name": "first-index",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1570,7 +1601,8 @@
               "hidden": false,
               "long": "--max-candidates",
               "name": "max-candidates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1582,7 +1614,8 @@
               "hidden": false,
               "long": "--max-work",
               "name": "max-work",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1594,7 +1627,8 @@
               "hidden": false,
               "long": "--no-laurent",
               "name": "no-laurent",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1608,7 +1642,8 @@
               "hidden": false,
               "long": "--max-laurent-power",
               "name": "max-laurent-power",
-              "value": "E"
+              "value": "E",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1620,7 +1655,8 @@
               "hidden": false,
               "long": "--representations",
               "name": "representations",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -1632,7 +1668,8 @@
               "hidden": false,
               "long": "--theorem-matches",
               "name": "theorem-matches",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1644,7 +1681,8 @@
               "hidden": false,
               "long": "--lean-name",
               "name": "lean-name",
-              "value": "NAME"
+              "value": "NAME",
+              "value_kind": "text"
             },
             {
               "arity": 0,
@@ -1656,7 +1694,8 @@
               "hidden": false,
               "long": "--latex",
               "name": "latex",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -1668,7 +1707,8 @@
               "hidden": false,
               "long": "--python",
               "name": "python",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -1680,7 +1720,8 @@
               "hidden": false,
               "long": "--verbose",
               "name": "verbose",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -1692,7 +1733,8 @@
               "hidden": true,
               "long": "--modular-prefilter",
               "name": "modular-prefilter",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1704,7 +1746,8 @@
               "hidden": false,
               "long": "--skip-prefix",
               "name": "skip-prefix",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1718,7 +1761,8 @@
               "hidden": false,
               "long": "--min-recurrence-length",
               "name": "min-recurrence-length",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1732,7 +1776,8 @@
               "hidden": false,
               "long": "--max-recurrence-length",
               "name": "max-recurrence-length",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1746,7 +1791,8 @@
               "hidden": false,
               "long": "--min-variable-degree",
               "name": "min-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1760,7 +1806,8 @@
               "hidden": false,
               "long": "--max-variable-degree",
               "name": "max-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1774,7 +1821,8 @@
               "hidden": false,
               "long": "--min-index-degree",
               "name": "min-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1788,7 +1836,8 @@
               "hidden": false,
               "long": "--max-index-degree",
               "name": "max-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1802,7 +1851,8 @@
               "hidden": false,
               "long": "--min-derivative-order",
               "name": "min-derivative-order",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1816,7 +1866,8 @@
               "hidden": false,
               "long": "--max-derivative-order",
               "name": "max-derivative-order",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1830,7 +1881,8 @@
               "hidden": false,
               "long": "--try-inhomogeneous",
               "name": "try-inhomogeneous",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1844,7 +1896,8 @@
               "hidden": false,
               "long": "--min-inhomogeneous-variable-degree",
               "name": "min-inhomogeneous-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1858,7 +1911,8 @@
               "hidden": false,
               "long": "--max-inhomogeneous-variable-degree",
               "name": "max-inhomogeneous-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1872,7 +1926,8 @@
               "hidden": false,
               "long": "--min-inhomogeneous-index-degree",
               "name": "min-inhomogeneous-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1886,7 +1941,8 @@
               "hidden": false,
               "long": "--max-inhomogeneous-index-degree",
               "name": "max-inhomogeneous-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1900,7 +1956,8 @@
               "hidden": false,
               "long": "--try-denominator",
               "name": "try-denominator",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1914,7 +1971,8 @@
               "hidden": false,
               "long": "--max-denominator-variable-degree",
               "name": "max-denominator-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1928,7 +1986,8 @@
               "hidden": false,
               "long": "--max-denominator-index-degree",
               "name": "max-denominator-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1942,7 +2001,8 @@
               "hidden": false,
               "long": "--try-alternating-sign",
               "name": "try-alternating-sign",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -1956,7 +2016,8 @@
               "hidden": false,
               "long": "--min-equation-margin",
               "name": "min-equation-margin",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -1968,7 +2029,8 @@
               "hidden": false,
               "long": "--fit-extra-rows",
               "name": "fit-extra-rows",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -1982,7 +2044,8 @@
               "hidden": false,
               "long": "--no-held-out-rows",
               "name": "no-held-out-rows",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -1994,7 +2057,8 @@
               "hidden": false,
               "long": "--no-modular-prefilter",
               "name": "no-modular-prefilter",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2100,7 +2164,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE|-"
+              "value": "FILE|-",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -2112,7 +2177,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2124,7 +2190,8 @@
               "hidden": false,
               "long": "--first-index",
               "name": "first-index",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2138,7 +2205,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2152,7 +2220,8 @@
               "hidden": false,
               "long": "--additional-count",
               "name": "additional-count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2166,7 +2235,8 @@
               "hidden": false,
               "long": "--first-term-index",
               "name": "first-term-index",
-              "value": "K"
+              "value": "K",
+              "value_kind": "integer"
             },
             {
               "arity": 1,
@@ -2180,7 +2250,8 @@
               "hidden": false,
               "long": "--from-index",
               "name": "from-index",
-              "value": "K"
+              "value": "K",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -2194,7 +2265,8 @@
               "hidden": false,
               "long": "--descending",
               "name": "descending",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2211,7 +2283,8 @@
               "hidden": false,
               "long": "--trim-zeros",
               "name": "trim-zeros",
-              "value": "WHERE"
+              "value": "WHERE",
+              "value_kind": "text"
             },
             {
               "arity": 0,
@@ -2223,7 +2296,8 @@
               "hidden": false,
               "long": "--regular-triangle",
               "name": "regular-triangle",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2235,7 +2309,8 @@
               "hidden": false,
               "long": "--max-terms",
               "name": "max-terms",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -2247,7 +2322,8 @@
               "hidden": false,
               "long": "--nearest-row",
               "name": "nearest-row",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2368,7 +2444,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE|-"
+              "value": "FILE|-",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -2380,7 +2457,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2392,7 +2470,8 @@
               "hidden": false,
               "long": "--max-start-delay",
               "name": "max-start-delay",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2404,7 +2483,8 @@
               "hidden": false,
               "long": "--max-representation-candidates",
               "name": "max-representation-candidates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2416,7 +2496,8 @@
               "hidden": false,
               "long": "--max-lift-candidates",
               "name": "max-lift-candidates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2428,7 +2509,8 @@
               "hidden": false,
               "long": "--max-affine-coordinates",
               "name": "max-affine-coordinates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -2440,7 +2522,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2539,7 +2622,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE|-"
+              "value": "FILE|-",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -2551,7 +2635,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -2645,7 +2730,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2657,7 +2743,8 @@
               "hidden": false,
               "long": "--compact",
               "name": "compact",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2750,7 +2837,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2762,7 +2850,8 @@
               "hidden": false,
               "long": "--assess",
               "name": "assess",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2774,7 +2863,8 @@
               "hidden": false,
               "long": "--search",
               "name": "search",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2786,7 +2876,8 @@
               "hidden": false,
               "long": "--verify-search",
               "name": "verify-search",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2798,7 +2889,8 @@
               "hidden": false,
               "long": "--compact",
               "name": "compact",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -2894,7 +2986,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -2906,7 +2999,8 @@
               "hidden": false,
               "long": "--compact",
               "name": "compact",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -3003,7 +3097,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE|-"
+              "value": "FILE|-",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -3015,7 +3110,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3027,7 +3123,8 @@
               "hidden": false,
               "long": "--max-modulus",
               "name": "max-modulus",
-              "value": "R"
+              "value": "R",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3039,7 +3136,8 @@
               "hidden": false,
               "long": "--parent-rows",
               "name": "parent-rows",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3051,7 +3149,8 @@
               "hidden": false,
               "long": "--max-candidates",
               "name": "max-candidates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3149,7 +3248,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE|-"
+              "value": "FILE|-",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -3161,7 +3261,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3175,7 +3276,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3187,7 +3289,8 @@
               "hidden": false,
               "long": "--max-period",
               "name": "max-period",
-              "value": "P"
+              "value": "P",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -3199,7 +3302,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -3469,7 +3573,8 @@
           "hidden": false,
           "long": "--verify",
           "name": "verify",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -3481,7 +3586,8 @@
           "hidden": false,
           "long": "--compact",
           "name": "compact",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -3574,7 +3680,8 @@
           "hidden": false,
           "long": "--verify",
           "name": "verify",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -3586,7 +3693,8 @@
           "hidden": false,
           "long": "--compact",
           "name": "compact",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -3711,7 +3819,8 @@
               "hidden": false,
               "long": "--include-experimental",
               "name": "include-experimental",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -3870,7 +3979,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3884,7 +3994,8 @@
               "hidden": false,
               "long": "--from-index",
               "name": "from-index",
-              "value": "K"
+              "value": "K",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3896,7 +4007,8 @@
               "hidden": false,
               "long": "--max-terms",
               "name": "max-terms",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -3908,7 +4020,8 @@
               "hidden": false,
               "long": "--include-experimental",
               "name": "include-experimental",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4030,7 +4143,8 @@
               "hidden": false,
               "long": "--oeis-data",
               "name": "oeis-data",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4042,7 +4156,8 @@
               "hidden": false,
               "long": "--bfile",
               "name": "bfile",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4054,7 +4169,8 @@
               "hidden": false,
               "long": "--name",
               "name": "name",
-              "value": "TITLE"
+              "value": "TITLE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4068,7 +4184,8 @@
               "hidden": false,
               "long": "--first-term-index",
               "name": "first-term-index",
-              "value": "K"
+              "value": "K",
+              "value_kind": "integer"
             },
             {
               "arity": 1,
@@ -4080,7 +4197,8 @@
               "hidden": false,
               "long": "--ids-file",
               "name": "ids-file",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4092,7 +4210,8 @@
               "hidden": false,
               "long": "--layout",
               "name": "layout",
-              "value": "LAYOUT"
+              "value": "LAYOUT",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4104,7 +4223,8 @@
               "hidden": false,
               "long": "--row-widths",
               "name": "row-widths",
-              "value": "W+S[/R]"
+              "value": "W+S[/R]",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4116,7 +4236,8 @@
               "hidden": false,
               "long": "--fit-rows",
               "name": "fit-rows",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4128,7 +4249,8 @@
               "hidden": false,
               "long": "--recurrence-json",
               "name": "recurrence-json",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4140,7 +4262,8 @@
               "hidden": false,
               "long": "--prefix-rows",
               "name": "prefix-rows",
-              "value": "P"
+              "value": "P",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4152,7 +4275,8 @@
               "hidden": false,
               "long": "--catalog",
               "name": "catalog",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 0,
@@ -4164,7 +4288,8 @@
               "hidden": false,
               "long": "--dry-run",
               "name": "dry-run",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -4176,7 +4301,8 @@
               "hidden": false,
               "long": "--replace",
               "name": "replace",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4188,7 +4314,8 @@
               "hidden": false,
               "long": "--max-candidates",
               "name": "max-candidates",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -4200,7 +4327,8 @@
               "hidden": false,
               "long": "--verbose",
               "name": "verbose",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -4212,7 +4340,8 @@
               "hidden": true,
               "long": "--modular-prefilter",
               "name": "modular-prefilter",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4224,7 +4353,8 @@
               "hidden": false,
               "long": "--skip-prefix",
               "name": "skip-prefix",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4238,7 +4368,8 @@
               "hidden": false,
               "long": "--min-recurrence-length",
               "name": "min-recurrence-length",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4252,7 +4383,8 @@
               "hidden": false,
               "long": "--max-recurrence-length",
               "name": "max-recurrence-length",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4266,7 +4398,8 @@
               "hidden": false,
               "long": "--min-variable-degree",
               "name": "min-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4280,7 +4413,8 @@
               "hidden": false,
               "long": "--max-variable-degree",
               "name": "max-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4294,7 +4428,8 @@
               "hidden": false,
               "long": "--min-index-degree",
               "name": "min-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4308,7 +4443,8 @@
               "hidden": false,
               "long": "--max-index-degree",
               "name": "max-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4322,7 +4458,8 @@
               "hidden": false,
               "long": "--min-derivative-order",
               "name": "min-derivative-order",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4336,7 +4473,8 @@
               "hidden": false,
               "long": "--max-derivative-order",
               "name": "max-derivative-order",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -4350,7 +4488,8 @@
               "hidden": false,
               "long": "--try-inhomogeneous",
               "name": "try-inhomogeneous",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4364,7 +4503,8 @@
               "hidden": false,
               "long": "--min-inhomogeneous-variable-degree",
               "name": "min-inhomogeneous-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4378,7 +4518,8 @@
               "hidden": false,
               "long": "--max-inhomogeneous-variable-degree",
               "name": "max-inhomogeneous-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4392,7 +4533,8 @@
               "hidden": false,
               "long": "--min-inhomogeneous-index-degree",
               "name": "min-inhomogeneous-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4406,7 +4548,8 @@
               "hidden": false,
               "long": "--max-inhomogeneous-index-degree",
               "name": "max-inhomogeneous-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -4420,7 +4563,8 @@
               "hidden": false,
               "long": "--try-denominator",
               "name": "try-denominator",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4434,7 +4578,8 @@
               "hidden": false,
               "long": "--max-denominator-variable-degree",
               "name": "max-denominator-variable-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4448,7 +4593,8 @@
               "hidden": false,
               "long": "--max-denominator-index-degree",
               "name": "max-denominator-index-degree",
-              "value": "D"
+              "value": "D",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -4462,7 +4608,8 @@
               "hidden": false,
               "long": "--try-alternating-sign",
               "name": "try-alternating-sign",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4476,7 +4623,8 @@
               "hidden": false,
               "long": "--min-equation-margin",
               "name": "min-equation-margin",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4488,7 +4636,8 @@
               "hidden": false,
               "long": "--fit-extra-rows",
               "name": "fit-extra-rows",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -4502,7 +4651,8 @@
               "hidden": false,
               "long": "--no-held-out-rows",
               "name": "no-held-out-rows",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -4514,7 +4664,8 @@
               "hidden": false,
               "long": "--no-modular-prefilter",
               "name": "no-modular-prefilter",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4611,7 +4762,8 @@
               "hidden": false,
               "long": "--oeis-data",
               "name": "oeis-data",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4623,7 +4775,8 @@
               "hidden": false,
               "long": "--catalog",
               "name": "catalog",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4635,7 +4788,8 @@
               "hidden": false,
               "long": "--ids-file",
               "name": "ids-file",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4726,7 +4880,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 0,
@@ -4738,7 +4893,8 @@
               "hidden": false,
               "long": "--all",
               "name": "all",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4750,7 +4906,8 @@
               "hidden": false,
               "long": "--ids-file",
               "name": "ids-file",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 0,
@@ -4762,7 +4919,8 @@
               "hidden": false,
               "long": "--write",
               "name": "write",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -4774,7 +4932,8 @@
               "hidden": false,
               "long": "--per-entry-timeout-seconds",
               "name": "per-entry-timeout-seconds",
-              "value": "S"
+              "value": "S",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -4786,7 +4945,8 @@
               "hidden": false,
               "long": "--as-of",
               "name": "as-of",
-              "value": "YYYY-MM-DD"
+              "value": "YYYY-MM-DD",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4798,7 +4958,8 @@
               "hidden": false,
               "long": "--catalog",
               "name": "catalog",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4887,7 +5048,8 @@
               "hidden": false,
               "long": "--data",
               "name": "data",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4899,7 +5061,8 @@
               "hidden": false,
               "long": "--bfile-dir",
               "name": "bfile-dir",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4987,7 +5150,8 @@
               "hidden": false,
               "long": "--data",
               "name": "data",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -4999,7 +5163,8 @@
               "hidden": false,
               "long": "--keyword",
               "name": "keyword",
-              "value": "KEYWORDS"
+              "value": "KEYWORDS",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -5117,7 +5282,8 @@
               "hidden": false,
               "long": "--query",
               "name": "query",
-              "value": "TEXT"
+              "value": "TEXT",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -5129,7 +5295,8 @@
               "hidden": false,
               "long": "--status",
               "name": "status",
-              "value": "STATUS"
+              "value": "STATUS",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -5273,7 +5440,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -5359,7 +5527,8 @@
               "hidden": false,
               "long": "--count",
               "name": "count",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -5371,7 +5540,8 @@
               "hidden": false,
               "long": "--bfile",
               "name": "bfile",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -5454,7 +5624,8 @@
               "hidden": false,
               "long": "--lean-export",
               "name": "lean-export",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -5535,7 +5706,8 @@
           "hidden": false,
           "long": "--compact",
           "name": "compact",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -5721,7 +5893,8 @@
           "hidden": false,
           "long": "--degree",
           "name": "degree",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -5967,7 +6140,8 @@
           "hidden": false,
           "long": "--dimension",
           "name": "dimension",
-          "value": "D"
+          "value": "D",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6113,7 +6287,8 @@
           "hidden": false,
           "long": "--order",
           "name": "order",
-          "value": "N"
+          "value": "N",
+          "value_kind": "positive"
         },
         {
           "arity": 1,
@@ -6125,7 +6300,8 @@
           "hidden": false,
           "long": "--fixed-counts",
           "name": "fixed-counts",
-          "value": "LIST"
+          "value": "LIST",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6137,7 +6313,8 @@
           "hidden": false,
           "long": "--orbit-sizes",
           "name": "orbit-sizes",
-          "value": "LIST"
+          "value": "LIST",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6230,7 +6407,8 @@
           "hidden": false,
           "long": "--first-index",
           "name": "first-index",
-          "value": "N"
+          "value": "N",
+          "value_kind": "integer"
         },
         {
           "arity": 1,
@@ -6244,7 +6422,8 @@
           "hidden": false,
           "long": "--order-offsets",
           "name": "order-offsets",
-          "value": "LIST"
+          "value": "LIST",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6256,7 +6435,8 @@
           "hidden": false,
           "long": "--fixed-counts-file",
           "name": "fixed-counts-file",
-          "value": "FILE"
+          "value": "FILE",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6346,7 +6526,8 @@
           "hidden": false,
           "long": "--order1",
           "name": "order1",
-          "value": "N1"
+          "value": "N1",
+          "value_kind": "positive"
         },
         {
           "arity": 1,
@@ -6358,7 +6539,8 @@
           "hidden": false,
           "long": "--order2",
           "name": "order2",
-          "value": "N2"
+          "value": "N2",
+          "value_kind": "positive"
         },
         {
           "arity": 1,
@@ -6370,7 +6552,8 @@
           "hidden": false,
           "long": "--fixed-table",
           "name": "fixed-table",
-          "value": "JSON"
+          "value": "JSON",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6467,7 +6650,8 @@
           "hidden": false,
           "long": "--matrix",
           "name": "matrix",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 0,
@@ -6479,7 +6663,8 @@
           "hidden": false,
           "long": "--chain",
           "name": "chain",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -6582,7 +6767,8 @@
           "hidden": false,
           "long": "--first-index",
           "name": "first-index",
-          "value": "0|1"
+          "value": "0|1",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6596,7 +6782,8 @@
           "hidden": false,
           "long": "--max-target-span",
           "name": "max-target-span",
-          "value": "K"
+          "value": "K",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6611,7 +6798,8 @@
           "hidden": false,
           "long": "--weights",
           "name": "weights",
-          "value": "KIND"
+          "value": "KIND",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6623,7 +6811,8 @@
           "hidden": false,
           "long": "--max-search-nodes",
           "name": "max-search-nodes",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6637,7 +6826,8 @@
           "hidden": false,
           "long": "--max-integer-search-nodes",
           "name": "max-integer-search-nodes",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6741,7 +6931,8 @@
           "hidden": false,
           "long": "--first-index",
           "name": "first-index",
-          "value": "0|1"
+          "value": "0|1",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6755,7 +6946,8 @@
           "hidden": false,
           "long": "--max-step-length",
           "name": "max-step-length",
-          "value": "L"
+          "value": "L",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6767,7 +6959,8 @@
           "hidden": false,
           "long": "--max-rise",
           "name": "max-rise",
-          "value": "R"
+          "value": "R",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6782,7 +6975,8 @@
           "hidden": false,
           "long": "--weights",
           "name": "weights",
-          "value": "KIND"
+          "value": "KIND",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -6794,7 +6988,8 @@
           "hidden": false,
           "long": "--max-search-nodes",
           "name": "max-search-nodes",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6808,7 +7003,8 @@
           "hidden": false,
           "long": "--max-integer-search-nodes",
           "name": "max-integer-search-nodes",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6907,7 +7103,8 @@
           "hidden": false,
           "long": "--first-index",
           "name": "first-index",
-          "value": "0|1"
+          "value": "0|1",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -7041,7 +7238,8 @@
               "hidden": false,
               "long": "--base",
               "name": "base",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7053,7 +7251,8 @@
               "hidden": false,
               "long": "--only",
               "name": "only",
-              "value": "TEXT"
+              "value": "TEXT",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7065,7 +7264,8 @@
               "hidden": false,
               "long": "--repeat",
               "name": "repeat",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 0,
@@ -7077,7 +7277,8 @@
               "hidden": false,
               "long": "--no-modular-prefilter",
               "name": "no-modular-prefilter",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -7089,7 +7290,8 @@
               "hidden": false,
               "long": "--summary",
               "name": "summary",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,
@@ -7101,7 +7303,8 @@
               "hidden": false,
               "long": "--parallelism-profile",
               "name": "parallelism-profile",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7113,7 +7316,8 @@
               "hidden": false,
               "long": "--report",
               "name": "report",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7125,7 +7329,8 @@
               "hidden": false,
               "long": "--jobs",
               "name": "jobs",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 0,
@@ -7137,7 +7342,8 @@
               "hidden": false,
               "long": "--concurrent-timing",
               "name": "concurrent-timing",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7221,7 +7427,8 @@
               "hidden": false,
               "long": "--top",
               "name": "top",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -7319,7 +7526,8 @@
               "hidden": false,
               "long": "--sequence",
               "name": "sequence",
-              "value": "NAME"
+              "value": "NAME",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7333,7 +7541,8 @@
               "hidden": false,
               "long": "--max-index",
               "name": "max-index",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -7345,7 +7554,8 @@
               "hidden": false,
               "long": "--repeat",
               "name": "repeat",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             }
           ],
           "group": "",
@@ -7401,7 +7611,8 @@
               "hidden": false,
               "long": "--quick",
               "name": "quick",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7413,7 +7624,8 @@
               "hidden": false,
               "long": "--degrees",
               "name": "degrees",
-              "value": "D1,D2,..."
+              "value": "D1,D2,...",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7425,7 +7637,8 @@
               "hidden": false,
               "long": "--only",
               "name": "only",
-              "value": "TEXT"
+              "value": "TEXT",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7437,7 +7650,8 @@
               "hidden": false,
               "long": "--repeat",
               "name": "repeat",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 1,
@@ -7449,7 +7663,8 @@
               "hidden": false,
               "long": "--baseline",
               "name": "baseline",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7461,7 +7676,8 @@
               "hidden": false,
               "long": "--max-slowdown",
               "name": "max-slowdown",
-              "value": "X"
+              "value": "X",
+              "value_kind": "real"
             },
             {
               "arity": 1,
@@ -7473,7 +7689,8 @@
               "hidden": false,
               "long": "--jobs",
               "name": "jobs",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 0,
@@ -7485,7 +7702,8 @@
               "hidden": false,
               "long": "--concurrent-timing",
               "name": "concurrent-timing",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7573,7 +7791,8 @@
               "hidden": false,
               "long": "--quick",
               "name": "quick",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7585,7 +7804,8 @@
               "hidden": false,
               "long": "--repeat",
               "name": "repeat",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 1,
@@ -7597,7 +7817,8 @@
               "hidden": false,
               "long": "--only",
               "name": "only",
-              "value": "KERNEL,..."
+              "value": "KERNEL,...",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7609,7 +7830,8 @@
               "hidden": false,
               "long": "--emit-cases",
               "name": "emit-cases",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7621,7 +7843,8 @@
               "hidden": false,
               "long": "--check-results",
               "name": "check-results",
-              "value": "DIR"
+              "value": "DIR",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -7633,7 +7856,8 @@
               "hidden": false,
               "long": "--jobs",
               "name": "jobs",
-              "value": "N"
+              "value": "N",
+              "value_kind": "positive"
             },
             {
               "arity": 0,
@@ -7645,7 +7869,8 @@
               "hidden": false,
               "long": "--concurrent-timing",
               "name": "concurrent-timing",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -7729,7 +7954,8 @@
           "hidden": false,
           "long": "--symbol",
           "name": "symbol",
-          "value": "TEXT"
+          "value": "TEXT",
+          "value_kind": "text"
         },
         {
           "arity": 4,
@@ -7741,7 +7967,8 @@
           "hidden": false,
           "long": "--box",
           "name": "box",
-          "value": "R0 R1 I0 I1"
+          "value": "R0 R1 I0 I1",
+          "value_kind": "real"
         },
         {
           "arity": 1,
@@ -7753,7 +7980,8 @@
           "hidden": false,
           "long": "--grid",
           "name": "grid",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -7767,7 +7995,8 @@
           "hidden": false,
           "long": "--real-grid-points",
           "name": "real-grid-points",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -7781,7 +8010,8 @@
           "hidden": false,
           "long": "--imaginary-grid-points",
           "name": "imaginary-grid-points",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -7793,7 +8023,8 @@
           "hidden": false,
           "long": "--top",
           "name": "top",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 0,
@@ -7805,7 +8036,8 @@
           "hidden": false,
           "long": "--include-real-axis",
           "name": "include-real-axis",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -7819,7 +8051,8 @@
           "hidden": false,
           "long": "--min-imaginary-part",
           "name": "min-imaginary-part",
-          "value": "EPS"
+          "value": "EPS",
+          "value_kind": "real"
         },
         {
           "arity": 1,
@@ -7831,7 +8064,8 @@
           "hidden": false,
           "long": "--refine-steps",
           "name": "refine-steps",
-          "value": "N"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 0,
@@ -7843,7 +8077,8 @@
           "hidden": false,
           "long": "--no-refine",
           "name": "no-refine",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -7857,7 +8092,8 @@
           "hidden": false,
           "long": "--tolerance",
           "name": "tolerance",
-          "value": "EPS"
+          "value": "EPS",
+          "value_kind": "real"
         },
         {
           "arity": 1,
@@ -7871,7 +8107,8 @@
           "hidden": false,
           "long": "--max-iterations",
           "name": "max-iterations",
-          "value": "N"
+          "value": "N",
+          "value_kind": "positive"
         },
         {
           "arity": 0,
@@ -7883,7 +8120,8 @@
           "hidden": false,
           "long": "--mathematica",
           "name": "mathematica",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -8002,7 +8240,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -8014,7 +8253,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -8026,7 +8266,8 @@
               "hidden": false,
               "long": "--max-row-index",
               "name": "max-row-index",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -8038,7 +8279,8 @@
               "hidden": false,
               "long": "--max-pencil-degree",
               "name": "max-pencil-degree",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -8050,7 +8292,8 @@
               "hidden": false,
               "long": "--radius",
               "name": "radius",
-              "value": "R"
+              "value": "R",
+              "value_kind": "text"
             },
             {
               "arity": 0,
@@ -8062,7 +8305,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -8154,7 +8398,8 @@
               "hidden": false,
               "long": "--request",
               "name": "request",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -8166,7 +8411,8 @@
               "hidden": false,
               "long": "--recurrence",
               "name": "recurrence",
-              "value": "FILE"
+              "value": "FILE",
+              "value_kind": "text"
             },
             {
               "arity": 1,
@@ -8178,7 +8424,8 @@
               "hidden": false,
               "long": "--candidate",
               "name": "candidate",
-              "value": "N"
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 0,
@@ -8190,7 +8437,8 @@
               "hidden": false,
               "long": "--verify",
               "name": "verify",
-              "value": null
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 1,
@@ -8287,7 +8535,8 @@
           "hidden": false,
           "long": "--case",
           "name": "case",
-          "value": "OEIS-ID"
+          "value": "OEIS-ID",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -8299,7 +8548,8 @@
           "hidden": false,
           "long": "--degree",
           "name": "degree",
-          "value": "D"
+          "value": "D",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -8311,7 +8561,8 @@
           "hidden": false,
           "long": "--min-degree",
           "name": "min-degree",
-          "value": "D"
+          "value": "D",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -8323,7 +8574,8 @@
           "hidden": false,
           "long": "--max-degree",
           "name": "max-degree",
-          "value": "D"
+          "value": "D",
+          "value_kind": "natural"
         },
         {
           "arity": 0,
@@ -8335,7 +8587,8 @@
           "hidden": false,
           "long": "--all-family-h",
           "name": "all-family-h",
-          "value": null
+          "value": null,
+          "value_kind": null
         },
         {
           "arity": 1,
@@ -8347,7 +8600,8 @@
           "hidden": false,
           "long": "--lambdas",
           "name": "lambdas",
-          "value": "LIST"
+          "value": "LIST",
+          "value_kind": "text"
         },
         {
           "arity": 1,
@@ -8467,7 +8721,8 @@
       "hidden": false,
       "long": "--threads",
       "name": "threads",
-      "value": "N|auto"
+      "value": "N|auto",
+      "value_kind": "text"
     },
     {
       "arity": 1,
@@ -8482,7 +8737,8 @@
       "hidden": false,
       "long": "--integer-encoding",
       "name": "integer-encoding",
-      "value": "decimal|hex"
+      "value": "decimal|hex",
+      "value_kind": "text"
     }
   ],
   "schema": "polytool.commands.v1",

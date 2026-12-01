@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Typed CLI option values (issue #41): every numeric option carries a value
+  kind in the command specification (`natural`, `positive`, `integer` or
+  `real`, listed as `value_kind` in `help --json`), and the parser checks it
+  before the command runs. 111 options now reject a malformed or out-of-range
+  number with the same message, exit status 2 and help pointer (before, the
+  wording varied by command, and some commands read their input before
+  rejecting an option value). A test checks every typed option.
+
 - Fuzz targets for the text parsers (issue #116): `polynomial_text`
   (`parse_polynomial*`, with a list round trip and `i64`/`BigInt` agreement),
   `stability_text` (`stability::parse`), `recurrence_json`

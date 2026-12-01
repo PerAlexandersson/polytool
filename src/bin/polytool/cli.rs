@@ -23,7 +23,7 @@
 pub(crate) mod spec;
 pub(crate) mod topics;
 
-use crate::cli::spec::{CommandSpec, FlagSpec, InputKind, OutputKind};
+use crate::cli::spec::{CommandSpec, FlagSpec, InputKind, OutputKind, ValueKind};
 use crate::commands::{COMMANDS, GLOBAL_FLAGS};
 use clap::builder::PossibleValuesParser;
 use clap::error::{ContextKind, ContextValue, ErrorKind};
@@ -71,6 +71,9 @@ fn value_arg(arg: Arg, flag: &'static FlagSpec) -> Arg {
     };
     if !flag.choices.is_empty() {
         arg = arg.value_parser(PossibleValuesParser::new(flag.choices));
+    } else if flag.kind != ValueKind::Text {
+        let kind = flag.kind;
+        arg = arg.value_parser(move |text: &str| kind.check(text).map(|()| text.to_string()));
     }
     arg
 }
@@ -1048,6 +1051,7 @@ fn flag_json(flag: &FlagSpec, heading: Option<&str>) -> Value {
             .collect::<Vec<_>>(),
         "heading": heading.unwrap_or("Options"),
         "hidden": flag.hidden,
+        "value_kind": flag.value.map(|_| flag.kind.json_name()),
     })
 }
 

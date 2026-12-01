@@ -29,7 +29,7 @@ unchanged `report` of every item; exact integers are strings.",
     input: InputKind::Polynomials,
     output: OutputKind::JsonSwitch,
     flags: &[
-        option("order", "N", "Cyclic group order (positive integer)"),
+        option("order", "N", "Cyclic group order (positive integer)").positive(),
         option(
             "fixed-counts",
             "LIST",
@@ -64,7 +64,9 @@ ignored.",
     input: InputKind::Polynomials,
     output: OutputKind::JsonSwitch,
     flags: &[
-        option("first-index", "N", "Index of the first input polynomial").default("0"),
+        option("first-index", "N", "Index of the first input polynomial")
+            .integer()
+            .default("0"),
         option(
             "order-offsets",
             "LIST",
@@ -116,8 +118,8 @@ f(zeta^d1, omega^d2) = fix(g1^d1 g2^d2) for all d1, d2.",
     input: InputKind::Json,
     output: OutputKind::JsonSwitch,
     flags: &[
-        option("order1", "N1", "Order of the cyclic group acting through q"),
-        option("order2", "N2", "Order of the cyclic group acting through t"),
+        option("order1", "N1", "Order of the cyclic group acting through q").positive(),
+        option("order2", "N2", "Order of the cyclic group acting through t").positive(),
         option(
             "fixed-table",
             "JSON",

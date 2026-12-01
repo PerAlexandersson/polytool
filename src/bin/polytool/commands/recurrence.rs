@@ -191,7 +191,7 @@ complete spaces are `recurrence spaces` and `recurrence verify-spaces`."#,
             "max-laurent-power",
             "E",
             "Largest left-hand power x^E (default 2)",
-        )
+        ).natural()
         .deprecated(&["max-laurent-x-power"]),
         switch(
             "representations",
@@ -390,14 +390,14 @@ and every coefficient must be an integer. A term cap never splits a row."#,
             "first-term-index",
             "K",
             "Index of the first term (the OEIS offset; default 0)",
-        )
+        ).integer()
         .heading("B-file and OEIS text output")
         .deprecated(&["offset"]),
         option(
             "from-index",
             "K",
             "Start at the row with absolute index K (default: first index)",
-        )
+        ).natural()
         .heading("B-file and OEIS text output")
         .deprecated(&["first-row"]),
         switch("descending", "Write each row from its highest coefficient down")
@@ -581,7 +581,7 @@ search flags."#,
         option("count", "N", "Rows computed to read off the law")
             .default("36")
             .deprecated(&["rows"]),
-        option("max-period", "P", "Largest period of the law").default("6"),
+        option("max-period", "P", "Largest period of the law").natural().default("6"),
         switch("verify", "Replay a certificate from stdin; no search flags"),
     ],
     details: r#"JSON output is polytool.recurrence-leading-coefficient.v1. With --verify and --json
@@ -933,7 +933,7 @@ The search is bounded: no lift found does not mean that none exists."#,
     flags: &[
         option("recurrence", "FILE|-", "Read recurrence JSON from FILE (default: stdin)"),
         option("candidate", "N", "Select a representation menu entry (0-based)"),
-        option("max-modulus", "R", "Largest modulus, 2..=6").default("4"),
+        option("max-modulus", "R", "Largest modulus, 2..=6").natural().default("4"),
         option("parent-rows", "N", "Parent rows checked exactly").default("12"),
         option("max-candidates", "N", "Candidate parents G tried per modulus").default("256"),
     ],

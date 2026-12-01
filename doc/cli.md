@@ -58,6 +58,11 @@ proof obligations, bounds and exact rejection witnesses.
   / `--verify-space` are `spaces` / `verify-spaces`. The older top-level names
   (`recurrence-generate`, `recurrence-prove`, ...) still work and print a
   deprecation warning.
+- **Typed values.** Numeric options are typed in the command specification
+  (`value_kind` in `help --json`: `natural`, `positive`, `integer` or `real`).
+  The parser rejects a malformed value before the command runs, with one
+  message for every command (`error: invalid value '1.5' for '--count <N>':
+  expected a nonnegative integer`), exit status 2 and a pointer to the help page.
 - **Uniform options.** `--flag value` and `--flag=value` are equivalent. Every
   command with structured output accepts `--format <...>` and `--json`
   (`--json` = `--format json`); JSON-only commands accept `--format json` and

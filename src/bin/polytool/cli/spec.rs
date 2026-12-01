@@ -74,6 +74,62 @@ impl OutputKind {
     }
 }
 
+/// The type of an option's value, checked by the parser before the handler
+/// runs, so every command rejects a malformed number with the same message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ValueKind {
+    /// Free text (files, lists, expressions); the handler validates it.
+    Text,
+    /// An integer `>= 0` that fits in 64 bits.
+    Natural,
+    /// An integer `>= 1` that fits in 64 bits.
+    Positive,
+    /// A signed integer that fits in 64 bits.
+    Integer,
+    /// A finite decimal number (`0.5`, `1e-12`).
+    Real,
+}
+
+impl ValueKind {
+    /// Name used in `help --json`.
+    pub(crate) fn json_name(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Natural => "natural",
+            Self::Positive => "positive",
+            Self::Integer => "integer",
+            Self::Real => "real",
+        }
+    }
+
+    /// Check one value; `Err` describes what was expected.
+    pub(crate) fn check(self, text: &str) -> Result<(), String> {
+        let integer = |minimum: i128, what: &str| match text.parse::<i128>() {
+            Ok(value) if value < minimum => Err(format!("expected {what}")),
+            Ok(value) if minimum >= 0 && u64::try_from(value).is_err() => {
+                Err(format!("expected {what} at most {}", u64::MAX))
+            }
+            Ok(value) if minimum < 0 && i64::try_from(value).is_err() => Err(format!(
+                "expected {what} between {} and {}",
+                i64::MIN,
+                i64::MAX
+            )),
+            Ok(_) => Ok(()),
+            Err(_) => Err(format!("expected {what}")),
+        };
+        match self {
+            Self::Text => Ok(()),
+            Self::Natural => integer(0, "a nonnegative integer"),
+            Self::Positive => integer(1, "a positive integer"),
+            Self::Integer => integer(i128::from(i64::MIN), "an integer"),
+            Self::Real => match text.parse::<f64>() {
+                Ok(value) if value.is_finite() => Ok(()),
+                _ => Err("expected a finite decimal number".to_string()),
+            },
+        }
+    }
+}
+
 /// One `--long` option or switch.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FlagSpec {
@@ -94,6 +150,8 @@ pub(crate) struct FlagSpec {
     pub heading: Option<&'static str>,
     /// Accepted but not shown in help.
     pub hidden: bool,
+    /// Type of each value (switches: `Text`).
+    pub kind: ValueKind,
 }
 
 /// A switch without a value.
@@ -108,10 +166,13 @@ pub(crate) const fn switch(name: &'static str, help: &'static str) -> FlagSpec {
         deprecated: &[],
         heading: None,
         hidden: false,
+        kind: ValueKind::Text,
     }
 }
 
-/// An option taking one value.
+/// An option taking one value. The placeholders `N` and `D` (counts, degrees,
+/// budgets) make it a [`ValueKind::Natural`]; other kinds are set with
+/// [`FlagSpec::natural`], [`FlagSpec::positive`] and [`FlagSpec::integer`].
 pub(crate) const fn option(
     name: &'static str,
     value: &'static str,
@@ -127,6 +188,11 @@ pub(crate) const fn option(
         deprecated: &[],
         heading: None,
         hidden: false,
+        kind: if matches!(value.as_bytes(), b"N" | b"D") {
+            ValueKind::Natural
+        } else {
+            ValueKind::Text
+        },
     }
 }
 
@@ -156,6 +222,38 @@ impl FlagSpec {
     pub(crate) const fn hidden(self) -> Self {
         Self {
             hidden: true,
+            ..self
+        }
+    }
+
+    /// Values are integers `>= 0`.
+    pub(crate) const fn natural(self) -> Self {
+        Self {
+            kind: ValueKind::Natural,
+            ..self
+        }
+    }
+
+    /// Values are integers `>= 1`.
+    pub(crate) const fn positive(self) -> Self {
+        Self {
+            kind: ValueKind::Positive,
+            ..self
+        }
+    }
+
+    /// Values are signed integers.
+    pub(crate) const fn integer(self) -> Self {
+        Self {
+            kind: ValueKind::Integer,
+            ..self
+        }
+    }
+
+    /// Values are finite decimal numbers.
+    pub(crate) const fn real(self) -> Self {
+        Self {
+            kind: ValueKind::Real,
             ..self
         }
     }

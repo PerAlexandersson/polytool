@@ -99,7 +99,7 @@ from its manifest entry. JSON output includes adaptive counters and timing bucke
     flags: &[
         option("base", "DIR", "Fixture directory containing manifest.tsv"),
         option("only", "TEXT", "Run only fixture slugs containing TEXT"),
-        option("repeat", "N", "Repeat each fixture N times").default("1"),
+        option("repeat", "N", "Repeat each fixture N times").positive().default("1"),
         switch(
             "no-modular-prefilter",
             "Disable the default modular recurrence prefilter",
@@ -114,7 +114,7 @@ from its manifest entry. JSON output includes adaptive counters and timing bucke
             "jobs",
             "N",
             "Run N independent fixtures at a time (on N threads); results do not change",
-        )
+        ).positive()
         .default("1"),
         switch(
             "concurrent-timing",
@@ -166,7 +166,9 @@ a built-in sequence and print one tab-separated line per pair.",
         option("max-index", "N", "Largest sequence index to generate")
             .default("20")
             .deprecated(&["max-n"]),
-        option("repeat", "N", "Repeat each pair N times").default("3"),
+        option("repeat", "N", "Repeat each pair N times")
+            .positive()
+            .default("3"),
     ],
     examples: &["polytool bench interlacing --sequence eulerian --max-index 12 --repeat 5"],
     exit_codes: EXIT_BENCH,
@@ -193,7 +195,9 @@ roots), hstar_identity (Ehrhart <-> h* conversion round trips).",
         )
         .default("20,40,60,80; quick: 8,14"),
         option("only", "TEXT", "Run only cases whose name contains TEXT"),
-        option("repeat", "N", "Time each check N times").default("1"),
+        option("repeat", "N", "Time each check N times")
+            .positive()
+            .default("1"),
         option(
             "baseline",
             "FILE",
@@ -203,12 +207,14 @@ roots), hstar_identity (Ehrhart <-> h* conversion round trips).",
             "max-slowdown",
             "X",
             "With --baseline, fail when a check is more than X times slower",
-        ),
+        )
+        .real(),
         option(
             "jobs",
             "N",
             "Run N independent checks at a time (on N threads); results do not change",
         )
+        .positive()
         .default("1"),
         switch(
             "concurrent-timing",
@@ -248,7 +254,9 @@ tools and `--check-results` compares externally computed results with polytool's
             "quick",
             "Small grid; the whole run takes a few seconds in release",
         ),
-        option("repeat", "N", "Time each case N times").default("1"),
+        option("repeat", "N", "Time each case N times")
+            .positive()
+            .default("1"),
         option("only", "KERNEL,...", "Run only the named kernels"),
         option(
             "emit-cases",
@@ -265,6 +273,7 @@ tools and `--check-results` compares externally computed results with polytool's
             "N",
             "Compute N cases at a time (on N threads); results and digests do not change",
         )
+        .positive()
         .default("1"),
         switch(
             "concurrent-timing",
@@ -315,6 +324,7 @@ symbol is read from standard input. All floating-point options must be finite; \
             "Symbol coefficients, for example '1; -x; 1'",
         ),
         option("box", "R0 R1 I0 I1", "Complex x rectangle")
+            .real()
             .values(4)
             .default("-3 3 -3 3"),
         option("grid", "N", "Use an N by N grid").default("61"),
@@ -333,15 +343,19 @@ symbol is read from standard input. All floating-point options must be finite; \
             "EPS",
             "Minimum |Im(x)| unless the real axis is included",
         )
+        .real()
         .deprecated(&["min-imag"]),
         option("refine-steps", "N", "Local coordinate-refinement steps").default("8"),
         switch("no-refine", "Disable local refinement"),
-        option("tolerance", "EPS", "Positive Durand--Kerner root tolerance").deprecated(&["tol"]),
+        option("tolerance", "EPS", "Positive Durand--Kerner root tolerance")
+            .real()
+            .deprecated(&["tol"]),
         option(
             "max-iterations",
             "N",
             "Positive Durand--Kerner iteration limit",
         )
+        .positive()
         .deprecated(&["max-iter"]),
         switch(
             "mathematica",

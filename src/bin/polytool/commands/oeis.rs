@@ -153,6 +153,7 @@ An experimental catalog entry needs --include-experimental."#,
             "K",
             "First displayed OEIS row (default: catalog start)",
         )
+        .natural()
         .deprecated(&["start-row"]),
         option("max-terms", "N", "B-file cap on terms; never splits a row"),
         switch(
@@ -235,6 +236,7 @@ held-out term differs) and unavailable (no record)."#,
             "K",
             "Index of the first term and displayed row (with --bfile)",
         )
+        .integer()
         .heading("Input")
         .deprecated(&["offset"]),
         option(
@@ -267,6 +269,7 @@ held-out term differs) and unavailable (no record)."#,
             "P",
             "Store the first P OEIS rows as authoritative prefix rows",
         )
+        .natural()
         .default("0")
         .heading("Supplied recurrence"),
         option(
@@ -384,6 +387,7 @@ the real_rootedness flag."#,
             "N",
             "Number of rows to check (required, at least 1)",
         )
+        .positive()
         .deprecated(&["rows"]),
         switch("all", "Every catalog entry (instead of listing A-numbers)"),
         option("ids-file", "FILE", "Restrict to the listed A-numbers"),
@@ -393,6 +397,7 @@ the real_rootedness flag."#,
             "S",
             "Limit per entry, checked before each row (0 = none)",
         )
+        .natural()
         .default("60"),
         option(
             "as-of",

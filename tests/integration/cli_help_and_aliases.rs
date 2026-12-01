@@ -790,3 +790,51 @@ fn getting_started_commands_run() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Every option typed as an integer in the specification rejects a malformed
+/// value before its handler runs, with the same message, exit status 2 and a
+/// pointer to the command's help.
+#[test]
+fn typed_options_reject_malformed_numbers_uniformly() {
+    let index: serde_json::Value =
+        serde_json::from_slice(&run(&["help", "--json"], "").stdout).unwrap();
+    let mut checked = 0;
+    let mut stack: Vec<(String, &serde_json::Value)> = index["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|command| (command["name"].as_str().unwrap().to_string(), command))
+        .collect();
+    while let Some((path, command)) = stack.pop() {
+        for sub in command["subcommands"].as_array().into_iter().flatten() {
+            stack.push((format!("{path} {}", sub["name"].as_str().unwrap()), sub));
+        }
+        for flag in command["flags"].as_array().into_iter().flatten() {
+            let (kind, name) = (flag["value_kind"].as_str(), flag["name"].as_str().unwrap());
+            let bad = match kind {
+                Some("natural" | "positive" | "integer") => "1.5",
+                Some("real") => "x",
+                _ => continue,
+            };
+            let long = format!("--{name}");
+            let mut args: Vec<&str> = path.split(' ').collect();
+            args.push(long.as_str());
+            for _ in 0..flag["arity"].as_u64().unwrap() {
+                args.push(bad);
+            }
+            let output = run(&args, "");
+            let message = stderr(&output);
+            assert_eq!(output.status.code(), Some(2), "{args:?}: {message}");
+            assert!(
+                message.starts_with(&format!("error: invalid value '{bad}' for '--{name}")),
+                "{args:?}: {message}"
+            );
+            assert!(
+                message.contains(&format!("polytool help {path}")),
+                "{args:?}: {message}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 100, "{checked}");
+}
