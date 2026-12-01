@@ -978,6 +978,43 @@ fn zero_polynomial_is_accepted_everywhere() {
         let _ = crate::primitive_sturm_chain_bigint_coeffs(&zero);
         let _ = crate::primitive_sturm_max_coefficient_bits(&zero);
         let _ = crate::squarefree_part_primitive_bigint_coeffs(&zero);
+        let _ = crate::count_root_signs_prs_bigint_coeffs(&zero, &b(&[1, 1]));
+        let _ = crate::count_root_signs_prs_bigint_coeffs(&b(&[-1, 0, 1]), &zero);
+        let _ = crate::satisfies_newton_inequalities_bigint_coeffs(&zero);
+        let _ = crate::satisfies_kurtz_condition_bigint_coeffs(&zero);
+        let _ = crate::is_real_rooted_one_signed_bigint_coeffs(&zero);
+        let _ = crate::is_real_rooted_fast_bigint_coeffs(&zero);
+        let _ = crate::bigint_coeffs_to_i64(&zero);
     }
     assert!(crate::is_real_rooted_uspensky_i64(&[]));
+    assert!(crate::is_real_rooted_fast_i64(&[]));
+}
+
+/// Nonzero constants (degree zero, also with trailing zeros) have no roots
+/// in every entry point, and a constant query is a pure sign.
+#[test]
+fn nonzero_constants_have_no_roots() {
+    for constant in [b(&[7]), b(&[-3, 0, 0])] {
+        assert!(crate::isolate_real_roots_bigint_coeffs(&constant).is_empty());
+        assert_eq!(crate::count_real_roots_uspensky_bigint_coeffs(&constant), 0);
+        assert_eq!(
+            crate::count_positive_roots_uspensky_bigint_coeffs(&constant),
+            0
+        );
+        assert_eq!(crate::count_real_roots_prs_bigint_coeffs(&constant), 0);
+        assert_eq!(crate::count_positive_roots_prs_bigint_coeffs(&constant), 0);
+        assert_eq!(crate::squarefree_degree_bigint_coeffs(&constant), 0);
+        assert!(crate::is_real_rooted_prs_bigint_coeffs(&constant));
+        assert!(crate::is_real_rooted_uspensky_bigint_coeffs(&constant));
+        assert!(crate::is_real_rooted_fast_bigint_coeffs(&constant));
+        assert_eq!(
+            crate::tarski_query_prs_bigint_coeffs(&constant, &b(&[1, 1])),
+            0
+        );
+    }
+    // (t - 1)(t + 2) with the constant query -5: both roots see a negative sign.
+    assert_eq!(
+        crate::tarski_query_prs_bigint_coeffs(&b(&[-2, 1, 1]), &b(&[-5])),
+        -2
+    );
 }
