@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [exact_text, cbor_value, row_stream]
+        target:
+          [exact_text, cbor_value, row_stream, polynomial_text, stability_text, recurrence_json, bkw_symbol]
     steps:
       - name: Checkout
         uses: actions/checkout@v5

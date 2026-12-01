@@ -15,6 +15,7 @@ libfuzzer-sys = "0.4"
 num-bigint = "0.4"
 num-rational = "0.4"
 polytool = { path = ".." }
+serde_json = "1"
 
 [workspace]
 members = ["."]
@@ -36,6 +37,34 @@ bench = false
 [[bin]]
 name = "row_stream"
 path = "fuzz_targets/row_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "polynomial_text"
+path = "fuzz_targets/polynomial_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stability_text"
+path = "fuzz_targets/stability_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "recurrence_json"
+path = "fuzz_targets/recurrence_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bkw_symbol"
+path = "fuzz_targets/bkw_symbol.rs"
 test = false
 doc = false
 bench = false

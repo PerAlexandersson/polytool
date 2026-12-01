@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fuzz targets for the text parsers (issue #116): `polynomial_text`
+  (`parse_polynomial*`, with a list round trip and `i64`/`BigInt` agreement),
+  `stability_text` (`stability::parse`), `recurrence_json`
+  (`polytool.recurrence.v1` decoding and the first rows) and `bkw_symbol` (symbol
+  parsing and Durand--Kerner at arbitrary points: finite roots or an error). The
+  weekly `fuzz` workflow runs all seven targets. Local runs of three to four
+  minutes each (0.5M to 59M inputs) found no crash in the library.
+
 - MCP/CLI naming parity (issue #41): a test checks every MCP tool with a CLI
   twin against the CLI specification (the `help --json` snapshot): no input
   field may use a deprecated spelling of the twin's flags, and every field is a
