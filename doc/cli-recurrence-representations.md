@@ -44,8 +44,8 @@ representation below `limits.max_depth` every allowed map is applied in turn:
    parent relation the step only maps rows.
 4. After a `factorial_power` diagonal map of a constant-index monic
    certified rule, complete spaces are certified on a bounded menu of
-   supports. Lags run over `1..=max_rec_len` and derivative orders over
-   `0..=max_diff_deg`. Uniform degrees increase up to the search bounds, the
+   supports. Lags run over `1..=max_recurrence_length` and derivative orders over
+   `0..=max_derivative_order`. Uniform degrees increase up to the search bounds, the
    menu stops at the first success, and supports dominated by a success are
    skipped. `space_shapes` replaces the menu. After a Möbius-class map, a
    polynomial diagonal weight or `derivative`, the same menu runs the direct

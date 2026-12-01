@@ -371,7 +371,29 @@ fn compare_or_bless(path: &Path, actual: &str, variable: &str, failures: &mut Ve
 }
 
 /// JSON keys added next to an old key under the additive-JSON policy.
-const ADDITIVE_KEYS: &[&str] = &["first_index"];
+/// Keys added to frozen JSON outputs, each next to the key it renames (issue
+/// #41: `first_index` for `first_row`, the spelled-out search options for the
+/// abbreviated ones).
+const ADDITIVE_KEYS: &[&str] = &[
+    "first_index",
+    "min_recurrence_length",
+    "max_recurrence_length",
+    "min_variable_degree",
+    "max_variable_degree",
+    "min_index_degree",
+    "max_index_degree",
+    "min_derivative_order",
+    "max_derivative_order",
+    "min_inhomogeneous_variable_degree",
+    "max_inhomogeneous_variable_degree",
+    "min_inhomogeneous_index_degree",
+    "max_inhomogeneous_index_degree",
+    "max_denominator_variable_degree",
+    "max_denominator_index_degree",
+    "min_equation_margin",
+    "no_held_out_rows",
+    "max_laurent_power",
+];
 
 /// `actual` is the golden JSON document plus keys from [`ADDITIVE_KEYS`].
 fn extends(golden: &serde_json::Value, actual: &serde_json::Value) -> bool {

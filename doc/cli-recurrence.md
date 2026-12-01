@@ -29,7 +29,7 @@ polytool recurrence < polys.txt
 The adaptive search orders candidates by a weighted parameter count. Ordinary
 coefficient unknowns are cheapest; derivative, denominator, alternating-sign,
 and inhomogeneous unknowns are delayed. A candidate is only solved when the
-available fitting prefix has at least `unknowns + min_margin` scalar equations.
+available fitting prefix has at least `unknowns + min_equation_margin` scalar equations.
 By default the last input row is reserved for exact verification, the fit uses
 the first solvable prefix plus one extra row, and modular prefiltering rejects
 impossible candidates before exact rational solving. Use `--no-held-out-rows` to fit

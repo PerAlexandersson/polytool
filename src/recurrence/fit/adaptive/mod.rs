@@ -68,47 +68,83 @@ use serde::{Deserialize, Serialize};
 use std::time::Instant;
 
 /// Options controlling the adaptive search bounds.
+///
+/// JSON uses the spelled-out names of the CLI flags (`max_recurrence_length`
+/// for the field `max_rec_len`, ...); input also accepts the abbreviated keys
+/// of older reports.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct AdaptiveSearchOptions {
     /// Number of initial polynomials to ignore before searching.
     pub skip_prefix: usize,
     /// Minimum recurrence length to try.
+    #[serde(rename = "min_recurrence_length")]
     pub min_rec_len: usize,
     /// Maximum recurrence length to try.
+    #[serde(rename = "max_recurrence_length")]
     pub max_rec_len: usize,
     /// Minimum degree in t for coefficients.
+    #[serde(rename = "min_variable_degree")]
     pub min_var_deg: usize,
     /// Maximum degree in t for coefficients.
+    #[serde(rename = "max_variable_degree")]
     pub max_var_deg: usize,
     /// Minimum degree in n for coefficients.
+    #[serde(rename = "min_index_degree")]
     pub min_idx_deg: usize,
     /// Maximum degree in n for coefficients.
+    #[serde(rename = "max_index_degree")]
     pub max_idx_deg: usize,
     /// Minimum derivative order.
+    #[serde(rename = "min_derivative_order")]
     pub min_diff_deg: usize,
     /// Maximum derivative order.
+    #[serde(rename = "max_derivative_order")]
     pub max_diff_deg: usize,
     /// Also search inhomogeneous recurrences.
     pub try_inhomogeneous: bool,
     /// Minimum degree in t for the inhomogeneous term when enabled.
+    #[serde(
+        rename = "min_inhomogeneous_variable_degree",
+        alias = "min_inhomo_var_deg"
+    )]
     pub min_inhomo_var_deg: usize,
     /// Maximum degree in t for the inhomogeneous term when enabled.
+    #[serde(
+        rename = "max_inhomogeneous_variable_degree",
+        alias = "max_inhomo_var_deg"
+    )]
     pub max_inhomo_var_deg: usize,
     /// Minimum degree in n for the inhomogeneous term when enabled.
+    #[serde(
+        rename = "min_inhomogeneous_index_degree",
+        alias = "min_inhomo_idx_deg"
+    )]
     pub min_inhomo_idx_deg: usize,
     /// Maximum degree in n for the inhomogeneous term when enabled.
+    #[serde(
+        rename = "max_inhomogeneous_index_degree",
+        alias = "max_inhomo_idx_deg"
+    )]
     pub max_inhomo_idx_deg: usize,
     /// Also search with LHS denominators.
     pub try_denominator: bool,
     /// Also search recurrence terms multiplied by (-1)^n.
     pub try_alternating_sign: bool,
     /// Maximum denom_var_deg when try_denominator is true.
+    #[serde(
+        rename = "max_denominator_variable_degree",
+        alias = "max_denom_var_deg"
+    )]
     pub max_denom_var_deg: usize,
     /// Maximum denom_idx_deg when try_denominator is true.
+    #[serde(rename = "max_denominator_index_degree")]
     pub max_denom_idx_deg: usize,
     /// Minimum surplus: equations - unknowns must be >= this.
+    #[serde(rename = "min_equation_margin")]
     pub min_margin: usize,
     /// Use all input rows for fitting and skip held-out verification.
+    #[serde(rename = "no_held_out_rows")]
     pub no_verify: bool,
     /// Extra rows to add after the first prefix that clears `min_margin`.
     pub fit_extra_rows: usize,
@@ -133,7 +169,49 @@ pub struct AdaptiveSearchOptions {
     /// Largest power `e` of the left-hand monomial `x^e` when `try_laurent`
     /// is on.  Default 2.
     #[serde(default = "default_max_laurent_x_power")]
+    #[serde(rename = "max_laurent_power")]
     pub max_laurent_x_power: usize,
+}
+
+/// `(new, old)` JSON keys of [`AdaptiveSearchOptions`]: both are written, either is read.
+const ADAPTIVESEARCHOPTIONS_RENAMES: &[(&str, &str)] = &[
+    ("min_recurrence_length", "min_rec_len"),
+    ("max_recurrence_length", "max_rec_len"),
+    ("min_variable_degree", "min_var_deg"),
+    ("max_variable_degree", "max_var_deg"),
+    ("min_index_degree", "min_idx_deg"),
+    ("max_index_degree", "max_idx_deg"),
+    ("min_derivative_order", "min_diff_deg"),
+    ("max_derivative_order", "max_diff_deg"),
+    ("min_inhomogeneous_variable_degree", "min_inhomo_var_deg"),
+    ("max_inhomogeneous_variable_degree", "max_inhomo_var_deg"),
+    ("min_inhomogeneous_index_degree", "min_inhomo_idx_deg"),
+    ("max_inhomogeneous_index_degree", "max_inhomo_idx_deg"),
+    ("max_denominator_variable_degree", "max_denom_var_deg"),
+    ("max_denominator_index_degree", "max_denom_idx_deg"),
+    ("min_equation_margin", "min_margin"),
+    ("no_held_out_rows", "no_verify"),
+    ("max_laurent_power", "max_laurent_x_power"),
+];
+
+impl Serialize for AdaptiveSearchOptions {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        crate::legacy_keys::serialize(
+            AdaptiveSearchOptions::serialize(self, serde_json::value::Serializer),
+            ADAPTIVESEARCHOPTIONS_RENAMES,
+            serializer,
+        )
+    }
+}
+
+impl<'de> Deserialize<'de> for AdaptiveSearchOptions {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::legacy_keys::deserialize(
+            deserializer,
+            ADAPTIVESEARCHOPTIONS_RENAMES,
+            AdaptiveSearchOptions::deserialize,
+        )
+    }
 }
 
 fn default_max_laurent_x_power() -> usize {

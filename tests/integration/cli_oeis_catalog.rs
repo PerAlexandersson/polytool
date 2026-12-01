@@ -57,7 +57,7 @@ fn oeis_add_records_a_verified_entry_with_provenance() {
     assert_eq!(provenance["verification_rows"], 2);
     assert_eq!(provenance["checked_terms"], 55);
     assert_eq!(provenance["terms_source"], "oeis_internal_format");
-    assert_eq!(provenance["search_options"]["max_rec_len"], 5);
+    assert_eq!(provenance["search_options"]["max_recurrence_length"], 5);
 
     let again = run_polytool(&[
         "oeis",

@@ -143,10 +143,10 @@ arguments. For example, a compact exact search can use:
 ```json
 {
   "coefficients": [[1], [2], [4], [8], [16]],
-  "max_rec_len": 1,
-  "max_var_deg": 0,
-  "max_idx_deg": 0,
-  "max_diff_deg": 0,
+  "max_recurrence_length": 1,
+  "max_variable_degree": 0,
+  "max_index_degree": 0,
+  "max_derivative_order": 0,
   "include_code": false
 }
 ```

@@ -10,6 +10,19 @@
   weekly `fuzz` workflow runs all seven targets. Local runs of three to four
   minutes each (0.5M to 59M inputs) found no crash in the library.
 
+- Spelled-out JSON keys for the recurrence search options (issue #41): the
+  serialized `AdaptiveSearchOptions` (the `search` field of representation
+  menus, the `search_options` provenance of catalog entries) and
+  `TransformSearchBounds` (`recurrence transform` requests and reports) use the
+  CLI's words, `max_recurrence_length`, `max_variable_degree`,
+  `max_index_degree`, `max_derivative_order`, the inhomogeneous and denominator
+  degrees, `min_equation_margin`, `no_held_out_rows` and `max_laurent_power`.
+  The change is additive during the transition: output carries the new key and
+  the old abbreviated key side by side, input accepts either (both present must
+  agree), and the frozen-output test records the new keys as additive. The
+  bundled catalog's provenance records carry both spellings. The key names of the
+  `polytool.recurrence.v1` record itself (`search.options.rec_len`, ...) are
+  unchanged.
 - MCP/CLI naming parity (issue #41): a test checks every MCP tool with a CLI
   twin against the CLI specification (the `help --json` snapshot): no input
   field may use a deprecated spelling of the twin's flags, and every field is a
