@@ -266,9 +266,11 @@ pub use brenti_recognition::{
     recognize_brenti_strip_digraph, BrentiRecognition, BrentiRecognitionError,
     BrentiRecognitionOptions, BrentiWeightDomain,
 };
+#[allow(deprecated)]
+pub use brenti_sequence::BrentiError;
 pub use brenti_sequence::{
-    build_brenti_sequence_certificate, BrentiEdge, BrentiError, BrentiSequenceCertificate,
-    BrentiStripDigraph,
+    build_brenti_sequence_certificate, BrentiCertificateError, BrentiEdge,
+    BrentiSequenceCertificate, BrentiStripDigraph,
 };
 pub use coefficient_tests::{
     coefficient_test_report_bigint, kurtz_condition_report_bigint, newton_inequality_report_bigint,
