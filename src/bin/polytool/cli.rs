@@ -9,8 +9,9 @@
 //! - A deprecated spelling is accepted, mapped to its canonical name and
 //!   reported once on stderr (set `POLYTOOL_DEPRECATION_WARNINGS=0` to silence).
 //! - Handlers receive canonical tokens in the original order
-//!   (`--name value...` or positional values), so the per-command semantics
-//!   (last occurrence wins, repeated options accumulate) are unchanged.
+//!   (`--name value...` or positional values) and read them through
+//!   [`arguments::Arguments`] by option name: the last occurrence of an option
+//!   wins, repeated options accumulate, and no handler walks the tokens itself.
 //! - `--input <file|->` replaces standard input for every reading command;
 //!   `--json` and `--format <...>` are offered by every command with
 //!   structured output and normalized to what the handler understands.
@@ -20,6 +21,7 @@
 //!   accepted before or after the command name, applied before the handler runs
 //!   and not passed to it.
 
+pub(crate) mod arguments;
 pub(crate) mod spec;
 pub(crate) mod topics;
 

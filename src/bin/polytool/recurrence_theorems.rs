@@ -1,8 +1,8 @@
 //! `polytool recurrence theorems` and the theorem-match output of
 //! `polytool recurrence --theorem-matches`.
 
+use crate::cli::arguments::Arguments;
 use crate::input::error_text;
-use crate::input::parse_usize_option;
 use crate::recurrence_input::read_recurrence_json;
 use polytool::recurrence::{
     AdaptiveSearchOptions, AdaptiveSearchResult, BigRational, RecurrenceJson, RecurrenceJsonSearch,
@@ -117,32 +117,10 @@ pub(crate) fn print_theorem_report_text(report: &RecurrenceTheoremReport) {
 }
 
 pub(crate) fn cmd_recurrence_theorems(args: &[String]) {
-    let mut path = None;
-    let mut candidate = None;
-    let mut json = false;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--candidate" => {
-                candidate = Some(
-                    parse_usize_option(args, &mut i, "--candidate").unwrap_or_else(|error| {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }),
-                );
-            }
-            "--recurrence" => {
-                i += 1;
-                path = args.get(i).cloned();
-            }
-            "--json" => json = true,
-            other => {
-                eprintln!("unknown recurrence-theorems option: {other}");
-                std::process::exit(2);
-            }
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("recurrence theorems", args);
+    let path = arguments.text("recurrence").map(str::to_string);
+    let candidate: Option<usize> = arguments.value("candidate");
+    let json = arguments.switch("json");
     // Without --recurrence the record is the command input (stdin or
     // --input FILE).
     let path = path.unwrap_or_else(|| "-".to_string());

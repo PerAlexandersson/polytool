@@ -59,7 +59,8 @@
 //! reported as an obstruction that does not depend on planarity.
 
 use crate::brenti_sequence::{
-    build_brenti_sequence_certificate, BrentiError, BrentiSequenceCertificate, BrentiStripDigraph,
+    build_brenti_sequence_certificate, BrentiCertificateError, BrentiSequenceCertificate,
+    BrentiStripDigraph,
 };
 use crate::linalg::solve_linear_system_with_rank;
 use crate::tnn_network::BigRational;
@@ -190,7 +191,7 @@ pub enum BrentiRecognitionError {
     /// `max_target_span` was `Some(0)`.
     ZeroTargetSpan,
     /// The digraph found by the search failed re-verification (a bug).
-    CertificateRejected(BrentiError),
+    CertificateRejected(BrentiCertificateError),
 }
 
 impl fmt::Display for BrentiRecognitionError {

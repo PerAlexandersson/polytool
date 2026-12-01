@@ -1,8 +1,9 @@
 //! `polytool gamma-expansion` and `polytool bernstein-expansion`.
 
+use crate::cli::arguments::Arguments;
 use crate::input::{
-    parse_usize_option, polynomial_degree_bigint, read_polys_bigint, read_polys_rational,
-    strip_trailing_zeros_bigint, OutputFormat,
+    polynomial_degree_bigint, read_polys_bigint, read_polys_rational, strip_trailing_zeros_bigint,
+    OutputFormat,
 };
 use crate::json_out::{json_bigint_vec, json_string};
 use crate::recurrence::format_rational_row;
@@ -11,13 +12,7 @@ use polytool::*;
 use serde_json::json;
 
 pub(crate) fn cmd_gamma_expansion(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = Arguments::parse("gamma-expansion", args).output_format();
     let mut had_error = false;
     let mut json_items = Vec::new();
     for (index, coeffs) in read_polys_bigint().into_iter().enumerate() {
@@ -74,27 +69,9 @@ pub(crate) fn cmd_gamma_expansion(args: &[String]) {
 }
 
 pub(crate) fn cmd_bernstein_expansion(args: &[String]) {
-    let mut format = OutputFormat::Text;
-    let mut ambient_degree = None;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--json" => format = OutputFormat::Json,
-            "--degree" => {
-                ambient_degree = Some(
-                    parse_usize_option(args, &mut index, "--degree").unwrap_or_else(|error| {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }),
-                );
-            }
-            other => {
-                eprintln!("unknown option: {other}");
-                std::process::exit(2);
-            }
-        }
-        index += 1;
-    }
+    let arguments = Arguments::parse("bernstein-expansion", args);
+    let format = arguments.output_format();
+    let ambient_degree: Option<usize> = arguments.value("degree");
 
     let mut items = Vec::new();
     let mut had_error = false;

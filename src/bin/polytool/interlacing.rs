@@ -158,13 +158,7 @@ fn print_interlacing_profile_reports_json(reports: &[InterlacingProfileReport]) 
 }
 
 pub(crate) fn cmd_interlacing(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = crate::cli::arguments::Arguments::parse("interlacing", args).output_format();
     let polys = read_polys_bigint();
     if polys.len() < 2 {
         eprintln!("Need at least two polynomials for interlacing check.");
@@ -201,13 +195,8 @@ pub(crate) fn cmd_interlacing(args: &[String]) {
 }
 
 pub(crate) fn cmd_interlacing_profile(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format =
+        crate::cli::arguments::Arguments::parse("interlacing-profile", args).output_format();
     let polys = read_polys_bigint()
         .into_iter()
         .map(|coeffs| strip_trailing_zeros_bigint(&coeffs).to_vec())

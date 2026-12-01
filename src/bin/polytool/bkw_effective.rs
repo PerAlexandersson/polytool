@@ -1,6 +1,7 @@
 //! Thin CLI adapter for effective dominant-pair certificates and replay.
 
-use crate::input::{error_text, parse_usize_option, read_stdin_or_exit};
+use crate::cli::arguments::Arguments;
+use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use polytool::bkw::effective::{
     certify_effective_bkw, certify_effective_bkw_recurrence, EffectiveBkwReport,
@@ -14,31 +15,12 @@ pub(crate) fn cmd_bkw_effective(args: &[String]) {
     }
 }
 fn run(args: &[String]) -> Result<(), String> {
-    let (mut request_path, mut recurrence_path, mut candidate, mut json, mut verify) =
-        (None, None, None, false, false);
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--request" | "--recurrence" => {
-                let flag = args[i].as_str();
-                i += 1;
-                let path = args
-                    .get(i)
-                    .ok_or_else(|| format!("{flag} requires FILE or -"))?
-                    .as_str();
-                if flag == "--request" {
-                    request_path = Some(path);
-                } else {
-                    recurrence_path = Some(path);
-                }
-            }
-            "--candidate" => candidate = Some(parse_usize_option(args, &mut i, "--candidate")?),
-            "--verify" => verify = true,
-            "--json" => json = true,
-            s => return Err(format!("unknown bkw effective option: {s}")),
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("bkw effective", args);
+    let request_path = arguments.text("request");
+    let recurrence_path = arguments.text("recurrence");
+    let candidate: Option<usize> = arguments.value("candidate");
+    let verify = arguments.switch("verify");
+    let json = arguments.switch("json");
     if verify {
         if request_path.is_some() || recurrence_path.is_some() || candidate.is_some() {
             return Err("--verify accepts only a report on stdin".into());

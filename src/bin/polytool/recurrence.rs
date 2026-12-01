@@ -1,15 +1,14 @@
 //! `polytool recurrence` (search, representations, complete spaces) and
 //! `polytool recurrence generate`.
 
+use crate::cli::arguments::Arguments;
 use crate::input::error_text;
-use crate::input::{
-    next_option_value, parse_u64_option, parse_usize_option, read_polys_rational,
-    read_stdin_or_exit,
-};
+use crate::input::{read_polys_rational, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use crate::recurrence_theorems::{
     note_theorem_matches, print_theorem_report_text, search_theorem_report,
 };
+use crate::search_arguments::apply_search_arguments;
 use num_bigint::BigInt;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
@@ -114,15 +113,10 @@ pub(crate) fn cmd_recurrence_tree(args: &[String]) {
     let Some((name, rest)) = args.split_first() else {
         crate::input::usage_error("recurrence", "expected a subcommand");
     };
-    let with_mode = |mode: &str| -> Vec<String> {
-        std::iter::once(mode.to_string())
-            .chain(rest.iter().cloned())
-            .collect()
-    };
     match name.as_str() {
         "find" => cmd_recurrence(rest),
-        "spaces" => cmd_recurrence(&with_mode("--space")),
-        "verify-spaces" => cmd_recurrence(&with_mode("--verify-space")),
+        "spaces" => cmd_recurrence_spaces("recurrence spaces", rest),
+        "verify-spaces" => cmd_recurrence_spaces("recurrence verify-spaces", rest),
         "generate" => cmd_recurrence_generate(rest),
         "prove" => crate::recurrence_prove::cmd_recurrence_prove(rest),
         "theorems" => crate::cmd_recurrence_theorems(rest),
@@ -136,296 +130,32 @@ pub(crate) fn cmd_recurrence_tree(args: &[String]) {
 }
 
 pub(crate) fn cmd_recurrence(args: &[String]) {
-    if args.iter().any(|x| x == "--space" || x == "--verify-space") {
-        cmd_recurrence_space(args);
-        return;
-    }
-
+    let arguments = Arguments::parse("recurrence find", args);
     // The command varies the left-hand side by default (`--no-laurent`).
     let mut search = AdaptiveSearchOptions::default().with_laurent(true);
     let mut budget = AdaptiveSearchBudget::unbounded();
-    let mut format = RecurrenceOutputFormat::Text;
-    let mut representations = false;
-    let mut theorem_matches = false;
-    let mut first_index = None;
-    let mut lean_name = None;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--lean-name" => {
-                let name = next_option_value(args, &mut i, "--lean-name")
-                    .unwrap_or_else(|error| usage_error(&error));
-                validate_lean_recurrence_name(name)
-                    .unwrap_or_else(|error| usage_error(&error.to_string()));
-                lean_name = Some(name.to_string());
-            }
-            "--first-index" => {
-                first_index = Some(
-                    parse_usize_option(args, &mut i, "--first-index")
-                        .unwrap_or_else(|error| usage_error(&error)),
-                );
-            }
-            "--representations" => representations = true,
-            "--json" => {
-                format = RecurrenceOutputFormat::Json;
-            }
-            "--python" => {
-                format = RecurrenceOutputFormat::Python;
-            }
-            "--latex" => format = RecurrenceOutputFormat::Latex,
-            "--format" => {
-                let value = match next_option_value(args, &mut i, "--format") {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-                format = match value {
-                    "text" => RecurrenceOutputFormat::Text,
-                    "json" => RecurrenceOutputFormat::Json,
-                    "python" => RecurrenceOutputFormat::Python,
-                    "latex" => RecurrenceOutputFormat::Latex,
-                    "lean" => RecurrenceOutputFormat::Lean,
-                    other => {
-                        eprintln!("unknown recurrence output format: {other}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--skip-prefix" => {
-                search.skip_prefix = match parse_usize_option(args, &mut i, "--skip-prefix") {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--min-recurrence-length" => {
-                search.min_rec_len =
-                    match parse_usize_option(args, &mut i, "--min-recurrence-length") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-recurrence-length" => {
-                search.max_rec_len =
-                    match parse_usize_option(args, &mut i, "--max-recurrence-length") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--min-variable-degree" => {
-                search.min_var_deg = match parse_usize_option(args, &mut i, "--min-variable-degree")
-                {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--max-variable-degree" => {
-                search.max_var_deg = match parse_usize_option(args, &mut i, "--max-variable-degree")
-                {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--min-index-degree" => {
-                search.min_idx_deg = match parse_usize_option(args, &mut i, "--min-index-degree") {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--max-index-degree" => {
-                search.max_idx_deg = match parse_usize_option(args, &mut i, "--max-index-degree") {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--min-derivative-order" => {
-                search.min_diff_deg =
-                    match parse_usize_option(args, &mut i, "--min-derivative-order") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-derivative-order" => {
-                search.max_diff_deg =
-                    match parse_usize_option(args, &mut i, "--max-derivative-order") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--try-inhomogeneous" => {
-                search.try_inhomogeneous = true;
-            }
-            "--min-inhomogeneous-variable-degree" => {
-                search.try_inhomogeneous = true;
-                search.min_inhomo_var_deg =
-                    match parse_usize_option(args, &mut i, "--min-inhomogeneous-variable-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-inhomogeneous-variable-degree" => {
-                search.try_inhomogeneous = true;
-                search.max_inhomo_var_deg =
-                    match parse_usize_option(args, &mut i, "--max-inhomogeneous-variable-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--min-inhomogeneous-index-degree" => {
-                search.try_inhomogeneous = true;
-                search.min_inhomo_idx_deg =
-                    match parse_usize_option(args, &mut i, "--min-inhomogeneous-index-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-inhomogeneous-index-degree" => {
-                search.try_inhomogeneous = true;
-                search.max_inhomo_idx_deg =
-                    match parse_usize_option(args, &mut i, "--max-inhomogeneous-index-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--try-denominator" => {
-                search.try_denominator = true;
-            }
-            "--try-alternating-sign" => {
-                search.try_alternating_sign = true;
-            }
-            "--no-laurent" => {
-                search.try_laurent = false;
-            }
-            "--max-laurent-power" => {
-                search.max_laurent_x_power =
-                    match parse_usize_option(args, &mut i, "--max-laurent-power") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-denominator-variable-degree" => {
-                search.try_denominator = true;
-                search.max_denom_var_deg =
-                    match parse_usize_option(args, &mut i, "--max-denominator-variable-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--max-denominator-index-degree" => {
-                search.try_denominator = true;
-                search.max_denom_idx_deg =
-                    match parse_usize_option(args, &mut i, "--max-denominator-index-degree") {
-                        Ok(value) => value,
-                        Err(error) => {
-                            eprintln!("{error}");
-                            std::process::exit(2);
-                        }
-                    };
-            }
-            "--min-equation-margin" => {
-                search.min_margin = match parse_usize_option(args, &mut i, "--min-equation-margin")
-                {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--fit-extra-rows" => {
-                search.fit_extra_rows = match parse_usize_option(args, &mut i, "--fit-extra-rows") {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--no-held-out-rows" => {
-                search.no_verify = true;
-            }
-            "--no-modular-prefilter" => {
-                search.modular_prefilter = false;
-            }
-            "--modular-prefilter" => {
-                search.modular_prefilter = true;
-            }
-            "--max-candidates" => {
-                budget.max_candidates = match parse_usize_option(args, &mut i, "--max-candidates") {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--max-work" => {
-                budget.max_work = match parse_u64_option(args, &mut i, "--max-work") {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--verbose" => {
-                search.verbose = true;
-            }
-            "--theorem-matches" => theorem_matches = true,
-            other => {
-                eprintln!("unknown recurrence option: {other}");
-                std::process::exit(2);
-            }
-        }
-        i += 1;
-    }
+    apply_search_arguments(&arguments, &mut search, &mut budget);
+    let format = match arguments.last_of(&["json", "python", "latex", "format"]) {
+        Some("json") => RecurrenceOutputFormat::Json,
+        Some("python") => RecurrenceOutputFormat::Python,
+        Some("latex") => RecurrenceOutputFormat::Latex,
+        Some(_) => match arguments.text("format") {
+            Some("json") => RecurrenceOutputFormat::Json,
+            Some("python") => RecurrenceOutputFormat::Python,
+            Some("latex") => RecurrenceOutputFormat::Latex,
+            Some("lean") => RecurrenceOutputFormat::Lean,
+            _ => RecurrenceOutputFormat::Text,
+        },
+        None => RecurrenceOutputFormat::Text,
+    };
+    let representations = arguments.switch("representations");
+    let theorem_matches = arguments.switch("theorem-matches");
+    let first_index: Option<usize> = arguments.value("first-index");
+    let lean_name = arguments.text("lean-name").map(|name| {
+        arguments.or_fail(validate_lean_recurrence_name(name));
+        name.to_string()
+    });
+    let usage_error = |message: &str| -> ! { arguments.fail(message) };
 
     if representations && budget.max_work.is_some() {
         usage_error(
@@ -688,17 +418,12 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     }
 }
 
-fn cmd_recurrence_space(args: &[String]) {
-    let verify = args.iter().any(|x| x == "--verify-space");
-    let search = args.iter().any(|x| x == "--space");
-    if verify == search
-        || args
-            .iter()
-            .any(|x| !["--space", "--verify-space", "--json"].contains(&x.as_str()))
-    {
-        eprintln!("choose --space or --verify-space, with optional --json; bounds belong in the JSON request");
-        std::process::exit(2);
-    }
+/// `recurrence spaces` and `recurrence verify-spaces`: the bounds are in the
+/// JSON request on standard input; the only option is `--json` (the output is
+/// always JSON).
+fn cmd_recurrence_spaces(path: &str, args: &[String]) {
+    let _ = Arguments::parse(path, args);
+    let verify = path.ends_with("verify-spaces");
     let input = read_stdin_or_exit();
     let outcome: Result<(Value, bool), String> = if verify {
         serde_json::from_str::<RecurrenceSpaces>(&input)
@@ -749,11 +474,6 @@ pub(crate) fn format_rational_row(coeffs: &[RecurrenceBigRational]) -> String {
         .join(", ")
 }
 
-fn usage_error(message: &str) -> ! {
-    eprintln!("{message}");
-    std::process::exit(2);
-}
-
 /// A rational coefficient row as integers, or `None` if some coefficient is
 /// not an integer.
 fn integer_row(row: &[RecurrenceBigRational]) -> Option<Vec<BigInt>> {
@@ -769,17 +489,24 @@ struct BFileRequest {
 }
 
 pub(crate) fn cmd_recurrence_generate(args: &[String]) {
-    fn usage_error(message: &str) -> ! {
-        eprintln!("{message}");
-        std::process::exit(2);
-    }
+    let arguments = Arguments::parse("recurrence generate", args);
+    let usage_error = |message: &str| -> ! { arguments.fail(message) };
 
-    let mut recurrence_path: Option<String> = None;
-    let mut candidate = None;
-    let mut first_index_override = None;
-    let mut rows: Option<usize> = None;
-    let mut additional: Option<usize> = None;
-    let mut format = "text";
+    let recurrence_path = arguments.text("recurrence").map(str::to_string);
+    let candidate: Option<usize> = arguments.value("candidate");
+    let first_index_override: Option<usize> = arguments.value("first-index");
+    let rows: Option<usize> = arguments.value("count");
+    let additional: Option<usize> = arguments.value("additional-count");
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => "json",
+        Some(_) => match arguments.text("format").unwrap_or("text") {
+            "bfile" | "b-file" => "bfile",
+            "rows" => "text",
+            // The parser accepts only the declared format names.
+            other => other,
+        },
+        None => "text",
+    };
     let mut bfile = BFileRequest {
         options: polytool::oeis::BFileOptions::default(),
         given: false,
@@ -787,116 +514,37 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
     // Row reading shared by the b-file and the OEIS text formats.
     let mut reading_given = false;
     let mut offset_given = false;
-    let mut first_row: Option<usize> = None;
-    let mut regular_triangle = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--candidate" => {
-                candidate = Some(
-                    parse_usize_option(args, &mut i, "--candidate")
-                        .unwrap_or_else(|e| usage_error(&e)),
-                );
-            }
-            "--recurrence" => {
-                i += 1;
-                recurrence_path = args.get(i).cloned();
-            }
-            "--first-index" => {
-                first_index_override = Some(
-                    parse_usize_option(args, &mut i, "--first-index")
-                        .unwrap_or_else(|error| usage_error(&error)),
-                );
-            }
-            "--count" => {
-                rows = Some(
-                    parse_usize_option(args, &mut i, "--count").unwrap_or_else(|e| usage_error(&e)),
-                );
-            }
-            "--additional-count" => {
-                additional = Some(
-                    parse_usize_option(args, &mut i, "--additional-count")
-                        .unwrap_or_else(|e| usage_error(&e)),
-                );
-            }
-            "--json" => format = "json",
-            "--format" => {
-                let value =
-                    next_option_value(args, &mut i, "--format").unwrap_or_else(|e| usage_error(&e));
-                format = match value {
-                    "text" | "rows" => "text",
-                    "json" => "json",
-                    "cbor" => "cbor",
-                    "bfile" | "b-file" => "bfile",
-                    "oeis-example" => "oeis-example",
-                    "oeis-formula" => "oeis-formula",
-                    "mathematica" => "mathematica",
-                    "pari" => "pari",
-                    "oeis-json" => "oeis-json",
-                    other => usage_error(&format!(
-                        "unknown recurrence-generate format '{other}' (expected text, json, cbor, \
-                         bfile, oeis-example, oeis-formula, mathematica, pari or oeis-json)"
-                    )),
-                };
-            }
-            "--first-term-index" => {
-                let value = next_option_value(args, &mut i, "--first-term-index")
-                    .unwrap_or_else(|e| usage_error(&e));
-                bfile.options.first_index = value.parse().unwrap_or_else(|_| {
-                    usage_error(&format!(
-                        "--first-term-index expects an integer, got '{value}'"
-                    ))
-                });
-                reading_given = true;
-                offset_given = true;
-            }
-            "--from-index" => {
-                first_row = Some(
-                    parse_usize_option(args, &mut i, "--from-index")
-                        .unwrap_or_else(|e| usage_error(&e)),
-                );
-                reading_given = true;
-            }
-            "--regular-triangle" => {
-                regular_triangle = true;
-                reading_given = true;
-            }
-            "--max-terms" => {
-                bfile.options.max_terms = Some(
-                    parse_usize_option(args, &mut i, "--max-terms")
-                        .unwrap_or_else(|e| usage_error(&e)),
-                );
-                bfile.given = true;
-            }
-            "--descending" => {
-                bfile.options.orientation = polytool::oeis::BFileRowOrientation::Reversed;
-                reading_given = true;
-            }
-            "--nearest-row" => {
-                bfile.options.stopping_rule = polytool::oeis::BFileStoppingRule::NearestWholeRow;
-                bfile.given = true;
-            }
-            "--trim-zeros" => {
-                let value = next_option_value(args, &mut i, "--trim-zeros")
-                    .unwrap_or_else(|e| usage_error(&e));
-                bfile.options.zero_policy = match value {
-                    "none" => polytool::oeis::BFileZeroPolicy::KeepAll,
-                    "low" => polytool::oeis::BFileZeroPolicy::TrimLowOrder,
-                    "high" => polytool::oeis::BFileZeroPolicy::TrimHighOrder,
-                    "both" => polytool::oeis::BFileZeroPolicy::TrimBothEnds,
-                    other => usage_error(&format!(
-                        "--trim-zeros expects none, low, high or both, got '{other}'"
-                    )),
-                };
-                reading_given = true;
-            }
-            other => {
-                eprintln!("unknown recurrence-generate option: {other}");
-                std::process::exit(2);
-            }
-        }
-        i += 1;
+    if let Some(index) = arguments.value("first-term-index") {
+        bfile.options.first_index = index;
+        reading_given = true;
+        offset_given = true;
+    }
+    let first_row: Option<usize> = arguments.value("from-index");
+    let regular_triangle = arguments.switch("regular-triangle");
+    reading_given |= first_row.is_some() || regular_triangle;
+    if let Some(max_terms) = arguments.value("max-terms") {
+        bfile.options.max_terms = Some(max_terms);
+        bfile.given = true;
+    }
+    if arguments.switch("descending") {
+        bfile.options.orientation = polytool::oeis::BFileRowOrientation::Reversed;
+        reading_given = true;
+    }
+    if arguments.switch("nearest-row") {
+        bfile.options.stopping_rule = polytool::oeis::BFileStoppingRule::NearestWholeRow;
+        bfile.given = true;
+    }
+    if let Some(policy) = arguments.text("trim-zeros") {
+        bfile.options.zero_policy = match policy {
+            "none" => polytool::oeis::BFileZeroPolicy::KeepAll,
+            "low" => polytool::oeis::BFileZeroPolicy::TrimLowOrder,
+            "high" => polytool::oeis::BFileZeroPolicy::TrimHighOrder,
+            "both" => polytool::oeis::BFileZeroPolicy::TrimBothEnds,
+            other => usage_error(&format!(
+                "--trim-zeros expects none, low, high or both, got '{other}'"
+            )),
+        };
+        reading_given = true;
     }
 
     // Without --recurrence the record is the command input (stdin or

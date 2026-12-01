@@ -18,8 +18,10 @@
 //! depend on it. Concurrent cases distort each other's timings, so a timing run
 //! with more than one job needs `--concurrent-timing`.
 
+use crate::bench::bench_output_format;
 use crate::bench::BenchOutputFormat;
 use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
+use crate::cli::arguments::Arguments;
 use exact_algebra::{rational_kernel_with_certificate, RationalKernelLimits};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{One, Zero};
@@ -722,47 +724,30 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         jobs: 1,
         concurrent_timing: false,
     };
-    let mut i = 0;
-    while i < args.len() {
-        let flag = args[i].as_str();
-        let mut value = |name: &str| -> Result<&String, String> {
-            i += 1;
-            args.get(i).ok_or_else(|| format!("{name} expects a value"))
-        };
-        match flag {
-            "--quick" => options.quick = true,
-            "--repeat" => {
-                let text = value("--repeat")?;
-                options.repeat = text
-                    .parse::<usize>()
-                    .map_err(|_| format!("--repeat expects a positive integer, got '{text}'"))?
-                    .max(1);
-            }
-            "--only" => {
-                let text = value("--only")?;
-                let names: Vec<String> = text.split(',').map(|s| s.trim().to_string()).collect();
-                for name in &names {
-                    if !KERNELS.contains(&name.as_str()) {
-                        return Err(format!(
-                            "unknown kernel '{name}' (kernels: {})",
-                            KERNELS.join(", ")
-                        ));
-                    }
-                }
-                options.only = Some(names);
-            }
-            "--format" => options.format = BenchOutputFormat::parse(value("--format")?)?,
-            "--json" => options.format = BenchOutputFormat::Json,
-            "--emit-cases" => options.emit_cases = Some(PathBuf::from(value("--emit-cases")?)),
-            "--check-results" => {
-                options.check_results = Some(PathBuf::from(value("--check-results")?));
-            }
-            "--jobs" => options.jobs = parse_jobs(value("--jobs")?)?,
-            "--concurrent-timing" => options.concurrent_timing = true,
-            other => return Err(format!("unknown kernels benchmark option: {other}")),
-        }
-        i += 1;
+    let arguments = Arguments::parse("bench kernels", args);
+    options.quick = arguments.switch("quick");
+    if let Some(repeat) = arguments.value::<usize>("repeat") {
+        options.repeat = repeat.max(1);
     }
+    if let Some(text) = arguments.text("only") {
+        let names: Vec<String> = text.split(',').map(|s| s.trim().to_string()).collect();
+        for name in &names {
+            if !KERNELS.contains(&name.as_str()) {
+                return Err(format!(
+                    "unknown kernel '{name}' (kernels: {})",
+                    KERNELS.join(", ")
+                ));
+            }
+        }
+        options.only = Some(names);
+    }
+    options.format = bench_output_format(&arguments, BenchOutputFormat::Tsv)?;
+    options.emit_cases = arguments.text("emit-cases").map(PathBuf::from);
+    options.check_results = arguments.text("check-results").map(PathBuf::from);
+    if let Some(jobs) = arguments.text("jobs") {
+        options.jobs = parse_jobs(jobs)?;
+    }
+    options.concurrent_timing = arguments.switch("concurrent-timing");
     if options.emit_cases.is_some() && options.check_results.is_some() {
         return Err("--emit-cases and --check-results cannot be combined".to_string());
     }

@@ -1,5 +1,6 @@
 //! `polytool bicyclic-sieving`: bicyclic sieving for C_n1 x C_n2.
 
+use crate::cli::arguments::Arguments;
 use crate::input::{read_stdin_or_exit, OutputFormat};
 use crate::json_out::{json_bigint_vec, json_bool_option, json_string, json_usize_vec};
 use num_bigint::BigInt;
@@ -185,48 +186,13 @@ fn print_bicyclic_sieving_report_text(report: &BicyclicSievingReport) {
 }
 
 pub(crate) fn cmd_bicyclic_sieving(args: &[String]) {
-    let mut format = OutputFormat::Text;
-    let mut order1: Option<usize> = None;
-    let mut order2: Option<usize> = None;
-    let mut fixed_table: Option<Vec<Vec<BigInt>>> = None;
-    let mut i = 0;
-    while i < args.len() {
-        let parse_order = |value: Option<&String>, name: &str| -> Result<usize, String> {
-            let value = value.ok_or_else(|| format!("{name} expects a positive integer"))?;
-            match value.parse::<usize>() {
-                Ok(0) | Err(_) => Err(format!("{name} expects a positive integer, got '{value}'")),
-                Ok(n) => Ok(n),
-            }
-        };
-        let result = match args[i].as_str() {
-            "--json" => {
-                format = OutputFormat::Json;
-                Ok(())
-            }
-            "--order1" => {
-                i += 1;
-                parse_order(args.get(i), "--order1").map(|n| order1 = Some(n))
-            }
-            "--order2" => {
-                i += 1;
-                parse_order(args.get(i), "--order2").map(|n| order2 = Some(n))
-            }
-            "--fixed-table" => {
-                i += 1;
-                match args.get(i) {
-                    Some(value) => parse_bigint_matrix_json(value, "--fixed-table")
-                        .map(|table| fixed_table = Some(table)),
-                    None => Err("--fixed-table expects a JSON matrix".to_string()),
-                }
-            }
-            other => Err(format!("unknown bicyclic-sieving option: {other}")),
-        };
-        if let Err(error) = result {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("bicyclic-sieving", args);
+    let format = arguments.output_format();
+    let order1: Option<usize> = arguments.value("order1");
+    let order2: Option<usize> = arguments.value("order2");
+    let fixed_table = arguments
+        .text("fixed-table")
+        .map(|value| arguments.or_fail(parse_bigint_matrix_json(value, "--fixed-table")));
     let (Some(order1), Some(order2)) = (order1, order2) else {
         eprintln!("bicyclic-sieving requires --order1 <n1> and --order2 <n2>");
         std::process::exit(2);

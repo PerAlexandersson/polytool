@@ -1,55 +1,40 @@
 //! Thin CLI adapter over the family catalog library.
-use crate::input::{next_option_value, usage_error};
+use crate::cli::arguments::Arguments;
+use crate::input::usage_error;
 use polytool::families::*;
 use serde_json::json;
 use std::io::Write;
 
 pub(crate) fn cmd_families(args: &[String]) {
     let fail = |e: &str| -> ! { usage_error("families", e) };
-    let Some((action, rest)) = args.split_first() else {
+    let parent = Arguments::parse("families", args);
+    let Some((action, arguments)) = parent.subcommand() else {
         fail("expected list, show, generate, export-oeis or validate")
     };
-    let mut id = None;
-    let mut count = if action == "export-oeis" { 12 } else { 8 };
-    let mut format = if action == "show" { "json" } else { "rows" };
-    let mut query = String::new();
-    let mut status = None;
-    let mut bfile = None;
-    let mut lean_export = None;
-    let mut i = 0;
-    while i < rest.len() {
-        let flag = rest[i].as_str();
-        match flag {
-            "--json" => format = "json",
-            "--format" | "--count" | "--query" | "--status" | "--bfile" | "--lean-export" => {
-                let value = next_option_value(rest, &mut i, flag).unwrap_or_else(|e| fail(&e));
-                match flag {
-                    "--format" => format = value,
-                    "--count" => {
-                        count = value
-                            .parse::<usize>()
-                            .ok()
-                            .filter(|n| (1..=512).contains(n))
-                            .unwrap_or_else(|| fail("count must be 1..512"))
-                    }
-                    "--query" => query = value.to_lowercase(),
-                    "--status" => status = Some(value),
-                    "--bfile" => bfile = Some(value),
-                    "--lean-export" => lean_export = Some(value),
-                    _ => unreachable!(),
-                }
-            }
-            _ if !flag.starts_with('-') && id.is_none() => id = Some(flag.to_uppercase()),
-            _ => fail("unexpected argument"),
-        }
-        i += 1;
-    }
+    let fail = |e: &str| -> ! { arguments.fail(e) };
+    let id = arguments.positionals().first().map(|id| id.to_uppercase());
+    let count = match arguments.value::<usize>("count") {
+        Some(n) if (1..=512).contains(&n) => n,
+        Some(_) => fail("count must be 1..512"),
+        None if action == "export-oeis" => 12,
+        None => 8,
+    };
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => "json",
+        Some(_) => arguments.text("format").unwrap_or_default(),
+        None if action == "show" => "json",
+        None => "rows",
+    };
+    let query = arguments.text("query").unwrap_or_default().to_lowercase();
+    let status = arguments.text("status");
+    let bfile = arguments.text("bfile");
+    let lean_export = arguments.text("lean-export");
     if let Some(status) = status {
         serde_json::from_value::<FamilyProofStatus>(json!(status))
             .unwrap_or_else(|_| fail("unknown proof status"));
     }
     let records = catalog().unwrap_or_else(|e| fail(&e.to_string()));
-    let output = match action.as_str() {
+    let output = match action {
         "validate" => {
             validate_catalog(&records).unwrap_or_else(|e| fail(&e.to_string()));
             if let Some(path) = lean_export {
@@ -84,7 +69,7 @@ pub(crate) fn cmd_families(args: &[String]) {
                 .iter()
                 .find(|r| r.id == id)
                 .unwrap_or_else(|| fail("unknown family ID"));
-            match action.as_str() {
+            match action {
                 "show" => json!({"schema":"polytool.family.v1","family":r}),
                 "generate" => {
                     let rows = r

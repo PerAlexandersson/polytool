@@ -1,9 +1,9 @@
 //! `polytool oeis evidence`: compute, show and record the finite evidence
 //! (strongest coefficient property on the first rows) of catalog entries.
 
-use super::add::{normalize_id, read_ids_file};
+use super::add::ids_from_arguments;
 use super::catalog_file::{leak_definition, load_catalog, resolve_catalog_path, write_catalog};
-use crate::input::{next_option_value, parse_usize_option};
+use crate::cli::arguments::Arguments;
 use polytool::oeis::{
     OeisCatalogEvidence, OeisCatalogRecord, OeisEvidenceAccumulator, OeisEvidenceFirstFailures,
     OeisEvidenceProperty, OeisRealRootednessStatus, OeisSequenceDefinition,
@@ -153,53 +153,16 @@ fn line_without_evidence(record: &OeisCatalogRecord) -> String {
 }
 
 pub(crate) fn cmd_oeis_evidence(args: &[String]) {
-    let mut ids: Vec<String> = Vec::new();
-    let mut all = false;
-    let mut rows: Option<usize> = None;
-    let mut write = false;
-    let mut json_output = false;
-    let mut timeout_seconds = DEFAULT_ENTRY_TIMEOUT_SECONDS;
-    let mut as_of: Option<String> = None;
-    let mut catalog: Option<String> = None;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--all" => all = true,
-            "--write" => write = true,
-            "--json" => json_output = true,
-            "--count" => {
-                rows = Some(parse_usize_option(args, &mut index, "--count").unwrap_or_else(fail))
-            }
-            "--per-entry-timeout-seconds" => {
-                timeout_seconds =
-                    parse_usize_option(args, &mut index, "--per-entry-timeout-seconds")
-                        .unwrap_or_else(fail) as u64
-            }
-            "--as-of" => {
-                as_of = Some(
-                    next_option_value(args, &mut index, "--as-of")
-                        .unwrap_or_else(fail)
-                        .to_string(),
-                )
-            }
-            "--catalog" => {
-                catalog = Some(
-                    next_option_value(args, &mut index, "--catalog")
-                        .unwrap_or_else(fail)
-                        .to_string(),
-                )
-            }
-            "--ids-file" => {
-                let path = next_option_value(args, &mut index, "--ids-file").unwrap_or_else(fail);
-                ids.extend(read_ids_file(path).unwrap_or_else(fail));
-            }
-            other if other.starts_with('-') => {
-                fail(format!("unknown oeis evidence option: {other}"))
-            }
-            other => ids.push(normalize_id(other).unwrap_or_else(fail)),
-        }
-        index += 1;
-    }
+    let arguments = Arguments::parse("oeis evidence", args);
+    let ids = ids_from_arguments(&arguments).unwrap_or_else(fail);
+    let all = arguments.switch("all");
+    let rows: Option<usize> = arguments.value("count");
+    let write = arguments.switch("write");
+    let json_output = arguments.switch("json");
+    let timeout_seconds =
+        arguments.value_or("per-entry-timeout-seconds", DEFAULT_ENTRY_TIMEOUT_SECONDS);
+    let as_of = arguments.text("as-of").map(str::to_string);
+    let catalog = arguments.text("catalog").map(str::to_string);
     let Some(rows) = rows.filter(|&rows| rows > 0) else {
         fail::<()>("oeis evidence needs --count <n> with n at least 1".to_string());
         return;

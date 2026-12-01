@@ -25,20 +25,11 @@ impl std::fmt::Display for LocalRowReadError {
 impl std::error::Error for LocalRowReadError {}
 
 pub(super) fn run(args: &[String]) {
-    let mut id = None;
-    let mut data = None;
-    let mut bfile_dir = None;
-    let mut json_output = false;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--json" => json_output = true,
-            "--data" => data = iter.next(),
-            "--bfile-dir" => bfile_dir = iter.next(),
-            value if !value.starts_with('-') && id.is_none() => id = Some(value),
-            _ => crate::input::usage_error("oeis rows", "invalid argument"),
-        }
-    }
+    let arguments = crate::cli::arguments::Arguments::parse("oeis rows", args);
+    let id = arguments.positionals().first().copied();
+    let data = arguments.text("data");
+    let bfile_dir = arguments.text("bfile-dir");
+    let json_output = arguments.switch("json");
     let Some(id) = id.filter(|id| {
         id.len() == 7 && id.starts_with('A') && id[1..].bytes().all(|b| b.is_ascii_digit())
     }) else {

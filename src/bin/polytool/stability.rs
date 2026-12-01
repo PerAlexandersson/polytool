@@ -1,6 +1,7 @@
 //! Thin exact stability CLI adapter.
 
-use crate::input::{next_option_value, read_command_input, usage_error};
+use crate::cli::arguments::Arguments;
+use crate::input::{read_command_input, usage_error};
 use polytool::stability::{
     check_univariate_stability_with_convention,
     parse::{parse_gaussian, parse_univariate, ParseLimits},
@@ -20,7 +21,8 @@ fn run(args: &[String]) -> Result<(), String> {
         max_coefficient_bits: 1_000_000,
         max_literal_bytes: 16 * 1024 * 1024,
     };
-    if args.first().is_some_and(|s| s == "verify") {
+    let arguments = Arguments::parse("stability", args);
+    if arguments.subcommand().is_some() {
         let text = read_command_input("stability report")?;
         let value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         let verified = wire::verify_report(&value, limits).map_err(|e| e.to_string())?;
@@ -33,37 +35,28 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         return Ok(());
     }
-    let (mut region, mut mobius, mut center, mut radius, mut convention, mut certificate) =
-        (None, None, None, None, None, None);
-    let mut format = "summary";
-    let mut expressions = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        let flag = args[i].as_str();
-        match flag {
-            "--json" => format = "json",
-            "--format" => format = next_option_value(args, &mut i, flag)?,
-            "--region" => region = Some(next_option_value(args, &mut i, flag)?),
-            "--mobius" => mobius = Some(next_option_value(args, &mut i, flag)?),
-            "--disk-center" => center = Some(next_option_value(args, &mut i, flag)?),
-            "--radius" => radius = Some(next_option_value(args, &mut i, flag)?),
-            "--convention" => convention = Some(next_option_value(args, &mut i, flag)?),
-            "--certificate" => certificate = Some(next_option_value(args, &mut i, flag)?),
-            "--max-degree" => {
-                limits.max_degree = next_option_value(args, &mut i, flag)?
-                    .parse()
-                    .map_err(|_| "invalid degree cap")?
-            }
-            "--max-coefficient-bits" => {
-                limits.max_coefficient_bits = next_option_value(args, &mut i, flag)?
-                    .parse()
-                    .map_err(|_| "invalid coefficient bit cap")?
-            }
-            s if s.starts_with("--") => return Err(format!("unknown option {s}")),
-            s => expressions.push(s.to_string()),
-        }
-        i += 1;
+    let region = arguments.text("region");
+    let mobius = arguments.text("mobius");
+    let center = arguments.text("disk-center");
+    let radius = arguments.text("radius");
+    let convention = arguments.text("convention");
+    let certificate = arguments.text("certificate");
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => "json",
+        Some(_) => arguments.text("format").unwrap_or("summary"),
+        None => "summary",
+    };
+    if let Some(cap) = arguments.value("max-degree") {
+        limits.max_degree = cap;
     }
+    if let Some(cap) = arguments.value("max-coefficient-bits") {
+        limits.max_coefficient_bits = cap;
+    }
+    let mut expressions: Vec<String> = arguments
+        .positionals()
+        .iter()
+        .map(|expression| expression.to_string())
+        .collect();
     if limits.max_degree > 2000 || limits.max_coefficient_bits > 1_000_000 {
         return Err("caps cannot exceed degree 2000 / coefficient-part 1000000 bits".into());
     }

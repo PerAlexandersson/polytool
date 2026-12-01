@@ -1,6 +1,7 @@
 //! `polytool cyclic-sieving-sequence`: candidate cyclic sieving orders for a
 //! polynomial sequence.
 
+use crate::cli::arguments::Arguments;
 use crate::cyclic_sieving::{
     cyclic_sieving_report_json, parse_bigint_values, print_cyclic_sieving_report_text,
 };
@@ -77,44 +78,19 @@ fn parse_fixed_counts_file(path: &str) -> Result<BTreeMap<(isize, usize), Vec<Bi
 fn parse_cyclic_sieving_sequence_args(
     args: &[String],
 ) -> Result<CyclicSievingSequenceOptions, String> {
-    let mut options = CyclicSievingSequenceOptions {
-        format: OutputFormat::Text,
-        first_index: 0,
-        offsets: vec![-2, -1, 0, 1, 2, 3],
-        fixed_counts: BTreeMap::new(),
-    };
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--json" => options.format = OutputFormat::Json,
-            "--first-index" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--first-index expects an integer".to_string())?;
-                options.first_index = value
-                    .parse()
-                    .map_err(|_| format!("--first-index expects an integer, got '{value}'"))?;
-            }
-            "--order-offsets" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--order-offsets expects a comma-separated list".to_string())?;
-                options.offsets = parse_offsets(value)?;
-            }
-            "--fixed-counts-file" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--fixed-counts-file expects a path".to_string())?;
-                options.fixed_counts = parse_fixed_counts_file(value)?;
-            }
-            other => return Err(format!("unknown cyclic-sieving-sequence option: {other}")),
-        }
-        i += 1;
-    }
-    Ok(options)
+    let arguments = Arguments::parse("cyclic-sieving-sequence", args);
+    Ok(CyclicSievingSequenceOptions {
+        format: arguments.output_format(),
+        first_index: arguments.value_or("first-index", 0),
+        offsets: match arguments.text("order-offsets") {
+            Some(value) => parse_offsets(value)?,
+            None => vec![-2, -1, 0, 1, 2, 3],
+        },
+        fixed_counts: match arguments.text("fixed-counts-file") {
+            Some(path) => parse_fixed_counts_file(path)?,
+            None => BTreeMap::new(),
+        },
+    })
 }
 
 fn cyclic_sieving_sequence_item_json(item: &CyclicSievingSequenceItem) -> String {

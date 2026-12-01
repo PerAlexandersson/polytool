@@ -2,7 +2,8 @@
 //! sections are a recurrence-defined sequence (thin adapter over
 //! `polytool::recurrence::find_veronese_section_lifts`).
 
-use crate::input::{error_text, parse_usize_option};
+use crate::cli::arguments::Arguments;
+use crate::input::error_text;
 use crate::recurrence_input::read_recurrence_json;
 use polytool::recurrence::{
     find_veronese_section_lifts, format_characteristic_polynomial, BigRational,
@@ -88,62 +89,23 @@ fn optional_index(index: Option<usize>) -> String {
     index.map_or_else(|| "none".to_string(), |index| index.to_string())
 }
 
-fn parse_args(
-    args: &[String],
-) -> Result<
-    (
-        Option<String>,
-        Option<usize>,
-        VeroneseSectionLiftOptions,
-        bool,
-    ),
-    String,
-> {
-    let mut path = None;
-    let mut candidate = None;
-    let mut options = VeroneseSectionLiftOptions::default();
-    let mut json = false;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--recurrence" => {
-                index += 1;
-                path = Some(
-                    args.get(index)
-                        .cloned()
-                        .ok_or("--recurrence expects a file or -")?,
-                );
-            }
-            "--candidate" => {
-                candidate = Some(parse_usize_option(args, &mut index, "--candidate")?);
-            }
-            "--max-modulus" => {
-                options.max_modulus = parse_usize_option(args, &mut index, "--max-modulus")?
-            }
-            "--parent-rows" => {
-                options.parent_rows_to_check =
-                    parse_usize_option(args, &mut index, "--parent-rows")?
-            }
-            "--max-candidates" => {
-                options.max_parent_candidates =
-                    parse_usize_option(args, &mut index, "--max-candidates")?
-            }
-            "--json" => json = true,
-            other => return Err(format!("unknown recurrence-veronese-lifts option: {other}")),
-        }
-        index += 1;
-    }
-    Ok((path, candidate, options, json))
-}
-
 pub(crate) fn cmd_recurrence_veronese_lifts(args: &[String]) {
-    let outcome = parse_args(args).and_then(|(path, candidate, options, json)| {
-        let record = read_recurrence_json(path.as_deref().unwrap_or("-"), candidate)?;
+    let arguments = Arguments::parse("recurrence veronese-lifts", args);
+    let mut options = VeroneseSectionLiftOptions::default();
+    arguments.set("max-modulus", &mut options.max_modulus);
+    arguments.set("parent-rows", &mut options.parent_rows_to_check);
+    arguments.set("max-candidates", &mut options.max_parent_candidates);
+    let json = arguments.switch("json");
+    let outcome = (|| -> Result<_, String> {
+        let record = read_recurrence_json(
+            arguments.text("recurrence").unwrap_or("-"),
+            arguments.value("candidate"),
+        )?;
         let (recurrence, first_index, rows) = record.to_recurrence_parts().map_err(error_text)?;
         let report = find_veronese_section_lifts(&recurrence, &rows, first_index, &options)
             .map_err(error_text)?;
         Ok((report, json))
-    });
+    })();
     let (report, json) = match outcome {
         Ok(result) => result,
         Err(error) => {

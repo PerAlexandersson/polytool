@@ -11,7 +11,7 @@ mod sha256;
 mod source;
 mod supplied;
 
-use crate::input::parse_usize_option;
+use crate::cli::arguments::Arguments;
 use num_bigint::BigInt;
 use polytool::recurrence::*;
 use polytool::rows_document::{write_oeis_rows_document, RowsDocumentFormat};
@@ -79,18 +79,9 @@ fn oeis_entry_json(entry: &polytool::oeis::OeisSequenceDefinition) -> Value {
 }
 
 fn cmd_oeis_list(args: &[String]) {
-    let mut json_output = false;
-    let mut include_experimental = false;
-    for arg in args {
-        match arg.as_str() {
-            "--json" => json_output = true,
-            "--include-experimental" => include_experimental = true,
-            other => {
-                eprintln!("unknown oeis list option: {other}");
-                std::process::exit(2);
-            }
-        }
-    }
+    let arguments = Arguments::parse("oeis list", args);
+    let json_output = arguments.switch("json");
+    let include_experimental = arguments.switch("include-experimental");
     let entries = polytool::oeis::catalog()
         .iter()
         .filter(|entry| {
@@ -126,18 +117,9 @@ fn cmd_oeis_list(args: &[String]) {
 }
 
 fn cmd_oeis_info(args: &[String]) {
-    let mut json_output = false;
-    let mut id: Option<&str> = None;
-    for arg in args {
-        match arg.as_str() {
-            "--json" => json_output = true,
-            other if id.is_none() => id = Some(other),
-            other => {
-                eprintln!("unknown oeis info option: {other}");
-                std::process::exit(2);
-            }
-        }
-    }
+    let arguments = Arguments::parse("oeis info", args);
+    let json_output = arguments.switch("json");
+    let id = arguments.positionals().first().copied();
     let Some(id) = id else {
         eprintln!("oeis info needs an A-number");
         std::process::exit(2);
@@ -228,63 +210,18 @@ fn cmd_oeis_info(args: &[String]) {
 }
 
 fn cmd_oeis_generate(args: &[String]) {
-    let mut id: Option<&str> = None;
-    let mut row_count: Option<usize> = None;
-    let mut first_row: Option<i64> = None;
-    let mut format = OeisOutputFormat::Polynomial;
-    let mut max_terms: Option<usize> = None;
-    let mut include_experimental = false;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--count" => {
-                row_count = Some(
-                    parse_usize_option(args, &mut index, "--count").unwrap_or_else(|error| {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }),
-                );
-            }
-            "--from-index" => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    eprintln!("--from-index expects a value");
-                    std::process::exit(2);
-                };
-                first_row = Some(value.parse().unwrap_or_else(|_| {
-                    eprintln!("--from-index expects an integer, got '{value}'");
-                    std::process::exit(2);
-                }));
-            }
-            "--format" => {
-                index += 1;
-                let Some(value) = args.get(index) else {
-                    eprintln!("--format expects a value");
-                    std::process::exit(2);
-                };
-                format = OeisOutputFormat::parse(value).unwrap_or_else(|error| {
-                    eprintln!("{error}");
-                    std::process::exit(2);
-                });
-            }
-            "--json" => format = OeisOutputFormat::Json,
-            "--max-terms" => {
-                max_terms = Some(
-                    parse_usize_option(args, &mut index, "--max-terms").unwrap_or_else(|error| {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }),
-                );
-            }
-            "--include-experimental" => include_experimental = true,
-            other if id.is_none() => id = Some(other),
-            other => {
-                eprintln!("unknown oeis generate option: {other}");
-                std::process::exit(2);
-            }
-        }
-        index += 1;
-    }
+    let arguments = Arguments::parse("oeis generate", args);
+    let id = arguments.positionals().first().copied();
+    let row_count: Option<usize> = arguments.value("count");
+    let first_row: Option<i64> = arguments.value("from-index");
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => OeisOutputFormat::Json,
+        Some(_) => OeisOutputFormat::parse(arguments.text("format").unwrap_or_default())
+            .unwrap_or_else(|error| arguments.fail(&error)),
+        None => OeisOutputFormat::Polynomial,
+    };
+    let max_terms: Option<usize> = arguments.value("max-terms");
+    let include_experimental = arguments.switch("include-experimental");
     let Some(id) = id else {
         eprintln!("oeis generate needs an A-number");
         std::process::exit(2);

@@ -50,7 +50,7 @@
 //! Conventions: heights and column indices are zero-based; row `n` is the
 //! polynomial `sum_k M_{n,k} t^k` (ascending coefficients, `t^k` for height `k`)
 //! with rational weights ([`crate::tnn_network::BigRational`]), trimmed as a
-//! [`Polynomial`].  Everything is exact; failures are [`BrentiError`] values.
+//! [`Polynomial`].  Everything is exact; failures are [`BrentiCertificateError`] values.
 
 use crate::{tnn_network::BigRational, Polynomial};
 use num_bigint::BigInt;
@@ -132,23 +132,23 @@ impl BrentiStripDigraph {
     }
 
     /// Validate nonnegativity, target range, and the monotone-target planarity condition.
-    pub fn validate(&self) -> Result<(), BrentiError> {
+    pub fn validate(&self) -> Result<(), BrentiCertificateError> {
         if self.outgoing.is_empty() {
-            return Err(BrentiError::EmptyDigraph);
+            return Err(BrentiCertificateError::EmptyDigraph);
         }
 
         let max_height = self.num_heights() - 1;
         for (from, edges) in self.outgoing.iter().enumerate() {
             for edge in edges {
                 if edge.to > max_height {
-                    return Err(BrentiError::TargetOutOfRange {
+                    return Err(BrentiCertificateError::TargetOutOfRange {
                         from,
                         to: edge.to,
                         max_height,
                     });
                 }
                 if edge.weight < BigRational::zero() {
-                    return Err(BrentiError::NegativeWeight {
+                    return Err(BrentiCertificateError::NegativeWeight {
                         from,
                         to: edge.to,
                         weight: edge.weight.clone(),
@@ -170,7 +170,7 @@ impl BrentiStripDigraph {
                 };
 
                 if lower_max > upper_min {
-                    return Err(BrentiError::NonPlanar {
+                    return Err(BrentiCertificateError::NonPlanar {
                         lower_height: lower,
                         upper_height: upper,
                         lower_max_target: lower_max,
@@ -187,7 +187,7 @@ impl BrentiStripDigraph {
     ///
     /// The result has one entry per height (`k = 0..num_heights`), untrimmed.
     /// The digraph is validated first.
-    pub fn row_counts(&self, n: usize) -> Result<Vec<BigRational>, BrentiError> {
+    pub fn row_counts(&self, n: usize) -> Result<Vec<BigRational>, BrentiCertificateError> {
         self.validate()?;
 
         let mut current = vec![BigRational::zero(); self.num_heights()];
@@ -210,7 +210,10 @@ impl BrentiStripDigraph {
     }
 
     /// The row polynomial `sum_k M_{n,k} t^k`.
-    pub fn row_polynomial(&self, n: usize) -> Result<Polynomial<BigRational>, BrentiError> {
+    pub fn row_polynomial(
+        &self,
+        n: usize,
+    ) -> Result<Polynomial<BigRational>, BrentiCertificateError> {
         Ok(Polynomial::new(self.row_counts(n)?))
     }
 
@@ -218,7 +221,7 @@ impl BrentiStripDigraph {
     pub fn row_polynomials_prefix(
         &self,
         last_row: usize,
-    ) -> Result<Vec<Polynomial<BigRational>>, BrentiError> {
+    ) -> Result<Vec<Polynomial<BigRational>>, BrentiCertificateError> {
         (0..=last_row).map(|n| self.row_polynomial(n)).collect()
     }
 }
@@ -246,10 +249,10 @@ impl BrentiSequenceCertificate {
     pub fn verify_against_bigint_polynomials(
         &self,
         polys: &[Polynomial<BigInt>],
-    ) -> Result<(), BrentiError> {
+    ) -> Result<(), BrentiCertificateError> {
         self.digraph.validate()?;
         if polys.len() != self.row_indices.len() {
-            return Err(BrentiError::RowIndexCountMismatch {
+            return Err(BrentiCertificateError::RowIndexCountMismatch {
                 num_polynomials: polys.len(),
                 num_row_indices: self.row_indices.len(),
             });
@@ -258,7 +261,7 @@ impl BrentiSequenceCertificate {
         for (i, (poly, &row_index)) in polys.iter().zip(self.row_indices.iter()).enumerate() {
             let found = self.digraph.row_polynomial(row_index)?;
             if found != bigint_poly_to_q(poly) {
-                return Err(BrentiError::SequenceMismatch {
+                return Err(BrentiCertificateError::SequenceMismatch {
                     sequence_index: i,
                     row_index,
                     expected: bigint_poly_to_q(poly).coeffs().to_vec(),
@@ -270,9 +273,13 @@ impl BrentiSequenceCertificate {
     }
 }
 
+/// The former name of [`BrentiCertificateError`].
+#[deprecated(note = "renamed to BrentiCertificateError")]
+pub type BrentiError = BrentiCertificateError;
+
 /// Errors returned by the restricted Brenti certificate machinery.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum BrentiError {
+pub enum BrentiCertificateError {
     /// The digraph has no heights.
     EmptyDigraph,
     /// An edge targets a height above the strip.
@@ -325,7 +332,7 @@ pub enum BrentiError {
     },
 }
 
-impl fmt::Display for BrentiError {
+impl fmt::Display for BrentiCertificateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyDigraph => write!(f, "digraph must contain at least one height"),
@@ -375,7 +382,7 @@ impl fmt::Display for BrentiError {
     }
 }
 
-impl std::error::Error for BrentiError {}
+impl std::error::Error for BrentiCertificateError {}
 
 /// Build a verified strip-digraph certificate for a polynomial sequence prefix.
 ///
@@ -385,11 +392,11 @@ pub fn build_brenti_sequence_certificate(
     digraph: BrentiStripDigraph,
     row_indices: &[usize],
     polys: &[Polynomial<BigInt>],
-) -> Result<BrentiSequenceCertificate, BrentiError> {
+) -> Result<BrentiSequenceCertificate, BrentiCertificateError> {
     digraph.validate()?;
 
     if polys.len() != row_indices.len() {
-        return Err(BrentiError::RowIndexCountMismatch {
+        return Err(BrentiCertificateError::RowIndexCountMismatch {
             num_polynomials: polys.len(),
             num_row_indices: row_indices.len(),
         });
@@ -400,7 +407,7 @@ pub fn build_brenti_sequence_certificate(
         let found = digraph.row_polynomial(row_index)?;
         let expected = bigint_poly_to_q(poly);
         if found != expected {
-            return Err(BrentiError::SequenceMismatch {
+            return Err(BrentiCertificateError::SequenceMismatch {
                 sequence_index,
                 row_index,
                 expected: expected.coeffs().to_vec(),
@@ -516,7 +523,7 @@ mod tests {
             ],
         };
         match digraph.validate() {
-            Err(BrentiError::NonPlanar { .. }) => {}
+            Err(BrentiCertificateError::NonPlanar { .. }) => {}
             other => panic!("expected NonPlanar, got {:?}", other),
         }
     }
@@ -575,7 +582,7 @@ mod tests {
         let digraph = pascal_strip(3);
         let polys = vec![bi_poly(&[1, 2])];
         match build_brenti_sequence_certificate(digraph, &[1], &polys) {
-            Err(BrentiError::SequenceMismatch { .. }) => {}
+            Err(BrentiCertificateError::SequenceMismatch { .. }) => {}
             other => panic!("expected SequenceMismatch, got {:?}", other),
         }
     }

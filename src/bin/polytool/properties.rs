@@ -115,10 +115,7 @@ fn print_property_reports_json(reports: &[PropertyReport]) {
 }
 
 pub(crate) fn cmd_real_rooted(args: &[String]) {
-    let format = OutputFormat::from_args(args).unwrap_or_else(|error| {
-        eprintln!("{error}");
-        std::process::exit(2);
-    });
+    let format = crate::cli::arguments::Arguments::parse("real-rooted", args).output_format();
     let mut items = Vec::new();
     for (index, coeffs) in read_polys_bigint().into_iter().enumerate() {
         let c = strip_trailing_zeros_bigint(&coeffs);
@@ -143,13 +140,7 @@ pub(crate) fn cmd_real_rooted(args: &[String]) {
 }
 
 pub(crate) fn cmd_properties(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = crate::cli::arguments::Arguments::parse("properties", args).output_format();
     let reports = read_polys_bigint()
         .into_iter()
         .enumerate()

@@ -1,7 +1,8 @@
 //! `polytool brenti-recognize`: exact search for a planar strip digraph whose
 //! rows from `(0,0)` are the input polynomials.
 
-use crate::input::{next_option_value, parse_usize_option, read_polys_bigint};
+use crate::cli::arguments::Arguments;
+use crate::input::read_polys_bigint;
 use crate::json_out::{json_string, json_usize_vec};
 use num_bigint::BigInt;
 use polytool::*;
@@ -19,40 +20,33 @@ struct BrentiRecognizeArgs {
     options: BrentiRecognitionOptions,
 }
 
-fn parse_brenti_recognize_args(args: &[String]) -> Result<BrentiRecognizeArgs, String> {
-    let mut json = false;
+fn parse_brenti_recognize_args(args: &[String]) -> BrentiRecognizeArgs {
+    let arguments = Arguments::parse("brenti-recognize", args);
     let mut options = BrentiRecognitionOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let arg = args[index].as_str();
-        match arg {
-            "--json" => json = true,
-            "--first-index" => options.first_row_index = parse_usize_option(args, &mut index, arg)?,
-            "--max-target-span" => {
-                options.max_target_span = Some(parse_usize_option(args, &mut index, arg)?)
-            }
-            "--weights" => {
-                options.weights = match next_option_value(args, &mut index, arg)? {
-                    "rational" => BrentiWeightDomain::Rational,
-                    "integer" => BrentiWeightDomain::Integer,
-                    other => {
-                        return Err(format!(
-                            "--weights expects 'rational' or 'integer', got '{other}'"
-                        ))
-                    }
-                }
-            }
-            "--max-search-nodes" => {
-                options.max_search_nodes = parse_usize_option(args, &mut index, arg)?
-            }
-            "--max-integer-search-nodes" => {
-                options.max_integer_search_nodes = parse_usize_option(args, &mut index, arg)?
-            }
-            other => return Err(format!("unknown brenti-recognize option: {other}")),
-        }
-        index += 1;
+    arguments.set("first-index", &mut options.first_row_index);
+    if let Some(span) = arguments.value("max-target-span") {
+        options.max_target_span = Some(span);
     }
-    Ok(BrentiRecognizeArgs { json, options })
+    if let Some(domain) = weight_domain(&arguments) {
+        options.weights = domain;
+    }
+    arguments.set("max-search-nodes", &mut options.max_search_nodes);
+    arguments.set(
+        "max-integer-search-nodes",
+        &mut options.max_integer_search_nodes,
+    );
+    BrentiRecognizeArgs {
+        json: arguments.switch("json"),
+        options,
+    }
+}
+
+/// The `--weights` choice (`rational` or `integer`) of the network commands.
+pub(crate) fn weight_domain(arguments: &Arguments<'_>) -> Option<BrentiWeightDomain> {
+    match arguments.text("weights")? {
+        "integer" => Some(BrentiWeightDomain::Integer),
+        _ => Some(BrentiWeightDomain::Rational),
+    }
 }
 
 pub(crate) fn weight_domain_name(domain: BrentiWeightDomain) -> &'static str {
@@ -224,14 +218,7 @@ fn print_result_text(
 }
 
 pub(crate) fn cmd_brenti_recognize(args: &[String]) {
-    let parsed = match parse_brenti_recognize_args(args) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            eprintln!("{error}");
-            eprintln!("Run `polytool help brenti-recognize` for usage.");
-            std::process::exit(2);
-        }
-    };
+    let parsed = parse_brenti_recognize_args(args);
     let polys: Vec<Polynomial<BigInt>> = read_polys_bigint()
         .into_iter()
         .map(Polynomial::new)

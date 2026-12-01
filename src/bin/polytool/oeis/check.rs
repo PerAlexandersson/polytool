@@ -1,9 +1,9 @@
 //! `polytool oeis check`: re-validate catalog entries against local OEIS data.
 
-use super::add::{normalize_id, read_ids_file, OEIS_DATA_ENV};
+use super::add::{ids_from_arguments, OEIS_DATA_ENV};
 use super::catalog_file::{generate_flattened, leak_definition, load_catalog};
 use super::source::read_local_record;
-use crate::input::next_option_value;
+use crate::cli::arguments::Arguments;
 use polytool::oeis::OeisSequenceDefinition;
 use serde_json::json;
 use std::path::PathBuf;
@@ -87,37 +87,11 @@ fn check_entry(root: &std::path::Path, entry: &'static OeisSequenceDefinition) -
 }
 
 pub(crate) fn cmd_oeis_check(args: &[String]) {
-    let mut oeis_data: Option<PathBuf> = None;
-    let mut catalog: Option<String> = None;
-    let mut ids = Vec::new();
-    let mut json_output = false;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--oeis-data" => {
-                oeis_data = Some(
-                    next_option_value(args, &mut index, "--oeis-data")
-                        .unwrap_or_else(fail)
-                        .into(),
-                )
-            }
-            "--catalog" => {
-                catalog = Some(
-                    next_option_value(args, &mut index, "--catalog")
-                        .unwrap_or_else(fail)
-                        .to_string(),
-                )
-            }
-            "--ids-file" => {
-                let path = next_option_value(args, &mut index, "--ids-file").unwrap_or_else(fail);
-                ids.extend(read_ids_file(path).unwrap_or_else(fail));
-            }
-            "--json" => json_output = true,
-            other if other.starts_with('-') => fail(format!("unknown oeis check option: {other}")),
-            other => ids.push(normalize_id(other).unwrap_or_else(fail)),
-        }
-        index += 1;
-    }
+    let arguments = Arguments::parse("oeis check", args);
+    let oeis_data = arguments.text("oeis-data").map(PathBuf::from);
+    let catalog = arguments.text("catalog").map(str::to_string);
+    let ids = ids_from_arguments(&arguments).unwrap_or_else(fail);
+    let json_output = arguments.switch("json");
     let root = oeis_data
         .or_else(|| std::env::var_os(OEIS_DATA_ENV).map(PathBuf::from))
         .unwrap_or_else(|| {

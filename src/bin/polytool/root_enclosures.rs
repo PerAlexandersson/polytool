@@ -10,19 +10,9 @@ use polytool::recurrence::{
 };
 
 pub(crate) fn cmd_root_enclosures(args: &[String]) {
-    let mut compact = false;
-    let mut verify = false;
-    for arg in args {
-        match arg.as_str() {
-            "--compact" => compact = true,
-            "--verify" => verify = true,
-            "--json" => {}
-            other => {
-                eprintln!("unknown option: {other}; parameters belong in the JSON request");
-                std::process::exit(2);
-            }
-        }
-    }
+    let arguments = crate::cli::arguments::Arguments::parse("root-enclosures", args);
+    let compact = arguments.switch("compact");
+    let verify = arguments.switch("verify");
     let input = read_stdin_or_exit();
     // Under --integer-encoding hex the request or report may use hexadecimal
     // integers; they are turned into the decimal strings the library reads.
