@@ -315,15 +315,15 @@ use crate::common::{q, run_polytool_bytes as run};
 
 #[test]
 fn cli_help_and_input_errors() {
-    let help = run(&["recurrence-veronese-lifts", "--help"], b"");
+    let help = run(&["recurrence", "veronese-lifts", "--help"], b"");
     assert!(help.status.success());
     let text = String::from_utf8(help.stdout).unwrap();
     assert!(text.contains("V_(r,j)(P)(y)"));
     assert!(text.contains("proved_product_parent"));
-    let top = run(&["--help"], b"");
-    assert!(String::from_utf8(top.stdout)
+    let tree = run(&["help", "recurrence"], b"");
+    assert!(String::from_utf8(tree.stdout)
         .unwrap()
-        .contains("recurrence-veronese-lifts"));
+        .contains("veronese-lifts"));
 
     let alternating = WORKED_JSON.replacen("\"none\"", "\"alternating_n\"", 1);
     let output = run(&["recurrence-veronese-lifts"], alternating.as_bytes());

@@ -140,7 +140,7 @@
 //!
 //! Related: the theorem checks of `parent_theorems` use these certificates
 //! where their own degree steps are too narrow; `polytool
-//! recurrence-degree` is the command-line query.
+//! recurrence degree` is the command-line query.
 
 use super::lift::rule_with_x_free_left_hand_factor;
 use super::{

@@ -1,6 +1,6 @@
 The polytool.recurrence.v1 record, wrappers and menus
 
-`polytool recurrence --json` prints a polytool.recurrence.v1 record:
+`polytool recurrence find --json` prints a polytool.recurrence.v1 record:
   schema                 "polytool.recurrence.v1"
   first_index            index n of the first initial polynomial
   initial_polynomials    seed rows (ascending coefficient strings)
@@ -8,8 +8,8 @@ The polytool.recurrence.v1 record, wrappers and menus
                          exact coefficient polynomial in t and n
   search                 options and diagnostics of the search that found it
 
-Commands that consume a recurrence (recurrence-generate, recurrence-degree,
-recurrence-prove, recurrence-theorems, recurrence-veronese-lifts) take
+Commands that consume a recurrence (recurrence generate, recurrence degree,
+recurrence prove, recurrence theorems, recurrence veronese-lifts) take
 --recurrence FILE or --recurrence - (stdin) and also accept two wrappers: a
 polytool.recurrence-theorems.v1 report (its recurrence_json is used) and a
 polytool.recurrence-representations.v1 menu, from which --candidate N

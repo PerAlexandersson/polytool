@@ -19,8 +19,8 @@ representation menu; with a menu, --candidate is required unless it has one
 entry. --verify replays a certificate read from standard input and takes no
 search flags.
 
-Usage: polytool recurrence-degree [--recurrence <FILE|->] [--candidate N] [--count N] [--max-period P]
-       polytool recurrence-degree --verify < certificate.json
+Usage: polytool recurrence degree [--recurrence <FILE|->] [--candidate N] [--count N] [--max-period P]
+       polytool recurrence degree --verify < certificate.json
 
 Options:
       --recurrence <FILE|->  Read recurrence JSON from FILE (default -: stdin or --input FILE)
@@ -47,9 +47,9 @@ Details:
   --json the reply is {"verified": true, "status": ...}.
 
 Examples:
-  polytool recurrence --json < rows.txt | polytool recurrence-degree --recurrence -
-  polytool recurrence-degree --recurrence rec.json --json > certificate.json
-    polytool recurrence-degree --verify < certificate.json
+  polytool recurrence find --json < rows.txt | polytool recurrence degree --recurrence -
+  polytool recurrence degree --recurrence rec.json --json > certificate.json
+    polytool recurrence degree --verify < certificate.json
 
 Exit status:
   0  proved (or the replayed certificate is valid)
@@ -60,4 +60,4 @@ Deprecated spellings (still accepted; they print a warning on stderr):
   --rows -> --count
 
 See also:
-  polytool recurrence-prove, polytool recurrence, polytool help recurrence-json
+  polytool recurrence prove, polytool recurrence, polytool help recurrence-json

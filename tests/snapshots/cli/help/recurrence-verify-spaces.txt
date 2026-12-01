@@ -1,0 +1,33 @@
+Replay a recurrence-space report without searching.
+
+Read a recurrence-space report (JSON) from standard input and replay every
+certificate in it exactly, without a search. Same as the older `recurrence
+--verify-space`.
+
+Usage: polytool recurrence verify-spaces [--json] < report.json
+
+Options:
+  -h, --help  Print help
+
+Input and output:
+      --input <FILE>     Read the input from FILE instead of stdin (`-` is stdin)
+      --format <FORMAT>  Output format [default: json] [possible values: json]
+      --json             Emit JSON (the default; accepted for uniformity)
+
+Global options:
+      --threads <N|auto>                Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+      --integer-encoding <decimal|hex>  Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex [default: decimal] [possible values: decimal, hex]
+
+Input:
+  A JSON document on stdin (or --input FILE), described on this page.
+
+Examples:
+  polytool recurrence verify-spaces --json < report.json
+
+Exit status:
+  0  every requested shape was completed
+  2  usage error or invalid request
+  3  some requested shape is not completed within its bounds
+
+See also:
+  polytool recurrence spaces

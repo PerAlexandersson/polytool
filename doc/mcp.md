@@ -95,7 +95,7 @@ most 64 rows of degree at most 64 and steps of length and rise at most 8 for
 
 `find_veronese_section_lifts` takes `{"recurrence_json", "max_modulus",
 "parent_rows", "max_candidates"}` (the options of
-`polytool recurrence-veronese-lifts`) and returns its
+`polytool recurrence veronese-lifts`) and returns its
 `polytool.recurrence-veronese-lifts.v1` report: parents `P_n(x)` whose
 coefficient sections are the supplied sequence, each with its
 `parent_recurrence` record (usable with `generate_recurrence_rows`) and a

@@ -34,4 +34,4 @@ Exit status:
   2  usage error or invalid input
 
 See also:
-  polytool recurrence-generate, polytool sequence, polytool help output-formats
+  polytool recurrence generate, polytool sequence, polytool help output-formats

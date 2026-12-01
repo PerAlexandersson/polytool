@@ -3,7 +3,7 @@ Search budgets and what happens when one is exhausted
 Searches are bounded by deterministic budgets: the same budget gives the same
 answer on every machine (time limits are only used by `oeis evidence`).
 
-  --max-candidates N        recurrence, oeis add, recurrence-veronese-lifts:
+  --max-candidates N        recurrence, oeis add, recurrence veronese-lifts:
                             candidate configurations inspected
   --max-work N              recurrence: deterministic work units (solve sizes)
   --max-search-nodes N      brenti-recognize, pf-network: search-tree nodes
@@ -12,16 +12,16 @@ answer on every machine (time limits are only used by `oeis evidence`).
   --max-results, --max-nodes, --max-coefficient-bits
                             enumerate-real-rooted
   --max-iterations N        bkw-scout: Durand--Kerner iterations
-  --max-start-delay N       recurrence-prove
-  --max-representation-candidates N  recurrence-prove: finder configurations
+  --max-start-delay N       recurrence prove
+  --max-representation-candidates N  recurrence prove: finder configurations
                             per alternative-representation pass
-  --max-lift-candidates N   recurrence-prove: catalog families certified by
+  --max-lift-candidates N   recurrence prove: catalog families certified by
                             the catalog-lift stage
-  --max-affine-coordinates N  recurrence-prove: coordinates x = a u + b tried
+  --max-affine-coordinates N  recurrence prove: coordinates x = a u + b tried
                             by the affine-coordinate stage
   --per-entry-timeout-seconds S  oeis evidence (wall clock)
   limits {...}              JSON requests of recurrence --space,
-                            recurrence-search-representations, recurrence-implicit
+                            recurrence search-representations, recurrence implicit
 
 When a budget is exhausted the answer is never a negative: the report says so
 (`budget_exhausted`, `inconclusive`, `incomplete_budget`, `resource_limit`).

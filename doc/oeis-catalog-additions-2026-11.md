@@ -185,7 +185,7 @@ made from that same snapshot; these are two input formats for the same
 terms, rather than independent data sources. Partial final rows are included.
 We use no network retrieval.
 
-| Entry | Terms checked | Complete rows | Partial final terms | Lag / derivative order | Default `recurrence-prove` status |
+| Entry | Terms checked | Complete rows | Partial final terms | Lag / derivative order | Default `recurrence prove` status |
 | --- | ---: | ---: | ---: | --- | --- |
 | A056940 | 1000 | 44 | 10 | 1 / 3 | `not_proved` |
 | A140982 | 48 | 9 | 3 | 1 / 3 | `not_proved` |
@@ -220,7 +220,7 @@ source-only inspection has been superseded by this build and axiom audit.
 
 ## Polytool proof discovery
 
-With the default `recurrence-prove --json` options, 49 of the 59 added
+With the default `recurrence prove --json` options, 49 of the 59 added
 recurrence records have status `proved`. The other ten are A038455, A067613,
 A098173, A108263, A108759, A122765, A140956, A174266, A184366 and A198204.
 This dispatcher result is separate from the upstream Lean flags: it proves
@@ -229,7 +229,7 @@ A122766 is proved through a certified alternative representation, using the
 Ma--Wang interval and iterated-preserver routes.
 
 The nine stretch additions each return `not_proved` with the default
-`recurrence-prove --json` options. We retain their upstream Lean
+`recurrence prove --json` options. We retain their upstream Lean
 attestations separately. Adding these flags leaves every pre-existing
 discovery report unchanged; 21 parent-proof reports gain near-miss catalog
 labels in failed attestation diagnostics. The older fingerprints also omitted

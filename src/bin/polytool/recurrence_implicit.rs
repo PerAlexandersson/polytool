@@ -1,4 +1,4 @@
-//! `polytool recurrence-implicit`: diagonal maps and derivative antecedents,
+//! `polytool recurrence implicit`: diagonal maps and derivative antecedents,
 //! implicit differential relations with reconstruction data, uniqueness
 //! arguments, reconstruction certificates and exact replay.
 

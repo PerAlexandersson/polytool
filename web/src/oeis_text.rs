@@ -12,7 +12,7 @@
 //! record's first index), `offset` the OEIS row number of that row (default
 //! the same index), `trim_zeros` one of `none`, `low`, `high`, `both`.  The
 //! reading is `polytool::oeis::OeisTriangleReading`, so the text, the rows and
-//! the b-file agree with `polytool recurrence-generate --format
+//! the b-file agree with `polytool recurrence generate --format
 //! oeis-json|bfile --first-row ... --offset ...`.  Failures are returned as
 //! `{"error": "..."}`.
 

@@ -6,7 +6,7 @@ Part of the [CLI reference](cli.md); builds on
 
 ### Searching equivalent representations
 
-`polytool recurrence-search-representations` composes the coordinate changes,
+`polytool recurrence search-representations` composes the coordinate changes,
 transports, certified spaces and fits of the [recurrence search](cli-recurrence.md)
 and [transformation](cli-recurrence-transforms.md) pages into one bounded queue search
 over representations of a sequence. The source is a defining rule with seeds
@@ -124,8 +124,8 @@ an `equivalent_description` and the second a `certified_consequence`.
 ```sh
 echo '{"oeis_id":"A007318","row_count":10,"limits":{"max_depth":1},
   "transformations":[{"kind":"diagonal","weight":{"kind":"factorial_power","power":1}}]}' \
-  | polytool recurrence-search-representations > report.json
-polytool recurrence-search-representations --verify < report.json
+  | polytool recurrence search-representations > report.json
+polytool recurrence search-representations --verify < report.json
 ```
 
 For A007318 divided coefficientwise by `k!`, representation 1 has three

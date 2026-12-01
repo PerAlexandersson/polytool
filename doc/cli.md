@@ -18,7 +18,7 @@ suitable for piping into the checking and recurrence commands. Invalid options
 and input return a nonzero exit status; result fields still distinguish
 negative mathematical answers from failed commands.
 
-Exact data exchange: `oeis generate` and `recurrence-generate` accept
+Exact data exchange: `oeis generate` and `recurrence generate` accept
 `--format cbor`, a deterministic CBOR container with native big integers, and
 `polytool convert` converts their JSON documents (and other float-free JSON
 reports) to containers and back byte for byte:
@@ -50,6 +50,14 @@ proof obligations, bounds and exact rejection witnesses.
   shell completion use the same specification.
 - **Completion.** `polytool completions bash|zsh|fish` completes commands,
   subcommands, flags, fixed flag values and `polytool help` topics.
+- **Command trees.** `oeis`, `bench`, `bkw` and `recurrence` group related
+  tools as subcommands. `recurrence` has `find`, `generate`, `prove`,
+  `theorems`, `transform`, `implicit`, `search-representations`,
+  `veronese-lifts`, `degree`, `spaces` and `verify-spaces`; `recurrence
+  [OPTIONS]` without a subcommand is `recurrence find`, and `recurrence --space`
+  / `--verify-space` are `spaces` / `verify-spaces`. The older top-level names
+  (`recurrence-generate`, `recurrence-prove`, ...) still work and print a
+  deprecation warning.
 - **Uniform options.** `--flag value` and `--flag=value` are equivalent. Every
   command with structured output accepts `--format <...>` and `--json`
   (`--json` = `--format json`); JSON-only commands accept `--format json` and
@@ -72,7 +80,7 @@ proof obligations, bounds and exact rejection witnesses.
   JSON request/report input (`root-enclosures`) may use hexadecimal integers
   (decimal entries may be mixed in); polynomial expressions never do, and
   non-canonical hex (`0xFF`, `0x01`) is an error. Writers that hold the
-  integers format them directly (`oeis generate`, `recurrence-generate`,
+  integers format them directly (`oeis generate`, `recurrence generate`,
   `sequence`, `properties`, `coefficient-tests` and the other commands that
   use the shared vector writer); reports a library renders as decimal strings
   (`root-enclosures`, the other commands that print through the shared result
@@ -101,12 +109,12 @@ proof obligations, bounds and exact rejection witnesses.
   | `--max-denom-var-deg`, `--max-denom-idx-deg` | `--max-denominator-variable-degree`, `--max-denominator-index-degree` | recurrence, oeis add |
   | `--inhomogeneous`, `--denominator`, `--alternating-sign` | `--try-inhomogeneous`, `--try-denominator`, `--try-alternating-sign` | recurrence, oeis add |
   | `--min-margin`, `--no-verify`, `--max-laurent-x-power` | `--min-equation-margin`, `--no-held-out-rows`, `--max-laurent-power` | recurrence, oeis add |
-  | `--rows` | `--count` | recurrence-generate, recurrence-degree, oeis generate, oeis evidence |
-  | `--additional` | `--additional-count` | recurrence-generate |
-  | `--first-row K` | `--from-index K` | recurrence-generate |
+  | `--rows` | `--count` | recurrence generate, recurrence degree, oeis generate, oeis evidence |
+  | `--additional` | `--additional-count` | recurrence generate |
+  | `--first-row K` | `--from-index K` | recurrence generate |
   | `--start-row K` | `--from-index K` | oeis generate |
-  | `--offset` | `--first-term-index` | recurrence-generate, oeis add |
-  | `--reversed` | `--descending` | recurrence-generate |
+  | `--offset` | `--first-term-index` | recurrence generate, oeis add |
+  | `--reversed` | `--descending` | recurrence generate |
   | `--first-row <0\|1>` | `--first-index <0\|1>` | brenti-recognize, pf-network, left-production |
   | `--max-integer-nodes`, `--max-span`, `--max-length` | `--max-integer-search-nodes`, `--max-target-span`, `--max-step-length` | brenti-recognize, pf-network |
   | `--leading-desc` | `--leading-coefficients-descending` | enumerate-real-rooted |
@@ -128,7 +136,7 @@ are documented on separate pages:
   and provenance, adding sequences.
 - [Planar networks](cli-networks.md): TNN triangles, strip digraphs and Pólya
   frequency rows.
-- [Recurrence search](cli-recurrence.md): `polytool recurrence`, several
+- [Recurrence search](cli-recurrence.md): `polytool recurrence find`, several
   representations, complete spaces and certificates, browser verification,
   automatic variable degree, rescaling, machine-readable JSON.
 - [Recurrence transformations and implicit relations](cli-recurrence-transforms.md):
@@ -361,7 +369,7 @@ polytool bkw certify --verify --json < certificate.json
 ```
 
 Input accepts the same seeded recurrence JSON, theorem reports and
-representation menus as `recurrence-prove` (`--candidate` selects a menu entry).
+representation menus as `recurrence prove` (`--candidate` selects a menu entry).
 Coefficients are rational polynomials independent of the row index. Every
 prescribed seed contributes to the reduced rational generating function.
 
@@ -448,11 +456,11 @@ coefficients and counts are in `first_failing_row`. Zero rows are recorded
 separately. A completed all-row proof makes this finite search unnecessary.
 No failed row search proves anything about later rows.
 
-After its proof routes fail, `recurrence-prove` tries this refutation stage
+After its proof routes fail, `recurrence prove` tries this refutation stage
 and records `refuted` with `bkw_refutation` when successful. This stage
 never replaces a proof, and a real limit set is never promoted to a proof.
 Certification exits 0 when it produces a report (including inconclusive);
-bad input or failed replay exits 2. `recurrence-prove` retains exit 1 for
+bad input or failed replay exits 2. `recurrence prove` retains exit 1 for
 every outcome other than `proved`.
 
 ## Effective BKW all-index proofs

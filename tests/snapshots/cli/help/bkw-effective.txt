@@ -45,4 +45,4 @@ Exit status:
   2  invalid input or failed replay
 
 See also:
-  polytool bkw certify, polytool recurrence-prove
+  polytool bkw certify, polytool recurrence prove

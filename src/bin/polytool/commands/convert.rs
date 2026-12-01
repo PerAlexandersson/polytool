@@ -17,7 +17,7 @@ readers get big integers without decimal parsing. The input format is
 detected: a container starts with byte 0xa6, anything else is read as JSON.
 
 Rows documents of `oeis generate --format json` (schema polytool.oeis-rows.v1)
-and `recurrence-generate --format json` (polytool.recurrence-rows.v1) become
+and `recurrence generate --format json` (polytool.recurrence-rows.v1) become
 rows containers; any other JSON without floating-point numbers becomes a report
 container (numbers as integers, strings as text). Converting back writes the
 same JSON byte for byte when its object keys are sorted, as in every polytool
@@ -44,7 +44,7 @@ specified in doc/binary-format.md."#,
     examples: &[
         "polytool oeis generate A008292 --count 100 --format json | polytool convert --format cbor > a008292.cbor",
         "polytool convert --input a008292.cbor",
-        "polytool recurrence-generate --recurrence rec.json --count 50 --format cbor | polytool convert --compact",
+        "polytool recurrence generate --recurrence rec.json --count 50 --format cbor | polytool convert --compact",
     ],
     exit_codes: &[
         (0, "converted"),
@@ -55,7 +55,7 @@ specified in doc/binary-format.md."#,
     ],
     see_also: &[
         "oeis generate",
-        "recurrence-generate",
+        "recurrence generate",
         "topic:output-formats",
     ],
     run: Some(crate::convert::cmd_convert),

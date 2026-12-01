@@ -91,7 +91,13 @@ fn help_json_lists_flags_aliases_and_topics() {
         .iter()
         .find(|command| command["name"] == "recurrence")
         .unwrap();
-    let flags = recurrence["flags"].as_array().unwrap();
+    let find = recurrence["subcommands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|command| command["name"] == "find")
+        .unwrap();
+    let flags = find["flags"].as_array().unwrap();
     let flag = flags
         .iter()
         .find(|flag| flag["name"] == "max-recurrence-length")
@@ -114,10 +120,7 @@ fn usage_errors_point_to_help_and_suggest_corrections() {
         (vec!["real-rooted", "--jsn"], "--json"),
         (vec!["recurrence", "--max-idx"], "--max-index-degree"),
         (vec!["real-roote"], "real-rooted"),
-        (
-            vec!["recurrence", "generate"],
-            "polytool recurrence-generate",
-        ),
+        (vec!["recurrence", "generat"], "generate"),
         (vec!["real-rooted", "--format", "latex"], "possible values"),
     ] {
         let output = run(&args, "");
@@ -443,7 +446,8 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
             "5",
         ],
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "eulerian-recurrence.json",
             "--count",
@@ -461,7 +465,8 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
             "--json",
         ],
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "-",
             "--additional-count",
@@ -486,7 +491,8 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
             "--reversed",
         ],
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "eulerian-recurrence.json",
             "--count",
@@ -510,7 +516,8 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
             "12",
         ],
         &[
-            "recurrence-degree",
+            "recurrence",
+            "degree",
             "--recurrence",
             "eulerian-recurrence.json",
             "--count",

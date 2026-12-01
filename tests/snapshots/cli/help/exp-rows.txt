@@ -50,4 +50,4 @@ Exit status:
   2  invalid input or replay mismatch
 
 See also:
-  polytool sequence, polytool family-check, polytool recurrence-generate
+  polytool sequence, polytool family-check, polytool recurrence generate

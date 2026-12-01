@@ -163,8 +163,8 @@ entry. --verify replays the recorded routes of a report from standard input
 certificates with their parent reports, the affine coordinates with their
 transformed records), and structural closure chains; takes no search flags.
 
-Usage: polytool recurrence-prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N]
-       polytool recurrence-prove --verify < proof.json
+Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N]
+       polytool recurrence prove --verify < proof.json
 
 Options:
       --recurrence <FILE|->
@@ -233,9 +233,9 @@ Details:
   was added.
 
 Examples:
-  polytool recurrence --json < rows.txt | polytool recurrence-prove --recurrence - --json
-  polytool recurrence-prove --recurrence rec.json --json > proof.json
-    polytool recurrence-prove --verify < proof.json
+  polytool recurrence find --json < rows.txt | polytool recurrence prove --recurrence - --json
+  polytool recurrence prove --recurrence rec.json --json > proof.json
+    polytool recurrence prove --verify < proof.json
 
 Exit status:
   0  proved by polytool (or the replayed report is valid)
@@ -243,4 +243,4 @@ Exit status:
   2  usage error, invalid input or a failed replay
 
 See also:
-  polytool recurrence-degree, polytool recurrence-theorems, polytool help recurrence-json
+  polytool recurrence degree, polytool recurrence theorems, polytool help recurrence-json

@@ -9,8 +9,8 @@ Generate a family, check it, and look for a recurrence:
   polytool real-rooted --input eulerian.txt
   polytool properties --json < eulerian.txt
   polytool family-check --require-real-rooted --require-weak-interlacing < eulerian.txt
-  polytool recurrence --json < eulerian.txt > recurrence.json
-  polytool recurrence-generate --recurrence recurrence.json --count 10
+  polytool recurrence find --json < eulerian.txt > recurrence.json
+  polytool recurrence generate --recurrence recurrence.json --count 10
 
 Work with the bundled OEIS families:
   polytool oeis list

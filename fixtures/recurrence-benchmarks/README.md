@@ -7,7 +7,7 @@ they can be piped directly into `polytool recurrence`.
 Metadata lives separately in `manifest.tsv` and in the table below.
 The matching `json/*.json` files are recurrence JSON records emitted by
 `polytool recurrence --json`; they include minimal initial conditions and
-can regenerate or extend the raw row files with `recurrence-generate`.
+can regenerate or extend the raw row files with `recurrence generate`.
 Fixtures `01`--`23` are synthetic stress tests. Fixtures `24` onward are
 natural OEIS-derived cases derived from curated research
 datasets of OEIS recurrences. Fixtures `46` onward are deliberately harder high-weight OEIS
@@ -58,7 +58,7 @@ time cargo run -q -p polytool --bin polytool -- recurrence \
 Example regeneration command:
 
 ```sh
-polytool recurrence-generate \
+polytool recurrence generate \
   --recurrence fixtures/recurrence-benchmarks/json/03_binomial_powers.json \
   --rows 50
 ```

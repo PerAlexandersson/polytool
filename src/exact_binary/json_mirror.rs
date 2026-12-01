@@ -33,7 +33,7 @@ use std::marker::PhantomData;
 /// "first_row", "id", "row_count", "rows": [[integer strings]], "schema"}`.
 pub const OEIS_ROWS_SCHEMA: &str = "polytool.oeis-rows.v1";
 
-/// Schema identifier of `polytool recurrence-generate --format json`:
+/// Schema identifier of `polytool recurrence generate --format json`:
 /// `{"first_index", "polynomials": [[rational strings]]}`.  The JSON itself
 /// carries no `schema` field; this identifier names it in containers.
 pub const RECURRENCE_ROWS_SCHEMA: &str = "polytool.recurrence-rows.v1";

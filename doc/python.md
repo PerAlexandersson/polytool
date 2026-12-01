@@ -233,12 +233,12 @@ True
 In a coefficient array `coeffs[i][j]` is the coefficient of `n^i t^j`, an
 exact decimal string; see [cli-recurrence.md](cli-recurrence.md) for the
 schema.  `reindexed(first_index)` relabels the rows, and `match_theorems()`
-returns the conditional theorem report of `polytool recurrence-theorems`.
+returns the conditional theorem report of `polytool recurrence theorems`.
 
 ### Real-rootedness proofs
 
 `prove_real_rooted` (also a `Recurrence` method) runs the general theorem
-search of `polytool recurrence-prove` ([proof-discovery.md](proof-discovery.md)):
+search of `polytool recurrence prove` ([proof-discovery.md](proof-discovery.md)):
 product induction, three-term (Favard), Liu--Wang, Liu--Wang derivative lag,
 Ma--Wang interval, Liu--Wang three-term, iterated-preserver and
 hypergeometric-row criteria, each hypothesis decided exactly for every `n`,
@@ -274,7 +274,7 @@ rows (for `P_n = t^2 P_(n-2)` with `P_1 = 0`, every odd row): then
 `real_rooted_outside_zero_residue_classes` is a `dict` with `from_index` and
 `zero_residue_classes` (`period`, `residues` of `n`).  `status ==
 "not_proved"` is not a disproof.  `to_dict()` is the `polytool.recurrence-proof-discovery.v1` report
-of `polytool recurrence-prove --json`, `ProofReport.from_json` reads one
+of `polytool recurrence prove --json`, `ProofReport.from_json` reads one
 back, and `verify()` replays the whole search, raising
 `polytool.VerificationError` on any mismatch.  A record proved by a catalog
 lift has `route` `"catalog_lift:<route>"` and its conclusion as `certificate`
@@ -299,7 +299,7 @@ True
 
 ```
 
-`certify_leading_coefficient` is `polytool recurrence-degree`: a degree law
+`certify_leading_coefficient` is `polytool recurrence degree`: a degree law
 `deg P_n = D(n)`, periodic by residue class, with the sign of every leading
 coefficient, certified for all `n` by a route of the RealRooted tactic
 `rr_row_leadingCoeff_pos` (`degree_law`, `holds_from`, `conclusion`,
@@ -387,7 +387,7 @@ The pytest suite in `python/tests/` covers big integers and fractions in both
 directions, JSON and pickle round trips, the docstring and tutorial examples,
 and parity with the CLI: with `POLYTOOL_CLI` set to a `polytool` binary built
 from the same source, `test_cli_parity.py` compares `properties`,
-`real-rooted`, `recurrence`, `recurrence-prove`, `recurrence-degree` and
+`real-rooted`, `recurrence`, `recurrence prove`, `recurrence degree` and
 `oeis` JSON output with the Python results.
 
 ```sh

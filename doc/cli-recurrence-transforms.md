@@ -5,7 +5,7 @@ Part of the [CLI reference](cli.md); continues
 
 ### Coordinate transformations and recurrence transport
 
-`polytool recurrence-transform` applies an exact change of polynomial
+`polytool recurrence transform` applies an exact change of polynomial
 coordinates to a sequence, transports its defining recurrence into the new
 coordinates, and can search independently there. It reads one JSON request on
 stdin and prints a `polytool.recurrence-transform.v1` report; `--verify`
@@ -112,8 +112,8 @@ optional independent search (`"search": {}` or explicit bounds,
 echo '{"oeis_id":"A008292","row_count":8,"search":{},
   "transformation":{"kind":"f_polynomial",
     "schedule":{"first_index":1,"first_degree":0,"step":1}}}' \
-  | polytool recurrence-transform > report.json
-polytool recurrence-transform --verify < report.json
+  | polytool recurrence transform > report.json
+polytool recurrence transform --verify < report.json
 ```
 
 In Rust, `RecurrenceTransformation::{map_row, inverse_row, transport,
@@ -126,7 +126,7 @@ replay reports. The MCP tools `transform_recurrence` and
 ### Root-domain information for transformed results
 
 Algebraic discovery never needs an interval or a real-rootedness proof. An
-optional `"root_domain": {}` (or explicit fields) in a `recurrence-transform`
+optional `"root_domain": {}` (or explicit fields) in a `recurrence transform`
 request adds a `root_domain` section to the report; requests and reports
 without it are unchanged. The section keeps apart
 
@@ -177,8 +177,8 @@ gives real-rooted Eulerian polynomials with roots in `(-inf, 0]`
 echo '{"oeis_id":"A008292","row_count":8,"root_domain":{},
   "transformation":{"kind":"f_polynomial",
     "schedule":{"first_index":1,"first_degree":0,"step":1}}}' \
-  | polytool recurrence-transform > report.json
-polytool recurrence-transform --verify < report.json
+  | polytool recurrence transform > report.json
+polytool recurrence transform --verify < report.json
 ```
 
 `root_domain` fields: `candidate_intervals`, `assumptions`, `default_window`
@@ -240,9 +240,9 @@ An implicit relation is `sum c(n,x) D^d Q[n+i] = 0` at base index `n`
 (JSON `{"terms": [{"shift": i, "deriv_order": d, "coeff": {"coeffs": ...}}]}`),
 and a coefficient condition is `sum c(n) [x^k] Q[n+i] = 0`
 (`{"terms": [{"shift": i, "coefficient_index": k, "coeff": [...]}]}`).
-`polytool recurrence-implicit` maps a sequence with a defining rule
+`polytool recurrence implicit` maps a sequence with a defining rule
 (`source_recurrence` or `oeis_id`) by one of two registry maps, which
-`recurrence-transform` also accepts for row mapping:
+`recurrence transform` also accepts for row mapping:
 
 | `kind` | Row map | Inverse |
 | --- | --- | --- |
@@ -306,11 +306,11 @@ reconstruction:
 ```sh
 echo '{"oeis_id":"A065826","row_count":9,"search":{},
   "transformation":{"kind":"diagonal","weight":{"kind":"inverse_binomial","m":1}}}' \
-  | polytool recurrence-implicit > report.json
-polytool recurrence-implicit --verify < report.json
+  | polytool recurrence implicit > report.json
+polytool recurrence implicit --verify < report.json
 ```
 
-An optional `"root_domain": {}` (or the fields of `recurrence-transform`)
+An optional `"root_domain": {}` (or the fields of `recurrence transform`)
 adds a `root_domain` section with its own request. Adapters, each with its
 direction and exact hypotheses: `polya_schur_multiplier_sequence` for an
 index-free weight `scale (k!)^p prod f_j(k)^(e_j)` (`P_n` real-rooted gives
@@ -342,7 +342,7 @@ verify_recurrence_implicit}`. The MCP tools are `transform_recurrence_implicit`,
 
 ### Searching implicit relations directly
 
-`polytool recurrence-implicit --search` fits implicit relations
+`polytool recurrence implicit --search` fits implicit relations
 `sum c(n,x) D^j Q[n+i] = 0` directly to exact rows, with derivatives allowed
 on every row. The rows come from a defining rule (`source_recurrence`), a
 bundled family (`oeis_id`) or `rows` (finite fits only), optionally after a
@@ -413,8 +413,8 @@ echo '{"oeis_id":"A007318",
   "transformation":{"kind":"diagonal","weight":{"kind":"factorial_power","power":1}},
   "supports":[{"role":"implicit_successor","max_shift":1,"derivative_order":1},
     {"role":"row_equation","derivative_order":2,"index_degree":1,"variable_degree":1}]}' \
-  | polytool recurrence-implicit --search > search.json
-polytool recurrence-implicit --verify-search < search.json
+  | polytool recurrence implicit --search > search.json
+polytool recurrence implicit --verify-search < search.json
 ```
 
 `--verify-search` reruns the search, requires equality, and re-checks every
@@ -437,7 +437,7 @@ The registry map `{"kind": "derivative", "order": m}` sends `P_n` to
 (`RecurrenceTransformation::lost_data`). With these coefficients
 `P_n = I^m Q_n + L_n` is rebuilt exactly
 (`inverse_row_with_lost_data`); `inverse_row`, and therefore
-`recurrence-transform`, rejects the map. A relation `L` of `P` is transported
+`recurrence transform`, rejects the map. A relation `L` of `P` is transported
 by `transport_implicit` to `M = D^(m+r) L D^(-m)`, where
 `r = max(0, max (deg_x c - d))` over the terms `c(n,x) D^d` of `L` makes
 `D^(m+r) L` right divisible by `D^m`. The identity `M o D^m = D^(m+r) o L` is
@@ -456,7 +456,7 @@ certified consequence.
 
 ### Veronese-section lifts
 
-`polytool recurrence-veronese-lifts` reads a `polytool.recurrence.v1` record
+`polytool recurrence veronese-lifts` reads a `polytool.recurrence.v1` record
 for a sequence `Q_n(y)` (from `--recurrence <file|->`, default stdin) and
 searches for parent sequences `P_n(x)` with `Q_n = V_(r,j)(P_n)` for every
 `n >= n0`, where `V_(r,j)(P)(y) = sum_k [x^(r k + j)] P(x) y^k`.  A real-rooted
@@ -474,7 +474,7 @@ cat > even.json <<'JSON'
    {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["2"]]}},
    {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1","1"]]}}]}}
 JSON
-polytool recurrence-veronese-lifts --recurrence even.json
+polytool recurrence veronese-lifts --recurrence even.json
 ```
 
 ```text
@@ -503,7 +503,7 @@ and `exhausted_budget`.  Each lift has `modulus`, `residue`, `status`,
 `failing_row_index`, `statement`, `parent_characteristic_polynomial`
 (`[i][j]` of `L^i x^j`), `section_characteristic_polynomial`, `cofactor` (each
 with a `_text` form), `parent_recurrence` (a `polytool.recurrence.v1` record
-with the parent seeds, accepted by `recurrence-generate` and the other
+with the parent seeds, accepted by `recurrence generate` and the other
 recurrence commands) and `parent_row_check` (`rows_checked` and the first
 absolute index of a zero, mixed-sign or non-real-rooted row).  Rejections have
 `modulus`, `residue` (null when independent of it),
@@ -514,7 +514,7 @@ absolute index of a zero, mixed-sign or non-real-rooted row).  Rejections have
 `proved_product_parent` (an order-one parent `P_n = c^(n-n0) P_(n0)` with
 `c` and `P_(n0)` real-rooted of one sign) and `proved_parent_route` (any other
 parent proved zero or real-rooted of one sign by the shared parent provers,
-the theorem routes of `recurrence-prove`) are proofs;
+the theorem routes of `recurrence prove`) are proofs;
 `parent_real_rootedness_open` means that the checked parent rows pass, which
 is finite evidence.  Every listed lift is an exact identity for all `n`: the
 parent's sections satisfy a recurrence dividing `chi`, so `d` matching rows

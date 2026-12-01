@@ -1,4 +1,4 @@
-//! `polytool recurrence-transform`: exact coordinate changes of a polynomial
+//! `polytool recurrence transform`: exact coordinate changes of a polynomial
 //! sequence, transport of its defining recurrence, and exact replay.
 
 use crate::input::error_text;

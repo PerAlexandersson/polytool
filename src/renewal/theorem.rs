@@ -23,7 +23,7 @@
 //!
 //! [`RecurrenceTheoremReport`] (schema `polytool.recurrence-theorems.v1`)
 //! wraps the matches with the recurrence record and its finite evidence; it
-//! is what the CLI (`recurrence --theorem-matches`, `recurrence-theorems`) and
+//! is what the CLI (`recurrence --theorem-matches`, `recurrence theorems`) and
 //! the MCP server emit.
 
 use super::predecessor::{

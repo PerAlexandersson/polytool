@@ -79,7 +79,10 @@ pub(crate) fn render(topic: &TopicSpec) -> String {
 
 fn exit_code_table() -> String {
     let mut text = String::from("\nPer command:\n");
-    for command in COMMANDS {
+    for command in COMMANDS
+        .iter()
+        .filter(|command| command.superseded_by.is_none())
+    {
         let mut pages = vec![(command.name.to_string(), command)];
         for sub in command.subcommands {
             pages.push((format!("{} {}", command.name, sub.name), sub));
@@ -103,6 +106,10 @@ fn exit_code_table() -> String {
 fn deprecated_spelling_table() -> String {
     let mut text = String::from("\nDeprecated spellings (old -> new):\n");
     for command in COMMANDS {
+        if let Some(replacement) = command.superseded_by {
+            text.push_str(&format!("  {} -> {replacement}\n", command.name));
+            continue;
+        }
         let mut pages = vec![(command.name.to_string(), command)];
         for sub in command.subcommands {
             pages.push((format!("{} {}", command.name, sub.name), sub));
@@ -138,8 +145,8 @@ Generate a family, check it, and look for a recurrence:
   polytool real-rooted --input eulerian.txt
   polytool properties --json < eulerian.txt
   polytool family-check --require-real-rooted --require-weak-interlacing < eulerian.txt
-  polytool recurrence --json < eulerian.txt > recurrence.json
-  polytool recurrence-generate --recurrence recurrence.json --count 10
+  polytool recurrence find --json < eulerian.txt > recurrence.json
+  polytool recurrence generate --recurrence recurrence.json --count 10
 
 Work with the bundled OEIS families:
   polytool oeis list
@@ -169,8 +176,8 @@ Errors name the physical input line (`line 5: coefficient 2: ...`), while \
 reported indices count only polynomial lines. The input is limited to 16 MiB \
 and a polynomial to the library's coefficient limit.
 
-JSON input: root-enclosures, recurrence-transform, recurrence-implicit, \
-recurrence-search-representations, bicyclic-sieving and `recurrence --space` \
+JSON input: root-enclosures, recurrence transform, recurrence implicit, \
+recurrence search-representations, bicyclic-sieving and `recurrence --space` \
 read one JSON document; their help pages list the request fields. Commands \
 that consume a recurrence take --recurrence FILE (or `-` for stdin), which may \
 be a polytool.recurrence.v1 record, a theorem wrapper or a representation menu \
@@ -183,7 +190,7 @@ order. The exceptions are explicit in their names:
 
   enumerate-real-rooted --leading-coefficients-descending A0,A1,...
       gives the leading coefficients first (descending); its output is ascending.
-  recurrence-generate --descending
+  recurrence generate --descending
       prints each generated row highest degree first.
   bkw-scout --symbol '1; -x; 1'
       lists the coefficients of z^0, z^1, ... (ascending in z); each is a
@@ -205,7 +212,7 @@ triangle or table. Two options set indices, with different meanings:
                     --skip-prefix still count when --first-index is given),
                     cyclic-sieving-sequence starts at 0, brenti-recognize,
                     pf-network and left-production use 1 (P_0 = 1 implicit).
-  --from-index K    selects where the output starts (recurrence-generate,
+  --from-index K    selects where the output starts (recurrence generate,
                     oeis generate); earlier indices are computed but not shown.
 
 Reports: a zero-based `index` is a position in the input list (real-rooted, \
@@ -219,21 +226,21 @@ Every command with structured output accepts --format FORMAT and the shorthand \
 default. Text output is for reading; JSON output is for scripts and is \
 versioned (see `polytool help json-schemas`).
 
-JSON-only commands (root-enclosures, recurrence-transform, recurrence-implicit, \
-recurrence-search-representations, recurrence --space/--verify-space) print \
+JSON-only commands (root-enclosures, recurrence transform, recurrence implicit, \
+recurrence search-representations, recurrence --space/--verify-space) print \
 pretty JSON by default and accept --compact for one line; --json is accepted \
 there as a no-op.
 
 Exact values: integers and rationals that can exceed 2^53 are JSON strings \
 (\"12345678901234567890\", \"3/7\"); small counts and indices are numbers.
 
-Exact binary: oeis generate and recurrence-generate also accept --format cbor, \
+Exact binary: oeis generate and recurrence generate also accept --format cbor, \
 a deterministic CBOR sequence (a header, one record per row with native big \
 integers, and a trailer with the row count and a SHA-256). `polytool convert` \
 turns their JSON documents (and other float-free JSON) into such containers and \
 back, byte for byte; the format is specified in doc/binary-format.md.
 
-Rows commands stream: oeis generate and recurrence-generate write each row as it \
+Rows commands stream: oeis generate and recurrence generate write each row as it \
 is generated (except --format bfile), so an error in a late row leaves the \
 earlier rows on stdout before status 2; a container then has no trailer.
 
@@ -254,27 +261,27 @@ schema key.
   polytool.recurrence-representations.v1   recurrence --representations --json
   polytool.recurrence-spaces.v1            recurrence --space / --verify-space
   polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,
-                                           recurrence-theorems
-  polytool.recurrence-leading-coefficient.v1  recurrence-degree
-  polytool.recurrence-proof-discovery.v1   recurrence-prove
+                                           recurrence theorems
+  polytool.recurrence-leading-coefficient.v1  recurrence degree
+  polytool.recurrence-proof-discovery.v1   recurrence prove
   polytool.bkw-certification.v1           bkw certify (exact, replayable)
   polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry
-  polytool.recurrence-real-rootedness-theorem.v1  recurrence-prove reports
-  polytool.recurrence-veronese-lifts.v1    recurrence-veronese-lifts
-  polytool.recurrence-veronese-certificate.v1  recurrence-veronese-lifts
-  polytool.recurrence-transform.v1         recurrence-transform
-  polytool.recurrence-implicit.v1          recurrence-implicit
-  polytool.recurrence-implicit-search.v1   recurrence-implicit --search
-  polytool.recurrence-representation-search.v1  recurrence-search-representations
+  polytool.recurrence-real-rootedness-theorem.v1  recurrence prove reports
+  polytool.recurrence-veronese-lifts.v1    recurrence veronese-lifts
+  polytool.recurrence-veronese-certificate.v1  recurrence veronese-lifts
+  polytool.recurrence-transform.v1         recurrence transform
+  polytool.recurrence-implicit.v1          recurrence implicit
+  polytool.recurrence-implicit-search.v1   recurrence implicit --search
+  polytool.recurrence-representation-search.v1  recurrence search-representations
   polytool.image_recurrence.v1             implicit image rules
   polytool.recurrence-*-lift(s).v1         lift searches and certificates
   polytool.root-enclosures.v1              root-enclosures
   polytool.oeis-catalog.v1                 oeis list --json, oeis info --json
   polytool.oeis-rows.v1                    oeis generate --json
-  polytool.recurrence-rows.v1              recurrence-generate --json (named only in
+  polytool.recurrence-rows.v1              recurrence generate --json (named only in
                                            exact binary containers; the JSON has
                                            no schema key)
-  polytool.oeis-text.v1                    recurrence-generate --format oeis-json
+  polytool.oeis-text.v1                    recurrence generate --format oeis-json
   polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence
   polytool.brenti-recognize.v1             brenti-recognize --json
   polytool.pf-network.v1                   pf-network --json
@@ -307,7 +314,7 @@ const BUDGETS: &str = "\
 Searches are bounded by deterministic budgets: the same budget gives the same \
 answer on every machine (time limits are only used by `oeis evidence`).
 
-  --max-candidates N        recurrence, oeis add, recurrence-veronese-lifts:
+  --max-candidates N        recurrence, oeis add, recurrence veronese-lifts:
                             candidate configurations inspected
   --max-work N              recurrence: deterministic work units (solve sizes)
   --max-search-nodes N      brenti-recognize, pf-network: search-tree nodes
@@ -316,16 +323,16 @@ answer on every machine (time limits are only used by `oeis evidence`).
   --max-results, --max-nodes, --max-coefficient-bits
                             enumerate-real-rooted
   --max-iterations N        bkw-scout: Durand--Kerner iterations
-  --max-start-delay N       recurrence-prove
-  --max-representation-candidates N  recurrence-prove: finder configurations
+  --max-start-delay N       recurrence prove
+  --max-representation-candidates N  recurrence prove: finder configurations
                             per alternative-representation pass
-  --max-lift-candidates N   recurrence-prove: catalog families certified by
+  --max-lift-candidates N   recurrence prove: catalog families certified by
                             the catalog-lift stage
-  --max-affine-coordinates N  recurrence-prove: coordinates x = a u + b tried
+  --max-affine-coordinates N  recurrence prove: coordinates x = a u + b tried
                             by the affine-coordinate stage
   --per-entry-timeout-seconds S  oeis evidence (wall clock)
   limits {...}              JSON requests of recurrence --space,
-                            recurrence-search-representations, recurrence-implicit
+                            recurrence search-representations, recurrence implicit
 
 When a budget is exhausted the answer is never a negative: the report says so \
 (`budget_exhausted`, `inconclusive`, `incomplete_budget`, `resource_limit`). \
@@ -335,7 +342,7 @@ resource_limit and an initial segment of the sorted list. Each command's help \
 page lists its exit statuses.";
 
 const RECURRENCE_JSON: &str = "\
-`polytool recurrence --json` prints a polytool.recurrence.v1 record:
+`polytool recurrence find --json` prints a polytool.recurrence.v1 record:
   schema                 \"polytool.recurrence.v1\"
   first_index            index n of the first initial polynomial
   initial_polynomials    seed rows (ascending coefficient strings)
@@ -343,8 +350,8 @@ const RECURRENCE_JSON: &str = "\
                          exact coefficient polynomial in t and n
   search                 options and diagnostics of the search that found it
 
-Commands that consume a recurrence (recurrence-generate, recurrence-degree, \
-recurrence-prove, recurrence-theorems, recurrence-veronese-lifts) take \
+Commands that consume a recurrence (recurrence generate, recurrence degree, \
+recurrence prove, recurrence theorems, recurrence veronese-lifts) take \
 --recurrence FILE or --recurrence - (stdin) and also accept two wrappers: a \
 polytool.recurrence-theorems.v1 report (its recurrence_json is used) and a \
 polytool.recurrence-representations.v1 menu, from which --candidate N \

@@ -1,5 +1,5 @@
 //! `polytool recurrence` (search, representations, complete spaces) and
-//! `polytool recurrence-generate`.
+//! `polytool recurrence generate`.
 
 use crate::input::error_text;
 use crate::input::{
@@ -106,6 +106,33 @@ fn print_representations_text(report: &RecurrenceRepresentations) {
         }
     }
     println!("Use --json to save the menu; select an entry with --candidate N in recurrence-generate or recurrence-theorems.");
+}
+
+/// `polytool recurrence <COMMAND>`: the parent dispatches the normalized subcommand
+/// (its name first, then its own arguments) to the command's handler.
+pub(crate) fn cmd_recurrence_tree(args: &[String]) {
+    let Some((name, rest)) = args.split_first() else {
+        crate::input::usage_error("recurrence", "expected a subcommand");
+    };
+    let with_mode = |mode: &str| -> Vec<String> {
+        std::iter::once(mode.to_string())
+            .chain(rest.iter().cloned())
+            .collect()
+    };
+    match name.as_str() {
+        "find" => cmd_recurrence(rest),
+        "spaces" => cmd_recurrence(&with_mode("--space")),
+        "verify-spaces" => cmd_recurrence(&with_mode("--verify-space")),
+        "generate" => cmd_recurrence_generate(rest),
+        "prove" => crate::recurrence_prove::cmd_recurrence_prove(rest),
+        "theorems" => crate::cmd_recurrence_theorems(rest),
+        "transform" => crate::cmd_recurrence_transform(rest),
+        "implicit" => crate::cmd_recurrence_implicit(rest),
+        "search-representations" => crate::cmd_recurrence_search_representations(rest),
+        "veronese-lifts" => crate::cmd_recurrence_veronese_lifts(rest),
+        "degree" => crate::recurrence_degree::cmd_recurrence_degree(rest),
+        other => crate::input::usage_error("recurrence", &format!("unknown subcommand {other}")),
+    }
 }
 
 pub(crate) fn cmd_recurrence(args: &[String]) {
@@ -735,7 +762,7 @@ fn integer_row(row: &[RecurrenceBigRational]) -> Option<Vec<BigInt>> {
         .collect()
 }
 
-/// Options of `recurrence-generate --format bfile`.
+/// Options of `recurrence generate --format bfile`.
 struct BFileRequest {
     options: polytool::oeis::BFileOptions,
     given: bool,

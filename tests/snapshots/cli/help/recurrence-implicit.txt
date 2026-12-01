@@ -10,11 +10,11 @@ report. All bounds belong in the JSON request on standard input.
 The modes are exclusive: transport (default), --verify, --assess, --search and
 --verify-search.
 
-Usage: polytool recurrence-implicit [--compact] < request.json
-       polytool recurrence-implicit --verify < report.json
-       polytool recurrence-implicit --assess < description.json
-       polytool recurrence-implicit --search [--compact] < search.json
-       polytool recurrence-implicit --verify-search < search-report.json
+Usage: polytool recurrence implicit [--compact] < request.json
+       polytool recurrence implicit --verify < report.json
+       polytool recurrence implicit --assess < description.json
+       polytool recurrence implicit --search [--compact] < search.json
+       polytool recurrence implicit --verify-search < search-report.json
 
 Options:
       --verify         Replay a report exactly and re-check every certificate
@@ -60,7 +60,7 @@ Details:
                      by a reconstruction certificate L o T = sum H_nu S^nu M
     limits           {max_rows, max_degree, ...} resource limits
     root_domain      optional {} or {candidate_intervals, assumptions, ...} as in
-                     recurrence-transform: multiplier-sequence (diagonal) and Rolle
+                     recurrence transform: multiplier-sequence (diagonal) and Rolle
                      (derivative antecedent) adapters with their direction, Rolle
                      inductions on the defining rule of P and on a certified fit of
                      Q, assumptions, a fixed-cap Jensen test and exact root enclosures
@@ -120,15 +120,15 @@ Examples:
   echo '{"oeis_id":"A065826","row_count":9,"search":{},
       "transformation":{"kind":"diagonal",
       "weight":{"kind":"inverse_binomial","m":1}}}' \
-      | polytool recurrence-implicit
+      | polytool recurrence implicit
   echo '{"oeis_id":"A007318","transformation":{"kind":"diagonal",
       "weight":{"kind":"factorial_power","power":1}},
       "supports":[{"role":"implicit_successor","max_shift":1,"derivative_order":1}]}' \
-      | polytool recurrence-implicit --search
+      | polytool recurrence implicit --search
 
 Exit status:
   0  success (or a replay that verified)
   2  invalid input or a failed replay
 
 See also:
-  polytool recurrence-transform, polytool recurrence-search-representations, polytool help json-schemas
+  polytool recurrence transform, polytool recurrence search-representations, polytool help json-schemas

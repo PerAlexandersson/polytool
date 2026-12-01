@@ -3,7 +3,7 @@ Show one bundled OEIS family and its recurrence.
 Show the catalog record of one bundled family: name, status, row layout and
 indexing, evidence, and the exact recurrence that generates the rows. With
 --json the report also carries the recurrence as polytool.recurrence.v1 data
-(which `polytool recurrence-generate` reads), its LaTeX form and a Mathematica
+(which `polytool recurrence generate` reads), its LaTeX form and a Mathematica
 form.
 
 Usage: polytool oeis info [OPTIONS] <A-NUMBER>

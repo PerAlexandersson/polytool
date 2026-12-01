@@ -1,4 +1,4 @@
-//! `polytool recurrence-search-representations`: the bounded queue search
+//! `polytool recurrence search-representations`: the bounded queue search
 //! over equivalent representations (coordinate changes, transported and
 //! certified relations, fits) with exact replay.
 

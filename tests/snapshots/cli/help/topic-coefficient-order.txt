@@ -6,7 +6,7 @@ order. The exceptions are explicit in their names:
 
   enumerate-real-rooted --leading-coefficients-descending A0,A1,...
       gives the leading coefficients first (descending); its output is ascending.
-  recurrence-generate --descending
+  recurrence generate --descending
       prints each generated row highest degree first.
   bkw-scout --symbol '1; -x; 1'
       lists the coefficients of z^0, z^1, ... (ascending in z); each is a

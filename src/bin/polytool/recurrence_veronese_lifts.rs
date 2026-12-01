@@ -1,4 +1,4 @@
-//! `polytool recurrence-veronese-lifts`: parent sequences whose coefficient
+//! `polytool recurrence veronese-lifts`: parent sequences whose coefficient
 //! sections are a recurrence-defined sequence (thin adapter over
 //! `polytool::recurrence::find_veronese_section_lifts`).
 

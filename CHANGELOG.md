@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `recurrence` is a command tree (issue #41, phase 4): `recurrence find`,
+  `generate`, `prove`, `theorems`, `transform`, `implicit`,
+  `search-representations`, `veronese-lifts`, `degree`, `spaces` and
+  `verify-spaces`. `recurrence [OPTIONS]` without a subcommand is still the
+  search, and `recurrence --space` / `--verify-space` still select the space
+  modes. The top-level `recurrence-*` commands keep working with a deprecation
+  warning (silenced by `POLYTOOL_DEPRECATION_WARNINGS=0`) and are left out of the
+  overview, `help --json` and completion; `help compatibility` lists them.
+  Deprecated command names now warn with "`polytool OLD` is deprecated; use
+  `polytool NEW`".
+
 - Polynomial products and thread pools (issue #115, step 4):
   - The fast exact products (word accumulation, Kronecker substitution, one
     common denominator) moved from polytool into

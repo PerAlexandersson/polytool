@@ -339,7 +339,7 @@ impl Recurrence {
 
     /// Conditional theorem matches of this recurrence (weighted renewal and
     /// fixed-delay predecessor windows), as the ``dict`` of schema
-    /// ``polytool.recurrence-theorems.v1`` (``polytool recurrence-theorems
+    /// ``polytool.recurrence-theorems.v1`` (``polytool recurrence theorems
     /// --json``).  A match states paper hypotheses that hold; it is separate
     /// from the finite-fit evidence.
     fn match_theorems<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
@@ -742,7 +742,7 @@ fn certify_record(
 /// Liu--Wang derivative lag, the Ma--Wang interval criterion, the
 /// Liu--Wang three-term theorem, the iterated-preserver and the
 /// hypergeometric-row criteria, and checks every hypothesis exactly for all
-/// ``n`` (``polytool recurrence-prove``); then the tail after rows that are
+/// ``n`` (``polytool recurrence prove``); then the tail after rows that are
 /// zero or not real-rooted, alternative representations with an
 /// all-index equality certificate, and catalog lifts: an identity,
 /// certified for every index, with a family of the bundled OEIS catalog
@@ -795,7 +795,7 @@ pub(crate) fn prove_real_rooted(
 /// rows and every later index is covered by one of the routes of the
 /// RealRooted tactic ``rr_row_leadingCoeff_pos`` (``cone``, ``recurrence``,
 /// ``subseq``, ``twoStep``, ``cancel``, ``coefficients``), as
-/// ``polytool recurrence-degree``.  Returns a
+/// ``polytool recurrence degree``.  Returns a
 /// :class:`LeadingCoefficientCertificate`; a certificate that is not proved
 /// is not a disproof.
 #[pyfunction]
@@ -812,7 +812,7 @@ pub(crate) fn certify_leading_coefficient(
 
 /// The result of :func:`prove_real_rooted` (schema
 /// ``polytool.recurrence-proof-discovery.v1``, the output of
-/// ``polytool recurrence-prove --json``).
+/// ``polytool recurrence prove --json``).
 ///
 /// ``status`` is ``"proved"`` when at least one theorem checked every
 /// hypothesis (or a catalog lift rests on a parent polytool proves), else
@@ -1061,7 +1061,7 @@ impl ProofReport {
 
 /// The result of :func:`certify_leading_coefficient` (schema
 /// ``polytool.recurrence-leading-coefficient.v1``, the output of
-/// ``polytool recurrence-degree --json``).
+/// ``polytool recurrence degree --json``).
 ///
 /// When proved, every ``P_n`` with ``n >= holds_from`` is nonzero with the
 /// degree and leading-coefficient sign of :attr:`degree_law` (exact degree

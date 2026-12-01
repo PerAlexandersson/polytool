@@ -54,4 +54,4 @@ Exit status:
   2  invalid input or certificate
 
 See also:
-  polytool recurrence-prove, polytool interlacing
+  polytool recurrence prove, polytool interlacing

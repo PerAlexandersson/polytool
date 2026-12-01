@@ -26,7 +26,7 @@ decimal JSON.  The adapters are thin; these are the entry points they use:
 | Rows of a bundled OEIS family | `oeis::by_id(id)` then `generate_rows_from(first_row, count)`, or the lazy `generate_rows_from_iter(first_row)` |
 | The catalog recurrence as a `polytool.recurrence.v1` record | `OeisSequenceDefinition::recurrence_json()` (the record `discover_recurrence_proofs {oeis_id}` proves) |
 | Rows of a recurrence record | `serde_json::from_str::<recurrence::RecurrenceJson>(text)`, `to_recurrence_parts()`, then `Recurrence::generate_rows_rational(_iter)` |
-| The CLI's rows documents, as JSON or exact binary | `rows_document::write_oeis_rows_document`, `rows_document::write_recurrence_rows_document` (streaming; same bytes as `oeis generate` / `recurrence-generate --format json\|cbor`) |
+| The CLI's rows documents, as JSON or exact binary | `rows_document::write_oeis_rows_document`, `rows_document::write_recurrence_rows_document` (streaming; same bytes as `oeis generate` / `recurrence generate --format json\|cbor`) |
 | Proof discovery with a report | `recurrence::discover_recurrence_proofs_with_stage_options(&record, &options, &stages)` returns the `RecurrenceProofDiscoveryReport`; `summary()`, `verify()` and `refute_if_possible()` are methods |
 | Real-rootedness and interlacing of many rows | `row_checks::real_rootedness_of_bigint_rows`, `polynomial_property_verdicts_bigint_rows`, `check_consecutive_interlacing_bigint_rows`, `interlacing_profile_bigint_rows` (exact; parallel when enabled, results independent of the thread count) |
 | JSON documents and containers | `exact_binary::json_document_to_exact_binary`, `write_exact_binary_as_json`, `ExactRowReader` |
@@ -2302,7 +2302,7 @@ sign certificate.  The Liu--Wang, derivative-lag and Liu--Wang three-term
 theorem checks use it where their own degree steps are too narrow (hypothesis
 `degree_law`), and the hypergeometric-row check in the reversal coordinates,
 where its first coefficient is the leading coefficient (hypothesis
-`first_coefficient`).  The command-line query is `polytool recurrence-degree`.
+`first_coefficient`).  The command-line query is `polytool recurrence degree`.
 
 ```rust
 use num_bigint::BigInt;
@@ -2635,7 +2635,7 @@ branch point of `x/(1+x)^2`). Neither the observed degree schedule nor a fitted
 parent recurrence is a proof. The existing gamma certifier must prove symmetry
 and transport for all indices.
 
-Forward gamma uses `recurrence-transform` transport, with no gamma recurrence
+Forward gamma uses `recurrence transform` transport, with no gamma recurrence
 fit. The observed affine symmetry indices only propose a schedule; reversal
 invariance of the source recurrence, nonvanishing leaders and symmetric seeds
 must certify it for all indices. `ForwardGammaCertification` embeds the

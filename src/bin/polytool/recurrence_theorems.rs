@@ -1,4 +1,4 @@
-//! `polytool recurrence-theorems` and the theorem-match output of
+//! `polytool recurrence theorems` and the theorem-match output of
 //! `polytool recurrence --theorem-matches`.
 
 use crate::input::error_text;

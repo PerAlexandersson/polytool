@@ -1,23 +1,23 @@
 # General recurrence proof discovery
 
-`recurrence-prove` discovers proofs by matching general theorem hypotheses.
+`recurrence prove` discovers proofs by matching general theorem hypotheses.
 It uses the recurrence, its starting index and its seeds. There are no
 sequence-name tests or caller attestations in this search; only one stage
 (catalog lifts, below) consults the bundled OEIS catalog, and it keeps
 a catalog flag apart from a proof.
-`recurrence-theorems` is a different command: the conditional
+`recurrence theorems` is a different command: the conditional
 renewal/predecessor-window matcher, whose schema is unchanged.
 
 ```sh
 polytool recurrence --json < rows.txt > recurrence.json
-polytool recurrence-prove --recurrence recurrence.json --json > proof.json
-polytool recurrence-prove --verify --json < proof.json
+polytool recurrence prove --recurrence recurrence.json --json > proof.json
+polytool recurrence prove --verify --json < proof.json
 ```
 
 For a representation menu, select a candidate explicitly:
 
 ```sh
-polytool recurrence-prove --recurrence menu.json --candidate 0
+polytool recurrence prove --recurrence menu.json --candidate 0
 ```
 
 The first command fits a recurrence to finite data. A successful proof in the
@@ -303,7 +303,7 @@ with every root in the lift's region". Nonzero rows come from the identity
 (a nonzero scalar and a power of `x` times a nonzero parent row) for an
 identification with a polytool proof; otherwise (an attested parent, which
 only states "zero or real-rooted", and the basis-map routes) from the
-record's own leading-coefficient certificate (`recurrence-degree`), with the
+record's own leading-coefficient certificate (`recurrence degree`), with the
 rows before its `holds_from` checked exactly.
 
 *Polytool proofs and catalog attestations.* A parent is either proved by
@@ -459,7 +459,7 @@ degree step; where that is too narrow (a negative lag multiplier of the top
 coefficients, top terms that cancel, a degree-step table outside the
 supported cases) it takes the hypothesis `degree_law` from the shared
 leading-coefficient module (`certify_leading_coefficient`, also the command
-`polytool recurrence-degree`), whose certificate is recomputed when the
+`polytool recurrence degree`), whose certificate is recomputed when the
 report is replayed.  The hypergeometric-row criterion does the same for its
 first coefficient in the reversal coordinates (the leading coefficient,
 hypothesis `first_coefficient`).  Reports proved by the local steps are
@@ -560,7 +560,7 @@ MCP tools:
 - `verify_recurrence_proofs`: `report_json` as JSON text.
 
 Both tools use the same library code as the CLI and retain the MCP input
-limits. The existing `recurrence-theorems` command remains the separate
+limits. The existing `recurrence theorems` command remains the separate
 renewal/predecessor-window matcher, with its existing schema and evidence labels.
 
 ## Extending coverage
@@ -598,7 +598,7 @@ branch point of `x/(1+x)^2`). Neither the observed degree schedule nor a fitted
 parent recurrence is a proof. The existing gamma certifier must prove symmetry
 and transport for all indices.
 
-Forward gamma uses `recurrence-transform` transport, with no gamma recurrence
+Forward gamma uses `recurrence transform` transport, with no gamma recurrence
 fit. The observed affine symmetry indices only propose a schedule; reversal
 invariance of the source recurrence, nonvanishing leaders and symmetric seeds
 must certify it for all indices. Its certificate embeds the transport and

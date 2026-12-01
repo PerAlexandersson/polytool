@@ -17,7 +17,7 @@ the supplied rows, not proofs for an infinite family.
 ```sh
 polytool sequence eulerian 12 --format rows > rows.txt
 polytool recurrence --json --first-index 1 < rows.txt > recurrence.json
-polytool recurrence-generate --recurrence recurrence.json --count 20 --format rows
+polytool recurrence generate --recurrence recurrence.json --count 20 --format rows
 ```
 
 Eulerian and Narayana output starts at index 1; the other standard families
@@ -27,7 +27,7 @@ in the recurrence. `--count` counts total rows, including the initial rows.
 Recurrence discovery from finitely many rows gives a candidate identity;
 held-out checks are evidence, not an all-indices proof.
 
-`sequence`, `oeis generate` and `recurrence-generate` all accept
+`sequence`, `oeis generate` and `recurrence generate` all accept
 `--format rows`. Human-readable labelled output remains the default for the
 first two. OEIS `--format csv` is a long `n,k,value` table, not coefficient
 rows suitable for recurrence input.
@@ -36,12 +36,12 @@ rows suitable for recurrence input.
 
 ```sh
 polytool recurrence --json --theorem-matches < rows.txt > report.json
-polytool recurrence-generate --recurrence report.json --count 20
+polytool recurrence generate --recurrence report.json --count 20
 
 polytool recurrence --representations --json < rows.txt > menu.json
-polytool recurrence-generate --recurrence menu.json --candidate 0 --count 20
-polytool recurrence-theorems --recurrence menu.json --candidate 0 --json
-polytool recurrence-veronese-lifts --recurrence menu.json --candidate 0 --json
+polytool recurrence generate --recurrence menu.json --candidate 0 --count 20
+polytool recurrence theorems --recurrence menu.json --candidate 0 --json
+polytool recurrence veronese-lifts --recurrence menu.json --candidate 0 --json
 ```
 
 All three readers accept `polytool.recurrence.v1`, the embedded `recurrence_json`
@@ -66,8 +66,8 @@ root multiplicities and interval verdicts. It verifies the supplied finite
 computation; it does not prove real-rootedness for an infinite family. The
 browser verifier and CLI use the same library replay function.
 
-`root-enclosures`, `recurrence-transform`, `recurrence-implicit` and
-`recurrence-search-representations` always produce JSON. They accept `--json`
+`root-enclosures`, `recurrence transform`, `recurrence implicit` and
+`recurrence search-representations` always produce JSON. They accept `--json`
 for consistency with other commands and `--compact` for one-line output.
 
 ## Get formulas and exact scalar results

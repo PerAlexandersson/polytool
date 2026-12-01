@@ -173,9 +173,9 @@ def test_proof_and_degree_reports(eulerian_rows, legendre_record, tmp_path):
     for recurrence in [fitted, polytool.Recurrence.from_json(legendre_record)]:
         path = tmp_path / "recurrence.json"
         path.write_text(recurrence.to_json(indent=2))
-        prove = json.loads(run("recurrence-prove", "--recurrence", str(path), "--json"))
+        prove = json.loads(run("recurrence", "prove", "--recurrence", str(path), "--json"))
         assert recurrence.prove_real_rooted().to_dict() == prove
-        degree = json.loads(run("recurrence-degree", "--recurrence", str(path), "--json"))
+        degree = json.loads(run("recurrence", "degree", "--recurrence", str(path), "--json"))
         assert recurrence.certify_leading_coefficient().to_dict() == degree
 
 

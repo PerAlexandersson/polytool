@@ -18,7 +18,7 @@ Deprecated spellings (old -> new):
       --recurrence -> --find-recurrence
   enumerate-real-rooted:
       --leading-desc -> --leading-coefficients-descending
-  recurrence:
+  recurrence find:
       --max-laurent-x-power -> --max-laurent-power
       --min-rec-len -> --min-recurrence-length
       --max-rec-len -> --max-recurrence-length
@@ -39,14 +39,22 @@ Deprecated spellings (old -> new):
       --alternating-sign -> --try-alternating-sign
       --min-margin -> --min-equation-margin
       --no-verify -> --no-held-out-rows
-  recurrence-generate:
+  recurrence generate:
       --rows -> --count
       --additional -> --additional-count
       --offset -> --first-term-index
       --first-row -> --from-index
       --reversed -> --descending
-  recurrence-degree:
+  recurrence degree:
       --rows -> --count
+  recurrence-generate -> recurrence generate
+  recurrence-transform -> recurrence transform
+  recurrence-degree -> recurrence degree
+  recurrence-prove -> recurrence prove
+  recurrence-theorems -> recurrence theorems
+  recurrence-veronese-lifts -> recurrence veronese-lifts
+  recurrence-implicit -> recurrence implicit
+  recurrence-search-representations -> recurrence search-representations
   oeis generate:
       --rows -> --count
       --start-row -> --from-index

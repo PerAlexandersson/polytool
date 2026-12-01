@@ -1,6 +1,8 @@
 //! Specifications of the "Sequences and recurrences" commands.
 
-use crate::cli::spec::{option, positional, switch, CommandSpec, InputKind, OutputKind, COMMAND};
+use crate::cli::spec::{
+    option, positional, switch, CommandSpec, ExitCode, InputKind, OutputKind, COMMAND,
+};
 
 const GROUP: &str = "Sequences and recurrences";
 
@@ -32,7 +34,7 @@ A failed candidate search does not refute real-rootedness. Rust replay is not Le
         "polytool interlacing-refine --verify --input certificate.json",
     ],
     exit_codes: &[(0, "proved or replay verified"), (1, "finite evidence or no proof within limits"), (2, "invalid input or certificate")],
-    see_also: &["matrix-orbit", "recurrence-prove", "interlacing"],
+    see_also: &["matrix-orbit", "recurrence prove", "interlacing"],
     run: Some(crate::interlacing_refine::cmd_interlacing_refine),
     ..COMMAND
 };
@@ -68,7 +70,7 @@ Certificates replay exact rational pencil, basis, identity and support data. Rus
         "polytool matrix-orbit --verify --input certificate.json",
     ],
     exit_codes: &[(0,"proved or replay verified"),(1,"no proof within the search bounds"),(2,"invalid input or certificate")],
-    see_also: &["recurrence-prove", "interlacing"],
+    see_also: &["recurrence prove", "interlacing"],
     run: Some(crate::matrix_orbit::cmd_matrix_orbit),
     ..COMMAND
 };
@@ -80,7 +82,7 @@ const EXIT_PROVED: &[(i32, &str)] = &[
     (2, "usage error, invalid input or a failed replay"),
 ];
 
-/// Exit statuses of `recurrence-prove`.
+/// Exit statuses of `recurrence prove`.
 const EXIT_PROVE: &[(i32, &str)] = &[
     (0, "proved by polytool (or the replayed report is valid)"),
     (
@@ -131,15 +133,10 @@ ascending coefficient list per line, ready for the other commands."#,
     ..COMMAND
 };
 
-pub(crate) const RECURRENCE: CommandSpec = CommandSpec {
-    name: "recurrence",
-    group: GROUP,
+pub(crate) const RECURRENCE_FIND: CommandSpec = CommandSpec {
+    name: "find",
     summary: "Search for a polynomial recurrence",
-    usage: &[
-        "recurrence [OPTIONS]",
-        "recurrence --space [--json] < request.json",
-        "recurrence --verify-space [--json] < report.json",
-    ],
+    usage: &["recurrence find [OPTIONS]", "recurrence [OPTIONS]"],
     description: r#"Search adaptively for a linear differential-polynomial recurrence among the input
 polynomial sequence. The recurrence relates P_n to earlier rows P_(n-k) and
 their derivatives with coefficients that are polynomials in t and in the index
@@ -166,14 +163,8 @@ shorthands for the matching --format value. JSON includes Lean text or a
 refusal reason only when --lean-name NAME is supplied; without it neither
 Lean field is present. --format lean uses P when no name is supplied.
 
---space and --verify-space are separate modes: they read a JSON request (or a
-replayed report) from standard input, emit exact JSON and accept only an
-optional --json; bounds belong in the request. Source-backed positives are
-conditional on the supplied source and seeds, rows-only positives are fits, and
-dual negatives prove absence within the shape. The opt-in request field
-"coefficient_rescaling": {"kind":"factorial_power","power":m} searches
-Q[n] = T(P[n]) with T(X^k) = X^k/(k!)^m, m >= 1, and certifies complete spaces
-from r(U+m(A+J)+1) residuals (constant-index source)."#,
+`recurrence [OPTIONS]` without a subcommand is the same search. The bounded
+complete spaces are `recurrence spaces` and `recurrence verify-spaces`."#,
     input: InputKind::RationalLists,
     output: OutputKind::Formats {
         values: &["text", "json", "latex", "python", "lean"],
@@ -216,14 +207,6 @@ from r(U+m(A+J)+1) residuals (constant-index source)."#,
         switch("python", "Emit exact Python code (same as --format python)"),
         switch("verbose", "Print candidate search details"),
         switch(
-            "space",
-            "Complete bounded spaces: read a space request (JSON)",
-        ),
-        switch(
-            "verify-space",
-            "Replay a recurrence-space report (JSON), no search",
-        ),
-        switch(
             "modular-prefilter",
             "Enable the modular rejection (the default)",
         )
@@ -243,7 +226,7 @@ from r(U+m(A+J)+1) residuals (constant-index source)."#,
 --representations:
   Text output is a comparison table and numbered formulas; JSON is the full
   menu. Save the menu with --json and select an entry with --candidate N in
-  recurrence-generate or recurrence-theorems. It cannot be combined with
+  recurrence generate or recurrence theorems. It cannot be combined with
   --theorem-matches or --format python. Lean menus print a refusal comment for
   each unsupported candidate, retain all successful definitions and exit 2
   only when no candidate can be rendered. A renderable incomplete Lean menu
@@ -253,15 +236,11 @@ from r(U+m(A+J)+1) residuals (constant-index source)."#,
   Also report conditional theorem matches (weighted renewal, fixed-delay
   predecessor), kept separate from the finite fit evidence. With --json the
   output is polytool.recurrence-theorems.v1 (the usual record is its
-  recurrence_json). Without the flag a match is only noted on stderr.
-
---space / --verify-space (JSON):
-  The reply is a space report; the JSON output lists structured candidates and
-  coverage. Exit status 3 means some requested shape is not completed."#,
+  recurrence_json). Without the flag a match is only noted on stderr."#,
     examples: &[
-        "printf '1\\n1\\n2\\n3\\n5\\n8\\n' | polytool recurrence",
-        "polytool sequence eulerian 8 --format rows | polytool recurrence --json > recurrence.json",
-        "polytool recurrence --input rows.txt --representations",
+        "printf '1\\n1\\n2\\n3\\n5\\n8\\n' | polytool recurrence find",
+        "polytool sequence eulerian 8 --format rows | polytool recurrence find --json > recurrence.json",
+        "polytool recurrence find --input rows.txt --representations",
     ],
     exit_codes: &[
         (
@@ -275,9 +254,9 @@ from r(U+m(A+J)+1) residuals (constant-index source)."#,
         ),
     ],
     see_also: &[
-        "recurrence-generate",
-        "recurrence-theorems",
-        "recurrence-prove",
+        "recurrence generate",
+        "recurrence theorems",
+        "recurrence prove",
         "topic:budgets",
         "topic:recurrence-json",
         "topic:indexing",
@@ -286,17 +265,67 @@ from r(U+m(A+J)+1) residuals (constant-index source)."#,
     ..COMMAND
 };
 
+const SPACE_EXIT_CODES: &[ExitCode] = &[
+    (0, "every requested shape was completed"),
+    (2, "usage error or invalid request"),
+    (3, "some requested shape is not completed within its bounds"),
+];
+
+pub(crate) const RECURRENCE_SPACES: CommandSpec = CommandSpec {
+    name: "spaces",
+    summary: "Complete bounded recurrence spaces from a JSON request",
+    usage: &["recurrence spaces [--json] < request.json"],
+    description: r#"Read a space request (JSON) from standard input and determine every recurrence
+of the requested bounded shapes, with exact JSON output; bounds belong in the
+request. Source-backed positives are conditional on the supplied source and
+seeds, rows-only positives are fits, and dual negatives prove absence within the
+shape. The opt-in request field
+"coefficient_rescaling": {"kind":"factorial_power","power":m} searches
+Q[n] = T(P[n]) with T(X^k) = X^k/(k!)^m, m >= 1, and certifies complete spaces
+from r(U+m(A+J)+1) residuals (constant-index source). Same as the older
+`recurrence --space`."#,
+    input: InputKind::Json,
+    output: OutputKind::JsonOnly,
+    details: r#"The reply is a space report; the JSON output lists structured candidates and
+coverage. Replay it with `recurrence verify-spaces`."#,
+    examples: &["polytool recurrence spaces --json < request.json > report.json"],
+    exit_codes: SPACE_EXIT_CODES,
+    see_also: &[
+        "recurrence verify-spaces",
+        "recurrence find",
+        "topic:budgets",
+    ],
+    run: Some(crate::cmd_recurrence),
+    ..COMMAND
+};
+
+pub(crate) const RECURRENCE_VERIFY_SPACES: CommandSpec = CommandSpec {
+    name: "verify-spaces",
+    summary: "Replay a recurrence-space report without searching",
+    usage: &["recurrence verify-spaces [--json] < report.json"],
+    description: r#"Read a recurrence-space report (JSON) from standard input and replay every
+certificate in it exactly, without a search. Same as the older
+`recurrence --verify-space`."#,
+    input: InputKind::Json,
+    output: OutputKind::JsonOnly,
+    examples: &["polytool recurrence verify-spaces --json < report.json"],
+    exit_codes: SPACE_EXIT_CODES,
+    see_also: &["recurrence spaces"],
+    run: Some(crate::cmd_recurrence),
+    ..COMMAND
+};
+
 pub(crate) const RECURRENCE_GENERATE: CommandSpec = CommandSpec {
-    name: "recurrence-generate",
+    name: "generate",
     group: GROUP,
     summary: "Generate coefficient rows from recurrence JSON",
     usage: &[
-        "recurrence-generate [--recurrence <FILE|->] --count <N> [OPTIONS]",
-        "recurrence-generate [--recurrence <FILE|->] --additional-count <N> [OPTIONS]",
-        "recurrence-generate [--recurrence <FILE|->] --format bfile --max-terms <N> [OPTIONS]",
+        "recurrence generate [--recurrence <FILE|->] --count <N> [OPTIONS]",
+        "recurrence generate [--recurrence <FILE|->] --additional-count <N> [OPTIONS]",
+        "recurrence generate [--recurrence <FILE|->] --format bfile --max-terms <N> [OPTIONS]",
     ],
     description: r#"Generate coefficient rows from recurrence JSON emitted by `polytool recurrence
---json`. The input also accepts theorem wrappers and representation menus (pick
+find --json`. The input also accepts theorem wrappers and representation menus (pick
 a menu entry with --candidate, 0-based). Without --recurrence (or with
 `--recurrence -`) the record is read from standard input, or from --input FILE.
 
@@ -409,10 +438,10 @@ and every coefficient must be an integer. A term cap never splits a row."#,
                    terms (it may exceed N; ties go to fewer rows) instead of the
                    longest prefix with at most N terms."#,
     examples: &[
-        "polytool recurrence --input rows.txt --json > recurrence.json",
-        "polytool recurrence-generate --recurrence recurrence.json --count 50",
-        "polytool recurrence-generate --recurrence eulerian.json --format bfile \\\n    --first-term-index 1 --max-terms 1000 > b008292.txt",
-        "polytool recurrence-generate --recurrence rec.json --format mathematica \\\n    --from-index 1 --first-term-index 0 --descending --count 11",
+        "polytool recurrence find --input rows.txt --json > recurrence.json",
+        "polytool recurrence generate --recurrence recurrence.json --count 50",
+        "polytool recurrence generate --recurrence eulerian.json --format bfile \\\n    --first-term-index 1 --max-terms 1000 > b008292.txt",
+        "polytool recurrence generate --recurrence rec.json --format mathematica \\\n    --from-index 1 --first-term-index 0 --descending --count 11",
     ],
     see_also: &[
         "recurrence",
@@ -427,12 +456,12 @@ and every coefficient must be an integer. A term cap never splits a row."#,
 };
 
 pub(crate) const RECURRENCE_TRANSFORM: CommandSpec = CommandSpec {
-    name: "recurrence-transform",
+    name: "transform",
     group: GROUP,
     summary: "Change polynomial coordinates and transport a recurrence",
     usage: &[
-        "recurrence-transform [--compact] < request.json",
-        "recurrence-transform --verify < report.json",
+        "recurrence transform [--compact] < request.json",
+        "recurrence transform --verify < report.json",
     ],
     description: r#"Apply an exact change of polynomial coordinates to a sequence, transport its
 defining recurrence into the new coordinates, and optionally search
@@ -501,13 +530,13 @@ Report:
                       certified_family_invariant, the Rolle recurrence match
                       with its interval attempts, and exact root enclosures"#,
     examples: &[
-        "echo '{\"oeis_id\":\"A008292\",\"row_count\":8,\"search\":{},\n  \"transformation\":{\"kind\":\"f_polynomial\",\n  \"schedule\":{\"first_index\":1,\"first_degree\":0,\"step\":1}}}' \\\n  | polytool recurrence-transform",
-        "polytool recurrence-transform --input request.json > report.json\npolytool recurrence-transform --verify --input report.json",
+        "echo '{\"oeis_id\":\"A008292\",\"row_count\":8,\"search\":{},\n  \"transformation\":{\"kind\":\"f_polynomial\",\n  \"schedule\":{\"first_index\":1,\"first_degree\":0,\"step\":1}}}' \\\n  | polytool recurrence transform",
+        "polytool recurrence transform --input request.json > report.json\npolytool recurrence transform --verify --input report.json",
     ],
     exit_codes: EXIT_REQUEST,
     see_also: &[
-        "recurrence-implicit",
-        "recurrence-search-representations",
+        "recurrence implicit",
+        "recurrence search-representations",
         "topic:json-schemas",
     ],
     run: Some(crate::cmd_recurrence_transform),
@@ -515,12 +544,12 @@ Report:
 };
 
 pub(crate) const RECURRENCE_DEGREE: CommandSpec = CommandSpec {
-    name: "recurrence-degree",
+    name: "degree",
     group: GROUP,
     summary: "Degree law and leading-coefficient signs of a recurrence for all n",
     usage: &[
-        "recurrence-degree [--recurrence <FILE|->] [--candidate N] [--count N] [--max-period P]",
-        "recurrence-degree --verify < certificate.json",
+        "recurrence degree [--recurrence <FILE|->] [--candidate N] [--count N] [--max-period P]",
+        "recurrence degree --verify < certificate.json",
     ],
     description: r#"Decide the degree law deg P_n = D(n) and the sign of the leading coefficient of
 every row P_n of a recurrence family (rule, first index and seed rows), for all
@@ -558,24 +587,24 @@ search flags."#,
     details: r#"JSON output is polytool.recurrence-leading-coefficient.v1. With --verify and --json
 the reply is {"verified": true, "status": ...}."#,
     examples: &[
-        "polytool recurrence --json < rows.txt | polytool recurrence-degree --recurrence -",
-        "polytool recurrence-degree --recurrence rec.json --json > certificate.json\npolytool recurrence-degree --verify < certificate.json",
+        "polytool recurrence find --json < rows.txt | polytool recurrence degree --recurrence -",
+        "polytool recurrence degree --recurrence rec.json --json > certificate.json\npolytool recurrence degree --verify < certificate.json",
     ],
     exit_codes: EXIT_PROVED,
-    see_also: &["recurrence-prove", "recurrence", "topic:recurrence-json"],
+    see_also: &["recurrence prove", "recurrence", "topic:recurrence-json"],
     run: Some(crate::recurrence_degree::cmd_recurrence_degree),
     ..COMMAND
 };
 
 pub(crate) const RECURRENCE_PROVE: CommandSpec = CommandSpec {
-    name: "recurrence-prove",
+    name: "prove",
     group: GROUP,
     summary: "Discover and replay general recurrence proofs",
     usage: &[
-        "recurrence-prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] \
+        "recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] \
          [--max-representation-candidates N] [--max-lift-candidates N] \
          [--max-affine-coordinates N]",
-        "recurrence-prove --verify < proof.json",
+        "recurrence prove --verify < proof.json",
     ],
     description: r#"Discover general proofs for a recurrence and seeds; no named-sequence lookup.
 Tries, in the order of the parent cascade, product induction, Favard/three-term,
@@ -809,22 +838,22 @@ steps and the nonzero-row conclusion. Replay needs
 the attempts of exactly the criteria the current search records; recompute
 reports saved before a criterion was added."#,
     examples: &[
-        "polytool recurrence --json < rows.txt | polytool recurrence-prove --recurrence - --json",
-        "polytool recurrence-prove --recurrence rec.json --json > proof.json\npolytool recurrence-prove --verify < proof.json",
+        "polytool recurrence find --json < rows.txt | polytool recurrence prove --recurrence - --json",
+        "polytool recurrence prove --recurrence rec.json --json > proof.json\npolytool recurrence prove --verify < proof.json",
     ],
     exit_codes: EXIT_PROVE,
-    see_also: &["recurrence-degree", "recurrence-theorems", "topic:recurrence-json"],
+    see_also: &["recurrence degree", "recurrence theorems", "topic:recurrence-json"],
     run: Some(crate::recurrence_prove::cmd_recurrence_prove),
     ..COMMAND
 };
 
 pub(crate) const RECURRENCE_THEOREMS: CommandSpec = CommandSpec {
-    name: "recurrence-theorems",
+    name: "theorems",
     group: GROUP,
     summary: "Conditional interlacing theorem matches for recurrence JSON",
-    usage: &["recurrence-theorems [--recurrence <FILE|->] [--candidate N] [--json]"],
+    usage: &["recurrence theorems [--recurrence <FILE|->] [--candidate N] [--json]"],
     description: r#"Check a supplied recurrence JSON record (polytool.recurrence.v1, e.g. from
-`polytool recurrence --json`) against the supported interlacing theorems and
+`polytool recurrence find --json`) against the supported interlacing theorems and
 report explicit conditional theorem matches. Also accepts theorem wrappers and
 recurrence representation menus (select an entry with --candidate, 0-based).
 
@@ -861,27 +890,27 @@ is B(n) P_n = A(x,n) P_(n-k) and product induction proves it.
 trivially_real_rooted_if_rule_holds gives the same classification conditional
 on the rule holding for all indices, including fitted rules."#,
     examples: &[
-        "polytool recurrence --json < rows.txt | polytool recurrence-theorems --recurrence -",
-        "polytool recurrence-theorems --recurrence menu.json --candidate 0 --json",
+        "polytool recurrence find --json < rows.txt | polytool recurrence theorems --recurrence -",
+        "polytool recurrence theorems --recurrence menu.json --candidate 0 --json",
     ],
     exit_codes: &[
         (0, "at least one theorem matches"),
         (1, "no theorem matches"),
         (2, "usage error or invalid input"),
     ],
-    see_also: &["recurrence", "recurrence-prove", "topic:recurrence-json"],
+    see_also: &["recurrence", "recurrence prove", "topic:recurrence-json"],
     run: Some(crate::cmd_recurrence_theorems),
     ..COMMAND
 };
 
 pub(crate) const RECURRENCE_VERONESE_LIFTS: CommandSpec = CommandSpec {
-    name: "recurrence-veronese-lifts",
+    name: "veronese-lifts",
     group: GROUP,
     summary: "Parent sequences whose coefficient sections are the sequence",
-    usage: &["recurrence-veronese-lifts [--recurrence <FILE|->] [OPTIONS]"],
+    usage: &["recurrence veronese-lifts [--recurrence <FILE|->] [OPTIONS]"],
     description: r#"Search for parent sequences P_n(x) whose Veronese coefficient section is the
 sequence Q_n(y) given by a polytool.recurrence.v1 record (for example from
-`polytool recurrence --json`):
+`polytool recurrence find --json`):
 
   V_(r,j)(P)(y) = sum_k [x^(r k + j)] P(x) y^k,   Q_n = V_(r,j)(P_n) for all n >= n0.
 
@@ -922,7 +951,7 @@ Status of a lift:
                                is zero or real-rooted with nonpositive roots
   proved_parent_route          another parent, proved zero or real-rooted of one
                                sign for every n by the shared parent provers
-                               (theorem routes of recurrence-prove): same
+                               (theorem routes of recurrence prove): same
                                conclusion for every Q_n
   parent_real_rootedness_open  all checked parent rows are real-rooted of one
                                sign (finite evidence, not a proof)
@@ -936,29 +965,29 @@ JSON output is the polytool.recurrence-veronese-lifts.v1 report (exact rationals
 as strings; each parent as a polytool.recurrence.v1 record in
 parent_recurrence)."#,
     examples: &[
-        "echo '{\"schema\":\"polytool.recurrence.v1\",\"first_index\":0,\n  \"initial_polynomials\":[[\"1\"],[\"1\"]],\"recurrence\":{\"terms\":[\n  {\"offset\":1,\"deriv_order\":0,\"sign\":\"none\",\"coeff\":{\"coeffs\":[[\"2\"]]}},\n  {\"offset\":2,\"deriv_order\":0,\"sign\":\"none\",\"coeff\":{\"coeffs\":[[\"-1\",\"1\"]]}}]}}' \\\n  | polytool recurrence-veronese-lifts",
-        "polytool recurrence-veronese-lifts --recurrence rec.json --max-modulus 3 --json",
+        "echo '{\"schema\":\"polytool.recurrence.v1\",\"first_index\":0,\n  \"initial_polynomials\":[[\"1\"],[\"1\"]],\"recurrence\":{\"terms\":[\n  {\"offset\":1,\"deriv_order\":0,\"sign\":\"none\",\"coeff\":{\"coeffs\":[[\"2\"]]}},\n  {\"offset\":2,\"deriv_order\":0,\"sign\":\"none\",\"coeff\":{\"coeffs\":[[\"-1\",\"1\"]]}}]}}' \\\n  | polytool recurrence veronese-lifts",
+        "polytool recurrence veronese-lifts --recurrence rec.json --max-modulus 3 --json",
     ],
     exit_codes: &[
         (0, "at least one lift found"),
         (1, "no lift found"),
         (2, "invalid or unsupported input"),
     ],
-    see_also: &["recurrence", "recurrence-transform", "topic:recurrence-json"],
+    see_also: &["recurrence", "recurrence transform", "topic:recurrence-json"],
     run: Some(crate::cmd_recurrence_veronese_lifts),
     ..COMMAND
 };
 
 pub(crate) const RECURRENCE_IMPLICIT: CommandSpec = CommandSpec {
-    name: "recurrence-implicit",
+    name: "implicit",
     group: GROUP,
     summary: "Diagonal maps and antecedents: implicit relations, uniqueness",
     usage: &[
-        "recurrence-implicit [--compact] < request.json",
-        "recurrence-implicit --verify < report.json",
-        "recurrence-implicit --assess < description.json",
-        "recurrence-implicit --search [--compact] < search.json",
-        "recurrence-implicit --verify-search < search-report.json",
+        "recurrence implicit [--compact] < request.json",
+        "recurrence implicit --verify < report.json",
+        "recurrence implicit --assess < description.json",
+        "recurrence implicit --search [--compact] < search.json",
+        "recurrence implicit --verify-search < search-report.json",
     ],
     description: r#"Map a sequence with a defining rule by a diagonal coefficient map or a derivative
 antecedent, transport the rule into an implicit differential relation
@@ -1001,7 +1030,7 @@ The modes are exclusive: transport (default), --verify, --assess, --search and
                    by a reconstruction certificate L o T = sum H_nu S^nu M
   limits           {max_rows, max_degree, ...} resource limits
   root_domain      optional {} or {candidate_intervals, assumptions, ...} as in
-                   recurrence-transform: multiplier-sequence (diagonal) and Rolle
+                   recurrence transform: multiplier-sequence (diagonal) and Rolle
                    (derivative antecedent) adapters with their direction, Rolle
                    inductions on the defining rule of P and on a certified fit of
                    Q, assumptions, a fixed-cap Jensen test and exact root enclosures
@@ -1057,13 +1086,13 @@ theorem); completeness_basis names the theorem. Exceptional indices of a leader
 get a coefficient-condition search; every representative carries a generating
 description and assessment."#,
     examples: &[
-        "echo '{\"oeis_id\":\"A065826\",\"row_count\":9,\"search\":{},\n  \"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"inverse_binomial\",\"m\":1}}}' \\\n  | polytool recurrence-implicit",
-        "echo '{\"oeis_id\":\"A007318\",\"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}},\n  \"supports\":[{\"role\":\"implicit_successor\",\"max_shift\":1,\"derivative_order\":1}]}' \\\n  | polytool recurrence-implicit --search",
+        "echo '{\"oeis_id\":\"A065826\",\"row_count\":9,\"search\":{},\n  \"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"inverse_binomial\",\"m\":1}}}' \\\n  | polytool recurrence implicit",
+        "echo '{\"oeis_id\":\"A007318\",\"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}},\n  \"supports\":[{\"role\":\"implicit_successor\",\"max_shift\":1,\"derivative_order\":1}]}' \\\n  | polytool recurrence implicit --search",
     ],
     exit_codes: EXIT_REQUEST,
     see_also: &[
-        "recurrence-transform",
-        "recurrence-search-representations",
+        "recurrence transform",
+        "recurrence search-representations",
         "topic:json-schemas",
     ],
     run: Some(crate::cmd_recurrence_implicit),
@@ -1071,12 +1100,12 @@ description and assessment."#,
 };
 
 pub(crate) const RECURRENCE_SEARCH_REPRESENTATIONS: CommandSpec = CommandSpec {
-    name: "recurrence-search-representations",
+    name: "search-representations",
     group: GROUP,
     summary: "Bounded search over equivalent representations and relations",
     usage: &[
-        "recurrence-search-representations [--compact] < request.json",
-        "recurrence-search-representations --verify < report.json",
+        "recurrence search-representations [--compact] < request.json",
+        "recurrence search-representations --verify < report.json",
     ],
     description: r#"Search a bounded queue of equivalent representations of one polynomial sequence:
 apply the allowed coordinate changes, transport the known certified relations,
@@ -1099,7 +1128,7 @@ JSON request on standard input."#,
   rows               rows only (exploratory: every description is a finite fit)
   row_origin         original index of rows[0] (default: source first index, else 0)
   row_count          rows generated from a source (default 12)
-  transformations    the allowed maps (recurrence-transform / recurrence-implicit
+  transformations    the allowed maps (recurrence transform / recurrence implicit
                      registry: multiply_power, divide_power, reversal, affine,
                      mobius, f_polynomial, gamma, symmetric_decomposition,
                      diagonal, derivative_antecedent)
@@ -1151,15 +1180,105 @@ nonzero polynomial at every index). A rank-two gamma transport is reported as
 transported_gamma_system (even part and odd companion), certified only where the
 symmetry of the rows is certified."#,
     examples: &[
-        "echo '{\"oeis_id\":\"A007318\",\"limits\":{\"max_depth\":1},\n  \"transformations\":[{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}}]}' \\\n  | polytool recurrence-search-representations",
-        "polytool recurrence-search-representations --verify --input report.json",
+        "echo '{\"oeis_id\":\"A007318\",\"limits\":{\"max_depth\":1},\n  \"transformations\":[{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}}]}' \\\n  | polytool recurrence search-representations",
+        "polytool recurrence search-representations --verify --input report.json",
     ],
     exit_codes: EXIT_REQUEST,
     see_also: &[
-        "recurrence-transform",
-        "recurrence-implicit",
+        "recurrence transform",
+        "recurrence implicit",
         "topic:json-schemas",
     ],
     run: Some(crate::cmd_recurrence_search_representations),
     ..COMMAND
 };
+
+/// The `recurrence` command tree. `recurrence [OPTIONS]` without a subcommand is
+/// `recurrence find`, and `--space`/`--verify-space` select `spaces`/`verify-spaces`
+/// (rewritten before parsing, see `cli::expand_command_shorthands`).
+pub(crate) const RECURRENCE: CommandSpec = CommandSpec {
+    name: "recurrence",
+    group: GROUP,
+    summary: "Recurrences: find, generate, prove, transform and verify",
+    usage: &["recurrence <COMMAND> [OPTIONS]", "recurrence [OPTIONS]"],
+    description: r#"Every recurrence tool is a subcommand: `find` searches the input rows for a
+recurrence, `generate` produces rows from one, `prove` and `theorems` look for
+real-rootedness proofs and theorem matches, `transform`, `implicit`,
+`search-representations` and `veronese-lifts` derive related recurrences,
+`degree` certifies leading coefficients, and `spaces`/`verify-spaces` determine
+complete bounded spaces.
+
+`recurrence [OPTIONS]` without a subcommand runs `recurrence find`, and
+`recurrence --space` and `recurrence --verify-space` run `spaces` and
+`verify-spaces`. The older names `recurrence-generate`, `recurrence-prove` and so
+on keep working, with a deprecation warning."#,
+    subcommands: &[
+        RECURRENCE_FIND,
+        RECURRENCE_GENERATE,
+        RECURRENCE_PROVE,
+        RECURRENCE_THEOREMS,
+        RECURRENCE_TRANSFORM,
+        RECURRENCE_IMPLICIT,
+        RECURRENCE_SEARCH_REPRESENTATIONS,
+        RECURRENCE_VERONESE_LIFTS,
+        RECURRENCE_DEGREE,
+        RECURRENCE_SPACES,
+        RECURRENCE_VERIFY_SPACES,
+    ],
+    examples: &[
+        "polytool sequence eulerian 8 --format rows | polytool recurrence find --json > rec.json",
+        "polytool recurrence generate --recurrence rec.json --count 12",
+        "polytool recurrence prove --recurrence rec.json",
+    ],
+    see_also: &["topic:recurrence-json", "topic:budgets", "oeis"],
+    run: Some(crate::cmd_recurrence_tree),
+    ..COMMAND
+};
+
+/// A retired top-level `recurrence-*` name of a `recurrence` subcommand.
+const fn superseded(
+    name: &'static str,
+    replacement: &'static str,
+    spec: CommandSpec,
+) -> CommandSpec {
+    CommandSpec {
+        name,
+        superseded_by: Some(replacement),
+        ..spec
+    }
+}
+
+pub(crate) const LEGACY_RECURRENCE_GENERATE: CommandSpec = superseded(
+    "recurrence-generate",
+    "recurrence generate",
+    RECURRENCE_GENERATE,
+);
+pub(crate) const LEGACY_RECURRENCE_TRANSFORM: CommandSpec = superseded(
+    "recurrence-transform",
+    "recurrence transform",
+    RECURRENCE_TRANSFORM,
+);
+pub(crate) const LEGACY_RECURRENCE_DEGREE: CommandSpec =
+    superseded("recurrence-degree", "recurrence degree", RECURRENCE_DEGREE);
+pub(crate) const LEGACY_RECURRENCE_PROVE: CommandSpec =
+    superseded("recurrence-prove", "recurrence prove", RECURRENCE_PROVE);
+pub(crate) const LEGACY_RECURRENCE_THEOREMS: CommandSpec = superseded(
+    "recurrence-theorems",
+    "recurrence theorems",
+    RECURRENCE_THEOREMS,
+);
+pub(crate) const LEGACY_RECURRENCE_VERONESE_LIFTS: CommandSpec = superseded(
+    "recurrence-veronese-lifts",
+    "recurrence veronese-lifts",
+    RECURRENCE_VERONESE_LIFTS,
+);
+pub(crate) const LEGACY_RECURRENCE_IMPLICIT: CommandSpec = superseded(
+    "recurrence-implicit",
+    "recurrence implicit",
+    RECURRENCE_IMPLICIT,
+);
+pub(crate) const LEGACY_RECURRENCE_SEARCH_REPRESENTATIONS: CommandSpec = superseded(
+    "recurrence-search-representations",
+    "recurrence search-representations",
+    RECURRENCE_SEARCH_REPRESENTATIONS,
+);

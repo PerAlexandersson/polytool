@@ -195,13 +195,13 @@ the all-`n` validity of the recurrence) and `proof_status:
 ```sh
 polytool recurrence --theorem-matches < rows.txt          # text report
 polytool recurrence --json --theorem-matches < rows.txt   # theorem report JSON
-polytool recurrence --json < rows.txt | polytool recurrence-theorems --recurrence -
+polytool recurrence --json < rows.txt | polytool recurrence theorems --recurrence -
 ```
 
 Default `recurrence` output is unchanged: a match is only noted on stderr, and
 `--json` still emits the plain `polytool.recurrence.v1` record. With
 `--theorem-matches --json` the record is nested as `recurrence_json`.
-`recurrence-theorems` exits 0 with a match, 1 without, 2 on invalid input. The
+`recurrence theorems` exits 0 with a match, 1 without, 2 on invalid input. The
 MCP `find_recurrence` response gains the additive `theorem_matches` field, and
 the MCP tool `recurrence_theorems` checks a supplied record.
 
@@ -218,8 +218,8 @@ appears where the recurrence is known: `trivially_real_rooted` in each
 `polytool.recurrence-real-rootedness-theorem.v1` report (true only for a proved
 product theorem, and omitted there when false so that older reports keep their
 exact serialization), at the top of `polytool.recurrence-proof-discovery.v1`
-(`recurrence-prove`), and in `polytool.recurrence-theorems.v1`
-(`recurrence-theorems`, supplied records only). It is false or absent for a
+(`recurrence prove`), and in `polytool.recurrence-theorems.v1`
+(`recurrence theorems`, supplied records only). It is false or absent for a
 record carrying search metadata, because a fit does not establish the
 recurrence.
 
@@ -302,7 +302,7 @@ and only order-one parents are proved.  Natural next steps are proved parent
 templates of higher order (for example interlacing-preserving matrix
 recurrences), parameterized seeds when `O(y)` is rank deficient, and an exact
 replay format for the identification certificate.  The CLI command is
-`polytool recurrence-veronese-lifts`; the MCP tool is
+`polytool recurrence veronese-lifts`; the MCP tool is
 `find_veronese_section_lifts`.
 
 ### Certifying one candidate (v2)

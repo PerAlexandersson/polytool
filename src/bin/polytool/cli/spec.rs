@@ -241,12 +241,19 @@ pub(crate) struct CommandSpec {
     pub shared: &'static [&'static FlagGroup],
     pub positionals: &'static [PositionalSpec],
     pub subcommands: &'static [CommandSpec],
+    /// The parent runs on its own when no subcommand is given (its flags and the
+    /// subcommands are then mutually exclusive), as `recurrence [OPTIONS]` does.
+    pub subcommand_optional: bool,
+    /// A retired top-level name: the command still runs, with a deprecation
+    /// warning naming this replacement path (`recurrence generate`), and is left
+    /// out of the overview, `help --json` and completion.
+    pub superseded_by: Option<&'static str>,
     /// Long reference text (request fields, output notes) for the full page.
     pub details: &'static str,
     /// Example command lines (shell syntax, without a prompt).
     pub examples: &'static [&'static str],
     pub exit_codes: &'static [ExitCode],
-    /// Related commands and topics (`recurrence-generate`, `topic:indexing`).
+    /// Related commands and topics (`recurrence generate`, `topic:indexing`).
     pub see_also: &'static [&'static str],
     /// Handler; receives the normalized arguments after the command name.
     /// `None` for nested subcommands, which the parent's handler dispatches.
@@ -268,6 +275,8 @@ pub(crate) const COMMAND: CommandSpec = CommandSpec {
     shared: &[],
     positionals: &[],
     subcommands: &[],
+    subcommand_optional: false,
+    superseded_by: None,
     details: "",
     examples: &[],
     exit_codes: &[],

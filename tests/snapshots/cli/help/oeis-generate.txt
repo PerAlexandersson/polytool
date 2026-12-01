@@ -58,4 +58,4 @@ Deprecated spellings (still accepted; they print a warning on stderr):
   --start-row -> --from-index
 
 See also:
-  polytool oeis info, polytool recurrence-generate, polytool convert, polytool help output-formats
+  polytool oeis info, polytool recurrence generate, polytool convert, polytool help output-formats

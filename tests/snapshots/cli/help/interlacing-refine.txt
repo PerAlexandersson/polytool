@@ -49,4 +49,4 @@ Exit status:
   2  invalid input or certificate
 
 See also:
-  polytool matrix-orbit, polytool recurrence-prove, polytool interlacing
+  polytool matrix-orbit, polytool recurrence prove, polytool interlacing

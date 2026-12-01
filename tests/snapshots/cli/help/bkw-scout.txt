@@ -58,4 +58,4 @@ Deprecated spellings (still accepted; they print a warning on stderr):
   --max-iter -> --max-iterations
 
 See also:
-  polytool recurrence-theorems
+  polytool recurrence theorems

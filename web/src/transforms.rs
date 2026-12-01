@@ -110,7 +110,7 @@ pub fn oeis_catalog_index() -> String {
 }
 
 /// Same `polytool.recurrence-transform.v1` contract as the CLI
-/// `recurrence-transform` and the MCP tool `transform_recurrence`.
+/// `recurrence transform` and the MCP tool `transform_recurrence`.
 #[wasm_bindgen]
 pub fn transform_recurrence(request_json: &str) -> String {
     respond(|| {
@@ -145,10 +145,10 @@ pub fn verify_recurrence_transform(report_json: &str) -> String {
 }
 
 /// Same `polytool.recurrence-implicit.v1` contract as the CLI
-/// `recurrence-implicit` and the MCP tool `transform_recurrence_implicit`.
+/// `recurrence implicit` and the MCP tool `transform_recurrence_implicit`.
 ///
 /// The request may carry a top-level `root_domain` (as in
-/// `recurrence-transform`); the library parses and validates it and stores the
+/// `recurrence transform`); the library parses and validates it and stores the
 /// analysis, with its request, in the report's `root_domain` section.
 #[wasm_bindgen]
 pub fn transform_recurrence_implicit(request_json: &str) -> String {
@@ -229,7 +229,7 @@ fn parse_record(recurrence_json: &str) -> Result<RecurrenceJson, String> {
 }
 
 /// Same `polytool.recurrence-theorems.v1` contract as the CLI
-/// `recurrence-theorems` and the MCP tool `recurrence_theorems`, for a
+/// `recurrence theorems` and the MCP tool `recurrence_theorems`, for a
 /// supplied `polytool.recurrence.v1` record.
 #[wasm_bindgen]
 pub fn recurrence_theorems(recurrence_json: &str) -> String {
@@ -286,7 +286,7 @@ pub fn recurrence_latex(recurrence_json: &str) -> String {
 }
 
 /// Same `polytool.recurrence-representation-search.v1` contract as the CLI
-/// `recurrence-search-representations` and the MCP tool
+/// `recurrence search-representations` and the MCP tool
 /// `search_recurrence_representations`: a bounded queue search over
 /// equivalent representations.  Limits above
 /// [`RepresentationSearchLimits::service_ceiling`] are rejected.

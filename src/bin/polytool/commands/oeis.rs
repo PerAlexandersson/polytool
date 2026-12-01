@@ -80,7 +80,7 @@ const INFO: CommandSpec = CommandSpec {
     description: r#"Show the catalog record of one bundled family: name, status, row layout and
 indexing, evidence, and the exact recurrence that generates the rows. With --json
 the report also carries the recurrence as polytool.recurrence.v1 data (which
-`polytool recurrence-generate` reads), its LaTeX form and a Mathematica form."#,
+`polytool recurrence generate` reads), its LaTeX form and a Mathematica form."#,
     input: InputKind::None,
     output: OutputKind::JsonSwitch,
     positionals: &[positional("A-NUMBER", ID_HELP)],
@@ -176,7 +176,7 @@ An experimental catalog entry needs --include-experimental."#,
     ],
     see_also: &[
         "oeis info",
-        "recurrence-generate",
+        "recurrence generate",
         "convert",
         "topic:output-formats",
     ],
@@ -440,7 +440,7 @@ checkout. `rows` and `entries` read a local OEIS checkout without the catalog."#
         "polytool oeis generate A008292 --count 6 --format triangle",
         "polytool oeis add A008292 --oeis-data ~/oeis --dry-run",
     ],
-    see_also: &["recurrence-generate", "sequence", "topic:output-formats"],
+    see_also: &["recurrence generate", "sequence", "topic:output-formats"],
     run: Some(crate::cmd_oeis),
     ..COMMAND
 };

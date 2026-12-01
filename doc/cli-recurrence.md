@@ -1,14 +1,14 @@
 # Recurrence search
 
 For a complete generation/search/replay pipeline, see [CLI workflows](workflows.md).
-`recurrence-generate`, `recurrence-degree`, `recurrence-prove`, `recurrence-theorems` and
-`recurrence-veronese-lifts` share a bounded JSON reader:
+`recurrence generate`, `recurrence degree`, `recurrence prove`, `recurrence theorems` and
+`recurrence veronese-lifts` share a bounded JSON reader:
 they accept plain recurrence records, theorem reports with `recurrence_json`,
 and recurrence representation menus. Select a zero-based `representations`
 entry with `--candidate N`; a menu with multiple entries requires this option.
 `--recurrence FILE` names the record; without it (or with `--recurrence -`)
 the record is the command input, standard input or the file named by the
-universal `--input FILE` option. Extraction does not verify a report's claims. `recurrence-generate --format rows`
+universal `--input FILE` option. Extraction does not verify a report's claims. `recurrence generate --format rows`
 names the default coefficient-list output explicitly.
 
 Part of the [CLI reference](cli.md).  See also
@@ -215,8 +215,8 @@ To generate rows or check conditional theorem matches for one entry, select
 its zero-based index directly:
 
 ```sh
-polytool recurrence-generate --recurrence representations.json --candidate 0 --count 60
-polytool recurrence-theorems --recurrence representations.json --candidate 0 --json
+polytool recurrence generate --recurrence representations.json --candidate 0 --count 60
+polytool recurrence theorems --recurrence representations.json --candidate 0 --json
 ```
 
 `--representations --theorem-matches` is rejected with this follow-up command;
@@ -231,8 +231,8 @@ The existing single-result finder and `--representations` retain their finite-fi
 semantics. The new mode reads a structured request rather than polynomial text:
 
 ```sh
-polytool recurrence --space < request.json > spaces.json
-polytool recurrence --verify-space < spaces.json
+polytool recurrence spaces < request.json > spaces.json
+polytool recurrence verify-spaces < spaces.json
 cargo run -p polytool --example recurrence_spaces > a171608-spaces.json
 ```
 
@@ -442,7 +442,7 @@ lifts replay in the older independent row evaluator. Checked examples:
 ```sh
 cargo run -p polytool --example recurrence_spaces -- hermite > hermite-space.json
 cargo run -p polytool --example recurrence_spaces -- automatic > automatic-space.json
-polytool recurrence --verify-space < hermite-space.json
+polytool recurrence verify-spaces < hermite-space.json
 ```
 
 For maximum derivative order s, the k(s+1)-dimensional derivative state has
@@ -537,7 +537,7 @@ Rust callers can apply the exact row map and its inverse with
 
 ```sh
 cargo run -p polytool --example recurrence_spaces -- rescaled > rescaled-space.json
-polytool recurrence --verify-space < rescaled-space.json
+polytool recurrence verify-spaces < rescaled-space.json
 ```
 
 ### Machine-readable recurrence JSON and row generation
@@ -555,7 +555,7 @@ to reach the checked recurrence domain.
 Generate more rows from the saved recurrence with:
 
 ```sh
-polytool recurrence-generate --recurrence recurrence.json --count 100 > rows-100.txt
+polytool recurrence generate --recurrence recurrence.json --count 100 > rows-100.txt
 ```
 
 Use `--additional-count n` instead of `--count n` to keep all initial rows and append
@@ -563,7 +563,7 @@ Use `--additional-count n` instead of `--count n` to keep all initial rows and a
 `first_index`. To relabel it, use:
 
 ```sh
-polytool recurrence-generate --recurrence recurrence.json --first-index 0 --count 100
+polytool recurrence generate --recurrence recurrence.json --first-index 0 --count 100
 ```
 
 This shifts the rule as well as its labels: it generates exactly the same rows,
@@ -613,7 +613,7 @@ omit the left-hand zero line/comment when its set is empty; nonempty sets
 are unquoted integer lists. JSON always carries `left_hand_zeros`.
 The same checked seeds are used by every seed-stating export, including
 CLI Python and the MCP Python/Mathematica/Sage exports, and by the
-Mathematica/PARI programs from `recurrence-generate`.
+Mathematica/PARI programs from `recurrence generate`.
 The library entry points are `Recurrence::presentation_for_rows`,
 `Recurrence::left_hand_nonnegative_integer_zeros`,
 `Recurrence::normalized_presentation`, and
@@ -751,12 +751,12 @@ the optional stored presentation; `reindexed()` refreshes it when present.
 
 ### B-files from a recurrence
 
-`recurrence-generate --format bfile` writes the generated rows as an OEIS b-file
+`recurrence generate --format bfile` writes the generated rows as an OEIS b-file
 (`index value` lines, coefficients in ascending powers within each row, so a
 triangle is read by rows).  Every coefficient must be an integer.
 
 ```sh
-polytool recurrence-generate --recurrence recurrence.json --format bfile \
+polytool recurrence generate --recurrence recurrence.json --format bfile \
   --first-term-index 1 --max-terms 1000 > b008292.txt
 ```
 
@@ -810,7 +810,7 @@ shifted to it); `--count N` sets the number of rows shown (default 10).
 
 ```sh
 # A156919: the reversed rows from n = 1 on, offset 0.
-polytool recurrence-generate --recurrence rec.json --format oeis-formula \
+polytool recurrence generate --recurrence rec.json --format oeis-formula \
   --from-index 1 --first-term-index 0 --descending --regular-triangle
 ```
 
@@ -828,7 +828,7 @@ coefficient lists in ascending powers of `t`.
 
 ## Degree laws and leading coefficients
 
-`polytool recurrence-degree --recurrence recurrence.json [--json]` decides the
+`polytool recurrence degree --recurrence recurrence.json [--json]` decides the
 degree law `deg P_n = D(n)` and the sign of the leading coefficient of every
 row, for all `n`, exactly (library: `certify_leading_coefficient`, see
 [Library usage](library.md#degree-laws-and-leading-coefficients-of-recurrence-rows)).
@@ -839,13 +839,13 @@ the RealRooted routes `cone`, `recurrence`, `subseq`, `twoStep`, `cancel` or
 `coefficients`.  The text output lists the conclusion, every hypothesis with
 its status, the attempts of a family that is not proved, and the RealRooted
 declarations; `--json` emits `polytool.recurrence-leading-coefficient.v1`, and
-`polytool recurrence-degree --verify < certificate.json` replays it.  Exit
+`polytool recurrence degree --verify < certificate.json` replays it.  Exit
 status 0 proved (or a valid replay), 1 not proved (a failed route is not a
 disproof), 2 invalid input or replay.
 
 ```sh
-polytool recurrence --json < rows.txt | polytool recurrence-degree --recurrence - --json > degree.json
-polytool recurrence-degree --verify < degree.json
+polytool recurrence --json < rows.txt | polytool recurrence degree --recurrence - --json > degree.json
+polytool recurrence degree --verify < degree.json
 ```
 
 ## General proof discovery
@@ -861,14 +861,14 @@ Scaled reverse-Hermite basis maps retain weak PF interlacing.
 The optional JSON `justification.transfer` records Lean theorem names,
 degree certificates, an optional scalar constant-coefficient certificate,
 and all-index hypotheses. Catalog and structural closure conclusions append
-`interlacing` when supported. `recurrence-prove --verify` recomputes these
+`interlacing` when supported. `recurrence prove --verify` recomputes these
 claims and rejects altered metadata. This strengthens conclusions without
 changing selected proof routes or real-rootedness verdicts; a finite row
 check does not supply a missing hypothesis. No new command or flag is needed.
 
 ```sh
-polytool oeis info A143395 --json | jq .recurrence_data | polytool recurrence-prove --json
-polytool recurrence-prove --verify --json < proof.json
+polytool oeis info A143395 --json | jq .recurrence_data | polytool recurrence prove --json
+polytool recurrence prove --verify --json < proof.json
 ```
 
 The `matrix_orbit` route automatically realizes stationary scalar rules as
@@ -916,7 +916,7 @@ For example, this supplied one-state system proves `P_n=(1+x)^n`:
 }
 ```
 
-`polytool recurrence-prove --recurrence recurrence.json --json` checks eight
+`polytool recurrence prove --recurrence recurrence.json --json` checks eight
 general theorem families (the parent cascade, including the iterated-preserver
 and hypergeometric-row criteria) and the RealRooted row routes fixed-delay
 window (`variable_delay`) and residue classes (`residue_class_subsequences`)
@@ -934,7 +934,7 @@ residue-class proof may leave whole residue classes of zero rows: the report
 then omits `real_rooted_from_index` and names them in
 `real_rooted_outside_zero_residue_classes`. Use
 `--candidate N` for a menu and
-`polytool recurrence-prove --verify --json < proof.json` to replay. See
+`polytool recurrence prove --verify --json < proof.json` to replay. See
 [General recurrence proof discovery](proof-discovery.md) for the supported
 rules, evidence boundaries, product certificates and Lean correspondence.
 
@@ -949,13 +949,13 @@ decided; its `factor_gauge` certificate holds `q`, the scalar multipliers, the
 common factor, the residual window and its coefficient polynomials (and the
 dominant root that proves the rows nonzero, when used).
 
-The `recurrence-prove` and `recurrence-theorems` JSON field `trivially_real_rooted_if_rule_holds`
+The `recurrence prove` and `recurrence theorems` JSON field `trivially_real_rooted_if_rule_holds`
 classifies the product proof conditional on the supplied rule holding at all
 indices, including when the rule was fitted. The existing
 `trivially_real_rooted` remains false in discovery reports and is omitted from
 theorem reports for fitted records.
 
-`recurrence-theorems` also classifies product rules with zero initial rows,
+`recurrence theorems` also classifies product rules with zero initial rows,
 using proof discovery's exact tail and residue-class logic. Alongside the flag,
 `real_rooted_from_index` gives the start of nonzero real-rooted rows, or
 `real_rooted_outside_zero_residue_classes` gives `from_index` and
@@ -979,7 +979,7 @@ closure theorem and nonzero-row certificate; `--verify` replays the chain.
 
 ### Terminating three-over-two row proofs
 
-`recurrence-prove` also recognizes the terminating 3F2 coefficient ratio in
+`recurrence prove` also recognizes the terminating 3F2 coefficient ratio in
 `hypergeometric_row`, after the existing multiplier matcher. For the normalized
 row `U`, it checks the identity
 
@@ -1013,20 +1013,20 @@ are `[constant,slope]`. `reference` cites arXiv:2208.03539v2, (8.1), (8.9),
 Theorem 8.4 and the weak closure. `lean_declarations` names
 `RealRooted.Hypergeometric.threeFTwo_splits`, `threeFTwo_interlaces`,
 `threeFTwo_interlaces_and_isCoprime` and `isRoot_threeFTwo_pos` in that namespace.
-`recurrence-prove --verify --json` replays these outcomes; Lean replay remains
+`recurrence prove --verify --json` replays these outcomes; Lean replay remains
 `not_attempted`. Existing multiplier proofs keep their previous reports. Invalid certificate-tag
 diagnostics include the new `hypergeometric_row` tag.
 
 For example:
 
 ```sh
-polytool oeis info A087727 --json | jq .recurrence_data | polytool recurrence-prove --json
-polytool oeis info A318107 --json | jq .recurrence_data | polytool recurrence-prove --json
+polytool oeis info A087727 --json | jq .recurrence_data | polytool recurrence prove --json
+polytool oeis info A318107 --json | jq .recurrence_data | polytool recurrence prove --json
 ```
 
 ### Shared and independent parity products
 
-`recurrence-prove` also checks `parity_product` for stationary rules
+`recurrence prove` also checks `parity_product` for stationary rules
 `P_(n+3)=a(x)P_(n+2)+b(x)P_(n+1)+c(x)P_n` of order three. It requires
 `c=mu^3`, `b=-a*mu`, `beta=a-mu` in `Q[x]`, equivalently characteristic
 polynomial `(z-mu)(z^2-beta*z+mu^2)`. For `a!=0`, `mu=-b/a` must be a
@@ -1050,7 +1050,7 @@ recorded with `certificate.parity_product` containing ascending
 rational-string coefficient lists `mu`, `beta`, `initial_common_divisor`,
 `exceptional_rows`, `divisors_examined`, `divisor_lattice_size`, the two
 `factor_proofs`, `maximum_start_delay` and `proof_depth`. Existing fields and
-their order are unchanged. `recurrence-prove --verify` replays the identities
+their order are unchanged. `recurrence prove --verify` replays the identities
 and both selected factor proofs. Text output prints the factor proof chain.
 Unknown-certificate diagnostics now include `parity_product`.
 
@@ -1108,9 +1108,9 @@ of the start-delay budget: the intrinsic Casoratian failure is checked before
 skipping a zero seed window.
 
 ```sh
-polytool oeis info A158909 --json | jq .recurrence_data | polytool recurrence-prove --json
-polytool oeis info A156308 --json | jq .recurrence_data | polytool recurrence-prove --json
-polytool recurrence-prove --verify --json < proof.json
+polytool oeis info A158909 --json | jq .recurrence_data | polytool recurrence prove --json
+polytool oeis info A156308 --json | jq .recurrence_data | polytool recurrence prove --json
+polytool recurrence prove --verify --json < proof.json
 ```
 
 The library also exposes `certify_constant_coefficient_index_subsequence`:

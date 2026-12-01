@@ -1,4 +1,4 @@
-//! `polytool recurrence-degree`: the degree law and the signs of the leading
+//! `polytool recurrence degree`: the degree law and the signs of the leading
 //! coefficients of a recurrence family for every index.
 
 use crate::input::{error_text, parse_usize_option, read_stdin_or_exit};

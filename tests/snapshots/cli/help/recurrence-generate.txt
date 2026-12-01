@@ -1,8 +1,8 @@
 Generate coefficient rows from recurrence JSON.
 
 Generate coefficient rows from recurrence JSON emitted by `polytool recurrence
---json`. The input also accepts theorem wrappers and representation menus (pick
-a menu entry with --candidate, 0-based). Without --recurrence (or with
+find --json`. The input also accepts theorem wrappers and representation menus
+(pick a menu entry with --candidate, 0-based). Without --recurrence (or with
 `--recurrence -`) the record is read from standard input, or from --input FILE.
 
 Row selection: --count N outputs N rows in total, including the initial rows;
@@ -29,9 +29,9 @@ B-file output (--format bfile, alias b-file): the rows are flattened into OEIS
 b-file lines `index value`, coefficients in ascending powers within each row,
 and every coefficient must be an integer. A term cap never splits a row.
 
-Usage: polytool recurrence-generate [--recurrence <FILE|->] --count <N> [OPTIONS]
-       polytool recurrence-generate [--recurrence <FILE|->] --additional-count <N> [OPTIONS]
-       polytool recurrence-generate [--recurrence <FILE|->] --format bfile --max-terms <N> [OPTIONS]
+Usage: polytool recurrence generate [--recurrence <FILE|->] --count <N> [OPTIONS]
+       polytool recurrence generate [--recurrence <FILE|->] --additional-count <N> [OPTIONS]
+       polytool recurrence generate [--recurrence <FILE|->] --format bfile --max-terms <N> [OPTIONS]
 
 Options:
       --recurrence <FILE|->   Read recurrence JSON from FILE (default -: stdin or --input FILE)
@@ -81,11 +81,11 @@ Details:
                      longest prefix with at most N terms.
 
 Examples:
-  polytool recurrence --input rows.txt --json > recurrence.json
-  polytool recurrence-generate --recurrence recurrence.json --count 50
-  polytool recurrence-generate --recurrence eulerian.json --format bfile \
+  polytool recurrence find --input rows.txt --json > recurrence.json
+  polytool recurrence generate --recurrence recurrence.json --count 50
+  polytool recurrence generate --recurrence eulerian.json --format bfile \
         --first-term-index 1 --max-terms 1000 > b008292.txt
-  polytool recurrence-generate --recurrence rec.json --format mathematica \
+  polytool recurrence generate --recurrence rec.json --format mathematica \
         --from-index 1 --first-term-index 0 --descending --count 11
 
 Exit status:

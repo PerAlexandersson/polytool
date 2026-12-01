@@ -18,7 +18,7 @@ impl Recurrence {
     /// A denominator recurrence cannot be evaluated at an index where the
     /// evaluated LHS factor is the zero polynomial.  If such singular indices
     /// occur inside the known prefix, keep those rows as initial conditions so
-    /// `recurrence-generate` can still reproduce and extend the checked rows.
+    /// `recurrence generate` can still reproduce and extend the checked rows.
     pub fn generation_initial_count(&self, first_index: usize, available_rows: usize) -> usize {
         let count = self.max_offset().min(available_rows);
         let mut required = count;

@@ -5,21 +5,21 @@ Every command with structured output accepts --format FORMAT and the shorthand
 default. Text output is for reading; JSON output is for scripts and is versioned
 (see `polytool help json-schemas`).
 
-JSON-only commands (root-enclosures, recurrence-transform, recurrence-implicit,
-recurrence-search-representations, recurrence --space/--verify-space) print
+JSON-only commands (root-enclosures, recurrence transform, recurrence implicit,
+recurrence search-representations, recurrence --space/--verify-space) print
 pretty JSON by default and accept --compact for one line; --json is accepted
 there as a no-op.
 
 Exact values: integers and rationals that can exceed 2^53 are JSON strings
 ("12345678901234567890", "3/7"); small counts and indices are numbers.
 
-Exact binary: oeis generate and recurrence-generate also accept --format cbor, a
+Exact binary: oeis generate and recurrence generate also accept --format cbor, a
 deterministic CBOR sequence (a header, one record per row with native big
 integers, and a trailer with the row count and a SHA-256). `polytool convert`
 turns their JSON documents (and other float-free JSON) into such containers and
 back, byte for byte; the format is specified in doc/binary-format.md.
 
-Rows commands stream: oeis generate and recurrence-generate write each row as it
+Rows commands stream: oeis generate and recurrence generate write each row as it
 is generated (except --format bfile), so an error in a late row leaves the
 earlier rows on stdout before status 2; a container then has no trailer.
 

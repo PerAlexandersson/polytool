@@ -36,8 +36,8 @@ rescale coefficients first (`coefficient_rescaling`, divide the coefficient of
 `x^k` by `k!` or `(k!)^2`). Formulas then name the rescaled rows `Q`.
 
 The **Transform** tab (polynomial-sequence workflow) applies the coordinate
-changes of `recurrence-transform` and the diagonal and antecedent maps of
-`recurrence-implicit` in the browser. The source is a bundled OEIS family
+changes of `recurrence transform` and the diagonal and antecedent maps of
+`recurrence implicit` in the browser. The source is a bundled OEIS family
 (searchable by A-number), a `polytool.recurrence.v1` record with initial rows
 (for example the one found in the Recurrence tab), or the rows entered above,
 which have no defining recurrence. The form builds the same JSON request as the
@@ -103,10 +103,10 @@ on `schema`; `recurrence_latex(recurrence_json)`; and `oeis_catalog_index()`.
 "trim_zeros", "regular_triangle", "rows", "max_terms", "nearest_row"}` and
 return the OEIS text fields (`polytool.oeis-text.v1`, at most 100 rows) or the
 OEIS-aligned rows with their b-file text (`polytool.oeis-rows.v1`, at most 1000
-rows or 200000 terms), as `polytool recurrence-generate --format oeis-json` and
+rows or 200000 terms), as `polytool recurrence generate --format oeis-json` and
 `--format bfile` with the same reading options.
 The reports are the library schemas unchanged, so browser reports replay with
-`polytool recurrence-transform --verify` and the MCP verifiers, and CLI
+`polytool recurrence transform --verify` and the MCP verifiers, and CLI
 reports replay in the browser. Requests are limited to 1 MiB. Transformation
 limits above the default `TransformLimits` service ceilings are rejected, as
 in the MCP server. The guided form generates at most 64 rows, and enclosure

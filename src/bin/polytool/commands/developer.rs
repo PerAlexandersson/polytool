@@ -30,7 +30,7 @@ const BKW_EFFECTIVE:CommandSpec=CommandSpec{
     ],
     examples:&["polytool bkw effective --request request.json --json","polytool bkw effective --recurrence recurrence.json --json","polytool bkw effective --verify --json < certificate.json"],
     exit_codes:&[(0,"proved/not_proved report or successful replay"),(2,"invalid input or failed replay")],
-    see_also:&["bkw certify","recurrence-prove"],
+    see_also:&["bkw certify","recurrence prove"],
     ..COMMAND
 };
 
@@ -50,7 +50,7 @@ const BKW_CERTIFY: CommandSpec = CommandSpec {
     ],
     examples: &["polytool bkw certify --recurrence recurrence.json --json", "polytool bkw certify --verify --json < certificate.json"],
     exit_codes: &[(0,"exact report or successful replay"),(2,"invalid input or failed replay")],
-    see_also: &["bkw-scout","recurrence-prove"],
+    see_also: &["bkw-scout","recurrence prove"],
     ..COMMAND
 };
 
@@ -354,7 +354,7 @@ symbol is read from standard input. All floating-point options must be finite; \
         "echo '1; -x; 1' | polytool bkw-scout --box -2 2 -2 2 --grid 41 --json",
     ],
     exit_codes: EXIT_ANSWERED,
-    see_also: &["recurrence-theorems"],
+    see_also: &["recurrence theorems"],
     run: Some(crate::cmd_bkw_scout),
     ..COMMAND
 };

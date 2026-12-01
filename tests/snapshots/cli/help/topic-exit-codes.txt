@@ -57,23 +57,48 @@ Per command:
       1 a requested finite check failed
       2 invalid input or replay mismatch
   recurrence
+      0 answered (also when the mathematical answer is negative)
+      2 usage error or invalid input
+  recurrence find
       0 finished (a recurrence was found, or none within the bounds)
       2 usage error or invalid input
       3 the search budget was exhausted before the space was covered
-  recurrence-generate
+  recurrence generate
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
-  recurrence-transform
-      0 success (or a replay that verified)
-      2 invalid input or a failed replay
-  recurrence-degree
-      0 proved (or the replayed certificate is valid)
-      1 not proved
-      2 usage error, invalid input or a failed replay
-  recurrence-prove
+  recurrence prove
       0 proved by polytool (or the replayed report is valid)
       1 not proved by polytool (also conditional_on_attestation)
       2 usage error, invalid input or a failed replay
+  recurrence theorems
+      0 at least one theorem matches
+      1 no theorem matches
+      2 usage error or invalid input
+  recurrence transform
+      0 success (or a replay that verified)
+      2 invalid input or a failed replay
+  recurrence implicit
+      0 success (or a replay that verified)
+      2 invalid input or a failed replay
+  recurrence search-representations
+      0 success (or a replay that verified)
+      2 invalid input or a failed replay
+  recurrence veronese-lifts
+      0 at least one lift found
+      1 no lift found
+      2 invalid or unsupported input
+  recurrence degree
+      0 proved (or the replayed certificate is valid)
+      1 not proved
+      2 usage error, invalid input or a failed replay
+  recurrence spaces
+      0 every requested shape was completed
+      2 usage error or invalid request
+      3 some requested shape is not completed within its bounds
+  recurrence verify-spaces
+      0 every requested shape was completed
+      2 usage error or invalid request
+      3 some requested shape is not completed within its bounds
   matrix-orbit
       0 proved or replay verified
       1 no proof within the search bounds
@@ -82,20 +107,6 @@ Per command:
       0 proved or replay verified
       1 finite evidence or no proof within limits
       2 invalid input or certificate
-  recurrence-theorems
-      0 at least one theorem matches
-      1 no theorem matches
-      2 usage error or invalid input
-  recurrence-veronese-lifts
-      0 at least one lift found
-      1 no lift found
-      2 invalid or unsupported input
-  recurrence-implicit
-      0 success (or a replay that verified)
-      2 invalid input or a failed replay
-  recurrence-search-representations
-      0 success (or a replay that verified)
-      2 invalid input or a failed replay
   oeis
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input

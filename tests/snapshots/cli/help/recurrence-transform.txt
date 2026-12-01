@@ -6,8 +6,8 @@ independently there. Reads one JSON request from standard input and prints a
 polytool.recurrence-transform.v1 report. Bounds belong in the request, not on
 the command line.
 
-Usage: polytool recurrence-transform [--compact] < request.json
-       polytool recurrence-transform --verify < report.json
+Usage: polytool recurrence transform [--compact] < request.json
+       polytool recurrence transform --verify < report.json
 
 Options:
       --verify   Replay a report exactly from its embedded request
@@ -87,13 +87,13 @@ Examples:
   echo '{"oeis_id":"A008292","row_count":8,"search":{},
       "transformation":{"kind":"f_polynomial",
       "schedule":{"first_index":1,"first_degree":0,"step":1}}}' \
-      | polytool recurrence-transform
-  polytool recurrence-transform --input request.json > report.json
-    polytool recurrence-transform --verify --input report.json
+      | polytool recurrence transform
+  polytool recurrence transform --input request.json > report.json
+    polytool recurrence transform --verify --input report.json
 
 Exit status:
   0  success (or a replay that verified)
   2  invalid input or a failed replay
 
 See also:
-  polytool recurrence-implicit, polytool recurrence-search-representations, polytool help json-schemas
+  polytool recurrence implicit, polytool recurrence search-representations, polytool help json-schemas

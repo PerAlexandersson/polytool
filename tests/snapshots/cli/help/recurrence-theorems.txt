@@ -1,16 +1,16 @@
 Conditional interlacing theorem matches for recurrence JSON.
 
 Check a supplied recurrence JSON record (polytool.recurrence.v1, e.g. from
-`polytool recurrence --json`) against the supported interlacing theorems and
-report explicit conditional theorem matches. Also accepts theorem wrappers and
-recurrence representation menus (select an entry with --candidate, 0-based).
+`polytool recurrence find --json`) against the supported interlacing theorems
+and report explicit conditional theorem matches. Also accepts theorem wrappers
+and recurrence representation menus (select an entry with --candidate, 0-based).
 
 Hypotheses are checked exactly. The record's initial rows are compared with the
 canonical boundary rows (finite check; `canonical_after_relabel` when the first
 supplied row plays the role of index 0). A match is conditional: it never shows
 that the recurrence holds for the intended sequence for all n.
 
-Usage: polytool recurrence-theorems [--recurrence <FILE|->] [--candidate N] [--json]
+Usage: polytool recurrence theorems [--recurrence <FILE|->] [--candidate N] [--json]
 
 Options:
       --recurrence <FILE|->  Read recurrence JSON from FILE (default -: stdin or --input FILE)
@@ -46,8 +46,8 @@ Details:
   the rule holding for all indices, including fitted rules.
 
 Examples:
-  polytool recurrence --json < rows.txt | polytool recurrence-theorems --recurrence -
-  polytool recurrence-theorems --recurrence menu.json --candidate 0 --json
+  polytool recurrence find --json < rows.txt | polytool recurrence theorems --recurrence -
+  polytool recurrence theorems --recurrence menu.json --candidate 0 --json
 
 Exit status:
   0  at least one theorem matches
@@ -55,4 +55,4 @@ Exit status:
   2  usage error or invalid input
 
 See also:
-  polytool recurrence, polytool recurrence-prove, polytool help recurrence-json
+  polytool recurrence, polytool recurrence prove, polytool help recurrence-json

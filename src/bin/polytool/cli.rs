@@ -376,8 +376,15 @@ fn build_command(spec: &'static CommandSpec) -> Command {
         }
         command = command.arg(arg);
     }
+    if spec.superseded_by.is_some() {
+        command = command.hide(true);
+    }
     if !spec.subcommands.is_empty() {
-        command = command.subcommand_required(spec.positionals.is_empty());
+        command =
+            command.subcommand_required(spec.positionals.is_empty() && !spec.subcommand_optional);
+        if spec.subcommand_optional {
+            command = command.args_conflicts_with_subcommands(true);
+        }
         if !spec.positionals.is_empty() {
             command = command.subcommand_precedence_over_arg(true);
         }
@@ -451,6 +458,17 @@ fn warn_deprecated(command: &str, old: &str, new: &str) {
     eprintln!(
         "polytool: warning: `{old}` is deprecated in `polytool {command}`; use `{new}` \
          (the old spelling keeps working; see `polytool help compatibility`)"
+    );
+}
+
+/// The deprecation warning for an old command name.
+fn warn_deprecated_command(old: &str, new: &str) {
+    if std::env::var(DEPRECATION_WARNINGS_VARIABLE).is_ok_and(|value| value == "0") {
+        return;
+    }
+    eprintln!(
+        "polytool: warning: `polytool {old}` is deprecated; use `polytool {new}` \
+         (the old name keeps working; see `polytool help compatibility`)"
     );
 }
 
@@ -790,7 +808,57 @@ fn apply_global_options(matches: &ArgMatches) {
 // Dispatch.
 
 /// Parse `args` (without the program name) and run the command.
+/// Rewrite the shorthands of command trees whose parent takes no options:
+/// `recurrence [OPTIONS]` is `recurrence find [OPTIONS]`, and
+/// `recurrence --space` / `--verify-space` are `recurrence spaces` /
+/// `recurrence verify-spaces`. Help requests and explicit subcommands are kept.
+pub(crate) fn expand_command_shorthands(args: &[String]) -> Vec<String> {
+    let skipped = args.len() - after_leading_global_flags(args).len();
+    let (globals, rest) = args.split_at(skipped);
+    let Some((command, options)) = rest.split_first() else {
+        return args.to_vec();
+    };
+    if command != "recurrence" {
+        return args.to_vec();
+    }
+    match options {
+        [only] if crate::input::is_help_arg(only) => return args.to_vec(),
+        // A subcommand, or an unknown word that clap reports with suggestions.
+        [first, ..] if !first.starts_with('-') => return args.to_vec(),
+        _ => {}
+    }
+    let (subcommand, kept): (&str, Vec<String>) = if options.iter().any(|w| w == "--space") {
+        (
+            "spaces",
+            options
+                .iter()
+                .filter(|w| *w != "--space")
+                .cloned()
+                .collect(),
+        )
+    } else if options.iter().any(|w| w == "--verify-space") {
+        (
+            "verify-spaces",
+            options
+                .iter()
+                .filter(|w| *w != "--verify-space")
+                .cloned()
+                .collect(),
+        )
+    } else {
+        ("find", options.to_vec())
+    };
+    globals
+        .iter()
+        .cloned()
+        .chain([command.clone(), subcommand.to_string()])
+        .chain(kept)
+        .collect()
+}
+
 pub(crate) fn run(args: &[String]) {
+    let expanded = expand_command_shorthands(args);
+    let args = expanded.as_slice();
     let mut root = root_command();
     let argv = std::iter::once("polytool".to_string()).chain(args.iter().cloned());
     let matches = match root.try_get_matches_from_mut(argv) {
@@ -802,8 +870,11 @@ pub(crate) fn run(args: &[String]) {
     let spec = crate::commands::find(name).expect("clap only returns declared commands");
     if let Some(word) = after_leading_global_flags(args).first() {
         if spec.name != word && spec.deprecated_aliases.contains(&word.as_str()) {
-            warn_deprecated(word, word, &format!("polytool {}", spec.name));
+            warn_deprecated_command(word, spec.name);
         }
+    }
+    if let Some(replacement) = spec.superseded_by {
+        warn_deprecated_command(spec.name, replacement);
     }
     let tokens = normalize(spec, sub_matches, spec.name);
     let run = spec.run.expect("top-level commands have a handler");
@@ -925,19 +996,26 @@ pub(crate) fn print_top_level_help(out: &mut dyn Write) {
     text.push_str("Start here:\n");
     for name in START_HERE {
         let spec = crate::commands::find(name).expect("start-here commands exist");
-        text.push_str(&format!("  {:<34} {}\n", spec.name, spec.summary));
+        text.push_str(&format!("  {:<36} {}\n", spec.name, spec.summary));
     }
     let mut group = "";
-    for command in COMMANDS {
+    for command in COMMANDS
+        .iter()
+        .filter(|command| command.superseded_by.is_none())
+    {
         if command.group != group {
             group = command.group;
             text.push_str(&format!("\n{group}:\n"));
         }
-        text.push_str(&format!("  {:<34} {}\n", command.name, command.summary));
+        text.push_str(&format!("  {:<36} {}\n", command.name, command.summary));
+        for sub in command.subcommands {
+            let name = format!("{} {}", command.name, sub.name);
+            text.push_str(&format!("    {:<34} {}\n", name, sub.summary));
+        }
     }
     text.push_str("\nTopics (polytool help <topic>):\n");
     for topic in topics::TOPICS {
-        text.push_str(&format!("  {:<34} {}\n", topic.name, topic.title));
+        text.push_str(&format!("  {:<36} {}\n", topic.name, topic.title));
     }
     text.push_str("\nOptions:\n");
     text.push_str("  -h, --help     Print help\n");
@@ -1038,7 +1116,11 @@ fn command_json(spec: &CommandSpec) -> Value {
 pub(crate) fn print_help_json() {
     let index = json!({
         "schema": "polytool.commands.v1",
-        "commands": COMMANDS.iter().map(command_json).collect::<Vec<_>>(),
+        "commands": COMMANDS
+            .iter()
+            .filter(|command| command.superseded_by.is_none())
+            .map(command_json)
+            .collect::<Vec<_>>(),
         "topics": topics::TOPICS.iter().map(|topic| json!({
             "name": topic.name,
             "title": topic.title,
@@ -1074,7 +1156,11 @@ pub(crate) fn print_completions(args: &[String]) {
         [shell] if shell == "fish" => clap_complete::Shell::Fish,
         _ => crate::input::usage_error("completions", "expected bash, zsh or fish"),
     };
-    let mut names: Vec<&'static str> = COMMANDS.iter().map(|command| command.name).collect();
+    let mut names: Vec<&'static str> = COMMANDS
+        .iter()
+        .filter(|command| command.superseded_by.is_none())
+        .map(|command| command.name)
+        .collect();
     names.extend(topics::TOPICS.iter().map(|topic| topic.name));
     let help = Command::new("help")
         .about("Print help for a command or topic")

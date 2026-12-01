@@ -16,8 +16,8 @@ Errors name the physical input line (`line 5: coefficient 2: ...`), while
 reported indices count only polynomial lines. The input is limited to 16 MiB and
 a polynomial to the library's coefficient limit.
 
-JSON input: root-enclosures, recurrence-transform, recurrence-implicit,
-recurrence-search-representations, bicyclic-sieving and `recurrence --space`
+JSON input: root-enclosures, recurrence transform, recurrence implicit,
+recurrence search-representations, bicyclic-sieving and `recurrence --space`
 read one JSON document; their help pages list the request fields. Commands that
 consume a recurrence take --recurrence FILE (or `-` for stdin), which may be a
 polytool.recurrence.v1 record, a theorem wrapper or a representation menu (see

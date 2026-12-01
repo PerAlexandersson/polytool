@@ -7,8 +7,8 @@ certified relations into later steps. Prints a
 polytool.recurrence-representation-search.v1 report. All bounds belong in the
 JSON request on standard input.
 
-Usage: polytool recurrence-search-representations [--compact] < request.json
-       polytool recurrence-search-representations --verify < report.json
+Usage: polytool recurrence search-representations [--compact] < request.json
+       polytool recurrence search-representations --verify < report.json
 
 Options:
       --verify   Replay a report: rerun the search and every step and certificate
@@ -34,7 +34,7 @@ Details:
     rows               rows only (exploratory: every description is a finite fit)
     row_origin         original index of rows[0] (default: source first index, else 0)
     row_count          rows generated from a source (default 12)
-    transformations    the allowed maps (recurrence-transform / recurrence-implicit
+    transformations    the allowed maps (recurrence transform / recurrence implicit
                        registry: multiply_power, divide_power, reversal, affine,
                        mobius, f_polynomial, gamma, symmetric_decomposition,
                        diagonal, derivative_antecedent)
@@ -90,12 +90,12 @@ Examples:
   echo '{"oeis_id":"A007318","limits":{"max_depth":1},
       "transformations":[{"kind":"diagonal",
       "weight":{"kind":"factorial_power","power":1}}]}' \
-      | polytool recurrence-search-representations
-  polytool recurrence-search-representations --verify --input report.json
+      | polytool recurrence search-representations
+  polytool recurrence search-representations --verify --input report.json
 
 Exit status:
   0  success (or a replay that verified)
   2  invalid input or a failed replay
 
 See also:
-  polytool recurrence-transform, polytool recurrence-implicit, polytool help json-schemas
+  polytool recurrence transform, polytool recurrence implicit, polytool help json-schemas

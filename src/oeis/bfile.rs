@@ -5,7 +5,7 @@
 //! plain `index value` lines of an OEIS b-file.  It is independent of the
 //! bundled catalog, so it works for the rows of any recurrence, and it is the
 //! formatter behind `polytool oeis generate --format bfile` and
-//! `polytool recurrence-generate --format bfile`.
+//! `polytool recurrence generate --format bfile`.
 //!
 //! Conventions: rows are coefficient vectors in ascending powers (entry `k` is
 //! the coefficient of `t^k`) exactly as stored; [`BFileRowOrientation`] can

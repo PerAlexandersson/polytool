@@ -148,7 +148,7 @@ server upgrade is implied by a source checkpoint.
 ## Coordinate transformations
 
 `transform_recurrence` takes `{"request": {...}}`, where the inner object is the
-`polytool recurrence-transform` request documented in the
+`polytool recurrence transform` request documented in the
 [transformation documentation](../doc/cli-recurrence-transforms.md):
 
 ```json
@@ -794,7 +794,7 @@ When a recurrence is found, the response includes:
 - `sage`
 - `python`: exact standalone Python code using `fractions.Fraction`
 - `recurrence_json`: a saved recurrence record with initial values, suitable
-  for `generate_recurrence_rows` or `polytool recurrence-generate`
+  for `generate_recurrence_rows` or `polytool recurrence generate`
 - search metadata such as `unknowns`, `equations`, `fit_polynomials`,
   `verification_polynomials`, `candidates_tried`, and `candidates_considered`
 

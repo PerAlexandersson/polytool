@@ -73,7 +73,7 @@ use crate::oeis::cmd_oeis;
 use crate::pf_network::cmd_pf_network;
 use crate::pf_pencil::cmd_pf_pencil;
 use crate::properties::{cmd_properties, cmd_real_rooted};
-use crate::recurrence::{cmd_recurrence, cmd_recurrence_generate};
+use crate::recurrence::{cmd_recurrence, cmd_recurrence_generate, cmd_recurrence_tree};
 use crate::recurrence_implicit::cmd_recurrence_implicit;
 use crate::recurrence_search_representations::cmd_recurrence_search_representations;
 use crate::recurrence_theorems::cmd_recurrence_theorems;

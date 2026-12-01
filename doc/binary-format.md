@@ -128,13 +128,13 @@ for five minutes (see `fuzz/README.md`).
 
 ## JSON mirrors and the CLI
 
-`oeis generate --format cbor` and `recurrence-generate --format cbor` write
+`oeis generate --format cbor` and `recurrence generate --format cbor` write
 containers that mirror their `--format json` documents:
 
 | schema | JSON document | rows field | record |
 | --- | --- | --- | --- |
 | `polytool.oeis-rows.v1` | `oeis generate --format json` | `rows` | array of integers |
-| `polytool.recurrence-rows.v1` | `recurrence-generate --format json` (the JSON has no `schema` key) | `polynomials` | array of `[numerator, denominator]` |
+| `polytool.recurrence-rows.v1` | `recurrence generate --format json` (the JSON has no `schema` key) | `polynomials` | array of `[numerator, denominator]` |
 
 The header metadata holds the document's other fields (without `schema`,
 which is the header's), and each row is one record. Any other JSON document
