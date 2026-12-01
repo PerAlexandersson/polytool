@@ -280,7 +280,7 @@ fn ode(e: &Expr, seed: BlockWeightSpec) -> Option<BlockWeightSpec> {
     let b = Q::from_integer(2.into()) * &c[2] - (&lambda + &d) * &a;
     // Negative-parameter ODEs cannot supply these closure routes. In
     // particular a PF polynomial may also satisfy such an ODE; leave it
-    // available for the separate polynomial-substitution paper route.
+    // available for the separate PF polynomial-substitution theorem.
     if [&a, &b, &lambda, &d].iter().any(|q| q.is_negative()) {
         return None;
     }

@@ -167,9 +167,62 @@ fn expression_flags_normalizations_errors_and_replay() {
     );
     assert!(signs.status.success());
     assert!(String::from_utf8_lossy(&signs.stdout).contains("coefficient signs: negative"));
-    for b in ["exp(z", "log(z)", "1+z", "z^-2", "compose(z,1+z)"] {
+    for b in [
+        "exp(z",
+        "log(z)",
+        "1+z",
+        "z^-2",
+        "compose(z,1+z)",
+        "compose((x+1)*(x+2),compose(x-2,z))",
+    ] {
         let output = run(&["exp-rows", "--marked", b, "--rows", "2", "--json"], "");
         assert_eq!(output.status.code(), Some(2), "{b}");
         assert!(!output.stderr.is_empty());
     }
+}
+
+#[test]
+fn pf_polynomial_substitution_proof_metadata_replays_and_rejects_tampering() {
+    let output = run(
+        &[
+            "exp-rows",
+            "--unmarked",
+            "2*z",
+            "--marked",
+            "(exp(z)-1)^3",
+            "--rows",
+            "0..=8",
+            "--check",
+            "interlacing",
+            "--json",
+        ],
+        "",
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["schema"], "polytool.exp-rows.v1");
+    assert_eq!(report["routes"][0]["route"], "pf_polynomial_substitution");
+    assert_eq!(report["routes"][0]["evidence"], "theorem_backed");
+    assert_eq!(report["routes"][0]["status"], "proved");
+    assert_eq!(report["routes"][0]["consecutive_weak_interlacing"], true);
+    let replay = run(
+        &["exp-rows", "--verify", "--input", "-", "--json"],
+        &report.to_string(),
+    );
+    assert!(
+        replay.status.success(),
+        "{}",
+        String::from_utf8_lossy(&replay.stderr)
+    );
+    report["routes"][0]["evidence"] = json!("paper_proof");
+    let tampered = run(
+        &["exp-rows", "--verify", "--input", "-", "--json"],
+        &report.to_string(),
+    );
+    assert_eq!(tampered.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&tampered.stderr).contains("report does not replay"));
 }
