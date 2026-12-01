@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Web application CI: the web job builds the bundle with a pinned
+  `wasm-pack` (0.15.0), stages the complete static site with the new
+  `web/stage-site.sh` (page, assets, WASM bundle and a `provenance.json` with
+  the source commit, tool versions and file hashes), checks it with
+  `web/tests/site-bundle.test.cjs`, and runs the Chromium smoke test
+  `web/tests/recurrence_browser.cjs` against it on every push and pull
+  request. Release tags and manual runs upload the site as `polytool-web-site`
+  (replacing the bare `polytool-web-pkg` bundle).
 - One implementation per polynomial primitive (finishes issue #115): the
   remaining private helpers route to `vec_poly`, `Polynomial<Q>` and
   `exact-algebra`. Weak interlacing divides out the common factor with the

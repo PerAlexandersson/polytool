@@ -6,11 +6,14 @@ const http = require('node:http');
 const path = require('node:path');
 const {chromium} = require(process.env.POLYTOOL_PLAYWRIGHT || 'playwright');
 
-const wasmDir = process.env.POLYTOOL_WASM_DIR;
-assert.ok(wasmDir, 'Set POLYTOOL_WASM_DIR to a built no-modules WASM bundle');
-const webDir = path.resolve(__dirname, '..');
+// POLYTOOL_SITE_DIR serves a site staged by web/stage-site.sh (pkg/ inside it);
+// otherwise the page assets come from web/ and pkg/ from POLYTOOL_WASM_DIR.
+const siteDir = process.env.POLYTOOL_SITE_DIR;
+const wasmDir = siteDir ? path.join(siteDir, 'pkg') : process.env.POLYTOOL_WASM_DIR;
+assert.ok(wasmDir, 'Set POLYTOOL_SITE_DIR to a staged site or POLYTOOL_WASM_DIR to a built no-modules WASM bundle');
+const webDir = siteDir ? path.resolve(siteDir) : path.resolve(__dirname, '..');
 const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml'};
-// Static page assets (index.html, app.css, js/*.js, favicon.svg) come from web/; pkg/ from the WASM bundle.
+// Static page assets: index.html, app.css, js/*.js, favicon.svg; pkg/ is the WASM bundle.
 function resolveAsset(name) {
   if (name === '/pkg/polytool_web.js') return [path.join(wasmDir, 'polytool_web.js'), 'text/javascript'];
   if (name === '/pkg/polytool_web_bg.wasm') return [path.join(wasmDir, 'polytool_web_bg.wasm'), 'application/wasm'];

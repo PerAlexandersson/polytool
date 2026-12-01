@@ -63,7 +63,7 @@ Three workflows in `.github/workflows/` run on pushes to `main` and on pull
 requests (newer pushes cancel running pull-request runs); `python.yml` runs
 only when the bindings, the library sources or its own files change. Pushes
 and pull requests run the checks and tests only. The release artifacts (the
-MCP release binary, the uploaded wasm bundle, the Python wheels on every
+MCP release binary, the uploaded static web site, the Python wheels on every
 operating system and the sdist) are built only for a release tag (`v*` for
 `ci.yml`, `python-v*` for `python.yml`) or a manual run (`workflow_dispatch`).
 
@@ -85,16 +85,18 @@ operating system and the sdist) are built only for a release tag (`v*` for
   `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
   as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
   smoke test in debug mode on every push and pull request.
-- `web`: `cargo check --target wasm32-unknown-unknown`, `wasm-pack build
-  --target no-modules` (as `web/build.sh`), the CLI, then
+- `web`: `cargo check --target wasm32-unknown-unknown`, the release
+  no-modules bundle by `web/build.sh` with a pinned `wasm-pack`, the complete
+  static site staged by `web/stage-site.sh`, the CLI, then
   `web/tests/string_safety.mjs` and `node --test web/tests/*.test.cjs` with
-  `POLYTOOL_WASM_DIR` and `POLYTOOL_CLI` set, so the real WASM exports and
-  browser/CLI parity are tested. For release tags and manual runs the bundle
-  is also uploaded as `polytool-web-pkg`.
+  `POLYTOOL_WASM_DIR`, `POLYTOOL_SITE_DIR` and `POLYTOOL_CLI` set (the real
+  WASM exports, browser/CLI parity and the staged site are tested), and the
+  Chromium smoke test `web/tests/recurrence_browser.cjs` (Playwright) served
+  from the staged site. Screenshots are kept when it fails. For release tags
+  and manual runs the staged site is uploaded as `polytool-web-site`.
 
-All Rust jobs use `Swatinem/rust-cache`. The same commands run locally; for
-example the web job is `wasm-pack build --release --target no-modules
---out-dir DIR` in `web/` followed by the Node commands above.
+All Rust jobs use `Swatinem/rust-cache`. The same commands run locally (see
+"Web application" below).
 
 `fuzz.yml` runs weekly (and on demand): each fuzz target in `fuzz/` for five
 minutes on nightly with `cargo fuzz`, keeping crashing inputs as artifacts.
@@ -233,6 +235,32 @@ cargo test --manifest-path web/Cargo.toml
 node web/tests/string_safety.mjs
 node --test web/tests/*.test.cjs
 ```
+
+### Web application
+
+`web/stage-site.sh OUTPUT_DIR [WASM_DIR]` stages the complete static site the
+application serves: `index.html`, `favicon.svg`, `app.css`, `js/*.js`,
+`pkg/polytool_web.js`, `pkg/polytool_web_bg.wasm` and `provenance.json`
+(schema `polytool.web-site.v1`: source commit, web crate and asset versions,
+`rustc` and `wasm-pack` versions, and the SHA-256 of every file). Without
+`WASM_DIR` it builds the bundle first with `web/build.sh`. It refuses a bundle
+whose package version differs from the web crate. Serve `OUTPUT_DIR` as is.
+The CI web job runs these commands:
+
+```sh
+POLYTOOL_WASM_DIR=/tmp/web-pkg bash web/build.sh
+bash web/stage-site.sh /tmp/polytool-web-site /tmp/web-pkg
+POLYTOOL_WASM_DIR=/tmp/web-pkg POLYTOOL_SITE_DIR=/tmp/polytool-web-site \
+  POLYTOOL_CLI=<target directory>/debug/polytool node --test web/tests/*.test.cjs
+POLYTOOL_SITE_DIR=/tmp/polytool-web-site node web/tests/recurrence_browser.cjs
+```
+
+`web/tests/site-bundle.test.cjs` checks the staged site (every asset the page
+loads, the WASM module, no extra files, matching versions, the provenance
+hashes); it is skipped without `POLYTOOL_SITE_DIR`. The browser test needs
+Playwright with Chromium (see [cli-recurrence.md](cli-recurrence.md), browser
+verification); `POLYTOOL_SITE_DIR` serves the staged site, otherwise it serves
+`web/` with the bundle from `POLYTOOL_WASM_DIR`.
 
 The Node tests read the page as a browser does: `index.html`, then `app.css`
 and `js/*.js` (`POLYTOOL_HTML` may name a staged `index.html`, whose sibling

@@ -358,7 +358,9 @@ POLYTOOL_WASM_DIR=/external/path/to/wasm-bundle \
 ```
 
 Run from the parent workspace, or omit the initial `polytool/` in a standalone
-checkout. `POLYTOOL_PLAYWRIGHT` can name the installed Playwright module and
+checkout. With `POLYTOOL_SITE_DIR` naming a site staged by `web/stage-site.sh`
+the test serves that site instead (this is what CI does).
+`POLYTOOL_PLAYWRIGHT` can name the installed Playwright module and
 `POLYTOOL_CHROMIUM` an existing Chromium executable. Optional
 `POLYTOOL_BROWSER_ARTIFACTS` writes screenshots outside the source checkout.
 The ordinary `node --test polytool/web/tests/*.test.cjs` checks remain useful, but

@@ -252,12 +252,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Build the real WebAssembly bundle, as web/build.sh does, and run the Node
-  # tests against it and against the CLI (browser/CLI report parity).  The
-  # bundle is uploaded as an artifact only for release tags and manual runs.
+  # Build the real WebAssembly bundle with web/build.sh (pinned wasm-pack),
+  # stage the complete static site with web/stage-site.sh, and test both: the
+  # Node tests against the bundle, the CLI (browser/CLI report parity) and the
+  # staged site, then the Chromium smoke test (web/tests/recurrence_browser.cjs)
+  # served from the staged site.  The site is uploaded as an artifact only for
+  # release tags and manual runs.
   web:
-    name: Web app (wasm + Node tests)
+    name: Web app (wasm, Node and browser tests, static site)
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      POLYTOOL_WASM_DIR: ${{ runner.temp }}/web-pkg
+      POLYTOOL_SITE_DIR: ${{ runner.temp }}/polytool-web-site
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -270,15 +277,12 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            . -> target
-            web -> target
           key: web-wasm
 
       - name: Install wasm-pack
         uses: taiki-e/install-action@v2
         with:
-          tool: wasm-pack
+          tool: wasm-pack@0.15.0
 
       - name: Install Node
         uses: actions/setup-node@v4
@@ -289,8 +293,10 @@ jobs:
         run: cargo check --manifest-path web/Cargo.toml --target wasm32-unknown-unknown
 
       - name: Build the wasm bundle
-        working-directory: web
-        run: wasm-pack build --release --target no-modules --out-dir pkg
+        run: bash web/build.sh
+
+      - name: Stage the static site
+        run: bash web/stage-site.sh "$POLYTOOL_SITE_DIR" "$POLYTOOL_WASM_DIR"
 
       - name: Build the CLI for browser/CLI parity tests
         run: cargo build --bin polytool
@@ -300,18 +306,38 @@ jobs:
 
       - name: Run Node tests
         env:
-          POLYTOOL_WASM_DIR: ${{ github.workspace }}/web/pkg
           POLYTOOL_CLI: ${{ github.workspace }}/target/debug/polytool
         run: |
           node web/tests/string_safety.mjs
           node --test web/tests/*.test.cjs
 
-      - name: Upload wasm bundle
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/playwright" playwright@1.55.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Browser smoke test on the staged site
+        env:
+          POLYTOOL_PLAYWRIGHT: ${{ runner.temp }}/playwright/node_modules/playwright
+          POLYTOOL_BROWSER_ARTIFACTS: ${{ runner.temp }}/browser-screenshots
+        run: node web/tests/recurrence_browser.cjs
+
+      - name: Upload browser screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: polytool-web-browser-screenshots
+          path: ${{ runner.temp }}/browser-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload the static site
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: polytool-web-pkg
-          path: web/pkg
+          name: polytool-web-site
+          path: ${{ runner.temp }}/polytool-web-site
+          if-no-files-found: error
           retention-days: 14
 
   # The documentation build (guides, command reference, rustdoc, link check)

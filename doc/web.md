@@ -156,3 +156,11 @@ whole `web/` directory (for example with `python3 -m http.server`) to try it
 locally. When a served file changes, bump `ASSET_VERSION` in `web/js/config.js`
 together with the `?v=` queries in `index.html`; `page-assets.test.cjs` checks
 that they agree.
+
+`web/stage-site.sh OUTPUT_DIR [WASM_DIR]` assembles exactly the served files
+(`index.html`, `favicon.svg`, `app.css`, `js/*.js` and the two `pkg/` files)
+in `OUTPUT_DIR`, with a `provenance.json` naming the source commit, the
+versions and the SHA-256 of every file; serve that directory as it is. CI
+builds it on every push and pull request, runs the browser smoke test against
+it, and uploads it as `polytool-web-site` for release tags and manual runs
+(see [development.md](development.md#web-application)).
