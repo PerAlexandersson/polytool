@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `export_reverse_hermite_replay` exports exact finite lag coefficients and
+  seeds for homogeneous two-lag recurrences intertwined by the reverse-Hermite
+  map. The generated Lean file defines both sequences independently and applies
+  `RealRooted.eq_reverseHermiteTransform_of_lag_two`; it contains no proof holes.
+  The A261139 -> A261318 example and fixtures exercise the first transport.
+  Generation does not run Lean, establish an OEIS identification, or prove
+  real-rootedness; the export retains `lean_replay: "not_attempted"`.
+
 - Exact solvers (issue #113): a consistent system with free columns modulo a
   prime now goes straight to the fraction-free elimination; the multimodular
   route could only certify its pivot profile through the whole kernel basis,

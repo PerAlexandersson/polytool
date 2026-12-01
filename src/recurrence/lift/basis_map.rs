@@ -361,7 +361,8 @@
 //! Riordan transport), `published` (the canonical
 //! published families and their recognition), `transport` (`Phi`),
 //! `riordan` (the index-side transport), `certify` (identity, root
-//! location, summary), `library`, `search` and `forward`.
+//! location, summary), `library`, `search`, `forward` and `lean_replay`
+//! (a finite structural export for reverse-Hermite recurrence transport).
 
 mod even_derivative;
 pub use even_derivative::{
@@ -390,11 +391,16 @@ pub use certify::{
     MAX_BASIS_MAP_LIFT_CHECKED_ROWS, MAX_BASIS_MAP_OPERATOR_TERMS,
 };
 mod forward;
+mod lean_replay;
 mod library;
 mod search;
 pub use forward::{
     apply_basis_map_to_family, BasisMapImage, BasisMapImageConstruction, BasisMapImageOptions,
     BASIS_MAP_IMAGE_SCHEMA,
+};
+pub use lean_replay::{
+    export_reverse_hermite_replay, ReverseHermiteLagCoefficients, ReverseHermiteReplayExport,
+    REVERSE_HERMITE_REPLAY_SCHEMA,
 };
 pub use library::{BasisMapLibrary, BasisMapLibraryEntry, BasisMapLibraryOptions};
 pub use search::{
