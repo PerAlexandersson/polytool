@@ -29,6 +29,11 @@
 //!   returns (free variables zero).
 //! * Inconsistency is reported only when a prime with the certified profile has a
 //!   contradictory row: then `rank [A | b] >= rank A + 1` over `Q`.
+//! * An augmented system that has free columns and no contradictory row modulo a prime
+//!   is left to the fraction-free elimination at once: its profile could only be
+//!   certified through the whole kernel basis, which the solvers do not return.
+//! * Reconstruction is attempted on a geometric schedule of prime counts (see
+//!   [`ReconstructionSchedule`]), not after every prime.
 //! * For a kernel certificate, the pivot rows chosen by the exact elimination are
 //!   taken from a prime with the certified profile when every row it skips vanishes on
 //!   the pivot columns so far (so its residual is zero over `Q` too); otherwise the
@@ -309,6 +314,40 @@ fn compare_profiles(candidate: &[usize], best: &[usize]) -> Ordering {
         .then_with(|| candidate.cmp(best))
 }
 
+/// When to attempt rational reconstruction of an accumulator: after the first prime and
+/// then whenever the number of combined primes has grown by a quarter (at least one),
+/// and always at the last prime of the budget.
+///
+/// An attempt costs a rational reconstruction per value up to the first failure, each
+/// quadratic in the size of the modulus, so attempting after every prime makes large
+/// outputs (hundreds of primes) cost cubically in the prime count. With geometric
+/// attempts the reconstruction work is within a constant factor of one successful
+/// attempt, and at most a quarter more primes than necessary are reduced.
+#[derive(Debug, Clone, Copy)]
+struct ReconstructionSchedule {
+    combined: usize,
+    next_attempt: usize,
+}
+
+impl ReconstructionSchedule {
+    const fn new() -> Self {
+        Self {
+            combined: 0,
+            next_attempt: 1,
+        }
+    }
+
+    /// Record one more combined prime; whether to attempt a reconstruction now.
+    fn record_prime(&mut self, last_prime: bool) -> bool {
+        self.combined += 1;
+        if self.combined >= self.next_attempt {
+            self.next_attempt = self.combined + (self.combined / 4).max(1);
+            return true;
+        }
+        last_prime
+    }
+}
+
 /// Rational reconstruction of every residue with the symmetric bound
 /// `floor(sqrt((modulus - 1) / 2))`. With `common_denominator`, each residue is first
 /// multiplied by the common denominator of the earlier values, which usually turns it
@@ -468,8 +507,10 @@ struct ProfileState {
     pivots: Vec<usize>,
     free: Vec<usize>,
     kernel: ChineseRemainderAccumulator,
+    kernel_schedule: ReconstructionSchedule,
     basis: Option<Vec<Vec<Q>>>,
     solution: Option<ChineseRemainderAccumulator>,
+    solution_schedule: ReconstructionSchedule,
     verified_solution: Option<Vec<Q>>,
     /// A prime with this profile had a contradictory row.
     contradicted: bool,
@@ -486,8 +527,10 @@ impl ProfileState {
             pivots,
             free,
             kernel: ChineseRemainderAccumulator::new(width),
+            kernel_schedule: ReconstructionSchedule::new(),
             basis: None,
             solution: None,
+            solution_schedule: ReconstructionSchedule::new(),
             verified_solution: None,
             contradicted: false,
         }
@@ -563,6 +606,7 @@ struct ContradictionState {
     support: Vec<usize>,
     /// Residues of the multipliers of the pivot rows.
     multipliers: ChineseRemainderAccumulator,
+    schedule: ReconstructionSchedule,
 }
 
 impl ContradictionState {
@@ -795,7 +839,9 @@ fn multimodular_reduction_probed(
     let needed_bits = 2 * minor_bits + 2;
     let mut state: Option<ProfileState> = None;
     let mut contradiction: Option<ContradictionState> = None;
-    for prime in word_primes().take(prime_budget(needed_bits)) {
+    let budget = prime_budget(needed_bits);
+    for (prime_index, prime) in word_primes().take(budget).enumerate() {
+        let last_prime = prime_index + 1 == budget;
         let eliminate_start = probe.enabled.then(Instant::now);
         probe.primes_used += 1;
         let field = PrimeField64::new(prime);
@@ -823,6 +869,14 @@ fn multimodular_reduction_probed(
         if contradictory_position.is_some() && rank == columns {
             return MultimodularOutcome::Inconsistent;
         }
+        // A system that looks consistent with free columns: certifying its profile takes
+        // the whole kernel basis, whose entries are quotients of minors, although the
+        // caller only wants the particular solution. The fraction-free elimination
+        // computes just that and is cheaper (issue #113: recurrence fits with nullity
+        // 10 to 30 spent most of their time reconstructing kernel bases).
+        if augmented && rank < columns && contradictory_position.is_none() {
+            return MultimodularOutcome::Undecided;
+        }
         if profile_order != Ordering::Greater {
             let s = state.as_mut().expect("a profile was recorded");
             if s.basis.is_none() {
@@ -835,7 +889,9 @@ fn multimodular_reduction_probed(
                 s.kernel
                     .combine_prime(&residues, prime)
                     .expect("distinct primes and matching widths");
-                s.basis = s.certify_basis(rows, columns);
+                if s.kernel_schedule.record_prime(last_prime) {
+                    s.basis = s.certify_basis(rows, columns);
+                }
             }
             s.contradicted |= contradictory_position.is_some();
             // A contradictory row at the certified profile: rank [A | b] > rank A.
@@ -850,6 +906,7 @@ fn multimodular_reduction_probed(
                 contradiction = Some(ContradictionState {
                     support,
                     multipliers: ChineseRemainderAccumulator::new(rank),
+                    schedule: ReconstructionSchedule::new(),
                 });
             }
             let c = contradiction
@@ -860,7 +917,7 @@ fn multimodular_reduction_probed(
             c.multipliers
                 .combine_prime(&multipliers, prime)
                 .expect("distinct primes and matching widths");
-            if c.certifies_inconsistency(rows, columns) {
+            if c.schedule.record_prime(last_prime) && c.certifies_inconsistency(rows, columns) {
                 return MultimodularOutcome::Inconsistent;
             }
             continue;
@@ -875,7 +932,9 @@ fn multimodular_reduction_probed(
                 .get_or_insert_with(|| ChineseRemainderAccumulator::new(rank))
                 .combine_prime(&values, prime)
                 .expect("distinct primes and matching widths");
-            s.verified_solution = s.certify_solution(rows, columns);
+            if s.solution_schedule.record_prime(last_prime) {
+                s.verified_solution = s.certify_solution(rows, columns);
+            }
         }
         if s.basis.is_some() && (!augmented || s.verified_solution.is_some()) {
             let s = state.take().expect("a profile was recorded");
@@ -1216,6 +1275,8 @@ mod tests {
     struct Coverage {
         certified: usize,
         inconsistent: usize,
+        /// Consistent systems with free columns, left to the fraction-free route.
+        deferred: usize,
         undecided: usize,
     }
 
@@ -1228,6 +1289,10 @@ mod tests {
         };
         let general = || format!("{:?}", solve_linear_system_with_rank(a, b));
         assert_eq!(general(), oracle(&general), "with rank {tag}");
+        let rank_deficient_consistent = {
+            let _guard = ForcedFractionFreeRoute::engage();
+            solve_linear_system_with_rank(a, b).is_some_and(|solution| solution.rank < columns)
+        };
         if a.len() == columns {
             let square = || format!("{:?}", solve_full_rank_square_linear_system(a, b));
             assert_eq!(square(), oracle(&square), "square {tag}");
@@ -1264,6 +1329,9 @@ mod tests {
             match multimodular_reduction(&rows, columns, true) {
                 MultimodularOutcome::Certified(_) => coverage.certified += 1,
                 MultimodularOutcome::Inconsistent => coverage.inconsistent += 1,
+                MultimodularOutcome::Undecided if rank_deficient_consistent => {
+                    coverage.deferred += 1;
+                }
                 MultimodularOutcome::Undecided => coverage.undecided += 1,
             }
         }
@@ -1342,9 +1410,13 @@ mod tests {
             let tag = format!("case {case} ({entries:?}): a={a:?} b={b:?}");
             check_solvers(&a, &b, columns, &tag, &mut coverage);
         }
-        // The route decides essentially everything, consistent or not.
+        // The route decides essentially everything except the consistent systems with
+        // free columns, which it leaves to the fraction-free route.
         assert!(
-            coverage.certified > 1000 && coverage.inconsistent > 600 && coverage.undecided < 30,
+            coverage.certified > 400
+                && coverage.inconsistent > 600
+                && coverage.deferred > 1000
+                && coverage.undecided < 30,
             "{coverage:?}"
         );
     }
@@ -1488,7 +1560,15 @@ mod tests {
             let tag = format!("system {index}");
             let mut coverage = Coverage::default();
             check_solvers(a, b, columns, &tag, &mut coverage);
-            assert_eq!(coverage.undecided, 0, "{tag}");
+            // Systems 3 and 5 look consistent with a free column modulo the first prime, so
+            // the route leaves them to the fraction-free elimination (which finds the
+            // contradiction, respectively the full rank); the solvers above still agree
+            // with that route.
+            assert_eq!(
+                coverage.undecided,
+                usize::from(index == 3 || index == 5),
+                "{tag}"
+            );
             // System 1 skips a nonzero row whose residual vanishes: the exact route decides.
             assert_eq!(check_kernel(a, columns, &tag), index != 1, "{tag}");
         }
