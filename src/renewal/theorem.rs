@@ -68,6 +68,10 @@ pub enum TheoremBoundaryStatus {
     Mismatch,
     /// Fewer rows than the recurrence lag were supplied.
     InsufficientRows,
+    /// The canonical rows could not be computed (see
+    /// [`TheoremBoundaryCheck::not_computed_reason`]), so the supplied rows were
+    /// not compared; this says nothing about them.
+    NotComputed,
 }
 
 /// Finite comparison of supplied rows with the canonical boundary contract.
@@ -92,6 +96,9 @@ pub struct TheoremBoundaryCheck {
     /// comparison when `supplied_first_index > 0`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_mismatch_index: Option<usize>,
+    /// For `not_computed`: why the canonical rows are unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_computed_reason: Option<String>,
     /// Always `finite_supplied_rows`: only the supplied rows were compared.
     pub scope: String,
 }
@@ -236,6 +243,10 @@ pub struct RecurrenceTheoremReport {
     /// product classification. Absent when there are zero residue classes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub real_rooted_from_index: Option<usize>,
+    /// Why the conditional product classification could not run, when it failed.
+    /// The classification fields above are then absent because nothing was decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub product_classification_error: Option<String>,
     /// Conditional product classification with explicitly zero residue classes,
     /// in the same indexing and format as recurrence proof discovery.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -260,13 +271,15 @@ fn first_mismatch(expected: &[Vec<BigRational>], rows: &[Vec<BigRational>]) -> O
 
 /// Compare supplied rows with canonical rows at their labels and, if that
 /// fails and `first_index > 0`, after relabeling the first row as index 0.
+/// A canonical row set that cannot be computed is reported as `not_computed`
+/// (unless the other comparison already found a mismatch), never as a mismatch.
 fn boundary_check(
     contract: String,
     required_rows: usize,
     first_index: usize,
     rows: &[Vec<BigRational>],
-    canonical: impl Fn(usize) -> Option<Vec<Vec<BigRational>>>,
-    relabeled: impl Fn(usize) -> Option<Vec<Vec<BigRational>>>,
+    canonical: impl Fn(usize) -> Result<Vec<Vec<BigRational>>, String>,
+    relabeled: impl Fn(usize) -> Result<Vec<Vec<BigRational>>, String>,
 ) -> TheoremBoundaryCheck {
     let mut check = TheoremBoundaryCheck {
         contract,
@@ -277,36 +290,53 @@ fn boundary_check(
         required_rows,
         index_shift: None,
         first_mismatch_index: None,
+        not_computed_reason: None,
         scope: "finite_supplied_rows".into(),
     };
     if rows.len() < required_rows {
         return check;
     }
-    let exact = (first_index <= MAX_BOUNDARY_INDEX)
-        .then(|| canonical(first_index + rows.len()))
-        .flatten()
-        .map(|expected| first_mismatch(&expected[first_index..], rows));
-    if exact == Some(None) {
+    let exact = if first_index <= MAX_BOUNDARY_INDEX {
+        canonical(first_index + rows.len())
+            .map(|expected| first_mismatch(&expected[first_index..], rows))
+    } else {
+        Err(format!(
+            "first index {first_index} exceeds the boundary-check limit {MAX_BOUNDARY_INDEX}"
+        ))
+    };
+    if exact == Ok(None) {
         check.status = TheoremBoundaryStatus::Canonical;
         check.rows_match_canonical = true;
         return check;
     }
-    let mismatch = if first_index > 0 {
+    let comparison = if first_index > 0 {
         match relabeled(rows.len()).map(|expected| first_mismatch(&expected, rows)) {
-            Some(None) => {
+            Ok(None) => {
                 check.status = TheoremBoundaryStatus::CanonicalAfterRelabel;
                 check.rows_match_canonical = true;
                 check.index_shift = Some(first_index);
                 return check;
             }
-            Some(Some(k)) => Some(k),
-            None => exact.flatten(),
+            Ok(Some(k)) => Ok(k),
+            Err(relabel_error) => match exact {
+                Ok(Some(k)) => Ok(k),
+                Ok(None) => unreachable!("handled above"),
+                Err(error) => Err(format!("{error}; relabeled rows: {relabel_error}")),
+            },
         }
     } else {
-        exact.flatten()
+        exact.map(|mismatch| mismatch.expect("a match returned above"))
     };
-    check.status = TheoremBoundaryStatus::Mismatch;
-    check.first_mismatch_index = mismatch.map(|k| first_index + k);
+    match comparison {
+        Ok(k) => {
+            check.status = TheoremBoundaryStatus::Mismatch;
+            check.first_mismatch_index = Some(first_index + k);
+        }
+        Err(reason) => {
+            check.status = TheoremBoundaryStatus::NotComputed;
+            check.not_computed_reason = Some(reason);
+        }
+    }
     check
 }
 
@@ -332,6 +362,14 @@ fn obligations(boundary: &TheoremBoundaryCheck, relabel_note: &str) -> Vec<Strin
             "Supply at least {} consecutive initial rows to compare with the canonical \
              boundary rows.",
             boundary.required_rows
+        )),
+        TheoremBoundaryStatus::NotComputed => out.push(format!(
+            "Compare the supplied rows with the canonical boundary rows, which could not be \
+             computed here ({}).",
+            boundary
+                .not_computed_reason
+                .as_deref()
+                .unwrap_or("no reason recorded")
         )),
     }
     out
@@ -383,8 +421,8 @@ fn renewal_match(
         required,
         first_index,
         rows,
-        |count| Some(family.rows(count)),
-        |count| Some(family.rows(count)),
+        |count| Ok(family.rows(count)),
+        |count| Ok(family.rows(count)),
     );
     let (conclusion, window) = match family.max_interlacing_step() {
         None => (
@@ -470,8 +508,14 @@ fn predecessor_match(
         delay,
         first_index,
         rows,
-        |count| family.rows(count).ok(),
-        |count| family.with_index_shift(first_index)?.rows(count).ok(),
+        |count| family.rows(count).map_err(|error| error.to_string()),
+        |count| {
+            family
+                .with_index_shift(first_index)
+                .ok_or_else(|| format!("the family cannot be shifted by {first_index}"))?
+                .rows(count)
+                .map_err(|error| error.to_string())
+        },
     );
     let remaining_obligations = obligations(
         &boundary,
@@ -583,6 +627,13 @@ impl RecurrenceTheoremMatch {
             ),
             TheoremBoundaryStatus::Mismatch => "mismatch".to_string(),
             TheoremBoundaryStatus::InsufficientRows => "insufficient rows".to_string(),
+            TheoremBoundaryStatus::NotComputed => format!(
+                "not computed ({})",
+                self.boundary
+                    .not_computed_reason
+                    .as_deref()
+                    .unwrap_or("no reason recorded")
+            ),
         };
         format!(
             "conditional theorem match {}: window {} ({}); supplied boundary rows: {}; \
@@ -623,8 +674,11 @@ impl RecurrenceTheoremReport {
     pub fn for_supplied(record: &RecurrenceJson) -> Result<Self, RenewalError> {
         let (recurrence, first_index, rows) = record.to_recurrence_parts()?;
         let matches = match_recurrence_theorems(&recurrence, first_index, &rows);
-        let product =
-            crate::recurrence::classify_product_recurrence(&recurrence, first_index, &rows).ok();
+        let classification =
+            crate::recurrence::classify_product_recurrence(&recurrence, first_index, &rows)
+                .map_err(|error| error.to_string());
+        let product_classification_error = classification.as_ref().err().cloned();
+        let product = classification.ok();
         let (from, outside) = product_range(product.as_ref().and_then(|p| p.as_ref()));
         Ok(Self {
             schema: RECURRENCE_THEOREM_SCHEMA.into(),
@@ -650,6 +704,7 @@ impl RecurrenceTheoremReport {
                 .filter(|_| record.search.is_none())
                 .map(Option::is_some),
             real_rooted_from_index: from,
+            product_classification_error,
             real_rooted_outside_zero_residue_classes: outside,
         })
     }
@@ -663,13 +718,15 @@ impl RecurrenceTheoremReport {
     ) -> Self {
         let first_index = recurrence_json.first_index;
         let matches = match_recurrence_theorems(&result.recurrence, first_index, searched_rows);
-        let product =
-            recurrence_json
-                .to_recurrence_parts()
-                .ok()
-                .and_then(|(rule, index, seeds)| {
-                    crate::recurrence::classify_product_recurrence(&rule, index, &seeds).ok()
-                });
+        let classification = recurrence_json
+            .to_recurrence_parts()
+            .map_err(|error| error.to_string())
+            .and_then(|(rule, index, seeds)| {
+                crate::recurrence::classify_product_recurrence(&rule, index, &seeds)
+                    .map_err(|error| error.to_string())
+            });
+        let product_classification_error = classification.as_ref().err().cloned();
+        let product = classification.ok();
         let (from, outside) = product_range(product.as_ref().and_then(|p| p.as_ref()));
         Self {
             schema: RECURRENCE_THEOREM_SCHEMA.into(),
@@ -691,6 +748,7 @@ impl RecurrenceTheoremReport {
             trivially_real_rooted: None,
             trivially_real_rooted_if_rule_holds: product.as_ref().map(Option::is_some),
             real_rooted_from_index: from,
+            product_classification_error,
             real_rooted_outside_zero_residue_classes: outside,
         }
     }

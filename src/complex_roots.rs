@@ -234,6 +234,36 @@ fn sqrt_scaled(value: &Q, upper: bool) -> Q {
     Q::new(rounded, BigInt::one() << scale_bits)
 }
 
+/// Why [`refine_root`] gave up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RootRefinementFailure {
+    /// The polynomial is constant or zero, the seed is not finite, or `bits` is 0.
+    InvalidInput,
+    /// The derivative vanished at an iterate.
+    VanishingDerivative,
+    /// An iterate left the disc of radius `2^512`.
+    Escaped,
+    /// The Newton steps grew instead of shrinking.
+    Diverging,
+    /// 160 steps at one precision did not reach the convergence criterion.
+    NotConverged,
+}
+
+impl std::fmt::Display for RootRefinementFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::InvalidInput => "constant polynomial, non-finite seed or zero precision",
+            Self::VanishingDerivative => "the derivative vanished at an iterate",
+            Self::Escaped => "an iterate escaped to modulus 2^512",
+            Self::Diverging => "the Newton steps grew",
+            Self::NotConverged => "no convergence within 160 steps at one precision",
+        })
+    }
+}
+
+impl std::error::Error for RootRefinementFailure {}
+
 /// Refine a numerical complex root of a real rational polynomial.
 ///
 /// The input coefficients are in ascending degree order.  Newton steps are
@@ -241,16 +271,22 @@ fn sqrt_scaled(value: &Q, upper: bool) -> Q {
 /// the current common `2^-precision` scale.  The working precision starts at
 /// 64 bits and doubles until `bits`; the returned pair is therefore suitable
 /// for an exact certificate, while the initial `f64` values are only seeds.
-/// `None` means that the derivative vanished, Newton escaped, or the
+/// A failure names its cause ([`RootRefinementFailure`]): the derivative vanished,
+/// Newton escaped, or the
 /// requested convergence criterion was not reached.
-pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Option<(Q, Q)> {
+pub fn refine_root(
+    coeffs: &[Q],
+    start_re: f64,
+    start_im: f64,
+    bits: u32,
+) -> Result<(Q, Q), RootRefinementFailure> {
     if coeffs.len() < 2
         || coeffs.iter().all(Zero::is_zero)
         || !start_re.is_finite()
         || !start_im.is_finite()
         || bits == 0
     {
-        return None;
+        return Err(RootRefinementFailure::InvalidInput);
     }
     let target_bits = bits.max(64);
     // Every value is an integer mantissa at the common scale 2^-precision;
@@ -258,8 +294,14 @@ pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Opt
     // from zero), exactly as dyadic rationals rounded with `round_to_dyadic`.
     let mut precision = 64u32;
     let mut point = FixedGaussian::new(
-        dyadic_mantissa(&f64_to_rational(start_re)?, precision),
-        dyadic_mantissa(&f64_to_rational(start_im)?, precision),
+        dyadic_mantissa(
+            &f64_to_rational(start_re).ok_or(RootRefinementFailure::InvalidInput)?,
+            precision,
+        ),
+        dyadic_mantissa(
+            &f64_to_rational(start_im).ok_or(RootRefinementFailure::InvalidInput)?,
+            precision,
+        ),
     );
     let mut point_precision = precision;
     loop {
@@ -282,13 +324,15 @@ pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Opt
         for _ in 0..160 {
             let value = evaluate_fixed(&rounded_coefficients, &point, precision);
             let slope = evaluate_fixed(&derivative, &point, precision);
-            let step = value.div(&slope, precision)?;
+            let step = value
+                .div(&slope, precision)
+                .ok_or(RootRefinementFailure::VanishingDerivative)?;
             // Squared norms at scale 2^(-2 precision).
             let step_size = step.norm_squared();
             let point_size = point.norm_squared().max(one_squared.clone());
             point = point.sub(&step);
             if point.norm_squared() >= bound {
-                return None;
+                return Err(RootRefinementFailure::Escaped);
             }
             // |step|^2 <= 2^(-2 (precision - 8)) max(|point|^2, 1).
             let threshold_exponent = precision.saturating_sub(8) as usize;
@@ -300,16 +344,16 @@ pub fn refine_root(coeffs: &[Q], start_re: f64, start_im: f64, bits: u32) -> Opt
                 .as_ref()
                 .is_some_and(|previous| step_size > (previous << 8usize))
             {
-                return None;
+                return Err(RootRefinementFailure::Diverging);
             }
             previous_step = Some(step_size);
         }
         if !converged {
-            return None;
+            return Err(RootRefinementFailure::NotConverged);
         }
         if precision >= target_bits {
             let scale = BigInt::one() << precision as usize;
-            return Some((Q::new(point.re, scale.clone()), Q::new(point.im, scale)));
+            return Ok((Q::new(point.re, scale.clone()), Q::new(point.im, scale)));
         }
         precision = (precision.saturating_mul(2)).min(target_bits);
     }
@@ -444,17 +488,45 @@ pub(crate) fn f64_to_rational(value: f64) -> Option<Q> {
     Some(if negative { -value } else { value })
 }
 
+/// Why [`propose_roots_f64`] produced no proposals for a nonconstant polynomial.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RootProposalFailure {
+    /// A coefficient is outside the `f64` range (or its leading coefficient
+    /// underflows to zero).
+    CoefficientOutOfRange,
+    /// Balancing the variable overflowed the `f64` range.
+    ScalingOverflow,
+    /// Durand--Kerner produced non-finite iterates and the Newton fallback
+    /// converged from none of its seeds.
+    NoConvergence,
+}
+
+impl std::fmt::Display for RootProposalFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::CoefficientOutOfRange => "a coefficient is outside the f64 range",
+            Self::ScalingOverflow => "balancing the variable overflowed the f64 range",
+            Self::NoConvergence => "neither Durand--Kerner nor the Newton fallback converged",
+        })
+    }
+}
+
+impl std::error::Error for RootProposalFailure {}
+
 /// Propose roots using a floating-point Durand--Kerner iteration.
 ///
+/// A constant polynomial has no roots (`Ok` of an empty list); a polynomial whose
+/// coefficients cannot be handled in `f64` is an error, never an empty list.
 /// The returned centres are numerical guesses only.  They carry no
 /// certification and must be passed through [`certify_root_disc`] before any
 /// mathematical conclusion is drawn.  Coefficients are still accepted in
 /// ascending exact rational order so that only the proposer performs the
 /// lossy conversion.
-pub fn propose_roots_f64(coeffs: &[Q]) -> Vec<Complex64> {
+pub fn propose_roots_f64(coeffs: &[Q]) -> Result<Vec<Complex64>, RootProposalFailure> {
     let degree = coeffs.iter().rposition(|c| !c.is_zero()).unwrap_or(0);
     if degree == 0 {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let values: Vec<f64> = coeffs
         .iter()
@@ -468,14 +540,14 @@ pub fn propose_roots_f64(coeffs: &[Q]) -> Vec<Complex64> {
         })
         .collect();
     if values.iter().any(|c| !c.is_finite()) {
-        return Vec::new();
+        return Err(RootProposalFailure::CoefficientOutOfRange);
     }
     let leading = values[degree];
     if leading == 0.0 {
-        return Vec::new();
+        return Err(RootProposalFailure::CoefficientOutOfRange);
     }
     if degree == 1 {
-        return vec![Complex64::new(-values[0] / leading, 0.0)];
+        return Ok(vec![Complex64::new(-values[0] / leading, 0.0)]);
     }
     // Balance the variable before forming the monic polynomial.  Bulk
     // symbols can have a tiny leading coefficient while all their roots are
@@ -500,12 +572,12 @@ pub fn propose_roots_f64(coeffs: &[Q]) -> Vec<Complex64> {
         .collect();
     let scaled_leading = scaled[degree];
     if !scaled_leading.is_finite() || scaled_leading == 0.0 {
-        return Vec::new();
+        return Err(RootProposalFailure::ScalingOverflow);
     }
     let monic: Vec<f64> = scaled.iter().map(|c| c / scaled_leading).collect();
     let radius = 1.0 + monic[..degree].iter().map(|c| c.abs()).fold(0.0, f64::max);
     if !radius.is_finite() {
-        return Vec::new();
+        return Err(RootProposalFailure::ScalingOverflow);
     }
     let mut roots: Vec<Complex64> = (0..degree)
         .map(|k| {
@@ -540,9 +612,13 @@ pub fn propose_roots_f64(coeffs: &[Q]) -> Vec<Complex64> {
         .iter()
         .any(|root| !root.re.is_finite() || !root.im.is_finite())
     {
-        return newton_fallback(&monic, root_scale, radius, degree);
+        let roots = newton_fallback(&monic, root_scale, radius, degree);
+        if roots.is_empty() {
+            return Err(RootProposalFailure::NoConvergence);
+        }
+        return Ok(roots);
     }
-    roots.into_iter().map(|root| root * root_scale).collect()
+    Ok(roots.into_iter().map(|root| root * root_scale).collect())
 }
 
 fn newton_fallback(monic: &[f64], root_scale: f64, radius: f64, degree: usize) -> Vec<Complex64> {
@@ -883,11 +959,35 @@ mod tests {
             Q::from_integer(11.into()),
             Q::from_integer((-6).into()),
             Q::from_integer(1.into()),
-        ]);
+        ])
+        .unwrap();
         assert_eq!(roots.len(), 4);
         assert!(roots
             .iter()
             .all(|root| root.re.is_finite() && root.im.is_finite()));
+    }
+
+    #[test]
+    fn proposals_and_refinements_name_their_failures() {
+        assert_eq!(propose_roots_f64(&[q(3)]), Ok(Vec::new()));
+        let huge = Q::from_integer(BigInt::one() << 2000usize);
+        assert_eq!(
+            propose_roots_f64(&[huge, q(0), q(1)]),
+            Err(RootProposalFailure::CoefficientOutOfRange)
+        );
+        assert_eq!(
+            refine_root(&[q(1)], 0.5, 0.5, 64),
+            Err(RootRefinementFailure::InvalidInput)
+        );
+        assert_eq!(
+            refine_root(&[q(1), q(0), q(1)], f64::NAN, 0.0, 64),
+            Err(RootRefinementFailure::InvalidInput)
+        );
+        // x^2 + 1 from the real seed 0: the derivative vanishes at once.
+        assert_eq!(
+            refine_root(&[q(1), q(0), q(1)], 0.0, 0.0, 64),
+            Err(RootRefinementFailure::VanishingDerivative)
+        );
     }
 
     #[test]
@@ -920,9 +1020,13 @@ mod tests {
             if coefficients[degree].is_zero() {
                 continue;
             }
-            for roots in propose_roots_f64(&coefficients).into_iter().take(3) {
+            for roots in propose_roots_f64(&coefficients)
+                .unwrap()
+                .into_iter()
+                .take(3)
+            {
                 for bits in [64, 100, 256] {
-                    let fast = refine_root(&coefficients, roots.re, roots.im, bits);
+                    let fast = refine_root(&coefficients, roots.re, roots.im, bits).ok();
                     let slow = reference::refine(&coefficients, roots.re, roots.im, bits);
                     assert_eq!(fast, slow, "{coefficients:?} from {roots} at {bits}");
                     compared += usize::from(fast.is_some());

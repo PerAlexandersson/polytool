@@ -203,6 +203,20 @@ pub struct DiscoveryClosureSearch {
     /// The first successful chain's conclusion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conclusion: Option<StructuralClosureConclusion>,
+    /// Inverse-operation searches that failed with an error instead of
+    /// finishing, so their candidates were never examined.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_routes: Vec<ClosureRouteFailure>,
+}
+
+/// A structural route whose search ended with an error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClosureRouteFailure {
+    /// Route name (`hadamard_factor`, `row_factor`).
+    pub route: String,
+    /// The error.
+    pub reason: String,
 }
 impl DiscoveryClosureSearch {
     /// Whether an unconditional chain was proved.
@@ -787,6 +801,7 @@ fn search(
         candidates_tried: 0,
         attempts: vec![],
         conclusion: None,
+        failed_routes: vec![],
     };
     if budget == 0 || depth == 0 || options.root_region.is_some() {
         return Ok(out);
@@ -827,18 +842,24 @@ fn search(
             max_factors: 33,
             ..Default::default()
         };
-        if let Ok(report) = super::hadamard_factor::search::find_structural_hadamard_factor_lifts(
+        match super::hadamard_factor::search::find_structural_hadamard_factor_lifts(
             &rule, &seeds, first, &settings,
         ) {
-            for c in report.lifts.into_iter().take(budget) {
-                if add(
-                    &mut out,
-                    DiscoveryClosureCertificate::HadamardFactor {
-                        certification: Box::new(c),
-                    },
-                    options,
-                ) {
-                    return Ok(out);
+            Err(error) => out.failed_routes.push(ClosureRouteFailure {
+                route: "hadamard_factor".into(),
+                reason: error.to_string(),
+            }),
+            Ok(report) => {
+                for c in report.lifts.into_iter().take(budget) {
+                    if add(
+                        &mut out,
+                        DiscoveryClosureCertificate::HadamardFactor {
+                            certification: Box::new(c),
+                        },
+                        options,
+                    ) {
+                        return Ok(out);
+                    }
                 }
             }
         }
@@ -849,16 +870,22 @@ fn search(
             try_root_domain: false,
             ..Default::default()
         };
-        if let Ok(report) = find_row_factor_lifts(&rule, &seeds, first, &settings) {
-            for c in report.lifts.into_iter().take(budget) {
-                if add(
-                    &mut out,
-                    DiscoveryClosureCertificate::RowFactor {
-                        certification: Box::new(c),
-                    },
-                    options,
-                ) {
-                    return Ok(out);
+        match find_row_factor_lifts(&rule, &seeds, first, &settings) {
+            Err(error) => out.failed_routes.push(ClosureRouteFailure {
+                route: "row_factor".into(),
+                reason: error.to_string(),
+            }),
+            Ok(report) => {
+                for c in report.lifts.into_iter().take(budget) {
+                    if add(
+                        &mut out,
+                        DiscoveryClosureCertificate::RowFactor {
+                            certification: Box::new(c),
+                        },
+                        options,
+                    ) {
+                        return Ok(out);
+                    }
                 }
             }
         }

@@ -172,7 +172,15 @@ pub(crate) fn cmd_bkw_scout(args: &[String]) {
         }
     };
 
-    let candidates = symbol.scout_equal_modulus_locus(&options);
+    let scout = symbol.scout_equal_modulus_locus_with_failures(&options);
+    if let Some((x, error)) = &scout.failures.first {
+        eprintln!(
+            "bkw-scout: the root computation failed at {} point(s), which were skipped; \
+             first at x = {x}: {error}",
+            scout.failures.count
+        );
+    }
+    let candidates = scout.candidates;
     match format.as_str() {
         "text" => print_bkw_text(&symbol, &options, &candidates),
         "json" => {

@@ -438,6 +438,7 @@ mod tests {
             depth: 1,
             candidates_tried: 1,
             attempts: vec![],
+            failed_routes: vec![],
             conclusion: Some(StructuralClosureConclusion {
                 from_index: 7,
                 root_region,

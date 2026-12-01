@@ -124,14 +124,32 @@ fn cyclic_sieving_sequence_item_json(item: &CyclicSievingSequenceItem) -> String
         .map(cyclic_sieving_report_json)
         .collect::<Vec<_>>()
         .join(",");
+    // Orders whose report failed are listed with the reason (only when any).
+    let rejected = if item.rejected_orders.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ",\"rejected_orders\":[{}]",
+            item.rejected_orders
+                .iter()
+                .map(|rejected| format!(
+                    "{{\"order\":{},\"reason\":{}}}",
+                    rejected.order,
+                    json_string(&rejected.reason)
+                ))
+                .collect::<Vec<_>>()
+                .join(",")
+        )
+    };
     format!(
         "{{\"row\":{},\"index\":{},\"coefficients\":{},\"polynomial\":{},\
-         \"candidate_orders\":[{}]}}",
+         \"candidate_orders\":[{}]{}}}",
         item.row,
         item.index,
         json_bigint_vec(&item.coefficients),
         json_string(&format_poly_bigint_coeffs(&item.coefficients)),
-        reports
+        reports,
+        rejected
     )
 }
 
@@ -188,6 +206,12 @@ pub(crate) fn cmd_cyclic_sieving_sequence(args: &[String]) {
         );
         for report in &item.candidate_orders {
             print_cyclic_sieving_report_text(item.row, report);
+        }
+        for rejected in &item.rejected_orders {
+            println!(
+                "  order {}: not evaluated: {}",
+                rejected.order, rejected.reason
+            );
         }
     }
 }

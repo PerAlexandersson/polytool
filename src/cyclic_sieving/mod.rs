@@ -271,6 +271,18 @@ pub struct CyclicSievingSequenceItem {
     pub coefficients: Vec<BigInt>,
     /// One report per candidate order `index + offset` that is positive.
     pub candidate_orders: Vec<CyclicSievingReport>,
+    /// Positive candidate orders that could not be evaluated, with the reason
+    /// (for example supplied fixed-point counts inconsistent with the order).
+    pub rejected_orders: Vec<RejectedCyclicSievingOrder>,
+}
+
+/// A candidate order of [`CyclicSievingSequenceItem`] whose report failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RejectedCyclicSievingOrder {
+    /// The group order `index + offset`.
+    pub order: usize,
+    /// Why no report was produced.
+    pub reason: String,
 }
 
 mod evaluation;

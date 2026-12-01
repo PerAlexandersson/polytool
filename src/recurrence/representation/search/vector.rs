@@ -89,11 +89,11 @@ impl Search<'_> {
                 });
             match built {
                 Ok(record) => {
-                    let assessment = assess_vector_system(&record.transported).ok();
+                    let assessment = assess_vector_system(&record.transported);
                     items.push(RepresentationDescription {
                         label: vector_label(
                             evidence_is_certified(&record.evidence),
-                            assessment.as_ref(),
+                            assessment.as_ref().ok(),
                             record.transported.first_index == self.origin,
                             bounded,
                         )
@@ -111,12 +111,12 @@ impl Search<'_> {
                             node.steps.len()
                         ),
                         also_found_by: Vec::new(),
-                        note: Some(
+                        note: with_assessment_failure(
                             "the parent's vector system transported componentwise; uniqueness \
-                             is vector_assessment"
-                                .into(),
+                             is vector_assessment",
+                            assessment.as_ref().err(),
                         ),
-                        vector_assessment: assessment,
+                        vector_assessment: assessment.ok(),
                     });
                     step.vector_transport = Some(record);
                 }
@@ -219,7 +219,7 @@ impl Search<'_> {
                 Vec::new(),
             );
         };
-        let assessment = assess_vector_system(&json).ok();
+        let assessment = assess_vector_system(&json);
         let item = RepresentationDescription {
             label: FINITE_FIT_LABEL.into(),
             kind: "vector_fit".into(),
@@ -232,11 +232,14 @@ impl Search<'_> {
             assessment: None,
             provenance: "fits".into(),
             also_found_by: Vec::new(),
-            note: Some(format!(
-                "a first-order system fitted to {} transitions ({} held out); finite evidence",
-                fit.fit_transitions, fit.held_out_transitions
-            )),
-            vector_assessment: assessment,
+            note: with_assessment_failure(
+                format!(
+                    "a first-order system fitted to {} transitions ({} held out); finite evidence",
+                    fit.fit_transitions, fit.held_out_transitions
+                ),
+                assessment.as_ref().err(),
+            ),
+            vector_assessment: assessment.ok(),
         };
         (Some(summary("complete", 1, None)), vec![item])
     }
@@ -246,6 +249,19 @@ impl Search<'_> {
 /// states are determined when `q(n, .)` is a nonzero polynomial at every
 /// index `n >= first_index`, certified by a coefficient `[x^j] q(n,x)` (a
 /// polynomial in `n`) with no integer root `n >= first_index`.
+/// A note that keeps the reason an assessment could not be made; the replay
+/// then rejects the item with the same error instead of trusting the label.
+pub(super) fn with_assessment_failure(
+    note: impl Into<String>,
+    failure: Option<&RecurrenceError>,
+) -> Option<String> {
+    let note = note.into();
+    Some(match failure {
+        Some(error) => format!("{note}; not assessed: {error}"),
+        None => note,
+    })
+}
+
 pub(super) fn assess_vector_system(
     json: &TransformVectorRecurrenceJson,
 ) -> Result<VectorSystemAssessment, RecurrenceError> {
@@ -395,7 +411,11 @@ fn assess_gamma_item(item: &mut RepresentationDescription, bounded: bool) {
             item.label = label.into();
             item.assessment = Some(assessment);
         }
-        Err(_) => {
+        Err(error) => {
+            item.note = match item.note.take() {
+                Some(note) => with_assessment_failure(note, Some(&error)),
+                None => Some(format!("not assessed: {error}")),
+            };
             item.label = if evidence_is_certified(&item.evidence) {
                 CERTIFIED_RELATION_LABEL
             } else {

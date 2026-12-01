@@ -720,7 +720,10 @@ fn search_report(
                 exceptional_index_conditions: Vec::new(),
                 boundary_conditions: Vec::new(),
             };
-            report.assessment = assess_generating_description(&description).ok();
+            match assess_generating_description(&description) {
+                Ok(assessment) => report.assessment = Some(assessment),
+                Err(error) => report.reason = Some(format!("upgraded, but not assessed: {error}")),
+            }
             report.description = Some(description);
         }
         Err(reason) => report.reason = Some(format!("not upgraded: {reason}")),

@@ -505,6 +505,16 @@ pub struct CyclicSievingSequenceItemResponse {
     pub index: isize,
     pub polynomial: BigIntNormalizedPolynomial,
     pub candidate_orders: Vec<CyclicSievingReportItem>,
+    /// Candidate orders that could not be evaluated, with the reason.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rejected_orders: Vec<RejectedOrderItem>,
+}
+
+/// A candidate group order whose cyclic sieving report failed.
+#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
+pub struct RejectedOrderItem {
+    pub order: usize,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
@@ -704,6 +714,9 @@ pub struct TotallyNonnegativeNetworkResponse {
     pub lambda: Option<Vec<Vec<String>>>,
     /// The network's path matrix re-evaluates exactly to the input matrix.
     pub certificate_verified: Option<bool>,
+    /// Why no verified network certificate accompanies a TNN verdict.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_failure: Option<String>,
     pub chain: Option<ChainPolynomialsItem>,
     /// Fixed guardrail: TNN of the matrix says nothing about the rows.
     pub note: String,

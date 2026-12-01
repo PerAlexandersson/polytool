@@ -339,6 +339,7 @@ pub(super) fn certify(
     degree: &DegreeBudget,
     legacy: bool,
 ) -> Result<EffectiveBkwCertificate, RecurrenceError> {
+    let mut pair_route_failure = None;
     if (d.len() > 5
         || (d.len() == 5
             && !legacy
@@ -348,15 +349,31 @@ pub(super) fn certify(
     {
         // Test every quadratic factor: a smaller complex cofactor need not
         // be the dominant pair, nor share the required collision endpoints.
-        for pair in higher::polynomial_pairs(d).unwrap_or_default() {
-            match certify_with_pair(n, d, request, degree, Some(&pair), legacy) {
-                Ok(certificate) => return Ok(certificate),
-                Err(RecurrenceError::Unsupported(_)) => {}
-                Err(error) => return Err(error),
+        match higher::polynomial_pairs(d) {
+            Ok(pairs) => {
+                for pair in pairs {
+                    match certify_with_pair(n, d, request, degree, Some(&pair), legacy) {
+                        Ok(certificate) => return Ok(certificate),
+                        Err(RecurrenceError::Unsupported(_)) => {}
+                        Err(error) => return Err(error),
+                    }
+                }
             }
+            Err(error) => pair_route_failure = Some(error),
         }
     }
-    certify_with_pair(n, d, request, degree, None, legacy)
+    match (
+        certify_with_pair(n, d, request, degree, None, legacy),
+        pair_route_failure,
+    ) {
+        // The quadratic-pair route never ran: say so next to the final reason.
+        (Err(RecurrenceError::Unsupported(reason)), Some(failure)) => {
+            Err(RecurrenceError::Unsupported(format!(
+                "{reason} (the quadratic-pair route could not run: {failure})"
+            )))
+        }
+        (result, _) => result,
+    }
 }
 
 fn certify_with_pair(

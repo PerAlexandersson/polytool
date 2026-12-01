@@ -4,6 +4,7 @@
 use crate::parsing::{
     bigint_strings, normalize_bigint_polynomial, BigIntParsedBatch, NormalizedBigIntPolynomial,
 };
+use crate::responses::RejectedOrderItem;
 use crate::responses::{
     BigIntParsePolynomialItem, CoefficientCriterionItem, CoefficientInequalityCheckItem,
     CoefficientTestsItem, CyclicSievingPowerCheckItem, CyclicSievingReportItem,
@@ -262,6 +263,14 @@ pub(crate) fn cyclic_sequence_item_response(
             .candidate_orders
             .iter()
             .map(cyclic_sieving_report_item)
+            .collect(),
+        rejected_orders: item
+            .rejected_orders
+            .iter()
+            .map(|rejected| RejectedOrderItem {
+                order: rejected.order,
+                reason: rejected.reason.clone(),
+            })
             .collect(),
     }
 }

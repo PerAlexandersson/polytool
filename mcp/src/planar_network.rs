@@ -250,15 +250,25 @@ pub(crate) fn tnn_network_response(
         .as_ref()
         .map_err(Clone::clone)
         .and_then(|r| check_lower_unitriangular_totally_nonnegative(r));
-    let (lambda, certificate_verified) = match (&rows, &verdict) {
+    let (lambda, certificate_verified, certificate_failure) = match (&rows, &verdict) {
         (Ok(r), Ok(())) => match reconstruct_canonical_totally_nonnegative_network(r) {
-            Ok(network) => (
-                Some(rational_rows(&network.lambda)),
-                Some(verify_path_matrix_certificate(r, &network)),
+            Ok(network) => {
+                let verified = verify_path_matrix_certificate(r, &network);
+                (
+                    Some(rational_rows(&network.lambda)),
+                    Some(verified),
+                    (!verified).then(|| {
+                        "the network path matrix does not re-evaluate to the input".to_string()
+                    }),
+                )
+            }
+            Err(error) => (
+                None,
+                Some(false),
+                Some(format!("network reconstruction failed: {error}")),
             ),
-            Err(_) => (None, Some(false)),
         },
-        _ => (None, None),
+        _ => (None, None, None),
     };
     let chain = input.chain.unwrap_or(false).then(|| {
         chain_item(
@@ -279,6 +289,7 @@ pub(crate) fn tnn_network_response(
         failure: verdict.as_ref().err().map(tnn_failure_item),
         lambda,
         certificate_verified,
+        certificate_failure,
         chain,
         note: TNN_NETWORK_NOTE.to_string(),
     })
@@ -393,11 +404,11 @@ pub(crate) fn brenti_recognition_response(
             response.verdict = "certified".to_string();
             response.digraph = Some(digraph_item(digraph));
             response.row_indices = Some(certificate.row_indices.clone());
-            response.certificate_verified = Some(
-                certificate
-                    .verify_against_bigint_polynomials(&polys)
-                    .is_ok(),
-            );
+            let check = certificate.verify_against_bigint_polynomials(&polys);
+            response.certificate_verified = Some(check.is_ok());
+            if let Err(error) = check {
+                response.reason = Some(format!("certificate re-check failed: {error}"));
+            }
         }
         BrentiRecognition::ImpossibleWithinBounds {
             supports_checked,
@@ -559,11 +570,11 @@ pub(crate) fn pf_network_response(input: &PfNetworkRequest) -> Result<PfNetworkR
             response.verdict = "certified".to_string();
             response.network = Some(pf_network_item(&certificate.network));
             response.row_indices = Some(certificate.row_indices.clone());
-            response.certificate_verified = Some(
-                certificate
-                    .verify_against_bigint_polynomials(&polys)
-                    .is_ok(),
-            );
+            let check = certificate.verify_against_bigint_polynomials(&polys);
+            response.certificate_verified = Some(check.is_ok());
+            if let Err(error) = check {
+                response.reason = Some(format!("certificate re-check failed: {error}"));
+            }
         }
         PfNetworkRecognition::ImpossibleWithinBounds {
             supports_checked,

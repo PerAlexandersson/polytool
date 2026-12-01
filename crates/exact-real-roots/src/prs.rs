@@ -830,8 +830,12 @@ pub fn count_root_signs_prs_bigint_coeffs(
     debug_assert_eq!((nonzero + signed) % 2, 0);
     debug_assert!(usize::try_from(nonzero).is_ok_and(|n| n <= total));
 
-    let positive = usize::try_from((nonzero + signed) / 2).unwrap_or(0);
-    let negative = usize::try_from((nonzero - signed) / 2).unwrap_or(0);
+    // Tarski queries satisfy `|signed| <= nonzero <= total`, so both halves are
+    // counts; a violation is a bug that must not pass as a zero count.
+    let positive = usize::try_from((nonzero + signed) / 2)
+        .expect("Tarski queries give a nonnegative count of positive signs");
+    let negative = usize::try_from((nonzero - signed) / 2)
+        .expect("Tarski queries give a nonnegative count of negative signs");
     let zero = total.saturating_sub(positive + negative);
     RootSignCounts {
         positive,

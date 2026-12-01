@@ -288,6 +288,7 @@ pub fn cyclic_sieving_sequence_reports_bigint(
         .enumerate()
         .map(|(row, (coeffs, index))| {
             let mut candidate_orders = Vec::new();
+            let mut rejected_orders = Vec::new();
             for &offset in offsets {
                 // `None` only for a negative overflow, i.e. a non-positive order.
                 let Some(order_index) = index.checked_add(offset) else {
@@ -298,8 +299,12 @@ pub fn cyclic_sieving_sequence_reports_bigint(
                 }
                 let order = order_index as usize;
                 let counts = fixed_counts.get(&(index, order)).map(Vec::as_slice);
-                if let Ok(report) = cyclic_sieving_report_bigint(coeffs, order, counts) {
-                    candidate_orders.push(report);
+                match cyclic_sieving_report_bigint(coeffs, order, counts) {
+                    Ok(report) => candidate_orders.push(report),
+                    Err(error) => rejected_orders.push(RejectedCyclicSievingOrder {
+                        order,
+                        reason: error.to_string(),
+                    }),
                 }
             }
             let mut coefficients = coeffs.clone();
@@ -309,6 +314,7 @@ pub fn cyclic_sieving_sequence_reports_bigint(
                 index,
                 coefficients,
                 candidate_orders,
+                rejected_orders,
             }
         })
         .collect())

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Explained failures: computations that could not run no longer pass as
+  answers. `refine_root` and `propose_roots_f64` return a typed
+  `RootRefinementFailure` / `RootProposalFailure`; the Hessenberg limit screen
+  (schema `polytool.hessenberg-limit-screen.v2`, v1 reports still replay) says
+  `no_witness_found` with the proposer and refinement failures instead of
+  `passes` when no witness could be computed. A renewal theorem's boundary check
+  that cannot generate its rows is `not_computed` with the reason (it used to
+  compare an empty boundary), and recurrence theorem reports carry
+  `product_classification_error` when the product classification fails. Cyclic
+  sieving sequences list `rejected_orders` with reasons (CLI, MCP); structural
+  closure searches record `failed_routes`; `bkw-scout` reports on stderr how many
+  points failed and the first error; compact effective BKW names the failed
+  quadratic-pair route; unassessed representation items say why in their note;
+  an implicit upgrade without an assessment gives the reason; skipped fitted
+  representations are budget events. The derivative interlacing check of
+  `is_real_rooted` and the Tarski sign counts now treat a violated invariant as
+  a bug (panic) instead of answering `false` or `0`. MCP: `check_tnn_network`
+  adds `certificate_failure`, the Brenti and PF recognizers give a failed
+  certificate re-check as `reason`, and an invalid report-store environment is
+  reported on stderr by `PolynomialToolsServer::new`.
+
 - Typed CLI option values (issue #41): every numeric option carries a value
   kind in the command specification (`natural`, `positive`, `integer` or
   `real`, listed as `value_kind` in `help --json`), and the parser checks it

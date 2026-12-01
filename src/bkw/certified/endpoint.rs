@@ -13,6 +13,7 @@ use super::*;
 use crate::bkw::Complex64;
 use crate::complex_roots::{
     certify_root_disc, f64_to_rational, propose_roots_f64, refine_root, RootDiscCertificate,
+    RootProposalFailure, RootRefinementFailure,
 };
 use crate::sturm::SturmChain;
 use num_bigint::BigInt;
@@ -33,6 +34,12 @@ pub enum ScreenSide {
     Left,
 }
 
+/// Schema of [`HessenbergLimitSetScreenReport`]. Version 2 reports an
+/// unsuccessful fibre search as `no_witness_found` with its [`FiberSearch`].
+pub const HESSENBERG_SCREEN_SCHEMA: &str = "polytool.hessenberg-limit-screen.v2";
+/// The previous schema, still replayed by [`HessenbergLimitSetScreenReport::verify`].
+pub const HESSENBERG_SCREEN_SCHEMA_V1: &str = "polytool.hessenberg-limit-screen.v1";
+
 /// Exact status of one endpoint or fibre test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +50,10 @@ pub enum ScreenVerdict {
     Passes,
     /// No critical point on this side was available for the fibre test.
     NoCriticalPoint,
+    /// The fibre test's numerical search found no certified refuting root disc
+    /// (see [`FiberScreen::search`]). Unlike `passes`, this does not say that
+    /// the necessary condition holds: a refuting root may exist undetected.
+    NoWitnessFound,
     /// The exact data did not settle this test.
     Inconclusive,
 }
@@ -73,6 +84,26 @@ pub struct FiberScreen {
     pub b_at_l: Option<String>,
     /// Certified root-disc witness, if the fibre test refuted the condition.
     pub root_disc: Option<RootDiscCertificate>,
+    /// What the numerical search tried when it found no witness.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<FiberSearch>,
+}
+
+/// The numerical search behind a [`ScreenVerdict::NoWitnessFound`] fibre verdict:
+/// how many root proposals were refined, and why proposals or refinements failed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FiberSearch {
+    /// Caller-supplied centres tested.
+    pub supplied_centers: usize,
+    /// Proposals inside `|z| < |l|` that were refined (at most 24).
+    pub refined_proposals: usize,
+    /// Highest working precision tried, in bits.
+    pub max_precision_bits: u32,
+    /// Failures of the `f64` root proposer (`coefficient_out_of_range`, ...);
+    /// the fixed local stencil was used regardless.
+    pub proposer_failures: Vec<RootProposalFailure>,
+    /// Refinements that stopped early, by cause, in a fixed order.
+    pub refinement_failures: Vec<(RootRefinementFailure, usize)>,
 }
 
 /// Exact witness used to refute a real limiting spectrum.
@@ -150,11 +181,22 @@ impl HessenbergLimitSetScreenReport {
             .iter()
             .map(|center| (center[0].clone(), center[1].clone()))
             .collect();
-        let expected =
+        let mut expected =
             certify_hessenberg_limit_screens_with_centers(&self.b0, &self.tails, &centers)?
                 .ok_or_else(|| {
                     RecurrenceError::VerificationFailed("screen has no Hessenberg tails".into())
                 })?;
+        // v1 reports called an unsuccessful fibre search `passes` and carried no
+        // search summary; compare them in that form.
+        if self.schema == HESSENBERG_SCREEN_SCHEMA_V1 {
+            expected.schema = HESSENBERG_SCREEN_SCHEMA_V1.into();
+            for side in &mut expected.sides {
+                if side.fiber.verdict == ScreenVerdict::NoWitnessFound {
+                    side.fiber.verdict = ScreenVerdict::Passes;
+                }
+                side.fiber.search = None;
+            }
+        }
         if expected != *self {
             return Err(RecurrenceError::VerificationFailed(
                 "Hessenberg endpoint/fiber screen does not replay".into(),
@@ -371,7 +413,7 @@ fn certify_symbol(
         }
     });
     Ok(Some(HessenbergLimitSetScreenReport {
-        schema: "polytool.hessenberg-limit-screen.v1".into(),
+        schema: HESSENBERG_SCREEN_SCHEMA.into(),
         provenance: HESSENBERG_SCREEN_PROVENANCE.into(),
         b0: b0.to_string(),
         tails: tails.iter().map(ToString::to_string).collect(),
@@ -498,6 +540,7 @@ fn fiber_screen(
             l: None,
             b_at_l: None,
             root_disc: None,
+            search: None,
         });
     };
     let l = choose_l(interval, side);
@@ -509,6 +552,7 @@ fn fiber_screen(
             l: Some(l.to_string()),
             b_at_l: None,
             root_disc: None,
+            search: None,
         });
     }
     let b_at_l = evaluate(f, &l) / &l;
@@ -518,11 +562,20 @@ fn fiber_screen(
     }
     let l_abs = l.abs();
     let l_float = l_abs.to_f64().unwrap_or(f64::INFINITY);
-    let mut candidates = propose_roots_f64(&polynomial);
+    let mut search = FiberSearch {
+        supplied_centers: supplied_centers.len(),
+        ..FiberSearch::default()
+    };
+    let mut candidates = Vec::new();
     // In tails-only input the small factor of F contains the useful initial
     // locations, while the fibre polynomial can have a poorly conditioned
     // cluster.  Keep both proposal sets; neither is a proof.
-    candidates.extend(propose_roots_f64(f));
+    for proposal in [propose_roots_f64(&polynomial), propose_roots_f64(f)] {
+        match proposal {
+            Ok(roots) => candidates.extend(roots),
+            Err(failure) => search.proposer_failures.push(failure),
+        }
+    }
     // The bulk examples retain a conjugate pair just inside the critical
     // radius.  Supplement a failed global proposer with a small deterministic
     // local Newton stencil; any resulting point still has to pass the exact
@@ -558,6 +611,7 @@ fn fiber_screen(
                 l: Some(l.to_string()),
                 b_at_l: Some(b_at_l.to_string()),
                 root_disc: Some(certificate),
+                search: None,
             });
         }
     }
@@ -575,13 +629,25 @@ fn fiber_screen(
         })
         .take(24)
     {
+        search.refined_proposals += 1;
         let candidate = refine_seed_f64(&polynomial, candidate);
         for bits in precision_levels {
-            let Some((center_re, center_im)) =
-                refine_root(&polynomial, candidate.re, candidate.im, bits)
-            else {
-                break;
-            };
+            search.max_precision_bits = search.max_precision_bits.max(bits);
+            let (center_re, center_im) =
+                match refine_root(&polynomial, candidate.re, candidate.im, bits) {
+                    Ok(center) => center,
+                    Err(failure) => {
+                        match search
+                            .refinement_failures
+                            .iter_mut()
+                            .find(|(cause, _)| *cause == failure)
+                        {
+                            Some((_, count)) => *count += 1,
+                            None => search.refinement_failures.push((failure, 1)),
+                        }
+                        break;
+                    }
+                };
             if let Some(certificate) =
                 try_fiber_center(&polynomial, &center_re, &center_im, &l_abs, l_float)
             {
@@ -591,16 +657,19 @@ fn fiber_screen(
                     l: Some(l.to_string()),
                     b_at_l: Some(b_at_l.to_string()),
                     root_disc: Some(certificate),
+                    search: None,
                 });
             }
         }
     }
+    search.refinement_failures.sort();
     Ok(FiberScreen {
         side,
-        verdict: ScreenVerdict::Passes,
+        verdict: ScreenVerdict::NoWitnessFound,
         l: Some(l.to_string()),
         b_at_l: Some(b_at_l.to_string()),
         root_disc: None,
+        search: Some(search),
     })
 }
 
@@ -746,7 +815,20 @@ mod tests {
         assert!(!report.is_refuted());
         assert!(report.sides.iter().all(|side| {
             side.endpoint.verdict == ScreenVerdict::Passes
-                && side.fiber.verdict == ScreenVerdict::Passes
+                && side.fiber.verdict == ScreenVerdict::NoWitnessFound
+                && side.fiber.search.is_some()
         }));
+        report.verify().unwrap();
+        // A v1 report (fibre `passes`, no search summary) still replays.
+        let mut v1 = report.clone();
+        v1.schema = HESSENBERG_SCREEN_SCHEMA_V1.into();
+        for side in &mut v1.sides {
+            side.fiber.verdict = ScreenVerdict::Passes;
+            side.fiber.search = None;
+        }
+        v1.verify().unwrap();
+        // ... but not with its verdict changed.
+        v1.sides[0].fiber.verdict = ScreenVerdict::Inconclusive;
+        assert!(v1.verify().is_err());
     }
 }

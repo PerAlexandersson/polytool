@@ -84,8 +84,15 @@ pub struct PolynomialToolsServer {
 
 #[tool_router(router = tool_router)]
 impl PolynomialToolsServer {
+    /// Builds a server with the report store configured from the environment.
+    /// An invalid setting is reported on standard error and the defaults are
+    /// used; the `polytool-mcp` binary refuses to start instead.
     pub fn new() -> Self {
-        Self::with_report_store(crate::ReportStoreConfig::from_env().unwrap_or_default())
+        let config = crate::ReportStoreConfig::from_env().unwrap_or_else(|error| {
+            eprintln!("polytool-mcp: report-store environment ignored: {error}");
+            crate::ReportStoreConfig::default()
+        });
+        Self::with_report_store(config)
     }
 
     pub fn with_report_store(config: crate::ReportStoreConfig) -> Self {

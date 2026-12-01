@@ -114,7 +114,9 @@ pub fn is_strictly_real_rooted_bezout_bigint_coeffs(coeffs: &[BigInt]) -> bool {
         return true;
     }
     let derivative = vec_poly::derivative(coeffs);
-    check_interlacing_bigint_coeffs(&derivative, coeffs).unwrap_or(false)
+    // `deg p' = deg p - 1 >= 1`, so the interlacing check always applies.
+    check_interlacing_bigint_coeffs(&derivative, coeffs)
+        .expect("the derivative has degree one less than the polynomial")
 }
 
 /// Check real-rootedness by first taking the squarefree part, then checking

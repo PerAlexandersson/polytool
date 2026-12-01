@@ -259,8 +259,8 @@ pub use basis::{
     magic_basis_coordinates_bigint, magic_basis_coordinates_i64, BasisError, MagicBasisAnalysis,
 };
 pub use bkw::{
-    BkwError, BkwRootComputation, BkwRootInfo, BkwRootOptions, BkwScoutCandidate, BkwScoutOptions,
-    BkwSymbol, Complex64,
+    BkwError, BkwRootComputation, BkwRootInfo, BkwRootOptions, BkwScout, BkwScoutCandidate,
+    BkwScoutFailures, BkwScoutOptions, BkwSymbol, Complex64,
 };
 pub use brenti_recognition::{
     recognize_brenti_strip_digraph, BrentiRecognition, BrentiRecognitionError,
@@ -283,8 +283,9 @@ pub use cyclic_sieving::{
     fixed_points_from_orbit_counts, fixed_points_from_orbit_sizes, orbit_counts_from_fixed_points,
     orbit_counts_from_orbit_sizes, reduce_modulo_cyclic_bigint, root_of_unity_evaluation_bigint,
     BicyclicSievingReport, CyclicSievingError, CyclicSievingPowerCheck, CyclicSievingReport,
-    CyclicSievingSequenceItem, OrbitDecomposition, OrbitSizeEntry, OrbitSizesCheck, ResidueClass,
-    RootOfUnityEvaluation, BICYCLIC_MAX_GROUP_SIZE, CYCLIC_SIEVING_MAX_ORDER,
+    CyclicSievingSequenceItem, OrbitDecomposition, OrbitSizeEntry, OrbitSizesCheck,
+    RejectedCyclicSievingOrder, ResidueClass, RootOfUnityEvaluation, BICYCLIC_MAX_GROUP_SIZE,
+    CYCLIC_SIEVING_MAX_ORDER,
 };
 #[allow(deprecated)]
 pub use decomposition::SymmetricDecompositionAnalysisBigInt;

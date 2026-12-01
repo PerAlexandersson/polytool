@@ -100,8 +100,16 @@ impl Search<'_> {
         let origin = self.origin;
         let mut items = Vec::new();
         for rep in &menu.representations {
-            let Ok((rule, _, _)) = rep.recurrence_json.to_recurrence_parts() else {
-                continue;
+            let (rule, _, _) = match rep.recurrence_json.to_recurrence_parts() {
+                Ok(parts) => parts,
+                Err(error) => {
+                    self.event(
+                        "fit_candidates",
+                        Some(id),
+                        format!("a fitted representation was not decoded and is omitted: {error}"),
+                    );
+                    continue;
+                }
             };
             let rule = rule.shift_index(1 - origin as i64);
             let count = rep

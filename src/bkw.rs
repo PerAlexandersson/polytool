@@ -356,7 +356,18 @@ impl BkwSymbol {
     }
 
     /// Scan a rectangular complex box for candidate dominant equal-modulus ties.
+    ///
+    /// Grid points where the root computation fails are skipped; use
+    /// [`Self::scout_equal_modulus_locus_with_failures`] to see how many and why.
     pub fn scout_equal_modulus_locus(&self, options: &BkwScoutOptions) -> Vec<BkwScoutCandidate> {
+        self.scout_equal_modulus_locus_with_failures(options)
+            .candidates
+    }
+
+    /// [`Self::scout_equal_modulus_locus`], also reporting the grid points
+    /// (and refinement probes) where the root computation failed.
+    pub fn scout_equal_modulus_locus_with_failures(&self, options: &BkwScoutOptions) -> BkwScout {
+        let mut failures = BkwScoutFailures::default();
         let grid_re = options.grid_re.max(1);
         let grid_im = options.grid_im.max(1);
         let re_step = if grid_re == 1 {
@@ -391,13 +402,21 @@ impl BkwSymbol {
                     continue;
                 }
                 let x = Complex64::new(re, im);
-                if let Ok(candidate) = self.dominant_tie_at(x, &options.root_options) {
-                    let candidate = if options.refine_steps == 0 {
-                        candidate
-                    } else {
-                        self.refine_candidate(candidate, options, re_step.abs().max(im_step.abs()))
-                    };
-                    candidates.push(candidate);
+                match self.dominant_tie_at(x, &options.root_options) {
+                    Ok(candidate) => {
+                        let candidate = if options.refine_steps == 0 {
+                            candidate
+                        } else {
+                            self.refine_candidate(
+                                candidate,
+                                options,
+                                re_step.abs().max(im_step.abs()),
+                                &mut failures,
+                            )
+                        };
+                        candidates.push(candidate);
+                    }
+                    Err(error) => failures.record(x, &error),
                 }
             }
             if candidates.len() > retention.saturating_mul(2) {
@@ -407,7 +426,10 @@ impl BkwSymbol {
         }
         sort_candidates(&mut candidates);
         candidates.truncate(options.max_results);
-        candidates
+        BkwScout {
+            candidates,
+            failures,
+        }
     }
 
     fn refine_candidate(
@@ -415,6 +437,7 @@ impl BkwSymbol {
         start: BkwScoutCandidate,
         options: &BkwScoutOptions,
         initial_step: f64,
+        failures: &mut BkwScoutFailures,
     ) -> BkwScoutCandidate {
         if initial_step == 0.0 {
             return start;
@@ -446,11 +469,14 @@ impl BkwSymbol {
                 if !options.include_real_axis && x.im.abs() < options.min_imaginary_abs {
                     continue;
                 }
-                if let Ok(candidate) = self.dominant_tie_at(x, &options.root_options) {
-                    if candidate_is_better(&candidate, &best) {
-                        best = candidate;
-                        improved = true;
+                match self.dominant_tie_at(x, &options.root_options) {
+                    Ok(candidate) => {
+                        if candidate_is_better(&candidate, &best) {
+                            best = candidate;
+                            improved = true;
+                        }
                     }
+                    Err(error) => failures.record(x, &error),
                 }
             }
             if !improved {
@@ -799,6 +825,34 @@ fn fujiwara_root_bound(monic: &[Complex64]) -> f64 {
         2.0 * bound
     } else {
         1.0
+    }
+}
+
+/// Candidates of [`BkwSymbol::scout_equal_modulus_locus_with_failures`], with
+/// the points where no candidate could be computed.
+#[derive(Clone, Debug)]
+pub struct BkwScout {
+    /// Ranked candidates (at most `max_results`).
+    pub candidates: Vec<BkwScoutCandidate>,
+    /// Grid points and refinement probes whose root computation failed.
+    pub failures: BkwScoutFailures,
+}
+
+/// Points of a scout where the dominant-tie computation failed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BkwScoutFailures {
+    /// Number of failed points (grid points and refinement probes).
+    pub count: usize,
+    /// The first failed point and its error.
+    pub first: Option<(Complex64, String)>,
+}
+
+impl BkwScoutFailures {
+    fn record(&mut self, x: Complex64, error: &BkwError) {
+        self.count += 1;
+        if self.first.is_none() {
+            self.first = Some((x, error.to_string()));
+        }
     }
 }
 

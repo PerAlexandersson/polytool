@@ -116,11 +116,11 @@ impl Search<'_> {
                 }));
             }
         } else if let Some(vector) = &transported.vector {
-            let assessment = assess_vector_system(vector).ok();
+            let assessment = assess_vector_system(vector);
             items.push(RepresentationDescription {
                 label: vector_label(
                     certified,
-                    assessment.as_ref(),
+                    assessment.as_ref().ok(),
                     vector.first_index == self.origin,
                     transported.valid_to_index.is_some(),
                 )
@@ -135,12 +135,12 @@ impl Search<'_> {
                 cost: vector_cost(vector),
                 provenance,
                 also_found_by: Vec::new(),
-                note: Some(
+                note: with_assessment_failure(
                     "the complete component system with its initial state; uniqueness is \
-                     vector_assessment"
-                        .into(),
+                     vector_assessment",
+                    assessment.as_ref().err(),
                 ),
-                vector_assessment: assessment,
+                vector_assessment: assessment.ok(),
             });
         } else if let Some(system) = &transported.system {
             if let Some(item) = gamma_system_item(report, transported, system, certified) {
