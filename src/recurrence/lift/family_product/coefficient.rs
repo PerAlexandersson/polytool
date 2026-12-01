@@ -354,8 +354,9 @@ pub(super) fn binomial_closure(
         if degree < 0 {
             continue;
         }
-        let expected: Vec<Q> = (0..=degree as usize)
-            .map(|k| Q::from_integer(crate::numeric::binomial_bigint(degree as usize, k)))
+        let expected: Vec<Q> = crate::numeric::binomial_row_bigint(degree as usize)
+            .into_iter()
+            .map(Q::from_integer)
             .collect();
         if first_row[0] != expected {
             continue;

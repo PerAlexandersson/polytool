@@ -467,6 +467,39 @@ where
     items.iter().map(map).collect()
 }
 
+/// [`ordered_map`] with a scratch state: `init` builds the state once for the whole region
+/// when it runs inline and once per task chunk otherwise, and `map` may reuse it. The
+/// result must not depend on the state's history, so it is the same either way.
+///
+/// # Panics
+///
+/// As [`ordered_map`].
+pub fn ordered_map_with_state<T, R, S, I, F>(
+    items: &[T],
+    estimate: WorkEstimate,
+    init: I,
+    map: F,
+) -> Vec<R>
+where
+    T: Sync,
+    R: Send,
+    I: Fn() -> S + Sync + Send,
+    F: Fn(&mut S, &T) -> R + Sync + Send,
+{
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+    {
+        if region_justified(items.len(), estimate) {
+            if let Some(executor) = backend::Executor::for_region() {
+                return backend::ordered_map_with_state(executor, items, &init, &map);
+            }
+        }
+    }
+    #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+    let _ = estimate;
+    let mut state = init();
+    items.iter().map(|item| map(&mut state, item)).collect()
+}
+
 /// Evaluate items in input order until the first success, speculatively `window` items at
 /// a time, and return the records up to and including the first success.
 ///
@@ -722,6 +755,34 @@ mod backend {
                 .par_iter()
                 .enumerate()
                 .map(|(item_index, item)| run_task(stress_seed, item_index, || map(item)))
+                .collect()
+        });
+        outcomes
+            .into_iter()
+            .map(|outcome| outcome.unwrap_or_else(|payload| resume_unwind(payload)))
+            .collect()
+    }
+
+    pub(super) fn ordered_map_with_state<T, R, S, I, F>(
+        executor: Executor,
+        items: &[T],
+        init: &I,
+        map: &F,
+    ) -> Vec<R>
+    where
+        T: Sync,
+        R: Send,
+        I: Fn() -> S + Sync + Send,
+        F: Fn(&mut S, &T) -> R + Sync + Send,
+    {
+        let stress_seed = hooks::stress_seed();
+        let outcomes: Vec<std::thread::Result<R>> = executor.run(|| {
+            items
+                .par_iter()
+                .enumerate()
+                .map_init(init, |state, (item_index, item)| {
+                    run_task(stress_seed, item_index, || map(state, item))
+                })
                 .collect()
         });
         outcomes

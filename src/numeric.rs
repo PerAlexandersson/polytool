@@ -18,14 +18,14 @@
 //! * `multinomial_bigint(&[])` is `1`, and zero parts are allowed.
 
 use num_bigint::BigInt;
-use num_integer::Integer;
 use num_traits::{One, Zero};
 
 /// The binomial coefficient `C(n, k)` as an exact [`BigInt`].
 ///
 /// Returns `0` when `k > n`. Uses the multiplicative formula with the smaller
-/// of `k` and `n - k` factors, so it takes `O(min(k, n-k))` big-integer
-/// operations.
+/// of `k` and `n - k` steps, in machine words while the value fits in a `u64`
+/// (the shared kernel [`exact_algebra::binomial::binomial_bigint`]). For a
+/// whole row use [`binomial_row_bigint`].
 ///
 /// ```
 /// use polytool::numeric::binomial_bigint;
@@ -33,16 +33,22 @@ use num_traits::{One, Zero};
 /// assert_eq!(binomial_bigint(3, 5).to_string(), "0");
 /// ```
 pub fn binomial_bigint(n: usize, k: usize) -> BigInt {
-    if k > n {
-        return BigInt::from(0);
-    }
-    let k = k.min(n - k);
-    let mut result = BigInt::one();
-    for i in 1..=k {
-        // After step i, `result == C(n - k + i, i)`, so the division is exact.
-        result = result * BigInt::from(n - k + i) / BigInt::from(i);
-    }
-    result
+    exact_algebra::binomial::binomial_bigint(n, k)
+}
+
+/// The row `[C(n, 0), ..., C(n, n)]` as exact [`BigInt`]s, in `n / 2` exact steps.
+///
+/// ```
+/// use polytool::numeric::binomial_row_bigint;
+/// assert_eq!(binomial_row_bigint(3), [1, 3, 3, 1].map(num_bigint::BigInt::from));
+/// ```
+pub fn binomial_row_bigint(n: usize) -> Vec<BigInt> {
+    exact_algebra::binomial::binomial_row_bigint(n)
+}
+
+/// The binomial coefficient `C(n, k)` as an exact rational (`0` when `k > n`).
+pub fn binomial_bigrational(n: usize, k: usize) -> num_rational::BigRational {
+    num_rational::BigRational::from_integer(binomial_bigint(n, k))
 }
 
 /// The checked binomial coefficient `C(n, k)` as a `u128`.
@@ -57,37 +63,18 @@ pub fn binomial_bigint(n: usize, k: usize) -> BigInt {
 /// assert_eq!(binomial_u128(200, 100), None);
 /// ```
 pub fn binomial_u128(n: usize, k: usize) -> Option<u128> {
-    if k > n {
-        return Some(0);
-    }
-    let k = k.min(n - k);
-    let mut result = 1u128;
-    for i in 1..=k {
-        // C(n-k+i, i) = C(n-k+i-1, i-1) * factor / i.  After cancelling
-        // g = gcd(factor, i), the reduced divisor is coprime to the reduced
-        // factor and therefore divides the previous value exactly.
-        let mut factor = (n - k + i) as u128;
-        let mut divisor = i as u128;
-        let g = Integer::gcd(&factor, &divisor);
-        factor /= g;
-        divisor /= g;
-        result = (result / divisor).checked_mul(factor)?;
-    }
-    Some(result)
+    exact_algebra::binomial::binomial_u128(n, k)
 }
 
-/// The factorial `n!` as an exact [`BigInt`] (`0! = 1`).
+/// The factorial `n!` as an exact [`BigInt`] (`0! = 1`), by a balanced product of
+/// word-packed factors ([`exact_algebra::factorial::factorial_bigint`]).
 ///
 /// ```
 /// use polytool::numeric::factorial_bigint;
 /// assert_eq!(factorial_bigint(20).to_string(), "2432902008176640000");
 /// ```
 pub fn factorial_bigint(n: usize) -> BigInt {
-    let mut result = BigInt::one();
-    for i in 2..=n {
-        result *= BigInt::from(i);
-    }
-    result
+    exact_algebra::factorial::factorial_bigint(n)
 }
 
 /// The falling factorial `x (x-1) ... (x-k+1)` as an exact [`BigInt`].
@@ -102,11 +89,7 @@ pub fn factorial_bigint(n: usize) -> BigInt {
 /// assert_eq!(falling_factorial_bigint(&BigInt::from(5), 2), BigInt::from(20));
 /// ```
 pub fn falling_factorial_bigint(x: &BigInt, k: usize) -> BigInt {
-    let mut result = BigInt::one();
-    for offset in 0..k {
-        result *= x - BigInt::from(offset);
-    }
-    result
+    exact_algebra::factorial::falling_factorial_bigint(x, k)
 }
 
 /// The multinomial coefficient `(p_1 + ... + p_m)! / (p_1! ... p_m!)`.
@@ -119,13 +102,7 @@ pub fn falling_factorial_bigint(x: &BigInt, k: usize) -> BigInt {
 /// assert_eq!(multinomial_bigint(&[2, 1, 1]).to_string(), "12");
 /// ```
 pub fn multinomial_bigint(parts: &[usize]) -> BigInt {
-    let mut total = 0usize;
-    let mut result = BigInt::one();
-    for &part in parts {
-        total += part;
-        result *= binomial_bigint(total, part);
-    }
-    result
+    exact_algebra::factorial::multinomial_bigint(parts)
 }
 
 // ---------------------------------------------------------------------------

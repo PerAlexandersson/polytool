@@ -520,11 +520,7 @@ pub fn antiderivative_rational_bigint(coeffs: &[BigInt]) -> Vec<BigRational> {
 // ---------------------------------------------------------------------------
 
 fn derivative(p: &[BigInt]) -> Vec<BigInt> {
-    p.iter()
-        .enumerate()
-        .skip(1)
-        .map(|(k, c)| c * BigInt::from(k))
-        .collect()
+    crate::vec_poly::derivative(p)
 }
 
 /// Exact division `a / b` over `Z[x]`, or `None` if it is not exact.

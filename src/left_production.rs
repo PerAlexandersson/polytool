@@ -651,7 +651,7 @@ mod tests {
 
     fn pascal(last: usize) -> Vec<Vec<BigInt>> {
         (0..=last)
-            .map(|n| (0..=n).map(|k| binomial_bigint(n, k)).collect())
+            .map(crate::numeric::binomial_row_bigint)
             .collect()
     }
 

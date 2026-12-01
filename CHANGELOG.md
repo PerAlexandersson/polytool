@@ -2,6 +2,64 @@
 
 ## Unreleased
 
+- Polynomial products and thread pools (issue #115, step 4):
+  - The fast exact products (word accumulation, Kronecker substitution, one
+    common denominator) moved from polytool into
+    `exact_algebra::polynomial_product::{integer_polynomial_product,
+    rational_polynomial_product}`; `vec_poly::mul` is unchanged, and the
+    schoolbook products of `exact-real-roots` and `ore-algebra` now use them.
+  - `exact-real-roots` drops its private rayon pool, its `parallel` module and
+    its own `ThreadCountError`: the multimodular Sturm--Habicht count runs on
+    the shared pool of `exact_algebra::parallel` through the new
+    `ordered_map_with_state`. `polytool::parallel` is now a plain re-export of
+    that facade, and one `set_thread_count` or `POLYTOOL_THREADS` controls
+    every region. Breaking: `exact_real_roots::parallel` is gone; use
+    `exact_algebra::parallel` (or `polytool::parallel`). Results are unchanged.
+
+- Square-free parts (issue #115, step 3): `exact-real-roots` now depends on
+  `exact-algebra`, and its square-free part (used by root isolation, the
+  Uspensky route and the PRS Sturm chains) takes the gcd with the derivative by
+  the modular integer gcd instead of a primitive pseudo-remainder sequence;
+  content, primitive parts and exact quotients come from
+  `exact_algebra::integer_polynomial` as well. Measured on the square-free
+  part alone: degree 40 with large coefficients 210 ms -> 0.05 ms,
+  `prod_{i<=60} (x + i)` 2.9 ms -> 0.07 ms, `prod_{i<=25} (x - i)^2`
+  1.07 ms -> 0.15 ms. Results are unchanged.
+- `sturm::SturmChain` (BKW certificates, index sign decisions, the Sturm
+  fallback routes) is the primitive integer Sturm chain of `exact-real-roots`
+  (new public `exact_real_roots::primitive_sturm_chain_bigint_coeffs`) instead
+  of a Euclidean chain over `Q` that was then cleared of denominators; the
+  chain polynomials are positive multiples of the old ones up to one global
+  sign, so counts and isolating intervals are unchanged. Chain construction:
+  Eulerian `A_12` 397 us -> 30 us, `prod_{i<=30} (x + i)` 448 us -> 114 us, a
+  degree-30 polynomial with two real roots 4.2 ms -> 0.17 ms.
+
+- Factorials (issue #115): `exact_algebra::factorial::{factorial_bigint,
+  falling_factorial_bigint, multinomial_bigint}` behind the `numeric`
+  functions of the same names. Factors are packed into words and multiplied in
+  a balanced product tree; falling factorials of a positive machine-word range
+  use the same route. Results are unchanged.
+
+- Binomials (issue #115, step 2): one exact kernel,
+  `exact_algebra::binomial::{binomial_bigint, binomial_row_bigint,
+  binomial_u128}`, behind `numeric::binomial_bigint`, the new
+  `numeric::binomial_row_bigint` and `numeric::binomial_bigrational`, and the
+  binomials of `ore-algebra` and the recurrence module. Values run in machine
+  words while they fit and then with single-word big-integer steps; large
+  values (`min(k, n-k) >= 32` with `n` small against `k^2`) are multiplied
+  from their prime factorization in a balanced product tree. Measured against
+  the previous multiplicative loop: all `C(n, k)` with `n <= 40` 7.7x faster,
+  `n <= 200` 4.8x, `C(2000, 1000)` 29x, `C(20000, 10000)` 160x; a whole row of
+  `n = 1000` through `binomial_row_bigint` 260x faster than separate calls.
+  Callers that built rows term by term (Bernstein bases, Jensen polynomials,
+  Pólya--Schur symbols, binomial transports) use the row function.
+- More private copies removed (issue #115, step 2): the remaining local
+  trims, products, Horner evaluations and the integer derivative call
+  `vec_poly`; the invariant-module gcd uses
+  `exact_algebra::integer_polynomial::gcd` instead of its own modular test and
+  pseudo-remainder sequence; `ore-algebra`'s kernel uses
+  `exact_algebra::rational_reconstruction`. Results are unchanged.
+
 - `export_reverse_hermite_replay` exports exact finite lag coefficients and
   seeds for homogeneous two-lag recurrences intertwined by the reverse-Hermite
   map. The generated Lean file defines both sequences independently and applies
@@ -9,6 +67,7 @@
   The A261139 -> A261318 example and fixtures exercise the first transport.
   Generation does not run Lean, establish an OEIS identification, or prove
   real-rootedness; the export retains `lean_replay: "not_attempted"`.
+
 - `bkw-scout`, `BkwSymbol::roots_at` and `dominant_tie_at` (issue #43): the
   Durand--Kerner start circle uses Fujiwara's root bound
   `2 max_k |a_{n-k}|^(1/k)` instead of the Cauchy bound `1 + max_k |a_k|`,

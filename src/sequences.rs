@@ -320,14 +320,6 @@ fn usize_to_bigint(value: usize) -> BigInt {
     BigInt::from(value)
 }
 
-fn binomial_row_bigint(n: usize) -> Vec<BigInt> {
-    let mut row = vec![BigInt::from(1); n + 1];
-    for j in 1..=n {
-        row[j] = &row[j - 1] * usize_to_bigint(n - j + 1) / usize_to_bigint(j);
-    }
-    row
-}
-
 fn exact_div_bigint(numerator: BigInt, denominator: BigInt) -> BigInt {
     debug_assert!(denominator != BigInt::from(0));
     debug_assert_eq!(&numerator % &denominator, BigInt::from(0));
@@ -341,7 +333,7 @@ pub fn narayana_polynomials_bigint(max_n: usize) -> Vec<Vec<BigInt>> {
     polys.push(vec![BigInt::from(1)]); // N_0 = 1 (row sum C_0 = 1)
 
     for n in 1..=max_n {
-        let binom_n = binomial_row_bigint(n);
+        let binom_n = crate::numeric::binomial_row_bigint(n);
         let n_big = usize_to_bigint(n);
         let mut coeffs = Vec::with_capacity(n);
         for k in 0..n {
@@ -617,7 +609,7 @@ pub fn fixed_point_descent_polynomials_bigint(max_n: usize) -> Vec<Vec<Vec<BigIn
         }
         // Boundary term (-1)^{n-1} (a - 1) (t - a)^{n-1}
         //   = sum_r (-1)^{n-1+r} C(n-1, r) (a^{r+1} - a^r) t^{n-1-r}.
-        let binomials = binomial_row_bigint(n - 1);
+        let binomials = crate::numeric::binomial_row_bigint(n - 1);
         for (r, binomial) in binomials.iter().enumerate() {
             let signed = if (n - 1 + r) % 2 == 0 {
                 binomial.clone()
@@ -681,7 +673,7 @@ pub fn binomial_eulerian_polynomials_bigint(max_n: usize) -> Vec<Vec<BigInt>> {
     let eulerian = eulerian_polynomials_bigint(max_n);
     (0..=max_n)
         .map(|n| {
-            let binomials = binomial_row_bigint(n);
+            let binomials = crate::numeric::binomial_row_bigint(n);
             let mut sum = vec![BigInt::from(0)];
             for m in 1..=n {
                 sum = vec_poly::add(&sum, &vec_poly::scale(&eulerian[m], &binomials[m]));

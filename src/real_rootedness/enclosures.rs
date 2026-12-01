@@ -452,12 +452,7 @@ fn sign(value: &Q) -> i8 {
 }
 
 fn evaluate(p: &[Q], x: &Q) -> Q {
-    p.iter().rev().fold(Q::zero(), |acc, c| {
-        exact_algebra::rational::add_big_rationals(
-            &exact_algebra::rational::multiply_big_rationals(&acc, x),
-            c,
-        )
-    })
+    crate::vec_poly::evaluate(p, x)
 }
 
 fn dyadic(value: &DyadicRational) -> Q {

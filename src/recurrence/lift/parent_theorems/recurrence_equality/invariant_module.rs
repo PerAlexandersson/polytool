@@ -177,24 +177,9 @@ fn bits(op: &DOp) -> u64 {
         .sum()
 }
 
-/// A prime below `2^31` for the modular coprimality test of
-/// [`integer_gcd`] (products of two residues fit in `u64`).
+/// A prime below `2^31` for the modular divisibility filter (products of two
+/// residues fit in `u64`).
 const GCD_PRIME: u64 = 2_147_483_647;
-
-fn residues(p: &[BigInt]) -> Vec<u64> {
-    let prime = BigInt::from(GCD_PRIME);
-    let mut out: Vec<u64> = p
-        .iter()
-        .map(|c| {
-            let r = c.mod_floor(&prime);
-            u64::try_from(r).expect("a residue fits in u64")
-        })
-        .collect();
-    while out.last() == Some(&0) {
-        out.pop();
-    }
-    out
-}
 
 fn power_mod(mut base: u64, mut exponent: u64) -> u64 {
     let mut out = 1u64;
@@ -206,32 +191,6 @@ fn power_mod(mut base: u64, mut exponent: u64) -> u64 {
         exponent >>= 1;
     }
     out
-}
-
-/// The gcd of two nonzero polynomials modulo `GCD_PRIME` (not normalized).
-fn modular_gcd(mut a: Vec<u64>, mut b: Vec<u64>) -> Vec<u64> {
-    if a.len() < b.len() {
-        std::mem::swap(&mut a, &mut b);
-    }
-    while !b.is_empty() {
-        let inverse = power_mod(*b.last().expect("nonzero"), GCD_PRIME - 2);
-        while a.len() >= b.len() {
-            let factor = a.last().expect("nonzero") * inverse % GCD_PRIME;
-            let offset = a.len() - b.len();
-            for (i, c) in b.iter().enumerate() {
-                let slot = &mut a[offset + i];
-                *slot = (*slot + GCD_PRIME - factor * c % GCD_PRIME) % GCD_PRIME;
-            }
-            while a.last() == Some(&0) {
-                a.pop();
-            }
-            if a.is_empty() {
-                break;
-            }
-        }
-        std::mem::swap(&mut a, &mut b);
-    }
-    a
 }
 
 /// `p` divided by the gcd of its integer coefficients, with a positive
@@ -253,60 +212,11 @@ fn integer_primitive(p: &[BigInt]) -> Vec<BigInt> {
     p.iter().map(|c| c / &content).collect()
 }
 
-/// The primitive gcd of two nonzero primitive integer polynomials: a
-/// modular test settles coprimality (when the prime divides neither
-/// leading coefficient the modular gcd has at least the true degree), the
-/// primitive pseudo-remainder sequence computes the rest.
-fn integer_gcd(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
-    let prime = BigInt::from(GCD_PRIME);
-    let leading_survives = |p: &[BigInt]| !p.last().expect("nonzero").mod_floor(&prime).is_zero();
-    if leading_survives(a)
-        && leading_survives(b)
-        && modular_gcd(residues(a), residues(b)).len() <= 1
-    {
-        return vec![BigInt::one()];
-    }
-    let (mut left, mut right) = if a.len() >= b.len() {
-        (a.to_vec(), b.to_vec())
-    } else {
-        (b.to_vec(), a.to_vec())
-    };
-    while !right.is_empty() {
-        // Pseudo-remainder of left by right.
-        let lead = right.last().expect("nonzero").clone();
-        let mut remainder = left.clone();
-        while remainder.len() >= right.len() {
-            let top = remainder.last().expect("nonzero").clone();
-            let offset = remainder.len() - right.len();
-            for c in remainder.iter_mut() {
-                *c *= &lead;
-            }
-            for (i, c) in right.iter().enumerate() {
-                remainder[offset + i] -= &top * c;
-            }
-            while remainder.last().is_some_and(Zero::is_zero) {
-                remainder.pop();
-            }
-        }
-        left = right;
-        right = integer_primitive(&remainder);
-    }
-    integer_primitive(&left)
-}
-
-/// Whether `divisor` divides `p` exactly (integer polynomials).
-fn divides_exactly(divisor: &[BigInt], p: &[BigInt]) -> bool {
-    let to_q = |v: &[BigInt]| Polynomial::new(v.iter().cloned().map(Q::from_integer).collect());
-    let (_, remainder) = to_q(p).div_rem(&to_q(divisor));
-    remainder.coeffs().iter().all(Zero::is_zero)
-}
-
 /// The gcd of univariate polynomials over the rationals as a primitive
 /// integer polynomial (`[1]` when it is constant, empty when every input
-/// is zero).  The common power of the variable is split off first; a
-/// modular gcd of all inputs settles the common case of no further common
-/// factor, and otherwise the exact gcd is updated only by inputs that the
-/// current candidate does not divide.
+/// is zero).  The common power of the variable is split off first; the rest
+/// is the modular integer gcd of `exact_algebra`, folded from the shortest
+/// input and stopped as soon as it is constant.
 fn univariate_gcd<'a>(polynomials: impl Iterator<Item = &'a [Q]>) -> Vec<Q> {
     let mut inputs: Vec<Vec<BigInt>> = polynomials
         .map(|p| integer_primitive(&vec_poly::clear_denominators(p)))
@@ -324,37 +234,15 @@ fn univariate_gcd<'a>(polynomials: impl Iterator<Item = &'a [Q]>) -> Vec<Q> {
         p.drain(..valuation);
     }
     inputs.sort_by_key(Vec::len);
-    let prime = BigInt::from(GCD_PRIME);
-    let mut modular: Option<Vec<u64>> = None;
-    let mut reliable = true;
-    for p in &inputs {
-        if p.last().expect("nonzero").mod_floor(&prime).is_zero() {
-            reliable = false;
+    let mut gcd = inputs[0].clone();
+    for p in &inputs[1..] {
+        if gcd.len() <= 1 {
             break;
         }
-        let r = residues(p);
-        let next = match modular.take() {
-            None => r,
-            Some(m) => modular_gcd(m, r),
-        };
-        let constant = next.len() <= 1;
-        modular = Some(next);
-        if constant {
-            break;
-        }
+        gcd = exact_algebra::integer_polynomial::gcd(&gcd, p);
     }
-    let mut gcd = vec![BigInt::one()];
-    if !(reliable && modular.as_ref().is_some_and(|m| m.len() <= 1)) {
-        let mut candidate = inputs[0].clone();
-        for p in &inputs[1..] {
-            if candidate.len() <= 1 {
-                break;
-            }
-            if !divides_exactly(&candidate, p) {
-                candidate = integer_gcd(&candidate, p);
-            }
-        }
-        gcd = candidate;
+    if gcd.len() <= 1 {
+        gcd = vec![BigInt::one()];
     }
     let mut out = vec![Q::zero(); valuation];
     out.extend(gcd.into_iter().map(Q::from_integer));

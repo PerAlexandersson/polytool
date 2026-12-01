@@ -139,10 +139,10 @@ dependencies = [
 name = "exact-real-roots"
 version = "0.2.0"
 dependencies = [
+ "exact-algebra",
  "num-bigint",
  "num-integer",
  "num-traits",
- "rayon",
 ]
 
 [[package]]

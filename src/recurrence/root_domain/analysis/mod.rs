@@ -898,7 +898,7 @@ pub(super) fn bivar_rows(p: &BivarPoly) -> Vec<Vec<Q>> {
 }
 
 pub(super) fn binomial(n: usize, k: usize) -> Q {
-    Q::from_integer(crate::numeric::binomial_bigint(n, k))
+    crate::numeric::binomial_bigrational(n, k)
 }
 
 /// Whether the polynomial `s(m)` provably never vanishes for `m >= first_target`:

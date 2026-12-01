@@ -548,9 +548,11 @@ pub(super) fn principal_subresultant_digits(
     for (window_index, window) in primes_used.chunks(RESIDUE_WINDOW).enumerate() {
         let total_work_microseconds =
             per_prime_nanoseconds.saturating_mul(window.len() as u64) / 1000;
-        let window_residues = crate::parallel::ordered_map_with_state(
+        let window_residues = exact_algebra::parallel::ordered_map_with_state(
             window,
-            total_work_microseconds,
+            exact_algebra::parallel::WorkEstimate::per_item_microseconds(
+                total_work_microseconds / window.len().max(1) as u64,
+            ),
             || {
                 (
                     vec![0u64; n + 1],

@@ -19,7 +19,7 @@
 //! they do not overflow.  For the Brandén--Solus decomposition data built on top
 //! of the magic basis see [`crate::decomposition`].
 
-use crate::numeric::binomial_bigint;
+use crate::numeric::binomial_row_bigint;
 use crate::polynomial::{CoeffRing, FieldRing};
 use crate::Polynomial;
 use num_bigint::BigInt;
@@ -155,11 +155,10 @@ pub fn coordinates_in_basis_bigint(
 pub fn bernstein_basis_bigint(degree: usize) -> Vec<Polynomial<BigInt>> {
     let t = Polynomial::variable();
     let one_minus_t = Polynomial::from_i64_coeffs(&[1, -1]);
-    (0..=degree)
-        .map(|j| {
-            let polynomial = t.pow(j) * one_minus_t.pow(degree - j);
-            polynomial.scale(&binomial_bigint(degree, j))
-        })
+    binomial_row_bigint(degree)
+        .iter()
+        .enumerate()
+        .map(|(j, binomial)| (t.pow(j) * one_minus_t.pow(degree - j)).scale(binomial))
         .collect()
 }
 
@@ -187,14 +186,12 @@ pub fn bernstein_basis_coordinates(
         }
     }
 
+    let degree_row = binomial_row_bigint(degree);
     Ok((0..=degree)
         .map(|j| {
+            let row = binomial_row_bigint(j);
             (0..=j.min(target.coeffs().len().saturating_sub(1)))
-                .map(|i| {
-                    let numerator = binomial_bigint(j, i);
-                    let denominator = binomial_bigint(degree, i);
-                    target.coeff(i) * BigRational::new(numerator, denominator)
-                })
+                .map(|i| target.coeff(i) * BigRational::new(row[i].clone(), degree_row[i].clone()))
                 .fold(BigRational::from_integer(BigInt::from(0)), |sum, term| {
                     sum + term
                 })

@@ -21,20 +21,19 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [features]
-# Thread-level parallelism of the multimodular Sturm--Habicht count (a private rayon pool,
-# see the `parallel` module). Off by default; always sequential on wasm32.
-parallel = ["dep:rayon"]
+# Thread-level parallelism of the multimodular Sturm--Habicht count on the shared pool of
+# `exact_algebra::parallel`. Off by default; always sequential on wasm32.
+parallel = ["exact-algebra/parallel"]
 # Thread-local scoped thread count and stress schedule for determinism gates.
-test-hooks = []
+test-hooks = ["exact-algebra/test-hooks"]
 
 [dependencies]
+# Shared exact kernels (modular integer gcd, content, exact quotients).
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
 num-bigint = "0.4"
 num-integer = "0.1"
 num-traits = "0.2"
 
-# The parallel backend is never built for wasm32, even with the feature enabled.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]
 num-rational = "0.4"

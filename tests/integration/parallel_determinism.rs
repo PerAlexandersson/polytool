@@ -31,18 +31,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-/// Run `operation` under a scoped thread count for the facade and for the real-root pool.
+/// Run `operation` under a scoped thread count of the shared pool.
 fn with_thread_count<R>(threads: usize, operation: impl FnOnce() -> R) -> R {
-    exact_algebra::parallel::test_hooks::with_thread_count(threads, || {
-        exact_real_roots::parallel::test_hooks::with_thread_count(threads, operation)
-    })
+    exact_algebra::parallel::test_hooks::with_thread_count(threads, operation)
 }
 
-/// Run `operation` under a seeded stress schedule for the facade and the real-root pool.
+/// Run `operation` under a seeded stress schedule of the shared pool.
 fn with_stress_schedule<R>(seed: u64, operation: impl FnOnce() -> R) -> R {
-    exact_algebra::parallel::test_hooks::with_stress_schedule(seed, || {
-        exact_real_roots::parallel::test_hooks::with_stress_schedule(seed, operation)
-    })
+    exact_algebra::parallel::test_hooks::with_stress_schedule(seed, operation)
 }
 
 /// Thread counts of the gate (one thread is the reference).

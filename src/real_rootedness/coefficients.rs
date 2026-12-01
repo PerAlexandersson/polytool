@@ -699,9 +699,7 @@ mod tests {
         assert!(!is_ultra_log_concave(&[1, 3, 3]));
         assert!(is_ultra_log_concave_of_degree(&[1, 3, 3], 3));
         // Large coefficients: (1 + t)^60 is ULC(60) with equality throughout.
-        let row: Vec<BigInt> = (0..=60)
-            .map(|k| crate::numeric::binomial_bigint(60, k))
-            .collect();
+        let row = crate::numeric::binomial_row_bigint(60);
         assert!(is_ultra_log_concave_of_degree_bigint_coeffs(&row, 60));
         let mut bumped = row.clone();
         bumped[30] -= 1;

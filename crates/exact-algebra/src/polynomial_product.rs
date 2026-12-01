@@ -1,5 +1,7 @@
-//! Fast exact products of coefficient vectors, behind
-//! [`CoeffRing::polynomial_product`](crate::polynomial::CoeffRing::polynomial_product).
+//! Fast exact products of `BigInt` and `BigRational` coefficient vectors
+//! (ascending coefficients): [`integer_polynomial_product`] and
+//! [`rational_polynomial_product`]. Polytool's `vec_poly::mul` and
+//! `CoeffRing::polynomial_product` use them, and so do the sibling crates.
 //!
 //! Every route returns exactly the schoolbook product; they differ only in
 //! how the coefficients are computed.
@@ -24,28 +26,45 @@
 //!   `A B` uses the routes above and each coefficient is reduced once by
 //!   `d_a d_b`, instead of one normalization per term.
 //!
-//! The schoolbook loop of [`crate::vec_poly::mul`] stays the default for
-//! every other coefficient ring and the test oracle for these routes.
+//! The schoolbook loop stays the default for short factors and is the test oracle
+//! for these routes.
 
-use exact_algebra::rational::gcd_bigint;
+use crate::rational::{add_big_rationals, gcd_bigint, multiply_big_rationals};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_rational::Ratio;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 
 /// Shortest factor length from which `BigInt` products use Kronecker
 /// substitution.
-pub(crate) const KRONECKER_MINIMUM_LENGTH: usize = 12;
+pub const KRONECKER_MINIMUM_LENGTH: usize = 12;
 
 /// Coefficient size (bits) up to which Kronecker substitution is used from
 /// [`KRONECKER_MINIMUM_LENGTH`] on.
-pub(crate) const KRONECKER_SMALL_COEFFICIENT_BITS: u64 = 400;
+pub const KRONECKER_SMALL_COEFFICIENT_BITS: u64 = 400;
 
 /// Shortest factor length from which Kronecker substitution is used for
 /// larger coefficients.
-pub(crate) const KRONECKER_LARGE_COEFFICIENT_LENGTH: usize = 48;
+pub const KRONECKER_LARGE_COEFFICIENT_LENGTH: usize = 48;
+
+/// Coefficients of the schoolbook product: `self += a * b`.
+trait ProductCoefficient: Clone + Zero {
+    fn add_product(&mut self, a: &Self, b: &Self);
+}
+
+impl ProductCoefficient for BigInt {
+    fn add_product(&mut self, a: &Self, b: &Self) {
+        *self += a * b;
+    }
+}
+
+impl ProductCoefficient for Ratio<BigInt> {
+    fn add_product(&mut self, a: &Self, b: &Self) {
+        *self = add_big_rationals(self, &multiply_big_rationals(a, b));
+    }
+}
 
 /// The schoolbook product of two nonempty slices (no trimming).
-pub(crate) fn schoolbook_product<C: crate::polynomial::CoeffRing>(a: &[C], b: &[C]) -> Vec<C> {
+fn schoolbook_product<C: ProductCoefficient>(a: &[C], b: &[C]) -> Vec<C> {
     let mut r = vec![C::zero(); a.len() + b.len() - 1];
     for (i, x) in a.iter().enumerate() {
         if x.is_zero() {
@@ -53,7 +72,7 @@ pub(crate) fn schoolbook_product<C: crate::polynomial::CoeffRing>(a: &[C], b: &[
         }
         for (j, y) in b.iter().enumerate() {
             if !y.is_zero() {
-                r[i + j].add_mul_assign(x, y);
+                r[i + j].add_product(x, y);
             }
         }
     }
@@ -170,8 +189,21 @@ fn kronecker_product(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
         .collect()
 }
 
-/// The product of two nonempty `BigInt` coefficient slices.
-pub(crate) fn bigint_product(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+/// The exact product of two nonempty `BigInt` coefficient slices (ascending; the
+/// result has length `a.len() + b.len() - 1` and is not trimmed).
+///
+/// ```
+/// use exact_algebra::polynomial_product::integer_polynomial_product;
+/// use num_bigint::BigInt;
+/// let p = integer_polynomial_product(&[1, 1].map(BigInt::from), &[-1, 1].map(BigInt::from));
+/// assert_eq!(p, [-1, 0, 1].map(BigInt::from));
+/// ```
+///
+/// # Panics
+///
+/// When a factor is empty.
+pub fn integer_polynomial_product(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
+    assert!(!a.is_empty() && !b.is_empty(), "empty polynomial factor");
     if let Some(product) = word_product(a, b) {
         return product;
     }
@@ -217,15 +249,21 @@ fn common_denominator(p: &[Ratio<BigInt>]) -> (Vec<BigInt>, BigInt) {
     (integral, d)
 }
 
-/// The product of two nonempty rational coefficient slices.
-pub(crate) fn rational_product(a: &[Ratio<BigInt>], b: &[Ratio<BigInt>]) -> Vec<Ratio<BigInt>> {
+/// The exact product of two nonempty rational coefficient slices (ascending; not
+/// trimmed), by one integer product over the common denominators.
+///
+/// # Panics
+///
+/// When a factor is empty.
+pub fn rational_polynomial_product(a: &[Ratio<BigInt>], b: &[Ratio<BigInt>]) -> Vec<Ratio<BigInt>> {
+    assert!(!a.is_empty() && !b.is_empty(), "empty polynomial factor");
     if a.len().min(b.len()) == 1 {
         return schoolbook_product(a, b);
     }
     let (a, da) = common_denominator(a);
     let (b, db) = common_denominator(b);
     let d = da * db;
-    let product = bigint_product(&a, &b);
+    let product = integer_polynomial_product(&a, &b);
     if d.is_one() {
         return product.into_iter().map(Ratio::from_integer).collect();
     }
@@ -304,7 +342,11 @@ mod tests {
             let a = stream.polynomial(la, bits);
             let b = stream.polynomial(lb, bits);
             let expected = schoolbook_product(&a, &b);
-            assert_eq!(bigint_product(&a, &b), expected, "a = {a:?}, b = {b:?}");
+            assert_eq!(
+                integer_polynomial_product(&a, &b),
+                expected,
+                "a = {a:?}, b = {b:?}"
+            );
             if la.min(lb) >= 2 {
                 assert_eq!(kronecker_product(&a, &b), expected, "a = {a:?}, b = {b:?}");
             }
@@ -323,7 +365,10 @@ mod tests {
         let mut stream = Stream(7);
         let a = stream.polynomial(300, 90);
         let b = stream.polynomial(257, 13);
-        assert_eq!(bigint_product(&a, &b), schoolbook_product(&a, &b));
+        assert_eq!(
+            integer_polynomial_product(&a, &b),
+            schoolbook_product(&a, &b)
+        );
         // All coefficients negative.
         let a: Vec<BigInt> = (1..30).map(|i| BigInt::from(-i) << 70usize).collect();
         assert_eq!(kronecker_product(&a, &a), schoolbook_product(&a, &a));
@@ -350,7 +395,10 @@ mod tests {
             };
             let a = rational(la);
             let b = rational(lb);
-            assert_eq!(rational_product(&a, &b), schoolbook_product(&a, &b));
+            assert_eq!(
+                rational_polynomial_product(&a, &b),
+                schoolbook_product(&a, &b)
+            );
         }
     }
 
@@ -375,7 +423,7 @@ mod tests {
                 };
                 let school = time(&|| schoolbook_product(&a, &b));
                 let kron = time(&|| kronecker_product(&a, &b));
-                let auto = time(&|| bigint_product(&a, &b));
+                let auto = time(&|| integer_polynomial_product(&a, &b));
                 let ra: Vec<Ratio<BigInt>> = a
                     .iter()
                     .map(|c| Ratio::new(c.clone(), BigInt::from(3)))
@@ -391,7 +439,7 @@ mod tests {
                 let rs = start.elapsed().as_secs_f64() / reps as f64 * 1e6;
                 let start = Instant::now();
                 for _ in 0..reps {
-                    std::hint::black_box(rational_product(&ra, &rb));
+                    std::hint::black_box(rational_polynomial_product(&ra, &rb));
                 }
                 let rf = start.elapsed().as_secs_f64() / reps as f64 * 1e6;
                 println!(

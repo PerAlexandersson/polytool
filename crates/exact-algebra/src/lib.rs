@@ -7,9 +7,11 @@
 
 #![doc = include_str!("../README.md")]
 
+pub mod binomial;
 pub mod chinese_remainder;
 pub mod denominators;
 pub mod dense_modular;
+pub mod factorial;
 pub mod groebner;
 pub mod inertia;
 pub mod integer_elimination;
@@ -20,6 +22,7 @@ pub mod multimodular;
 mod multimodular_elimination;
 pub mod nonnegative_matrix_product;
 pub mod parallel;
+pub mod polynomial_product;
 pub mod primes;
 pub mod rational;
 pub mod rational_reconstruction;

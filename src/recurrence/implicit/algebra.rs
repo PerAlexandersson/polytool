@@ -41,15 +41,7 @@ pub(in crate::recurrence) fn q_usize(value: usize) -> Q {
 
 /// `binom(a, t)` as an exact rational.
 pub(in crate::recurrence) fn binomial(a: usize, t: usize) -> Q {
-    if t > a {
-        return Q::zero();
-    }
-    let mut value = BigInt::one();
-    for i in 0..t {
-        value *= BigInt::from(a - i);
-        value /= BigInt::from(i + 1);
-    }
-    Q::from_integer(value)
+    crate::numeric::binomial_bigrational(a, t)
 }
 
 /// `t!` as an exact rational.

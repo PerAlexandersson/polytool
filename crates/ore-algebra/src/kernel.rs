@@ -14,7 +14,7 @@ use exact_algebra::{
 };
 use num_bigint::BigInt;
 use num_integer::Integer;
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -93,21 +93,9 @@ fn reduced_echelon(
     (reduced.pivot_columns, reduced.rows)
 }
 
-/// `p / q` with `|p|, q <= sqrt(modulus / 2)` congruent to `value`, if any.
+/// `p / q` with `|p|, q <= sqrt((modulus - 1) / 2)` congruent to `value`, if any.
 fn reconstruct(value: &BigInt, modulus: &BigInt) -> Option<Q> {
-    let bound = (modulus / BigInt::from(2)).sqrt();
-    let (mut r0, mut r1) = (modulus.clone(), value.mod_floor(modulus));
-    let (mut t0, mut t1) = (BigInt::zero(), BigInt::one());
-    while r1 > bound {
-        let quotient = &r0 / &r1;
-        let r2 = &r0 - &quotient * &r1;
-        let t2 = &t0 - &quotient * &t1;
-        (r0, r1, t0, t1) = (r1, r2, t1, t2);
-    }
-    if t1.is_zero() || t1.abs() > bound {
-        return None;
-    }
-    Some(Q::new(r1, t1))
+    exact_algebra::rational_reconstruction::rational_reconstruction(value, modulus).ok()
 }
 
 /// Every row of the integer matrix annihilates `vector` exactly.

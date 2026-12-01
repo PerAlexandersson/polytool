@@ -54,7 +54,6 @@
 mod arithmetic;
 mod coefficient_tests;
 mod isolation;
-pub mod parallel;
 mod prs;
 mod sturm_habicht;
 mod uspensky;
@@ -69,8 +68,8 @@ pub use isolation::{isolate_real_roots_bigint_coeffs, DyadicRational, IsolatedRe
 pub use prs::{
     count_positive_roots_prs_bigint_coeffs, count_real_roots_prs_bigint_coeffs,
     count_root_signs_prs_bigint_coeffs, is_real_rooted_prs_bigint_coeffs,
-    primitive_sturm_max_coefficient_bits, squarefree_degree_bigint_coeffs,
-    tarski_query_prs_bigint_coeffs, RootSignCounts,
+    primitive_sturm_chain_bigint_coeffs, primitive_sturm_max_coefficient_bits,
+    squarefree_degree_bigint_coeffs, tarski_query_prs_bigint_coeffs, RootSignCounts,
 };
 pub use uspensky::{
     count_positive_roots_uspensky_bigint_coeffs, count_real_roots_uspensky_bigint_coeffs,

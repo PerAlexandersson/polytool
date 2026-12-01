@@ -90,8 +90,25 @@ pub trait CoeffRing:
     /// common denominator) that return the same coefficients.
     /// [`crate::vec_poly::mul`] calls it after trimming both factors.
     fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
-        crate::polynomial_product::schoolbook_product(a, b)
+        schoolbook_product(a, b)
     }
+}
+
+/// The schoolbook product of two nonempty slices (no trimming), the default of
+/// [`CoeffRing::polynomial_product`].
+fn schoolbook_product<C: CoeffRing>(a: &[C], b: &[C]) -> Vec<C> {
+    let mut r = vec![C::zero(); a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() {
+        if x.is_zero() {
+            continue;
+        }
+        for (j, y) in b.iter().enumerate() {
+            if !y.is_zero() {
+                r[i + j].add_mul_assign(x, y);
+            }
+        }
+    }
+    r
 }
 
 // -- CoeffRing impls for standard types --
@@ -177,7 +194,7 @@ impl CoeffRing for num_bigint::BigInt {
         *self += a * b;
     }
     fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
-        crate::polynomial_product::bigint_product(a, b)
+        exact_algebra::polynomial_product::integer_polynomial_product(a, b)
     }
 }
 
@@ -220,7 +237,7 @@ impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
         *self = exact_algebra::rational::add_big_rationals(self, &product);
     }
     fn polynomial_product(a: &[Self], b: &[Self]) -> Vec<Self> {
-        crate::polynomial_product::rational_product(a, b)
+        exact_algebra::polynomial_product::rational_polynomial_product(a, b)
     }
 }
 

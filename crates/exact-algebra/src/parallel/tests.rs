@@ -58,6 +58,29 @@ fn ordered_map_preserves_input_order() {
 }
 
 #[test]
+fn ordered_map_with_state_matches_the_sequential_loop() {
+    let items: Vec<u64> = (0..200).collect();
+    let expected: Vec<u64> = items.iter().map(|x| x * 3 + 1).collect();
+    for_each_schedule(|label| {
+        // The scratch buffer is reused across items of a chunk; results must not see it.
+        let result = ordered_map_with_state(
+            &items,
+            WorkEstimate::heavy(),
+            || Vec::with_capacity(4),
+            |scratch: &mut Vec<u64>, x| {
+                scratch.clear();
+                scratch.extend([*x, *x, *x]);
+                scratch.iter().sum::<u64>() + 1
+            },
+        );
+        assert_eq!(result, expected, "{label}");
+    });
+    let empty: Vec<u64> =
+        ordered_map_with_state(&[] as &[u64], WorkEstimate::heavy(), || (), |_, x| *x);
+    assert!(empty.is_empty());
+}
+
+#[test]
 fn ordered_map_preserves_order_when_later_items_finish_first() {
     let items: Vec<u64> = (0..24).collect();
     for threads in [2, 8] {

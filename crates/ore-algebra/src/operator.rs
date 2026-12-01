@@ -9,15 +9,7 @@ use std::collections::BTreeMap;
 
 /// `binom(a, t)` as an exact rational.
 pub(crate) fn binomial(a: usize, t: usize) -> Rational {
-    if t > a {
-        return Rational::zero();
-    }
-    let mut value = num_bigint::BigInt::one();
-    for i in 0..t {
-        value *= num_bigint::BigInt::from(a - i);
-        value /= num_bigint::BigInt::from(i + 1);
-    }
-    Rational::from_integer(value)
+    Rational::from_integer(exact_algebra::binomial::binomial_bigint(a, t))
 }
 
 pub(crate) fn rational(value: usize) -> Rational {
