@@ -116,6 +116,14 @@ jobs:
   wheels:
     name: Wheel (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A wheel builds in under ten minutes; a hung build fails instead of
+    # holding the run for the six-hour default.
+    timeout-minutes: 30
+    # Hosted macOS runners are sometimes not assigned, and the job is then
+    # cancelled without running a step. Outside release tags that must not
+    # turn the run red: the job still shows its own result, and the other
+    # wheels and tests decide the run. A tag build needs every wheel.
+    continue-on-error: ${{ matrix.os == 'macos-latest' && !startsWith(github.ref, 'refs/tags/') }}
     strategy:
       fail-fast: false
       matrix:
