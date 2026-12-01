@@ -134,7 +134,7 @@
 //!   (RealRooted `narayanaPolynomial_deriv_lag_rec` for `k >= 2`;
 //!   `narayanaPolynomial_one` gives `N_(1,m) = 1 + t`, which the rule
 //!   produces at `k = 1`).  Theorem (Mao and Wang, Theorem 1; RealRooted
-//!   `narayanaTransformPreservesPF`): every PF input has a PF image.  So
+//!   `IsPFPolynomial.narayanaTransform`): every PF input has a PF image.  So
 //!   the conclusion is `(-inf, 0] -> (-inf, 0]` (a negative leading
 //!   coefficient only changes the sign).
 //! - **Eulerian** `A°`: `u^0 -> 1`, `u^k -> t A_k(t)` with the Eulerian

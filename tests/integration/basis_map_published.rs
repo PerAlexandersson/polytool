@@ -126,7 +126,7 @@ fn published_maps_are_recognised_for_every_index() {
         assert_eq!(pf.input_interval.to_string(), expected_source);
         assert_eq!(pf.output_interval.to_string(), "(-inf, 0]");
         let lean = match shape {
-            BasisMapShape::Narayana { .. } => "RealRooted.narayanaTransformPreservesPF",
+            BasisMapShape::Narayana { .. } => "RealRooted.IsPFPolynomial.narayanaTransform",
             BasisMapShape::EulerianTransformation => {
                 "RealRooted.EulerianTransform.transform_magicExpansion_isPF"
             }

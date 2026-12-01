@@ -1,4 +1,4 @@
-# RealRooted commit b09ae7ff6562bcaada3f998622737f7091feb9f3
+# RealRooted commit 6e028081b0d5b5c97ad64623b6982f79108778ae
 # Source declaration inventory; not a proof or axiom audit.
 declaration	RealRooted.BigDescents132.bigDescentPoly
 declaration	RealRooted.BigDescents321.bigDescentPoly_splits
@@ -52,6 +52,7 @@ declaration	RealRooted.IsPFPolynomial.divFactorial
 declaration	RealRooted.IsPFPolynomial.factorialHadamardProduct
 declaration	RealRooted.IsPFPolynomial.generalStep_of_natDegree_le
 declaration	RealRooted.IsPFPolynomial.hadamardProduct
+declaration	RealRooted.IsPFPolynomial.narayanaTransform
 declaration	RealRooted.LinRec.degreeLaw_periodic_decomp
 declaration	RealRooted.LinRec.natDegree_eq_and_leadingCoeff_pos
 declaration	RealRooted.LinRec.natDegree_eq_and_leadingCoeff_pos_of_cancel
@@ -76,6 +77,8 @@ declaration	RealRooted.Tactic.reflectedRecurrence_isSolution
 module	RealRooted.ThreeTermRecurrence.ParityProduct
 declaration	RealRooted.Toeplitz.Circle.roots_card_of_circleNonneg
 declaration	RealRooted.Toeplitz.Circle.strictInterl_of_circleNonneg
+module	RealRooted.Transforms.ReverseHermite.Basic
+module	RealRooted.Transforms.ReverseHermiteTransport
 declaration	RealRooted.X_pow_mul_reverse_eq_zero_or_splits
 declaration	RealRooted.affineEndpointStep_closed
 declaration	RealRooted.affineEndpointStep_rootMultiplicity_neg_one
@@ -89,6 +92,7 @@ declaration	RealRooted.derivLag_strictInterl_of_nonnegCoeffs
 declaration	RealRooted.derivativeRecurrence_natDegree_eq_and_leadingCoeff_pos_of_cancel
 declaration	RealRooted.eq_parityProduct_of_thirdOrderRecurrence
 declaration	RealRooted.eq_pow_mul_of_factoredThreeTerm
+declaration	RealRooted.eq_reverseHermiteTransform_of_lag_two
 declaration	RealRooted.eq_zero_of_derivRec
 declaration	RealRooted.eq_zero_of_product_rec
 declaration	RealRooted.eq_zero_of_threeTerm_rec
@@ -116,7 +120,6 @@ declaration	RealRooted.lagTwoEuler_recurrence_certificate
 declaration	RealRooted.lagTwoEuler_recurrence_simpleNegRooted
 declaration	RealRooted.narayanaPolynomial_deriv_lag_rec
 declaration	RealRooted.narayanaPolynomial_one
-declaration	RealRooted.narayanaTransformPreservesPF
 declaration	RealRooted.newtonPreservesNonposRooted_iff_parametersAffine
 declaration	RealRooted.normalizedAffineEndpointSequence_roots_mem_Icc_iff
 declaration	RealRooted.orderTwoBasis_pf_equivalences
