@@ -28,6 +28,8 @@ mod tests;
 #[cfg(test)]
 mod tests_budgets;
 #[cfg(test)]
+mod tests_cli_parity;
+#[cfg(test)]
 mod tests_report_cache;
 #[cfg(test)]
 mod tests_validation;

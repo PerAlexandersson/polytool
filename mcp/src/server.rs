@@ -1033,7 +1033,7 @@ impl PolynomialToolsServer {
         validate_recurrence_for_generation(&rule, &seeds)?;
         let maximum_row_index = input.maximum_row_index.unwrap_or(200);
         if maximum_row_index > 200 {
-            return Err(invalid_params("maximum_row_index exceeds 200"));
+            return Err(invalid_params("max_row_index exceeds 200"));
         }
         let options = polytool::bkw::certified::CertificationOptions {
             maximum_row_index,
@@ -2119,6 +2119,14 @@ With report storage configured, use report_id handles and read_report with selec
 Set detail:"full" for complete reports (stored handles when configured); catalog pages use next_offset.
 Generated code is opt-in: include_code:true. Rust replay is not Lean replay.
 "#;
+
+#[cfg(test)]
+impl PolynomialToolsServer {
+    /// Every tool with its input schema, for tests outside this module.
+    pub(crate) fn tools_for_tests() -> Vec<rmcp::model::Tool> {
+        Self::tool_router().list_all()
+    }
+}
 
 #[cfg(test)]
 mod description_tests {
