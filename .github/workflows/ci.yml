@@ -23,6 +23,24 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # GitHub rejects a workflow with an invalid expression or context without
+  # running any job ("workflow file issue"); actionlint (with shellcheck on
+  # the run scripts) catches that on the pull request instead.
+  workflows:
+    name: Workflow lint (actionlint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install actionlint
+        uses: taiki-e/install-action@v2
+        with:
+          tool: actionlint@1.7.12
+
+      - name: Lint the workflows
+        run: actionlint -color
+
   core:
     name: Core crate
     runs-on: ubuntu-latest

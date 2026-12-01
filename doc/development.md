@@ -69,6 +69,9 @@ operating system and the sdist) are built only for a release tag (`v*` for
 
 `ci.yml`:
 
+- `workflows`: `actionlint` 1.7.12 (with shellcheck on the `run:` scripts) over every
+  workflow, so an invalid expression or context fails the pull request instead
+  of making GitHub reject the workflow file.
 - `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests`, package check,
   `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
 - `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
