@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Spelled-out JSON keys for the recurrence search options (issue #41): the
+  serialized `AdaptiveSearchOptions` (the `search` field of representation
+  menus, the `search_options` provenance of catalog entries) and
+  `TransformSearchBounds` (`recurrence transform` requests and reports) use the
+  CLI's words, `max_recurrence_length`, `max_variable_degree`,
+  `max_index_degree`, `max_derivative_order`, the inhomogeneous and denominator
+  degrees, `min_equation_margin`, `no_held_out_rows` and `max_laurent_power`.
+  The change is additive during the transition: output carries the new key and
+  the old abbreviated key side by side, input accepts either (both present must
+  agree), and the frozen-output test records the new keys as additive. The
+  bundled catalog's provenance records carry both spellings. The key names of the
+  `polytool.recurrence.v1` record itself (`search.options.rec_len`, ...) are
+  unchanged.
+
 - `recurrence` is a command tree (issue #41, phase 4): `recurrence find`,
   `generate`, `prove`, `theorems`, `transform`, `implicit`,
   `search-representations`, `veronese-lifts`, `degree`, `spaces` and

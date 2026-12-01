@@ -197,14 +197,19 @@ fn vector_text(recurrence: &SharedDenominatorVectorRecurrence, names: &[String])
 /// Bounds of the independent search in the new coordinates.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct TransformSearchBounds {
     /// Largest lag of a scalar rule.
+    #[serde(rename = "max_recurrence_length")]
     pub max_rec_len: usize,
     /// Largest `x`-degree of a coefficient.
+    #[serde(rename = "max_variable_degree")]
     pub max_var_deg: usize,
     /// Largest index degree of a coefficient.
+    #[serde(rename = "max_index_degree")]
     pub max_idx_deg: usize,
     /// Largest derivative order.
+    #[serde(rename = "max_derivative_order")]
     pub max_diff_deg: usize,
     /// Also try a left factor `f(n,x)` (scalar search).
     pub try_denominator: bool,
@@ -216,6 +221,34 @@ pub struct TransformSearchBounds {
     pub vector_denominator_var_deg: usize,
     /// Largest index degree of the common left factor (vector search).
     pub vector_denominator_idx_deg: usize,
+}
+
+/// `(new, old)` JSON keys of [`TransformSearchBounds`]: both are written, either is read.
+const TRANSFORMSEARCHBOUNDS_RENAMES: &[(&str, &str)] = &[
+    ("max_recurrence_length", "max_rec_len"),
+    ("max_variable_degree", "max_var_deg"),
+    ("max_index_degree", "max_idx_deg"),
+    ("max_derivative_order", "max_diff_deg"),
+];
+
+impl Serialize for TransformSearchBounds {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        crate::legacy_keys::serialize(
+            TransformSearchBounds::serialize(self, serde_json::value::Serializer),
+            TRANSFORMSEARCHBOUNDS_RENAMES,
+            serializer,
+        )
+    }
+}
+
+impl<'de> Deserialize<'de> for TransformSearchBounds {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::legacy_keys::deserialize(
+            deserializer,
+            TRANSFORMSEARCHBOUNDS_RENAMES,
+            TransformSearchBounds::deserialize,
+        )
+    }
 }
 
 impl Default for TransformSearchBounds {

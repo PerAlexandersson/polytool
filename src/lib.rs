@@ -202,6 +202,7 @@ pub mod index_real_rootedness;
 pub mod integer_range_sign;
 pub mod interlacing_matrix;
 pub mod left_production;
+mod legacy_keys;
 pub mod linalg;
 pub mod numeric;
 pub mod oeis;
