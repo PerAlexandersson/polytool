@@ -92,7 +92,8 @@ operating system and the sdist) are built only for a release tag (`v*` for
   `POLYTOOL_WASM_DIR`, `POLYTOOL_SITE_DIR` and `POLYTOOL_CLI` set (the real
   WASM exports, browser/CLI parity and the staged site are tested), and the
   Chromium smoke test `web/tests/recurrence_browser.cjs` (Playwright) served
-  from the staged site. Screenshots are kept when it fails. For release tags
+  from the staged site. The job runs on `ubuntu-24.04` because the pinned
+  Playwright cannot install Chromium on newer runners. Screenshots are kept when it fails. For release tags
   and manual runs the staged site is uploaded as `polytool-web-site`.
 
 All Rust jobs use `Swatinem/rust-cache`. The same commands run locally (see
