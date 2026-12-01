@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- CLI internals: every command handler reads its options through one typed
+  accessor (`cli::arguments::Arguments`: last occurrence wins, repeats
+  accumulate) instead of walking the argument list; the recurrence-search
+  options, A-number lists, `--weights` and benchmark formats each have one
+  reader. Invocations and output are unchanged.
 - One implementation per polynomial primitive (finishes issue #115): the
   remaining private helpers route to `vec_poly`, `Polynomial<Q>` and
   `exact-algebra`. Weak interlacing divides out the common factor with the
