@@ -77,7 +77,7 @@ pub(in crate::recurrence) fn poly_coeff_nonzero_rational(coeffs: &[BigRational],
 
 /// Degree of a polynomial (returns 0 for the zero polynomial).
 pub(in crate::recurrence) fn poly_degree_rational(coeffs: &[BigRational]) -> usize {
-    coeffs.iter().rposition(|c| !c.is_zero()).unwrap_or(0)
+    crate::vec_poly::degree(coeffs).unwrap_or(0)
 }
 
 pub(super) fn trim_poly_rational(mut coeffs: Vec<BigRational>) -> Vec<BigRational> {

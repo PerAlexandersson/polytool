@@ -1001,79 +1001,14 @@ fn centered_modular_rational(residue: u64, modulus: i64) -> BigRational {
     BigRational::from_integer(centered)
 }
 
-fn gcd_i128(mut lhs: i128, mut rhs: i128) -> i128 {
-    lhs = lhs.abs();
-    rhs = rhs.abs();
-    while rhs != 0 {
-        let rem = lhs % rhs;
-        lhs = rhs;
-        rhs = rem;
-    }
-    lhs
-}
-
-fn isqrt_i128(value: i128) -> i128 {
-    if value <= 0 {
-        return 0;
-    }
-    let mut lo = 1_i128;
-    let mut hi = value;
-    let mut ans = 0_i128;
-    while lo <= hi {
-        let mid = lo + (hi - lo) / 2;
-        if mid <= value / mid {
-            ans = mid;
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    ans
-}
-
+/// The rational `a/b` with `|a|, b <= sqrt((p - 1) / 2)` congruent to `residue`
+/// modulo the prime `p` (Wang's bound), if there is one.
 fn rational_reconstruction_mod_prime(residue: u64, modulus: i64) -> Option<BigRational> {
-    let modulus_i = modulus as i128;
-    let bound = isqrt_i128(modulus_i / 2);
-    let mut u = (1_i128, 0_i128, modulus_i);
-    let mut v = (0_i128, 1_i128, residue as i128);
-
-    while v.2.abs() > bound {
-        if v.2 == 0 {
-            return None;
-        }
-        let q = u.2 / v.2;
-        let next = (u.0 - q * v.0, u.1 - q * v.1, u.2 - q * v.2);
-        u = v;
-        v = next;
-    }
-
-    let mut numerator = v.2;
-    let mut denominator = v.1;
-    if denominator == 0 || denominator.abs() > bound {
-        return None;
-    }
-    if gcd_i128(numerator, denominator) != 1 {
-        return None;
-    }
-    if denominator < 0 {
-        numerator = -numerator;
-        denominator = -denominator;
-    }
-
-    let denominator_inv = mod_inv(denominator as i64, modulus)?;
-    let reconstructed = mod_mul(
-        mod_norm(numerator as i64, modulus),
-        denominator_inv,
-        modulus,
-    );
-    if reconstructed != residue as i64 {
-        return None;
-    }
-
-    Some(BigRational::new(
-        BigInt::from(numerator),
-        BigInt::from(denominator),
-    ))
+    exact_algebra::rational_reconstruction::rational_reconstruction(
+        &BigInt::from(residue),
+        &BigInt::from(modulus),
+    )
+    .ok()
 }
 
 fn recurrence_from_centered_modular_solution(

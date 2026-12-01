@@ -452,7 +452,7 @@ impl std::error::Error for RealRootedEnumerationError {}
 // ---------------------------------------------------------------------------
 
 fn degree_of(p: &[BigInt]) -> Option<usize> {
-    p.iter().rposition(|c| !c.is_zero())
+    crate::vec_poly::degree(p)
 }
 
 /// Zero-constant antiderivative `∫_0^x q(y) dy` with integer coefficients.
@@ -518,34 +518,6 @@ pub fn antiderivative_rational_bigint(coeffs: &[BigInt]) -> Vec<BigRational> {
 // ---------------------------------------------------------------------------
 // Exact helpers
 // ---------------------------------------------------------------------------
-
-fn derivative(p: &[BigInt]) -> Vec<BigInt> {
-    crate::vec_poly::derivative(p)
-}
-
-/// Exact division `a / b` over `Z[x]`, or `None` if it is not exact.
-fn exact_div(a: &[BigInt], b: &[BigInt]) -> Option<Vec<BigInt>> {
-    let db = degree_of(b)?;
-    let Some(da) = degree_of(a) else {
-        return Some(vec![BigInt::zero()]);
-    };
-    if da < db {
-        return None;
-    }
-    let mut rem: Vec<BigInt> = a[..=da].to_vec();
-    let mut quotient = vec![BigInt::zero(); da - db + 1];
-    for k in (0..=da - db).rev() {
-        let (qk, r) = rem[k + db].div_rem(&b[db]);
-        if !r.is_zero() {
-            return None;
-        }
-        for (j, bj) in b[..=db].iter().enumerate() {
-            rem[j + k] -= &qk * bj;
-        }
-        quotient[k] = qk;
-    }
-    rem.iter().all(Zero::is_zero).then_some(quotient)
-}
 
 /// The exact dyadic number `num / 2^exp` (not necessarily in lowest terms).
 ///
@@ -839,7 +811,7 @@ fn admissible_multiples_positive(
         })
         .max()
         .unwrap_or_else(BigInt::one);
-    let q_prime = derivative(q);
+    let q_prime = crate::vec_poly::derivative(q);
     let abs_q_prime: Vec<BigInt> = q_prime.iter().map(Signed::abs).collect();
     let slope_bound = eval_dyadic(&abs_q_prime, &root_bound, 0).num * &denominator;
 
@@ -851,7 +823,7 @@ fn admissible_multiples_positive(
     };
 
     // Multiple roots of q are exactly the roots of g = q / squarefree.
-    let multiple_part = exact_div(q, &problem.squarefree)
+    let multiple_part = exact_algebra::integer_polynomial::exact_quotient(q, &problem.squarefree)
         .expect("the square-free part divides the polynomial over Z");
     let multiple_squarefree = if degree_of(&multiple_part).unwrap_or(0) > 0 {
         Some(squarefree_part_bigint_coeffs(&multiple_part))

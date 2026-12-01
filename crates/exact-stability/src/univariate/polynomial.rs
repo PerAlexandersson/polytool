@@ -1,11 +1,11 @@
 //! Minimal integer PRS glue for the real/imaginary gcd and multiplicities.
 //!
-//! The root-counting and squarefree kernels remain in exact-real-roots. Its
-//! internal two-polynomial gcd is not public, so the split uses a primitive
-//! pseudo-remainder gcd here, without depending on the consumer polynomial type.
+//! The root-counting and squarefree kernels remain in exact-real-roots; the
+//! gcd and primitive parts come from `exact_algebra::integer_polynomial`.
 
 use super::{checkpoint, RealRootLayer, StabilityError};
 use crate::BigRational as Q;
+use exact_algebra::integer_polynomial;
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
@@ -16,46 +16,29 @@ fn trim(p: &mut Vec<BigInt>) {
     }
 }
 
-fn primitive(mut p: Vec<BigInt>) -> Vec<BigInt> {
-    trim(&mut p);
-    let content = p.iter().fold(BigInt::zero(), |a, b| a.gcd(b));
-    if !content.is_zero() {
-        let divisor = if p.last().expect("nonzero polynomial").is_negative() {
-            -content
-        } else {
-            content
-        };
+/// The primitive part with a positive leading coefficient (zero stays empty).
+fn primitive(p: Vec<BigInt>) -> Vec<BigInt> {
+    let mut p = integer_polynomial::primitive_part(&p);
+    if p.last().is_some_and(BigInt::is_negative) {
         for x in &mut p {
-            *x /= &divisor;
+            *x = -std::mem::take(x);
         }
     }
     p
 }
 
+/// The primitive gcd with a positive leading coefficient, by the modular
+/// integer gcd of `exact_algebra`.  That kernel has no cancellation hook, so
+/// the deadline is checked before and after it.
 pub(super) fn gcd(
     a: &[BigInt],
     b: &[BigInt],
     expired: &impl Fn() -> bool,
 ) -> Result<Vec<BigInt>, StabilityError> {
-    let mut a = primitive(a.to_vec());
-    let mut b = primitive(b.to_vec());
-    while !b.is_empty() {
-        while a.len() >= b.len() {
-            checkpoint(expired)?;
-            let shift = a.len() - b.len();
-            let leading = a.last().expect("nonzero remainder").clone();
-            let multiplier = b.last().expect("nonzero divisor");
-            for x in &mut a {
-                *x *= multiplier;
-            }
-            for (i, x) in b.iter().enumerate() {
-                a[shift + i] -= &leading * x;
-            }
-            a = primitive(a);
-        }
-        (a, b) = (b, a);
-    }
-    Ok(a)
+    checkpoint(expired)?;
+    let common = primitive(integer_polynomial::gcd(a, b));
+    checkpoint(expired)?;
+    Ok(common)
 }
 
 pub(super) fn clear_pair(a: &[Q], b: &[Q]) -> (Vec<BigInt>, Vec<BigInt>) {

@@ -256,13 +256,7 @@ pub(super) fn factor_mod_prime(coefficients: &[BigInt], prime: u64) -> Option<Ve
 
 fn product_bigint(factors: &[Vec<BigInt>]) -> Vec<BigInt> {
     factors.iter().fold(vec![BigInt::one()], |product, factor| {
-        let mut result = vec![BigInt::zero(); product.len() + factor.len() - 1];
-        for (i, left) in product.iter().enumerate() {
-            for (j, right) in factor.iter().enumerate() {
-                result[i + j] += left * right;
-            }
-        }
-        result
+        exact_algebra::polynomial_product::integer_polynomial_product(&product, factor)
     })
 }
 
