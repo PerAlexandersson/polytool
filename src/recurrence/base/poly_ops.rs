@@ -81,14 +81,8 @@ pub(in crate::recurrence) fn poly_degree_rational(coeffs: &[BigRational]) -> usi
 }
 
 pub(super) fn trim_poly_rational(mut coeffs: Vec<BigRational>) -> Vec<BigRational> {
-    while coeffs.len() > 1 && coeffs.last().is_some_and(|c| c.is_zero()) {
-        coeffs.pop();
-    }
-    if coeffs.is_empty() {
-        rational_zero_poly()
-    } else {
-        coeffs
-    }
+    crate::vec_poly::trim_in_place(&mut coeffs);
+    coeffs
 }
 
 pub(in crate::recurrence) fn poly_is_zero_rational(coeffs: &[BigRational]) -> bool {

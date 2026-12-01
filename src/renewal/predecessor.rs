@@ -188,9 +188,7 @@ pub struct VariablePredecessorCertificate {
 }
 
 fn trim(mut coefficients: Vec<BigRational>) -> Vec<BigRational> {
-    while coefficients.last().is_some_and(Zero::is_zero) {
-        coefficients.pop();
-    }
+    crate::vec_poly::strip_trailing_zeros(&mut coefficients);
     coefficients
 }
 

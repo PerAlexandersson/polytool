@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Binomials (issue #115, step 2): one exact kernel,
+  `exact_algebra::binomial::{binomial_bigint, binomial_row_bigint,
+  binomial_u128}`, behind `numeric::binomial_bigint`, the new
+  `numeric::binomial_row_bigint` and `numeric::binomial_bigrational`, and the
+  binomials of `ore-algebra` and the recurrence module. Values run in machine
+  words while they fit and then with single-word big-integer steps; large
+  values (`min(k, n-k) >= 32` with `n` small against `k^2`) are multiplied
+  from their prime factorization in a balanced product tree. Measured against
+  the previous multiplicative loop: all `C(n, k)` with `n <= 40` 7.7x faster,
+  `n <= 200` 4.8x, `C(2000, 1000)` 29x, `C(20000, 10000)` 160x; a whole row of
+  `n = 1000` through `binomial_row_bigint` 260x faster than separate calls.
+  Callers that built rows term by term (Bernstein bases, Jensen polynomials,
+  Pólya--Schur symbols, binomial transports) use the row function.
+- More private copies removed (issue #115, step 2): the remaining local
+  trims, products, Horner evaluations and the integer derivative call
+  `vec_poly`; the invariant-module gcd uses
+  `exact_algebra::integer_polynomial::gcd` instead of its own modular test and
+  pseudo-remainder sequence; `ore-algebra`'s kernel uses
+  `exact_algebra::rational_reconstruction`. Results are unchanged.
+
 - `bkw-scout`, `BkwSymbol::roots_at` and `dominant_tie_at` (issue #43): the
   Durand--Kerner start circle uses Fujiwara's root bound
   `2 max_k |a_{n-k}|^(1/k)` instead of the Cauchy bound `1 + max_k |a_k|`,

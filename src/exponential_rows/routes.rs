@@ -821,8 +821,8 @@ pub fn certify_finite_rank(
     } else {
         let symbol: Vec<_> = gamma
             .iter()
-            .enumerate()
-            .map(|(i, g)| g * Q::from_integer(binomial_bigint(d, i)))
+            .zip(crate::numeric::binomial_row_bigint(d))
+            .map(|(g, binomial)| g * Q::from_integer(binomial))
             .collect();
         report.certified = pf(&reference) && pf(&symbol);
         report.witnesses = vec![strings(&symbol)];

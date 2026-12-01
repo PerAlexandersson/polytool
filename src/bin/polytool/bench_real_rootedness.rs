@@ -231,7 +231,7 @@ fn product(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
 
 /// `(1 + t)^m` as an ascending coefficient vector.
 fn one_plus_t_power(m: usize) -> Vec<BigInt> {
-    (0..=m).map(|k| binomial_bigint(m, k)).collect()
+    polytool::numeric::binomial_row_bigint(m)
 }
 
 /// The member of a generated sequence with exactly the given degree.

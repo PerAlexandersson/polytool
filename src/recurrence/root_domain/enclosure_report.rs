@@ -254,8 +254,8 @@ pub fn jensen_fixed_cap_check(
     let lambdas = &multipliers[..=cap];
     let jensen: Vec<Q> = lambdas
         .iter()
-        .enumerate()
-        .map(|(k, lambda)| Q::from_integer(crate::numeric::binomial_bigint(cap, k)) * lambda)
+        .zip(crate::numeric::binomial_row_bigint(cap))
+        .map(|(lambda, binomial)| Q::from_integer(binomial) * lambda)
         .collect();
     let isolation = isolate_real_roots_rational_coeffs(&jensen);
     let one_signed = isolation.all_real_roots_in(&RealInterval::at_most(Q::zero()))

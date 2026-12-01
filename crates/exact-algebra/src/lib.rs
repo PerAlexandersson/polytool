@@ -7,6 +7,7 @@
 
 #![doc = include_str!("../README.md")]
 
+pub mod binomial;
 pub mod chinese_remainder;
 pub mod denominators;
 pub mod dense_modular;

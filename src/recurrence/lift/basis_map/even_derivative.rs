@@ -252,10 +252,11 @@ fn finite_map(coefficients: &EvenDerivativeCoefficients) -> Result<BasisMap, Rec
         ));
     }
     let order = 2 * (c.len() - 1) + 1;
+    let binomials = crate::numeric::binomial_row_bigint(order);
     let terms = (1..=order)
         .map(|j| {
             let mut p = vec![Q::zero(); j + 1];
-            p[j] = Q::from_integer(crate::numeric::binomial_bigint(order, j));
+            p[j] = Q::from_integer(binomials[j].clone());
             if j % 2 == 0 {
                 p[j] = -p[j].clone();
             }

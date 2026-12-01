@@ -405,10 +405,7 @@ fn threshold_bound(leading_tail: &Q, degree: usize) -> Q {
 }
 
 fn evaluate(coefficients: &[Q], point: &Q) -> Q {
-    coefficients
-        .iter()
-        .rev()
-        .fold(Q::zero(), |value, coefficient| value * point + coefficient)
+    crate::vec_poly::evaluate(coefficients, point)
 }
 
 /// Distinct roots in the closed interval between `a` and `b`, in either order.

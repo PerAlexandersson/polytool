@@ -685,14 +685,8 @@ mod inline_rational {
 
     /// `trim_poly_rational`.
     pub(super) fn trim(mut coeffs: Vec<Rational>) -> Vec<Rational> {
-        while coeffs.len() > 1 && coeffs.last().is_some_and(Rational::is_zero) {
-            coeffs.pop();
-        }
-        if coeffs.is_empty() {
-            zero_poly()
-        } else {
-            coeffs
-        }
+        crate::vec_poly::trim_in_place(&mut coeffs);
+        coeffs
     }
 
     /// `poly_add_scaled_assign` with scale one.
@@ -712,21 +706,7 @@ mod inline_rational {
 
     /// `poly_mul_rational`.
     pub(super) fn mul(lhs: &[Rational], rhs: &[Rational]) -> Vec<Rational> {
-        if is_zero_poly(lhs) || is_zero_poly(rhs) {
-            return zero_poly();
-        }
-        let mut result = vec![Rational::zero(); lhs.len() + rhs.len() - 1];
-        for (i, a) in lhs.iter().enumerate() {
-            if a.is_zero() {
-                continue;
-            }
-            for (j, b) in rhs.iter().enumerate() {
-                if !b.is_zero() {
-                    result[i + j] += a * b;
-                }
-            }
-        }
-        trim(result)
+        crate::vec_poly::mul(lhs, rhs)
     }
 
     /// `poly_nth_derivative_rational`.
