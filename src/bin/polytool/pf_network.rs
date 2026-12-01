@@ -2,8 +2,9 @@
 //! network whose rows are the input polynomials (a Pólya frequency
 //! certificate for each row).
 
-use crate::brenti_recognize::weight_domain_name;
-use crate::input::{next_option_value, parse_usize_option, read_polys_bigint};
+use crate::brenti_recognize::{weight_domain, weight_domain_name};
+use crate::cli::arguments::Arguments;
+use crate::input::read_polys_bigint;
 use crate::json_out::{json_string, json_usize_vec};
 use num_bigint::BigInt;
 use polytool::*;
@@ -23,41 +24,24 @@ struct PfNetworkArgs {
     options: PfNetworkOptions,
 }
 
-fn parse_pf_network_args(args: &[String]) -> Result<PfNetworkArgs, String> {
-    let mut json = false;
+fn parse_pf_network_args(args: &[String]) -> PfNetworkArgs {
+    let arguments = Arguments::parse("pf-network", args);
     let mut options = PfNetworkOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        let arg = args[index].as_str();
-        match arg {
-            "--json" => json = true,
-            "--first-index" => options.first_row_index = parse_usize_option(args, &mut index, arg)?,
-            "--max-step-length" => {
-                options.max_step_length = parse_usize_option(args, &mut index, arg)?
-            }
-            "--max-rise" => options.max_rise = parse_usize_option(args, &mut index, arg)?,
-            "--weights" => {
-                options.weights = match next_option_value(args, &mut index, arg)? {
-                    "rational" => BrentiWeightDomain::Rational,
-                    "integer" => BrentiWeightDomain::Integer,
-                    other => {
-                        return Err(format!(
-                            "--weights expects 'rational' or 'integer', got '{other}'"
-                        ))
-                    }
-                }
-            }
-            "--max-search-nodes" => {
-                options.max_search_nodes = parse_usize_option(args, &mut index, arg)?
-            }
-            "--max-integer-search-nodes" => {
-                options.max_integer_search_nodes = parse_usize_option(args, &mut index, arg)?
-            }
-            other => return Err(format!("unknown pf-network option: {other}")),
-        }
-        index += 1;
+    arguments.set("first-index", &mut options.first_row_index);
+    arguments.set("max-step-length", &mut options.max_step_length);
+    arguments.set("max-rise", &mut options.max_rise);
+    if let Some(domain) = weight_domain(&arguments) {
+        options.weights = domain;
     }
-    Ok(PfNetworkArgs { json, options })
+    arguments.set("max-search-nodes", &mut options.max_search_nodes);
+    arguments.set(
+        "max-integer-search-nodes",
+        &mut options.max_integer_search_nodes,
+    );
+    PfNetworkArgs {
+        json: arguments.switch("json"),
+        options,
+    }
 }
 
 fn verdict_name(result: &PfNetworkRecognition) -> &'static str {
@@ -221,14 +205,7 @@ fn print_result_text(
 }
 
 pub(crate) fn cmd_pf_network(args: &[String]) {
-    let parsed = match parse_pf_network_args(args) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            eprintln!("{error}");
-            eprintln!("Run `polytool help pf-network` for usage.");
-            std::process::exit(2);
-        }
-    };
+    let parsed = parse_pf_network_args(args);
     let polys: Vec<Polynomial<BigInt>> = read_polys_bigint()
         .into_iter()
         .map(Polynomial::new)

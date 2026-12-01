@@ -50,6 +50,7 @@ mod recurrence_veronese_lifts;
 mod resultant;
 mod root_enclosures;
 mod row_output;
+mod search_arguments;
 mod sequence;
 mod stability;
 mod stapledon;

@@ -1,5 +1,6 @@
 //! Generate exponential-family rows and run exact checks in process.
-use crate::input::{next_option_value, usage_error};
+use crate::cli::arguments::Arguments;
+use crate::input::usage_error;
 use polytool::exponential_rows::*;
 
 fn spec(value: &str) -> Result<BlockWeightSpec, String> {
@@ -51,53 +52,32 @@ fn rows(value: &str) -> Result<Vec<usize>, String> {
 }
 pub(crate) fn cmd_exp_rows(args: &[String]) {
     let fail = |e: &str| -> ! { usage_error("exp-rows", e) };
-    let mut request = None;
-    let mut unmarked = None;
-    let mut marked = None;
-    let mut indices = None;
-    let mut check = ExponentialRowCheck::None;
-    let mut summary = false;
-    let mut json = false;
-    let mut verify = false;
-    let mut i = 0;
-    while i < args.len() {
-        let flag = args[i].as_str();
-        match flag {
-            "--json" => json = true,
-            "--summary" => summary = true,
-            "--verify" => verify = true,
-            "--format" | "--input" | "--unmarked" | "--marked" | "--rows" | "--check" => {
-                let value = next_option_value(args, &mut i, flag).unwrap_or_else(|e| fail(&e));
-                match flag {
-                    "--format" => json = value == "json",
-                    "--input" => {
-                        let text = if value == "-" {
-                            std::io::read_to_string(std::io::stdin())
-                                .unwrap_or_else(|e| fail(&e.to_string()))
-                        } else {
-                            std::fs::read_to_string(value).unwrap_or_else(|e| fail(&e.to_string()))
-                        };
-                        request = Some(text);
-                    }
-                    "--unmarked" => unmarked = Some(spec(value).unwrap_or_else(|e| fail(&e))),
-                    "--marked" => marked = Some(spec(value).unwrap_or_else(|e| fail(&e))),
-                    "--rows" => indices = Some(rows(value).unwrap_or_else(|e| fail(&e))),
-                    "--check" => {
-                        check = match value {
-                            "none" => ExponentialRowCheck::None,
-                            "real-rooted" => ExponentialRowCheck::RealRooted,
-                            "interlacing" => ExponentialRowCheck::Interlacing,
-                            "first-failure" => ExponentialRowCheck::FirstFailure,
-                            _ => fail("unknown check"),
-                        }
-                    }
-                    _ => unreachable!(),
-                }
-            }
-            _ => fail("unknown option"),
+    let arguments = Arguments::parse("exp-rows", args);
+    let request = arguments.text("input").map(|path| {
+        if path == "-" {
+            std::io::read_to_string(std::io::stdin()).unwrap_or_else(|e| fail(&e.to_string()))
+        } else {
+            std::fs::read_to_string(path).unwrap_or_else(|e| fail(&e.to_string()))
         }
-        i += 1;
-    }
+    });
+    let unmarked = arguments
+        .text("unmarked")
+        .map(|value| spec(value).unwrap_or_else(|e| fail(&e)));
+    let marked = arguments
+        .text("marked")
+        .map(|value| spec(value).unwrap_or_else(|e| fail(&e)));
+    let indices = arguments
+        .text("rows")
+        .map(|value| rows(value).unwrap_or_else(|e| fail(&e)));
+    let check = match arguments.text("check") {
+        Some("real-rooted") => ExponentialRowCheck::RealRooted,
+        Some("interlacing") => ExponentialRowCheck::Interlacing,
+        Some("first-failure") => ExponentialRowCheck::FirstFailure,
+        _ => ExponentialRowCheck::None,
+    };
+    let summary = arguments.switch("summary");
+    let json = arguments.switch("json");
+    let verify = arguments.switch("verify");
     if verify {
         let saved: ExponentialRowsReport = serde_json::from_str(
             request

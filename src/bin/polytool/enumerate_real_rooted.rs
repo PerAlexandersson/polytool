@@ -1,7 +1,8 @@
 //! `polytool enumerate-real-rooted`: all real-rooted integer polynomials of a
 //! fixed degree with prescribed leading coefficients.
 
-use crate::input::{next_option_value, OutputFormat};
+use crate::cli::arguments::Arguments;
+use crate::input::OutputFormat;
 use crate::json_out::{json_bigint_vec, json_string};
 use num_bigint::BigInt;
 use polytool::real_rooted_enumeration::{
@@ -45,53 +46,28 @@ fn parse_leading(value: &str) -> Result<Vec<BigInt>, String> {
     Ok(out)
 }
 
-fn parse_args(args: &[String]) -> Result<EnumerateOptions, String> {
-    let mut format = OutputFormat::Text;
-    let mut degree = None;
-    let mut leading = None;
+fn parse_args(arguments: &Arguments<'_>, format: OutputFormat) -> Result<EnumerateOptions, String> {
     let mut limits = RealRootedEnumerationOptions {
         max_nodes: Some(DEFAULT_MAX_NODES),
         max_results: Some(DEFAULT_MAX_RESULTS),
         max_coefficient_bits: None,
     };
-    let mut i = 0;
-    while i < args.len() {
-        let option = args[i].as_str();
-        match option {
-            "--json" => format = OutputFormat::Json,
-            "--format" => {
-                format = match next_option_value(args, &mut i, option)? {
-                    "json" => OutputFormat::Json,
-                    "text" => OutputFormat::Text,
-                    other => return Err(format!("--format expects text or json, got '{other}'")),
-                }
-            }
-            "--degree" => {
-                let value = next_option_value(args, &mut i, option)?;
-                degree = Some(value.parse::<usize>().map_err(|_| {
-                    format!("--degree expects a nonnegative integer, got '{value}'")
-                })?);
-            }
-            "--leading-coefficients-descending" => {
-                leading = Some(parse_leading(next_option_value(args, &mut i, option)?)?);
-            }
-            "--max-results" => {
-                limits.max_results = parse_limit(next_option_value(args, &mut i, option)?, option)?;
-            }
-            "--max-nodes" => {
-                limits.max_nodes = parse_limit(next_option_value(args, &mut i, option)?, option)?;
-            }
-            "--max-coefficient-bits" => {
-                limits.max_coefficient_bits =
-                    parse_limit(next_option_value(args, &mut i, option)?, option)?;
-            }
-            other => return Err(format!("unknown enumerate-real-rooted option: {other}")),
-        }
-        i += 1;
+    if let Some(value) = arguments.text("max-results") {
+        limits.max_results = parse_limit(value, "--max-results")?;
     }
+    if let Some(value) = arguments.text("max-nodes") {
+        limits.max_nodes = parse_limit(value, "--max-nodes")?;
+    }
+    if let Some(value) = arguments.text("max-coefficient-bits") {
+        limits.max_coefficient_bits = parse_limit(value, "--max-coefficient-bits")?;
+    }
+    let leading = arguments
+        .text("leading-coefficients-descending")
+        .map(parse_leading)
+        .transpose()?;
     Ok(EnumerateOptions {
         format,
-        degree: degree.ok_or("--degree is required")?,
+        degree: arguments.value("degree").ok_or("--degree is required")?,
         leading: leading.ok_or("--leading-coefficients-descending is required")?,
         limits,
     })
@@ -227,18 +203,15 @@ fn fail(format: OutputFormat, status: &str, message: &str, code: i32) -> ! {
 }
 
 pub(crate) fn cmd_enumerate_real_rooted(args: &[String]) {
-    let wants_json = args.iter().any(|a| a == "--json")
-        || args
-            .windows(2)
-            .any(|w| w[0] == "--format" && w[1] == "json");
-    let fallback_format = if wants_json {
-        OutputFormat::Json
-    } else {
-        OutputFormat::Text
+    let arguments = Arguments::parse("enumerate-real-rooted", args);
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => OutputFormat::Json,
+        Some(_) if arguments.text("format") == Some("json") => OutputFormat::Json,
+        _ => OutputFormat::Text,
     };
-    let options = match parse_args(args) {
+    let options = match parse_args(&arguments, format) {
         Ok(options) => options,
-        Err(message) => fail(fallback_format, "invalid_input", &message, 2),
+        Err(message) => fail(format, "invalid_input", &message, 2),
     };
     let result = match enumerate_real_rooted_integer_polynomials_bigint(
         options.degree,

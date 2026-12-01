@@ -84,13 +84,7 @@ fn print_coefficient_test_report_text(index: usize, report: &CoefficientTestRepo
 }
 
 pub(crate) fn cmd_coefficient_tests(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = crate::cli::arguments::Arguments::parse("coefficient-tests", args).output_format();
     let reports = read_polys_bigint()
         .into_iter()
         .map(|coeffs| coefficient_test_report_bigint(strip_trailing_zeros_bigint(&coeffs)))

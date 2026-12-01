@@ -1,5 +1,6 @@
 //! `polytool hstar-to-ehrhart`, `ehrhart-to-hstar` and `hstar-inequalities`.
 
+use crate::cli::arguments::Arguments;
 use crate::input::{
     read_polys_bigint, read_polys_rational, strip_trailing_zeros_bigint, OutputFormat,
 };
@@ -8,13 +9,7 @@ use num_bigint::BigInt;
 use polytool::*;
 
 pub(crate) fn cmd_hstar_to_ehrhart(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = crate::cli::arguments::Arguments::parse("hstar-to-ehrhart", args).output_format();
     let mut json_items = Vec::new();
     for (index, coeffs) in read_polys_bigint().into_iter().enumerate() {
         let c = strip_trailing_zeros_bigint(&coeffs);
@@ -41,13 +36,7 @@ pub(crate) fn cmd_hstar_to_ehrhart(args: &[String]) {
 }
 
 pub(crate) fn cmd_ehrhart_to_hstar(args: &[String]) {
-    let format = match OutputFormat::from_args(args) {
-        Ok(format) => format,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let format = crate::cli::arguments::Arguments::parse("ehrhart-to-hstar", args).output_format();
     let mut json_items = Vec::new();
     for (index, coeffs) in read_polys_rational().into_iter().enumerate() {
         let hstar = match ehrhart_to_hstar_bigint(&coeffs) {
@@ -85,35 +74,17 @@ struct HStarInequalityOptions {
 }
 
 fn parse_hstar_inequality_args(args: &[String]) -> Result<HStarInequalityOptions, String> {
-    let mut options = HStarInequalityOptions {
-        format: OutputFormat::Text,
-        dimension: None,
-    };
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--json" => options.format = OutputFormat::Json,
-            "--dimension" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--dimension expects a nonnegative integer".to_string())?;
-                let dimension: usize = value.parse().map_err(|_| {
-                    format!("--dimension expects a nonnegative integer, got '{value}'")
-                })?;
-                if dimension > HSTAR_INEQUALITIES_MAX_DIMENSION {
-                    return Err(format!(
-                        "--dimension {dimension} exceeds the maximum \
-                         {HSTAR_INEQUALITIES_MAX_DIMENSION}"
-                    ));
-                }
-                options.dimension = Some(dimension);
-            }
-            other => return Err(format!("unknown hstar-inequalities option: {other}")),
-        }
-        i += 1;
+    let arguments = Arguments::parse("hstar-inequalities", args);
+    let dimension: Option<usize> = arguments.value("dimension");
+    if let Some(dimension) = dimension.filter(|&d| d > HSTAR_INEQUALITIES_MAX_DIMENSION) {
+        return Err(format!(
+            "--dimension {dimension} exceeds the maximum {HSTAR_INEQUALITIES_MAX_DIMENSION}"
+        ));
     }
-    Ok(options)
+    Ok(HStarInequalityOptions {
+        format: arguments.output_format(),
+        dimension,
+    })
 }
 
 fn json_bigint_option(value: Option<&BigInt>) -> String {

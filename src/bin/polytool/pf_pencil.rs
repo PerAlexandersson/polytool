@@ -1,6 +1,7 @@
 //! `polytool pf-pencil`: built-in PF-bidiagonal/Jensen endpoint pencils.
 
-use crate::input::{next_option_value, parse_usize_option, OutputFormat};
+use crate::cli::arguments::Arguments;
+use crate::input::OutputFormat;
 use crate::json_out::{json_bigint_vec, json_string};
 use num_bigint::BigInt;
 use polytool::numeric::binomial_bigint;
@@ -378,71 +379,16 @@ fn parse_lambdas(input: &str) -> Result<Vec<BigInt>, String> {
 }
 
 pub(crate) fn cmd_pf_pencil(args: &[String]) {
-    let mut case_id: Option<String> = None;
-    let mut all_family_h = false;
-    let mut degree: Option<usize> = None;
-    let mut min_degree: Option<usize> = None;
-    let mut max_degree: Option<usize> = None;
-    let mut lambdas = parse_lambdas("0,1,10,100").expect("default lambdas parse");
-    let mut format = OutputFormat::Text;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--case" => {
-                case_id = match next_option_value(args, &mut i, "--case") {
-                    Ok(value) => Some(value.to_string()),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--all-family-h" => all_family_h = true,
-            "--degree" => {
-                degree = match parse_usize_option(args, &mut i, "--degree") {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--min-degree" => {
-                min_degree = match parse_usize_option(args, &mut i, "--min-degree") {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--max-degree" => {
-                max_degree = match parse_usize_option(args, &mut i, "--max-degree") {
-                    Ok(value) => Some(value),
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--lambdas" => {
-                lambdas = match next_option_value(args, &mut i, "--lambdas").and_then(parse_lambdas)
-                {
-                    Ok(value) => value,
-                    Err(error) => {
-                        eprintln!("{error}");
-                        std::process::exit(2);
-                    }
-                };
-            }
-            "--json" => format = OutputFormat::Json,
-            other => {
-                crate::input::usage_error("pf-pencil", &format!("unknown option: {other}"));
-            }
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("pf-pencil", args);
+    let case_id = arguments.text("case").map(str::to_string);
+    let all_family_h = arguments.switch("all-family-h");
+    let degree: Option<usize> = arguments.value("degree");
+    let min_degree: Option<usize> = arguments.value("min-degree");
+    let max_degree: Option<usize> = arguments.value("max-degree");
+    let lambdas = arguments.or_fail(parse_lambdas(
+        arguments.text("lambdas").unwrap_or("0,1,10,100"),
+    ));
+    let format = arguments.output_format();
 
     if all_family_h == case_id.is_some() {
         crate::input::usage_error(

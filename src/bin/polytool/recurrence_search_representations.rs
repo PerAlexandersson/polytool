@@ -12,19 +12,10 @@ use polytool::recurrence::{
 use serde_json::json;
 
 pub(crate) fn cmd_recurrence_search_representations(args: &[String]) {
-    let mut verify = false;
-    let mut compact = false;
-    for arg in args {
-        match arg.as_str() {
-            "--verify" => verify = true,
-            "--compact" => compact = true,
-            "--json" => {}
-            other => {
-                eprintln!("unknown option: {other}; bounds belong in the JSON request");
-                std::process::exit(2);
-            }
-        }
-    }
+    let arguments =
+        crate::cli::arguments::Arguments::parse("recurrence search-representations", args);
+    let verify = arguments.switch("verify");
+    let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
     let outcome = if verify {
         serde_json::from_str::<RepresentationSearchReport>(&input)

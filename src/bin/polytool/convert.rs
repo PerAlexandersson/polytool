@@ -14,27 +14,14 @@ const MAX_JSON_INPUT_BYTES: u64 = 256 * 1024 * 1024;
 const CONTAINER_FIRST_BYTE: u8 = 0xa6;
 
 pub(crate) fn cmd_convert(args: &[String]) {
-    let mut to_binary = false;
-    let mut layout = JsonLayout::Pretty;
-    let mut index = 0;
-    while index < args.len() {
-        match args[index].as_str() {
-            "--json" => to_binary = false,
-            "--compact" => layout = JsonLayout::Compact,
-            "--format" => {
-                index += 1;
-                to_binary = match args.get(index).map(String::as_str) {
-                    Some("json") => false,
-                    Some("cbor") => true,
-                    _ => crate::input::usage_error("convert", "--format expects json or cbor"),
-                };
-            }
-            other => {
-                crate::input::usage_error("convert", &format!("unknown convert option: {other}"))
-            }
-        }
-        index += 1;
-    }
+    let arguments = crate::cli::arguments::Arguments::parse("convert", args);
+    let to_binary = arguments.last_of(&["json", "format"]) == Some("format")
+        && arguments.text("format") == Some("cbor");
+    let layout = if arguments.switch("compact") {
+        JsonLayout::Compact
+    } else {
+        JsonLayout::Pretty
+    };
     if to_binary {
         refuse_binary_terminal("convert");
     }

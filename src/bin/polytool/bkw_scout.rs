@@ -1,129 +1,45 @@
 //! `polytool bkw-scout`: numerical BKW equal-modulus scouting.
 
+use crate::cli::arguments::Arguments;
 use crate::json_out::json_string;
 use polytool::*;
 
 pub(crate) fn cmd_bkw_scout(args: &[String]) {
+    let arguments = Arguments::parse("bkw-scout", args);
     let mut options = BkwScoutOptions::default();
-    let mut symbol_input: Option<String> = None;
-    let mut format = "text".to_string();
-    let mut print_mathematica = false;
-
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--symbol" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--symbol requires an argument.");
-                    std::process::exit(2);
-                }
-                symbol_input = Some(args[i].clone());
-            }
-            "--box" => {
-                if i + 4 >= args.len() {
-                    eprintln!("--box requires four numeric arguments.");
-                    std::process::exit(2);
-                }
-                options.re_min = parse_f64_arg("--box re_min", &args[i + 1]);
-                options.re_max = parse_f64_arg("--box re_max", &args[i + 2]);
-                options.im_min = parse_f64_arg("--box im_min", &args[i + 3]);
-                options.im_max = parse_f64_arg("--box im_max", &args[i + 4]);
-                i += 4;
-            }
-            "--grid" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--grid requires a positive integer.");
-                    std::process::exit(2);
-                }
-                let grid = parse_usize_arg("--grid", &args[i]);
-                options.grid_re = grid;
-                options.grid_im = grid;
-            }
-            "--real-grid-points" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--real-grid-points requires a positive integer.");
-                    std::process::exit(2);
-                }
-                options.grid_re = parse_usize_arg("--real-grid-points", &args[i]);
-            }
-            "--imaginary-grid-points" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--imaginary-grid-points requires a positive integer.");
-                    std::process::exit(2);
-                }
-                options.grid_im = parse_usize_arg("--imaginary-grid-points", &args[i]);
-            }
-            "--top" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--top requires a positive integer.");
-                    std::process::exit(2);
-                }
-                options.max_results = parse_usize_arg("--top", &args[i]);
-            }
-            "--include-real-axis" => {
-                options.include_real_axis = true;
-            }
-            "--min-imaginary-part" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--min-imaginary-part requires a numeric argument.");
-                    std::process::exit(2);
-                }
-                options.min_imaginary_abs = parse_f64_arg("--min-imaginary-part", &args[i]);
-            }
-            "--refine-steps" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--refine-steps requires a nonnegative integer.");
-                    std::process::exit(2);
-                }
-                options.refine_steps = parse_usize_arg("--refine-steps", &args[i]);
-            }
-            "--no-refine" => {
-                options.refine_steps = 0;
-            }
-            "--tolerance" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--tolerance requires a numeric argument.");
-                    std::process::exit(2);
-                }
-                options.root_options.tolerance = parse_f64_arg("--tolerance", &args[i]);
-            }
-            "--max-iterations" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--max-iterations requires a positive integer.");
-                    std::process::exit(2);
-                }
-                options.root_options.max_iterations = parse_usize_arg("--max-iterations", &args[i]);
-            }
-            "--format" => {
-                i += 1;
-                if i >= args.len() {
-                    eprintln!("--format requires text or json.");
-                    std::process::exit(2);
-                }
-                format = args[i].clone();
-            }
-            "--mathematica" => {
-                print_mathematica = true;
-            }
-            "--json" => format = "json".to_string(),
-            other => {
-                crate::input::usage_error(
-                    "bkw-scout",
-                    &format!("unknown bkw-scout option: {other}"),
-                );
-            }
-        }
-        i += 1;
+    let symbol_input = arguments.text("symbol").map(str::to_string);
+    if let Some(values) = arguments.occurrences("box").last() {
+        let corner = |index: usize, name: &str| parse_f64_arg(name, &values[index]);
+        options.re_min = corner(0, "--box re_min");
+        options.re_max = corner(1, "--box re_max");
+        options.im_min = corner(2, "--box im_min");
+        options.im_max = corner(3, "--box im_max");
     }
+    // `--grid N` sets both directions; a later per-direction option wins.
+    if let Some(name) = arguments.last_of(&["grid", "real-grid-points"]) {
+        arguments.set(name, &mut options.grid_re);
+    }
+    if let Some(name) = arguments.last_of(&["grid", "imaginary-grid-points"]) {
+        arguments.set(name, &mut options.grid_im);
+    }
+    arguments.set("top", &mut options.max_results);
+    if arguments.switch("include-real-axis") {
+        options.include_real_axis = true;
+    }
+    arguments.set("min-imaginary-part", &mut options.min_imaginary_abs);
+    match arguments.last_of(&["refine-steps", "no-refine"]) {
+        Some("no-refine") => options.refine_steps = 0,
+        Some(_) => arguments.set("refine-steps", &mut options.refine_steps),
+        None => {}
+    }
+    arguments.set("tolerance", &mut options.root_options.tolerance);
+    arguments.set("max-iterations", &mut options.root_options.max_iterations);
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => "json".to_string(),
+        Some(_) => arguments.text("format").unwrap_or("text").to_string(),
+        None => "text".to_string(),
+    };
+    let print_mathematica = arguments.switch("mathematica");
 
     if !matches!(format.as_str(), "text" | "json") {
         eprintln!("Unknown output format: {format}; expected text or json.");
@@ -235,13 +151,6 @@ fn candidate_has_finite_json_fields(candidate: &BkwScoutCandidate) -> bool {
                 .iter()
                 .all(|value| value.is_finite())
         })
-}
-
-fn parse_usize_arg(name: &str, value: &str) -> usize {
-    value.parse::<usize>().unwrap_or_else(|_| {
-        eprintln!("{} expects a nonnegative integer, got '{}'.", name, value);
-        std::process::exit(2);
-    })
 }
 
 fn print_bkw_text(symbol: &BkwSymbol, options: &BkwScoutOptions, candidates: &[BkwScoutCandidate]) {

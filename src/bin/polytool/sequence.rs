@@ -1,6 +1,7 @@
 //! `polytool sequence`: standard polynomial sequences.
 
-use crate::input::{next_option_value, polynomial_degree_bigint, strip_trailing_zeros_bigint};
+use crate::cli::arguments::Arguments;
+use crate::input::{polynomial_degree_bigint, strip_trailing_zeros_bigint};
 use crate::json_out::{json_bigint_vec, json_string};
 use num_bigint::BigInt;
 use polytool::*;
@@ -73,24 +74,13 @@ impl SequenceKind {
 }
 
 pub(crate) fn cmd_sequence(args: &[String]) {
-    let mut positional = Vec::new();
-    let mut format = "text";
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--json" => format = "json",
-            "--format" => {
-                format = next_option_value(args, &mut i, "--format")
-                    .unwrap_or_else(|error| fail(&error));
-                if !matches!(format, "text" | "rows" | "json") {
-                    fail(&format!("unknown sequence output format: {format}"));
-                }
-            }
-            other if other.starts_with('-') => fail(&format!("unknown sequence option: {other}")),
-            other => positional.push(other),
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("sequence", args);
+    let positional = arguments.positionals();
+    let format = match arguments.last_of(&["json", "format"]) {
+        Some("json") => "json",
+        Some(_) => arguments.text("format").unwrap_or("text"),
+        None => "text",
+    };
     if positional.len() != 2 {
         crate::input::usage_error("sequence", "expected a sequence name and max-n");
     }
@@ -149,9 +139,4 @@ pub(crate) fn cmd_sequence(args: &[String]) {
             println!("{} = {}", kind.label(index), format_poly_bigint_coeffs(c));
         }
     }
-}
-
-fn fail(message: &str) -> ! {
-    eprintln!("{message}");
-    std::process::exit(2);
 }

@@ -8,7 +8,8 @@ use super::catalog_file::{
 use super::sha256::sha256_hex;
 use super::source::{read_local_record, OeisSourceRecord, RowWidths};
 use super::supplied::add_supplied_recurrence;
-use crate::input::{next_option_value, parse_usize_option};
+use crate::cli::arguments::{Arguments, Item};
+use crate::search_arguments::apply_search_arguments;
 use num_bigint::BigInt;
 use polytool::oeis::{
     parse_bfile, OeisCatalogProvenance, OeisCatalogRecord, OeisLayout, OeisProvenanceSource,
@@ -27,62 +28,6 @@ pub(crate) const OEIS_DATA_ENV: &str = "OEIS_DATA_DIR";
 
 /// Fewest complete rows `oeis add` accepts.
 const MIN_ROWS: usize = 5;
-
-/// Parse one search option shared with `polytool recurrence`; returns
-/// `Ok(false)` when `args[*index]` is not a search option.
-pub(crate) fn parse_search_option(
-    args: &[String],
-    index: &mut usize,
-    search: &mut AdaptiveSearchOptions,
-    budget: &mut AdaptiveSearchBudget,
-) -> Result<bool, String> {
-    let option = args[*index].as_str();
-    let value = |index: &mut usize| parse_usize_option(args, index, option);
-    match option {
-        "--skip-prefix" => search.skip_prefix = value(index)?,
-        "--min-recurrence-length" => search.min_rec_len = value(index)?,
-        "--max-recurrence-length" => search.max_rec_len = value(index)?,
-        "--min-variable-degree" => search.min_var_deg = value(index)?,
-        "--max-variable-degree" => search.max_var_deg = value(index)?,
-        "--min-index-degree" => search.min_idx_deg = value(index)?,
-        "--max-index-degree" => search.max_idx_deg = value(index)?,
-        "--min-derivative-order" => search.min_diff_deg = value(index)?,
-        "--max-derivative-order" => search.max_diff_deg = value(index)?,
-        "--try-inhomogeneous" => search.try_inhomogeneous = true,
-        "--min-inhomogeneous-variable-degree"
-        | "--max-inhomogeneous-variable-degree"
-        | "--min-inhomogeneous-index-degree"
-        | "--max-inhomogeneous-index-degree" => {
-            search.try_inhomogeneous = true;
-            let parsed = value(index)?;
-            match option {
-                "--min-inhomogeneous-variable-degree" => search.min_inhomo_var_deg = parsed,
-                "--max-inhomogeneous-variable-degree" => search.max_inhomo_var_deg = parsed,
-                "--min-inhomogeneous-index-degree" => search.min_inhomo_idx_deg = parsed,
-                _ => search.max_inhomo_idx_deg = parsed,
-            }
-        }
-        "--try-denominator" => search.try_denominator = true,
-        "--max-denominator-variable-degree" => {
-            search.try_denominator = true;
-            search.max_denom_var_deg = value(index)?;
-        }
-        "--max-denominator-index-degree" => {
-            search.try_denominator = true;
-            search.max_denom_idx_deg = value(index)?;
-        }
-        "--try-alternating-sign" => search.try_alternating_sign = true,
-        "--min-equation-margin" => search.min_margin = value(index)?,
-        "--fit-extra-rows" => search.fit_extra_rows = value(index)?,
-        "--no-held-out-rows" => search.no_verify = true,
-        "--no-modular-prefilter" => search.modular_prefilter = false,
-        "--modular-prefilter" => search.modular_prefilter = true,
-        "--max-candidates" => budget.max_candidates = Some(value(index)?),
-        "--verbose" => search.verbose = true,
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
 
 /// Normalize and check an A-number.
 pub(crate) fn normalize_id(text: &str) -> Result<String, String> {
@@ -109,6 +54,23 @@ pub(crate) fn read_ids_file(path: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
+/// The A-numbers given as arguments and in `--ids-file` lists, in
+/// command-line order (duplicates kept).
+pub(crate) fn ids_from_arguments(arguments: &Arguments<'_>) -> Result<Vec<String>, String> {
+    let mut ids = Vec::new();
+    for item in arguments.items() {
+        match *item {
+            Item::Positional(id) => ids.push(normalize_id(id)?),
+            Item::Option {
+                name: "ids-file",
+                values,
+            } => ids.extend(read_ids_file(&values[0])?),
+            Item::Option { .. } => {}
+        }
+    }
+    Ok(ids)
+}
+
 #[derive(Default)]
 pub(crate) struct AddOptions {
     pub(crate) ids: Vec<String>,
@@ -131,72 +93,32 @@ pub(crate) struct AddOptions {
 }
 
 fn parse_add_options(args: &[String]) -> Result<AddOptions, String> {
+    let arguments = Arguments::parse("oeis add", args);
     let mut options = AddOptions::default();
-    let mut index = 0;
-    while index < args.len() {
-        if parse_search_option(args, &mut index, &mut options.search, &mut options.budget)? {
-            options.search_option_given = true;
-            index += 1;
-            continue;
-        }
-        match args[index].as_str() {
-            "--oeis-data" => {
-                options.oeis_data = Some(next_option_value(args, &mut index, "--oeis-data")?.into())
-            }
-            "--bfile" => {
-                options.bfile = Some(next_option_value(args, &mut index, "--bfile")?.to_string())
-            }
-            "--name" => {
-                options.name = Some(next_option_value(args, &mut index, "--name")?.to_string())
-            }
-            "--first-term-index" => {
-                let value = next_option_value(args, &mut index, "--first-term-index")?;
-                options.offset = Some(value.parse().map_err(|_| {
-                    format!("--first-term-index expects an integer, got '{value}'")
-                })?);
-            }
-            "--layout" => {
-                options.layout = Some(match next_option_value(args, &mut index, "--layout")? {
-                    "triangle" | "regular_triangle" | "tabl" => OeisLayout::RegularTriangle,
-                    "table" | "tabf" => OeisLayout::Table,
-                    other => return Err(format!("unknown layout `{other}` (triangle or table)")),
-                })
-            }
-            "--row-widths" => {
-                options.row_widths = Some(RowWidths::parse(next_option_value(
-                    args,
-                    &mut index,
-                    "--row-widths",
-                )?)?)
-            }
-            "--fit-rows" => {
-                options.fit_rows = Some(parse_usize_option(args, &mut index, "--fit-rows")?)
-            }
-            "--recurrence-json" => {
-                options.recurrence_json =
-                    Some(next_option_value(args, &mut index, "--recurrence-json")?.to_string())
-            }
-            "--prefix-rows" => {
-                options.prefix_rows = Some(parse_usize_option(args, &mut index, "--prefix-rows")?)
-            }
-            "--catalog" => {
-                options.catalog =
-                    Some(next_option_value(args, &mut index, "--catalog")?.to_string())
-            }
-            "--ids-file" => {
-                let path = next_option_value(args, &mut index, "--ids-file")?;
-                options.ids.extend(read_ids_file(path)?);
-            }
-            "--dry-run" => options.dry_run = true,
-            "--replace" => options.replace = true,
-            "--json" => options.json = true,
-            other if other.starts_with('-') => {
-                return Err(format!("unknown oeis add option: {other}"))
-            }
-            other => options.ids.push(normalize_id(other)?),
-        }
-        index += 1;
-    }
+    options.search_option_given =
+        apply_search_arguments(&arguments, &mut options.search, &mut options.budget);
+    options.oeis_data = arguments.text("oeis-data").map(PathBuf::from);
+    options.bfile = arguments.text("bfile").map(str::to_string);
+    options.name = arguments.text("name").map(str::to_string);
+    options.offset = arguments.value("first-term-index");
+    options.layout = match arguments.text("layout") {
+        None => None,
+        Some("triangle" | "regular_triangle" | "tabl") => Some(OeisLayout::RegularTriangle),
+        Some("table" | "tabf") => Some(OeisLayout::Table),
+        Some(other) => return Err(format!("unknown layout `{other}` (triangle or table)")),
+    };
+    options.row_widths = arguments
+        .text("row-widths")
+        .map(RowWidths::parse)
+        .transpose()?;
+    options.fit_rows = arguments.value("fit-rows");
+    options.recurrence_json = arguments.text("recurrence-json").map(str::to_string);
+    options.prefix_rows = arguments.value("prefix-rows");
+    options.catalog = arguments.text("catalog").map(str::to_string);
+    options.dry_run = arguments.switch("dry-run");
+    options.replace = arguments.switch("replace");
+    options.json = arguments.switch("json");
+    options.ids = ids_from_arguments(&arguments)?;
     if options.ids.is_empty() {
         return Err("oeis add needs at least one A-number (or --ids-file)".to_string());
     }

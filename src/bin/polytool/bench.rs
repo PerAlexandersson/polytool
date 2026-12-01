@@ -3,8 +3,10 @@
 
 use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
 use crate::bench_real_rootedness::cmd_bench_real_rootedness;
+use crate::cli::arguments::Arguments;
 use crate::input::{polynomial_degree_bigint, strip_trailing_zeros_bigint};
 use crate::json_out::json_bool_option;
+use crate::search_arguments::search_options_from_text;
 use crate::sequence::SequenceKind;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
@@ -141,65 +143,40 @@ pub(crate) fn cmd_bench(args: &[String]) {
     }
 }
 
-fn parse_bench_recurrence_options(args: &[String]) -> Result<BenchRecurrenceOptions, String> {
-    let mut options = BenchRecurrenceOptions::default();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--base" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--base expects a directory".to_string())?;
-                options.base = PathBuf::from(value);
-            }
-            "--only" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--only expects a substring".to_string())?;
-                options.only = Some(value.clone());
-            }
-            "--repeat" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--repeat expects a positive integer".to_string())?;
-                options.repeat = value
-                    .parse::<usize>()
-                    .map_err(|_| format!("--repeat expects a positive integer, got '{value}'"))?
-                    .max(1);
-            }
-            "--no-modular-prefilter" => options.modular_prefilter = false,
-            "--summary" => options.summary = true,
-            "--parallelism-profile" => options.parallelism_profile = true,
-            "--report" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--report expects a path".to_string())?;
-                options.report = Some(PathBuf::from(value));
-            }
-            "--format" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--format expects tsv or json".to_string())?;
-                options.format = BenchOutputFormat::parse(value)?;
-            }
-            "--json" => options.format = BenchOutputFormat::Json,
-            "--jobs" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--jobs expects a value".to_string())?;
-                options.jobs = parse_jobs(value)?;
-            }
-            "--concurrent-timing" => options.concurrent_timing = true,
-            other => return Err(format!("unknown recurrence benchmark option: {other}")),
-        }
-        i += 1;
+/// The `--format tsv|json` (or `--json`) of a benchmark command; the later
+/// of the two wins.
+pub(crate) fn bench_output_format(
+    arguments: &Arguments<'_>,
+    default: BenchOutputFormat,
+) -> Result<BenchOutputFormat, String> {
+    match arguments.last_of(&["json", "format"]) {
+        Some("json") => Ok(BenchOutputFormat::Json),
+        Some(_) => BenchOutputFormat::parse(arguments.text("format").unwrap_or_default()),
+        None => Ok(default),
     }
+}
+
+fn parse_bench_recurrence_options(args: &[String]) -> Result<BenchRecurrenceOptions, String> {
+    let arguments = Arguments::parse("bench recurrence-fixtures", args);
+    let mut options = BenchRecurrenceOptions::default();
+    if let Some(base) = arguments.text("base") {
+        options.base = PathBuf::from(base);
+    }
+    options.only = arguments.text("only").map(str::to_string);
+    if let Some(repeat) = arguments.value::<usize>("repeat") {
+        options.repeat = repeat.max(1);
+    }
+    if arguments.switch("no-modular-prefilter") {
+        options.modular_prefilter = false;
+    }
+    options.summary |= arguments.switch("summary");
+    options.parallelism_profile |= arguments.switch("parallelism-profile");
+    options.report = arguments.text("report").map(PathBuf::from);
+    options.format = bench_output_format(&arguments, options.format)?;
+    if let Some(jobs) = arguments.text("jobs") {
+        options.jobs = parse_jobs(jobs)?;
+    }
+    options.concurrent_timing |= arguments.switch("concurrent-timing");
     validate_jobs(options.jobs, true, options.concurrent_timing)?;
     if options.jobs > 1 && options.parallelism_profile {
         return Err(
@@ -259,47 +236,7 @@ fn parse_fixture_search_options(
         modular_prefilter,
         ..Default::default()
     };
-    let mut args = suggested_args.split_whitespace();
-    while let Some(arg) = args.next() {
-        match arg {
-            "--skip-prefix" => search.skip_prefix = parse_fixture_usize(arg, args.next())?,
-            "--min-rec-len" => search.min_rec_len = parse_fixture_usize(arg, args.next())?,
-            "--max-rec-len" => search.max_rec_len = parse_fixture_usize(arg, args.next())?,
-            "--min-var-deg" => search.min_var_deg = parse_fixture_usize(arg, args.next())?,
-            "--max-var-deg" => search.max_var_deg = parse_fixture_usize(arg, args.next())?,
-            "--min-idx-deg" => search.min_idx_deg = parse_fixture_usize(arg, args.next())?,
-            "--max-idx-deg" => search.max_idx_deg = parse_fixture_usize(arg, args.next())?,
-            "--min-diff-deg" => search.min_diff_deg = parse_fixture_usize(arg, args.next())?,
-            "--max-diff-deg" => search.max_diff_deg = parse_fixture_usize(arg, args.next())?,
-            "--inhomogeneous" => search.try_inhomogeneous = true,
-            "--min-inhomo-var-deg" => {
-                search.min_inhomo_var_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--max-inhomo-var-deg" => {
-                search.max_inhomo_var_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--min-inhomo-idx-deg" => {
-                search.min_inhomo_idx_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--max-inhomo-idx-deg" => {
-                search.max_inhomo_idx_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--denominator" | "--try-denominator" => search.try_denominator = true,
-            "--max-denom-var-deg" => {
-                search.try_denominator = true;
-                search.max_denom_var_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--max-denom-idx-deg" => {
-                search.try_denominator = true;
-                search.max_denom_idx_deg = parse_fixture_usize(arg, args.next())?;
-            }
-            "--alternating-sign" => search.try_alternating_sign = true,
-            "--min-margin" => search.min_margin = parse_fixture_usize(arg, args.next())?,
-            "--fit-extra-rows" => search.fit_extra_rows = parse_fixture_usize(arg, args.next())?,
-            "--no-verify" => search.no_verify = true,
-            other => return Err(format!("unsupported fixture search option `{other}`")),
-        }
-    }
+    search_options_from_text(suggested_args, &mut search)?;
     Ok(search)
 }
 
@@ -793,38 +730,10 @@ struct BenchCompareRow {
 }
 
 fn parse_bench_compare_options(args: &[String]) -> Result<BenchCompareOptions, String> {
-    let mut top = 10;
-    let mut format = BenchOutputFormat::Tsv;
-    let mut paths = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--top" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--top expects a positive integer".to_string())?;
-                top = value
-                    .parse::<usize>()
-                    .map_err(|_| format!("--top expects a positive integer, got '{value}'"))?
-                    .max(1);
-            }
-            "--format" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--format expects tsv or json".to_string())?;
-                format = BenchOutputFormat::parse(value)?;
-            }
-            "--json" => format = BenchOutputFormat::Json,
-            other if other.starts_with('-') => {
-                return Err(format!("unknown benchmark compare option: {other}"));
-            }
-            path => paths.push(PathBuf::from(path)),
-        }
-        i += 1;
-    }
-
+    let arguments = Arguments::parse("bench compare", args);
+    let top = arguments.value::<usize>("top").map_or(10, |top| top.max(1));
+    let format = bench_output_format(&arguments, BenchOutputFormat::Tsv)?;
+    let mut paths: Vec<PathBuf> = arguments.positionals().iter().map(PathBuf::from).collect();
     if paths.len() != 2 {
         return Err("bench compare expects exactly two JSON paths".to_string());
     }
@@ -1127,13 +1036,6 @@ fn cmd_bench_compare(args: &[String]) {
     }
 }
 
-fn parse_fixture_usize(flag: &str, value: Option<&str>) -> Result<usize, String> {
-    let value = value.ok_or_else(|| format!("{flag} expects a value"))?;
-    value
-        .parse()
-        .map_err(|_| format!("{flag} expects a nonnegative integer, got '{value}'"))
-}
-
 /// A fixture read from the manifest, ready to run.
 struct PreparedFixture {
     fixture: RecurrenceFixtureManifestRow,
@@ -1336,40 +1238,15 @@ impl Default for BenchInterlacingOptions {
 }
 
 fn parse_bench_interlacing_options(args: &[String]) -> Result<BenchInterlacingOptions, String> {
+    let arguments = Arguments::parse("bench interlacing", args);
     let mut options = BenchInterlacingOptions::default();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--sequence" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--sequence expects a sequence name".to_string())?;
-                options.sequence = SequenceKind::parse(value)
-                    .ok_or_else(|| format!("unknown sequence: {value}"))?;
-            }
-            "--max-index" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--max-index expects a nonnegative integer".to_string())?;
-                options.max_n = value.parse().map_err(|_| {
-                    format!("--max-index expects a nonnegative integer, got '{value}'")
-                })?;
-            }
-            "--repeat" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--repeat expects a positive integer".to_string())?;
-                options.repeat = value
-                    .parse::<usize>()
-                    .map_err(|_| format!("--repeat expects a positive integer, got '{value}'"))?
-                    .max(1);
-            }
-            other => return Err(format!("unknown interlacing benchmark option: {other}")),
-        }
-        i += 1;
+    if let Some(name) = arguments.text("sequence") {
+        options.sequence =
+            SequenceKind::parse(name).ok_or_else(|| format!("unknown sequence: {name}"))?;
+    }
+    arguments.set("max-index", &mut options.max_n);
+    if let Some(repeat) = arguments.value::<usize>("repeat") {
+        options.repeat = repeat.max(1);
     }
     Ok(options)
 }

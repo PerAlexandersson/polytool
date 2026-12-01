@@ -2,7 +2,8 @@
 //! triangle, whose total nonnegativity certifies the triangle, its reversal
 //! and Pólya frequency rows.
 
-use crate::input::{parse_usize_option, read_polys_bigint};
+use crate::cli::arguments::Arguments;
+use crate::input::read_polys_bigint;
 use crate::json_out::{json_string, json_string_vec, json_usize_vec};
 use num_bigint::BigInt;
 use polytool::left_production::{ProductionNetwork, RationalNegativeMinor};
@@ -21,22 +22,12 @@ struct LeftProductionArgs {
     first_row_index: usize,
 }
 
-fn parse_left_production_args(args: &[String]) -> Result<LeftProductionArgs, String> {
-    let mut parsed = LeftProductionArgs {
-        json: false,
-        first_row_index: 1,
-    };
-    let mut index = 0;
-    while index < args.len() {
-        let arg = args[index].as_str();
-        match arg {
-            "--json" => parsed.json = true,
-            "--first-index" => parsed.first_row_index = parse_usize_option(args, &mut index, arg)?,
-            other => return Err(format!("unknown left-production option: {other}")),
-        }
-        index += 1;
+fn parse_left_production_args(args: &[String]) -> LeftProductionArgs {
+    let arguments = Arguments::parse("left-production", args);
+    LeftProductionArgs {
+        json: arguments.switch("json"),
+        first_row_index: arguments.value_or("first-index", 1),
     }
-    Ok(parsed)
 }
 
 fn strings<T: ToString>(row: &[T]) -> Vec<String> {
@@ -146,14 +137,7 @@ fn print_report_text(report: &LeftProductionReport, first_row_index: usize, rows
 }
 
 pub(crate) fn cmd_left_production(args: &[String]) {
-    let parsed = match parse_left_production_args(args) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            eprintln!("{error}");
-            eprintln!("Run `polytool help left-production` for usage.");
-            std::process::exit(2);
-        }
-    };
+    let parsed = parse_left_production_args(args);
     let polys: Vec<Polynomial<BigInt>> = read_polys_bigint()
         .into_iter()
         .map(Polynomial::new)

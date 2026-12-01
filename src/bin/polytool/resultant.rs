@@ -1,10 +1,11 @@
 //! `polytool resultant` and `polytool discriminant`.
 
+use crate::cli::arguments::Arguments;
 use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
 use polytool::*;
 
 pub(crate) fn cmd_resultant(args: &[String]) {
-    let format = output_format(args);
+    let format = Arguments::parse("resultant", args).output_format();
     let polys = read_polys_bigint();
     if polys.len() != 2 {
         eprintln!("Need exactly two polynomials for resultant.");
@@ -26,7 +27,7 @@ pub(crate) fn cmd_resultant(args: &[String]) {
 }
 
 pub(crate) fn cmd_discriminant(args: &[String]) {
-    let format = output_format(args);
+    let format = Arguments::parse("discriminant", args).output_format();
     let mut items = Vec::new();
     for (index, coeffs) in read_polys_bigint().iter().enumerate() {
         let c = strip_trailing_zeros_bigint(coeffs);
@@ -40,11 +41,4 @@ pub(crate) fn cmd_discriminant(args: &[String]) {
     if format == OutputFormat::Json {
         println!("{}", serde_json::json!({"items": items}));
     }
-}
-
-fn output_format(args: &[String]) -> OutputFormat {
-    OutputFormat::from_args(args).unwrap_or_else(|error| {
-        eprintln!("{error}");
-        std::process::exit(2);
-    })
 }

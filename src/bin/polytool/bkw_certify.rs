@@ -1,6 +1,7 @@
 //! Exact BKW and all-row theorem certificates, with deterministic replay.
 
-use crate::input::{error_text, parse_usize_option, read_stdin_or_exit};
+use crate::cli::arguments::Arguments;
+use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use polytool::bkw::certified::{certify_recurrence, CertificationOptions, CertificationReport};
 
@@ -21,42 +22,20 @@ pub(crate) fn cmd_bkw(args: &[String]) {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
+    let arguments = Arguments::parse("bkw certify", args);
     let mut options = CertificationOptions::default();
-    let (mut path, mut candidate, mut json, mut verify) = (None, None, false, false);
-    let mut supplied_options = false;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--recurrence" => {
-                i += 1;
-                path = Some(
-                    args.get(i)
-                        .ok_or("--recurrence requires FILE or -")?
-                        .as_str(),
-                );
-            }
-            "--candidate" => candidate = Some(parse_usize_option(args, &mut i, "--candidate")?),
-            "--max-row-index" => {
-                options.maximum_row_index = parse_usize_option(args, &mut i, "--max-row-index")?;
-                supplied_options = true;
-            }
-            "--max-pencil-degree" => {
-                options.maximum_pencil_degree =
-                    parse_usize_option(args, &mut i, "--max-pencil-degree")?;
-                supplied_options = true;
-            }
-            "--radius" => {
-                i += 1;
-                options.circle_radius =
-                    Some(args.get(i).ok_or("--radius requires a rational")?.clone());
-                supplied_options = true;
-            }
-            "--json" => json = true,
-            "--verify" => verify = true,
-            x => return Err(format!("unknown bkw certify option: {x}")),
-        }
-        i += 1;
+    arguments.set("max-row-index", &mut options.maximum_row_index);
+    arguments.set("max-pencil-degree", &mut options.maximum_pencil_degree);
+    if let Some(radius) = arguments.text("radius") {
+        options.circle_radius = Some(radius.to_string());
     }
+    let supplied_options = ["max-row-index", "max-pencil-degree", "radius"]
+        .iter()
+        .any(|name| arguments.switch(name));
+    let path = arguments.text("recurrence");
+    let candidate: Option<usize> = arguments.value("candidate");
+    let json = arguments.switch("json");
+    let verify = arguments.switch("verify");
     if verify {
         if path.is_some() || candidate.is_some() || supplied_options {
             return Err("--verify takes only a certificate on stdin".into());

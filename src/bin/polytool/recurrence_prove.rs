@@ -1,6 +1,7 @@
 //! Discover and replay general recurrence proofs through the library registry.
 
-use crate::input::{error_text, parse_usize_option, read_stdin_or_exit};
+use crate::cli::arguments::Arguments;
+use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use polytool::recurrence::{
     discover_recurrence_proofs_with_stage_options, AffineCoordinateOptions,
@@ -24,47 +25,15 @@ pub(crate) fn cmd_recurrence_prove(args: &[String]) {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let (mut path, mut candidate, mut delay, mut representations) = (None, None, None, None);
-    let (mut lifts, mut affine) = (None, None);
-    let (mut json, mut verify) = (false, false);
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--recurrence" => {
-                i += 1;
-                path = Some(
-                    args.get(i)
-                        .ok_or("--recurrence needs a file or -")?
-                        .as_str(),
-                );
-            }
-            "--candidate" => candidate = Some(parse_usize_option(args, &mut i, "--candidate")?),
-            "--max-start-delay" => {
-                delay = Some(parse_usize_option(args, &mut i, "--max-start-delay")?)
-            }
-            "--max-representation-candidates" => {
-                representations = Some(parse_usize_option(
-                    args,
-                    &mut i,
-                    "--max-representation-candidates",
-                )?)
-            }
-            "--max-lift-candidates" => {
-                lifts = Some(parse_usize_option(args, &mut i, "--max-lift-candidates")?)
-            }
-            "--max-affine-coordinates" => {
-                affine = Some(parse_usize_option(
-                    args,
-                    &mut i,
-                    "--max-affine-coordinates",
-                )?)
-            }
-            "--json" => json = true,
-            "--verify" => verify = true,
-            other => return Err(format!("unknown recurrence-prove option: {other}")),
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("recurrence prove", args);
+    let path = arguments.text("recurrence");
+    let candidate: Option<usize> = arguments.value("candidate");
+    let delay: Option<usize> = arguments.value("max-start-delay");
+    let representations: Option<usize> = arguments.value("max-representation-candidates");
+    let lifts: Option<usize> = arguments.value("max-lift-candidates");
+    let affine: Option<usize> = arguments.value("max-affine-coordinates");
+    let json = arguments.switch("json");
+    let verify = arguments.switch("verify");
     if verify {
         if path.is_some()
             || candidate.is_some()

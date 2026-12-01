@@ -1,7 +1,8 @@
 //! `polytool recurrence degree`: the degree law and the signs of the leading
 //! coefficients of a recurrence family for every index.
 
-use crate::input::{error_text, parse_usize_option, read_stdin_or_exit};
+use crate::cli::arguments::Arguments;
+use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use polytool::recurrence::{
     certify_leading_coefficient, LeadingCoefficientCertificate, LeadingCoefficientOptions,
@@ -20,29 +21,13 @@ pub(crate) fn cmd_recurrence_degree(args: &[String]) {
 }
 
 fn run(args: &[String]) -> Result<bool, String> {
-    let (mut path, mut candidate) = (None, None);
-    let (mut rows, mut period) = (None, None);
-    let (mut json, mut verify) = (false, false);
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--recurrence" => {
-                i += 1;
-                path = Some(
-                    args.get(i)
-                        .ok_or("--recurrence needs a file or -")?
-                        .as_str(),
-                );
-            }
-            "--candidate" => candidate = Some(parse_usize_option(args, &mut i, "--candidate")?),
-            "--count" => rows = Some(parse_usize_option(args, &mut i, "--count")?),
-            "--max-period" => period = Some(parse_usize_option(args, &mut i, "--max-period")?),
-            "--json" => json = true,
-            "--verify" => verify = true,
-            other => return Err(format!("unknown recurrence-degree option: {other}")),
-        }
-        i += 1;
-    }
+    let arguments = Arguments::parse("recurrence degree", args);
+    let path = arguments.text("recurrence");
+    let candidate: Option<usize> = arguments.value("candidate");
+    let rows: Option<usize> = arguments.value("count");
+    let period: Option<usize> = arguments.value("max-period");
+    let json = arguments.switch("json");
+    let verify = arguments.switch("verify");
     if verify {
         if path.is_some() || candidate.is_some() || rows.is_some() || period.is_some() {
             return Err("--verify cannot be combined with search flags".into());

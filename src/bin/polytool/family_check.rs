@@ -1,6 +1,7 @@
 //! `polytool family-check`: properties, consecutive interlacing and optional
 //! recurrence search in one pass.
 
+use crate::cli::arguments::Arguments;
 use crate::input::{read_poly_parse_results_bigint, strip_trailing_zeros_bigint, OutputFormat};
 use crate::interlacing::{interlacing_report, interlacing_report_json};
 use crate::json_out::{json_bool_option, json_string};
@@ -30,22 +31,6 @@ struct ParseErrorReport {
     error: String,
 }
 
-impl Default for FamilyCheckOptions {
-    fn default() -> Self {
-        Self {
-            format: OutputFormat::Text,
-            recurrence: false,
-            require_real_rooted: false,
-            require_palindromic: false,
-            require_gamma_positive: false,
-            require_unimodal: false,
-            require_log_concave: false,
-            require_ultra_log_concave: false,
-            require_weak_interlacing: false,
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 struct RecurrenceSummary {
     found: bool,
@@ -59,23 +44,19 @@ struct RecurrenceSummary {
     error: Option<String>,
 }
 
-fn parse_family_check_args(args: &[String]) -> Result<FamilyCheckOptions, String> {
-    let mut options = FamilyCheckOptions::default();
-    for arg in args {
-        match arg.as_str() {
-            "--json" => options.format = OutputFormat::Json,
-            "--find-recurrence" => options.recurrence = true,
-            "--require-real-rooted" => options.require_real_rooted = true,
-            "--require-palindromic" => options.require_palindromic = true,
-            "--require-gamma-positive" => options.require_gamma_positive = true,
-            "--require-unimodal" => options.require_unimodal = true,
-            "--require-log-concave" => options.require_log_concave = true,
-            "--require-ultra-log-concave" => options.require_ultra_log_concave = true,
-            "--require-weak-interlacing" => options.require_weak_interlacing = true,
-            other => return Err(format!("unknown family-check option: {other}")),
-        }
+fn parse_family_check_args(args: &[String]) -> FamilyCheckOptions {
+    let arguments = Arguments::parse("family-check", args);
+    FamilyCheckOptions {
+        format: arguments.output_format(),
+        recurrence: arguments.switch("find-recurrence"),
+        require_real_rooted: arguments.switch("require-real-rooted"),
+        require_palindromic: arguments.switch("require-palindromic"),
+        require_gamma_positive: arguments.switch("require-gamma-positive"),
+        require_unimodal: arguments.switch("require-unimodal"),
+        require_log_concave: arguments.switch("require-log-concave"),
+        require_ultra_log_concave: arguments.switch("require-ultra-log-concave"),
+        require_weak_interlacing: arguments.switch("require-weak-interlacing"),
     }
-    Ok(options)
 }
 
 fn find_family_recurrence(polys: &[Vec<BigInt>]) -> RecurrenceSummary {
@@ -189,13 +170,7 @@ fn recurrence_summary_json(summary: &RecurrenceSummary) -> String {
 }
 
 pub(crate) fn cmd_family_check(args: &[String]) {
-    let options = match parse_family_check_args(args) {
-        Ok(options) => options,
-        Err(error) => {
-            eprintln!("{error}");
-            std::process::exit(2);
-        }
-    };
+    let options = parse_family_check_args(args);
     let mut parse_errors = Vec::new();
     let mut polys = Vec::new();
     for (index, item) in read_poly_parse_results_bigint().into_iter().enumerate() {

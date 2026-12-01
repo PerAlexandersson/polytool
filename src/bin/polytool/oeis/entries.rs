@@ -4,29 +4,16 @@ use polytool::oeis::list_local_oeis_entries;
 use std::path::Path;
 
 pub(super) fn run(args: &[String]) {
-    let mut data = None;
+    let arguments = crate::cli::arguments::Arguments::parse("oeis entries", args);
+    let data = arguments.text("data");
+    let json = arguments.switch("json");
     let mut keywords = Vec::new();
-    let mut json = false;
-    let mut iter = args.iter();
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--data" => data = iter.next(),
-            "--keyword" => {
-                let Some(value) = iter.next() else {
-                    crate::input::usage_error(
-                        "oeis entries",
-                        "--keyword requires a comma-separated list",
-                    );
-                };
-                for keyword in value.split(',').map(str::trim) {
-                    if keyword.is_empty() || keyword.starts_with('-') {
-                        crate::input::usage_error("oeis entries", "keywords must be nonempty");
-                    }
-                    keywords.push(keyword.to_string());
-                }
+    for value in arguments.texts("keyword") {
+        for keyword in value.split(',').map(str::trim) {
+            if keyword.is_empty() || keyword.starts_with('-') {
+                arguments.fail("keywords must be nonempty");
             }
-            "--json" => json = true,
-            _ => crate::input::usage_error("oeis entries", "invalid argument"),
+            keywords.push(keyword.to_string());
         }
     }
     let Some(data) = data else {

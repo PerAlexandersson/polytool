@@ -9,8 +9,10 @@
 //! Timings are reported next to the verdicts and can be compared against a
 //! saved JSON run with `--baseline`.
 
+use crate::bench::bench_output_format;
 use crate::bench::BenchOutputFormat;
 use crate::bench_jobs::{configure_jobs, parse_jobs, validate_jobs};
+use crate::cli::arguments::Arguments;
 use crate::input::strip_trailing_zeros_bigint;
 use num_bigint::BigInt;
 use num_rational::Ratio;
@@ -65,62 +67,43 @@ fn parse_options(args: &[String]) -> Result<Options, String> {
         jobs: 1,
         concurrent_timing: false,
     };
-    let mut i = 0;
-    while i < args.len() {
-        let flag = args[i].as_str();
-        let mut value = |name: &str| -> Result<&String, String> {
-            i += 1;
-            args.get(i).ok_or_else(|| format!("{name} expects a value"))
-        };
-        match flag {
-            "--quick" => options.quick = true,
-            "--degrees" => {
-                let text = value("--degrees")?;
-                let mut degrees = Vec::new();
-                for part in text.split(',') {
-                    let degree: usize = part.trim().parse().map_err(|_| {
-                        format!("--degrees expects comma-separated integers, got '{text}'")
-                    })?;
-                    if !(4..=200).contains(&degree) {
-                        return Err(format!(
-                            "--degrees entries must be in 4..=200, got {degree}"
-                        ));
-                    }
-                    degrees.push(degree);
-                }
-                if degrees.is_empty() {
-                    return Err("--degrees expects at least one degree".to_string());
-                }
-                options.degrees = Some(degrees);
+    let arguments = Arguments::parse("bench real-rootedness", args);
+    options.quick = arguments.switch("quick");
+    if let Some(text) = arguments.text("degrees") {
+        let mut degrees = Vec::new();
+        for part in text.split(',') {
+            let degree: usize = part
+                .trim()
+                .parse()
+                .map_err(|_| format!("--degrees expects comma-separated integers, got '{text}'"))?;
+            if !(4..=200).contains(&degree) {
+                return Err(format!(
+                    "--degrees entries must be in 4..=200, got {degree}"
+                ));
             }
-            "--only" => options.only = Some(value("--only")?.clone()),
-            "--repeat" => {
-                let text = value("--repeat")?;
-                options.repeat = Some(
-                    text.parse::<usize>()
-                        .map_err(|_| format!("--repeat expects a positive integer, got '{text}'"))?
-                        .max(1),
-                );
-            }
-            "--format" => options.format = BenchOutputFormat::parse(value("--format")?)?,
-            "--json" => options.format = BenchOutputFormat::Json,
-            "--baseline" => options.baseline = Some(PathBuf::from(value("--baseline")?)),
-            "--max-slowdown" => {
-                let text = value("--max-slowdown")?;
-                let factor: f64 = text
-                    .parse()
-                    .map_err(|_| format!("--max-slowdown expects a number, got '{text}'"))?;
-                if !(factor.is_finite() && factor > 1.0) {
-                    return Err("--max-slowdown expects a factor greater than 1".to_string());
-                }
-                options.max_slowdown = Some(factor);
-            }
-            "--jobs" => options.jobs = parse_jobs(value("--jobs")?)?,
-            "--concurrent-timing" => options.concurrent_timing = true,
-            other => return Err(format!("unknown real-rootedness benchmark option: {other}")),
+            degrees.push(degree);
         }
-        i += 1;
+        if degrees.is_empty() {
+            return Err("--degrees expects at least one degree".to_string());
+        }
+        options.degrees = Some(degrees);
     }
+    options.only = arguments.text("only").map(str::to_string);
+    options.repeat = arguments
+        .value::<usize>("repeat")
+        .map(|repeat| repeat.max(1));
+    options.format = bench_output_format(&arguments, BenchOutputFormat::Tsv)?;
+    options.baseline = arguments.text("baseline").map(PathBuf::from);
+    if let Some(factor) = arguments.value::<f64>("max-slowdown") {
+        if !(factor.is_finite() && factor > 1.0) {
+            return Err("--max-slowdown expects a factor greater than 1".to_string());
+        }
+        options.max_slowdown = Some(factor);
+    }
+    if let Some(jobs) = arguments.text("jobs") {
+        options.jobs = parse_jobs(jobs)?;
+    }
+    options.concurrent_timing = arguments.switch("concurrent-timing");
     if options.max_slowdown.is_some() && options.baseline.is_none() {
         return Err("--max-slowdown requires --baseline".to_string());
     }

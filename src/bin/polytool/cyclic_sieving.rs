@@ -1,5 +1,6 @@
 //! `polytool cyclic-sieving`: one cyclic sieving order.
 
+use crate::cli::arguments::Arguments;
 use crate::input::error_text;
 use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
 use crate::json_out::{json_bigint_vec, json_bool_option, json_string, json_usize_vec};
@@ -19,56 +20,30 @@ pub(crate) fn parse_bigint_values(input: &str) -> Result<Vec<BigInt>, String> {
 }
 
 fn parse_cyclic_sieving_args(args: &[String]) -> Result<CyclicSievingOptions, String> {
-    let mut options = CyclicSievingOptions {
-        format: OutputFormat::Text,
-        order: None,
-        fixed_counts: None,
-        orbit_sizes: None,
-    };
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--json" => options.format = OutputFormat::Json,
-            "--orbit-sizes" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--orbit-sizes expects a list of orbit sizes".to_string())?;
-                let sizes = value
-                    .split(|c: char| c == ',' || c.is_whitespace())
-                    .filter(|part| !part.is_empty())
-                    .map(|part| {
-                        part.parse::<usize>().map_err(|_| {
-                            format!("--orbit-sizes expects positive integers, got '{part}'")
-                        })
+    let arguments = Arguments::parse("cyclic-sieving", args);
+    let orbit_sizes = arguments
+        .text("orbit-sizes")
+        .map(|value| {
+            value
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|part| !part.is_empty())
+                .map(|part| {
+                    part.parse::<usize>().map_err(|_| {
+                        format!("--orbit-sizes expects positive integers, got '{part}'")
                     })
-                    .collect::<Result<Vec<_>, _>>()?;
-                options.orbit_sizes = Some(sizes);
-            }
-            "--order" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--order expects a positive integer".to_string())?;
-                let order = value
-                    .parse()
-                    .map_err(|_| format!("--order expects a positive integer, got '{value}'"))?;
-                if order == 0 {
-                    return Err("--order must be positive".to_string());
-                }
-                options.order = Some(order);
-            }
-            "--fixed-counts" => {
-                i += 1;
-                let value = args
-                    .get(i)
-                    .ok_or_else(|| "--fixed-counts expects a coefficient list".to_string())?;
-                options.fixed_counts = Some(parse_bigint_values(value)?);
-            }
-            other => return Err(format!("unknown cyclic-sieving option: {other}")),
-        }
-        i += 1;
-    }
+                })
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?;
+    let options = CyclicSievingOptions {
+        format: arguments.output_format(),
+        order: arguments.value("order"),
+        fixed_counts: arguments
+            .text("fixed-counts")
+            .map(parse_bigint_values)
+            .transpose()?,
+        orbit_sizes,
+    };
     if options.fixed_counts.is_some() && options.orbit_sizes.is_some() {
         return Err("--fixed-counts and --orbit-sizes are alternatives; give only one".to_string());
     }

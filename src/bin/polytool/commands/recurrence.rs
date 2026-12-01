@@ -295,7 +295,7 @@ coverage. Replay it with `recurrence verify-spaces`."#,
         "recurrence find",
         "topic:budgets",
     ],
-    run: Some(crate::cmd_recurrence),
+    run: None,
     ..COMMAND
 };
 
@@ -311,7 +311,7 @@ certificate in it exactly, without a search. Same as the older
     examples: &["polytool recurrence verify-spaces --json < report.json"],
     exit_codes: SPACE_EXIT_CODES,
     see_also: &["recurrence spaces"],
-    run: Some(crate::cmd_recurrence),
+    run: None,
     ..COMMAND
 };
 

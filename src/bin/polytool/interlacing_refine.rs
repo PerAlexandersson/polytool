@@ -7,15 +7,9 @@ use polytool::recurrence::{
 };
 
 pub(crate) fn cmd_interlacing_refine(args: &[String]) {
-    let verify = args.iter().any(|a| a == "--verify");
-    let compact = args.iter().any(|a| a == "--compact");
-    if args
-        .iter()
-        .any(|a| a != "--verify" && a != "--json" && a != "--compact")
-    {
-        eprintln!("unknown interlacing-refine option");
-        std::process::exit(2);
-    }
+    let arguments = crate::cli::arguments::Arguments::parse("interlacing-refine", args);
+    let verify = arguments.switch("verify");
+    let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
     let outcome: Result<(serde_json::Value, bool), String> = if verify {
         serde_json::from_str::<InterlacingRefinementReport>(&input).map_err(error_text).and_then(|report| {

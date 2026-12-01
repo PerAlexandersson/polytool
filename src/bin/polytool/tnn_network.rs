@@ -23,17 +23,13 @@ struct TnnNetworkOptions {
     chain: bool,
 }
 
-fn parse_tnn_network_args(args: &[String]) -> Result<TnnNetworkOptions, String> {
-    let mut options = TnnNetworkOptions::default();
-    for arg in args {
-        match arg.as_str() {
-            "--json" => options.json = true,
-            "--matrix" => options.matrix = true,
-            "--chain" => options.chain = true,
-            other => return Err(format!("unknown tnn-network option: {other}")),
-        }
+fn parse_tnn_network_args(args: &[String]) -> TnnNetworkOptions {
+    let arguments = crate::cli::arguments::Arguments::parse("tnn-network", args);
+    TnnNetworkOptions {
+        json: arguments.switch("json"),
+        matrix: arguments.switch("matrix"),
+        chain: arguments.switch("chain"),
     }
-    Ok(options)
 }
 
 /// Exact analysis shared by the text and JSON printers.
@@ -445,14 +441,7 @@ fn print_analysis_text(analysis: &TotallyNonnegativeNetworkAnalysis) {
 }
 
 pub(crate) fn cmd_tnn_network(args: &[String]) {
-    let options = match parse_tnn_network_args(args) {
-        Ok(options) => options,
-        Err(error) => {
-            eprintln!("{error}");
-            eprintln!("Run `polytool help tnn-network` for usage.");
-            std::process::exit(2);
-        }
-    };
+    let options = parse_tnn_network_args(args);
     let lines = read_polys_bigint();
     if lines.is_empty() {
         eprintln!("tnn-network: no input rows");

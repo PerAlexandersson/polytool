@@ -14,25 +14,12 @@ use polytool::recurrence::{
 use serde_json::json;
 
 pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
-    let mut verify = false;
-    let mut assess = false;
-    let mut search = false;
-    let mut verify_search = false;
-    let mut compact = false;
-    for arg in args {
-        match arg.as_str() {
-            "--verify" => verify = true,
-            "--assess" => assess = true,
-            "--search" => search = true,
-            "--verify-search" => verify_search = true,
-            "--compact" => compact = true,
-            "--json" => {}
-            other => {
-                eprintln!("unknown option: {other}; bounds belong in the JSON request");
-                std::process::exit(2);
-            }
-        }
-    }
+    let arguments = crate::cli::arguments::Arguments::parse("recurrence implicit", args);
+    let verify = arguments.switch("verify");
+    let assess = arguments.switch("assess");
+    let search = arguments.switch("search");
+    let verify_search = arguments.switch("verify-search");
+    let compact = arguments.switch("compact");
     if [verify, assess, search, verify_search]
         .iter()
         .filter(|flag| **flag)
