@@ -1,17 +1,23 @@
 name: CI
 
+# Pushes to main and pull requests run the checks and tests.  The release
+# artifacts (the `mcp-release` binary and the uploaded wasm bundle) are built
+# only for a `v*` release tag or a manual run.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request supersedes a running one.
+# A newer push to the same pull request supersedes a running one; runs on
+# main, release tags and manual runs are never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -202,8 +208,11 @@ jobs:
 
   # The MCP server is the shipped binary: build it in release mode and keep it
   # as an artifact, then run its stdio smoke test against that build profile.
+  # Release tags and manual runs only; the `companions` job runs the MCP tests
+  # (including the stdio smoke test) on every push and pull request.
   mcp-release:
     name: MCP release build
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -244,7 +253,8 @@ jobs:
           retention-days: 14
 
   # Build the real WebAssembly bundle, as web/build.sh does, and run the Node
-  # tests against it and against the CLI (browser/CLI report parity).
+  # tests against it and against the CLI (browser/CLI report parity).  The
+  # bundle is uploaded as an artifact only for release tags and manual runs.
   web:
     name: Web app (wasm + Node tests)
     runs-on: ubuntu-latest
@@ -297,6 +307,7 @@ jobs:
           node --test web/tests/*.test.cjs
 
       - name: Upload wasm bundle
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: polytool-web-pkg

@@ -61,7 +61,11 @@ guides". Rustdoc for `polytool`, `ore-algebra`, `exact-real-roots` and
 
 Three workflows in `.github/workflows/` run on pushes to `main` and on pull
 requests (newer pushes cancel running pull-request runs); `python.yml` runs
-only when the bindings, the library sources or its own files change.
+only when the bindings, the library sources or its own files change. Pushes
+and pull requests run the checks and tests only. The release artifacts (the
+MCP release binary, the uploaded wasm bundle, the Python wheels on every
+operating system and the sdist) are built only for a release tag (`v*` for
+`ci.yml`, `python-v*` for `python.yml`) or a manual run (`workflow_dispatch`).
 
 `ci.yml`:
 
@@ -77,13 +81,16 @@ only when the bindings, the library sources or its own files change.
   by stable Cargo with `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`,
   so dependency releases that need a newer Rust are skipped. Raise an MSRV
   only in the manifest.
-- `mcp-release`: `cargo build --release` of `polytool-mcp`, the stdio smoke test
-  in release mode, and the binary uploaded as artifact `polytool-mcp-linux-x86_64`.
+- `mcp-release` (release tags and manual runs only): `cargo build --release` of
+  `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
+  as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
+  smoke test in debug mode on every push and pull request.
 - `web`: `cargo check --target wasm32-unknown-unknown`, `wasm-pack build
   --target no-modules` (as `web/build.sh`), the CLI, then
   `web/tests/string_safety.mjs` and `node --test web/tests/*.test.cjs` with
   `POLYTOOL_WASM_DIR` and `POLYTOOL_CLI` set, so the real WASM exports and
-  browser/CLI parity are tested. The bundle is uploaded as `polytool-web-pkg`.
+  browser/CLI parity are tested. For release tags and manual runs the bundle
+  is also uploaded as `polytool-web-pkg`.
 
 All Rust jobs use `Swatinem/rust-cache`. The same commands run locally; for
 example the web job is `wasm-pack build --release --target no-modules

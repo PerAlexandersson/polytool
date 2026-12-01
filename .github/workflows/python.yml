@@ -1,9 +1,12 @@
 name: Python
 
 # Builds and tests the Python bindings in python/ (PyO3 + maturin, abi3
-# wheels for CPython >= 3.10).  Publishing to PyPI is a separate job that only
-# runs for a `python-v*` tag when the repository owner has enabled it (see the
-# `publish` job); pushes and pull requests never publish.
+# wheels for CPython >= 3.10).  Pushes and pull requests run the checks and the
+# pytest suite (which builds and installs a wheel on Linux).  The distribution
+# jobs (`wheels` on Linux, macOS and Windows, and `sdist`) run only for a
+# `python-v*` tag or a manual run.  Publishing to PyPI is a separate job that
+# only runs for a `python-v*` tag when the repository owner has enabled it (see
+# the `publish` job); pushes and pull requests never publish.
 
 on:
   push:
@@ -113,20 +116,20 @@ jobs:
           POLYTOOL_CLI: ${{ github.workspace }}/target/release/polytool
         run: python -m pytest -p no:cacheprovider tests
 
+  # Distribution builds: only for release tags (which `publish` needs) and
+  # manual runs.  The `test` job already builds and tests a wheel on Linux for
+  # every push and pull request.
   wheels:
     name: Wheel (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
-    # A wheel builds in under ten minutes; a hung build fails instead of
-    # holding the run for the six-hour default.
+    # A wheel builds in under ten minutes; a hung build (or a hosted runner
+    # that is never assigned) fails instead of holding the run.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # Hosted macOS runners are intermittently never assigned (the job is
-        # cancelled after about 15 minutes without a step, which
-        # continue-on-error does not cover). The macOS wheel is therefore
-        # built only for release tags (which publish needs) and manual runs.
-        os: ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -150,6 +153,7 @@ jobs:
 
   sdist:
     name: Source distribution
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

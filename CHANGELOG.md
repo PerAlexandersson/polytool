@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CI: pushes and pull requests run only the checks and tests. The release
+  artifacts (Python wheels for every operating system, the sdist, the MCP
+  release binary and the uploaded wasm bundle) are built only for release
+  tags (`v*`, `python-v*`) and manual runs.
 - Explained failures: computations that could not run no longer pass as
   answers. `refine_root` and `propose_roots_f64` return a typed
   `RootRefinementFailure` / `RootProposalFailure`; the Hessenberg limit screen
