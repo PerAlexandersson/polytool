@@ -233,7 +233,8 @@ fn arbitrary_finite_nonzero_derivative_orders_are_supported() {
         .unwrap()
         .to_lean("MonomialFactor")
         .unwrap();
-    assert!(lean.contains("    | solve\n      | norm_num"));
+    assert!(lean.contains("    run_tac do\n"));
+    assert!(lean.contains("unless (← Lean.Elab.Tactic.getGoals).isEmpty do"));
     assert!(!lean.contains("] <;> ring"));
 }
 
@@ -270,7 +271,7 @@ fn zero_parameter_zero_factor_and_constants_have_explicit_tails() {
     }
     export.verify().unwrap();
     let lean = export.to_lean("ZeroParameter").unwrap();
-    assert!(lean.contains("    | solve\n      | norm_num"));
+    assert!(lean.contains("unless (← Lean.Elab.Tactic.getGoals).isEmpty do"));
     assert!(!lean.contains("] <;> ring"));
     assert!(export_poisson_replay(&cubic(), &q(0)).is_err());
 
@@ -281,7 +282,7 @@ fn zero_parameter_zero_factor_and_constants_have_explicit_tails() {
     let export = export_poisson_replay(&multiplication, &q(0)).unwrap();
     assert_eq!(export.replay_order, 7);
     let lean = export.to_lean("ZeroParameterTail").unwrap();
-    assert!(lean.contains("    | solve\n      | norm_num"));
+    assert!(lean.contains("unless (← Lean.Elab.Tactic.getGoals).isEmpty do"));
 
     for parameter in [q(0), q(1), q(7) / q(3)] {
         for factor in [
@@ -305,7 +306,7 @@ fn zero_parameter_zero_factor_and_constants_have_explicit_tails() {
             let export = export_poisson_replay(&input, &parameter).unwrap();
             assert_eq!(export.replay_order, 7);
             let lean = export.to_lean("ConstantFactorTail").unwrap();
-            assert!(lean.contains("    | solve\n      | norm_num"));
+            assert!(lean.contains("unless (← Lean.Elab.Tactic.getGoals).isEmpty do"));
             assert!(!lean.contains("] <;> ring"));
         }
     }

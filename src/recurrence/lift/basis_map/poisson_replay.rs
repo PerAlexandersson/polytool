@@ -418,20 +418,18 @@ fn lean_coefficient_identity_proof(order: usize) -> &'static str {
     if order == 0 {
         return "  interval_cases j\n  norm_num [coefficients, poissonFactor]";
     }
-    // Some identities close under normalization, including zero parameters,
-    // constant factors, and monomials. Require complete closure in the first
-    // branch so that the fallback's ring tactic always receives a goal.
+    // Normalize each identity and apply ring only to a residual goal. Checking
+    // Lean's goal state also handles inputs whose identities all normalize
+    // completely, without predicting tactic behavior from the coefficients.
     concat!(
         "  interval_cases j <;> apply Polynomial.funext <;> intro x <;>\n",
-        "    first\n",
-        "    | solve\n",
-        "      | norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n",
+        "    run_tac do\n",
+        "      Lean.Elab.Tactic.evalTactic (← `(tactic|\n",
+        "        norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n",
         "          derivative_add, derivative_mul, derivative_C, derivative_X, derivative_pow,\n",
-        "          eval_add, eval_mul, eval_pow, eval_C, eval_X]\n",
-        "    | norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n",
-        "        derivative_add, derivative_mul, derivative_C, derivative_X, derivative_pow,\n",
-        "        eval_add, eval_mul, eval_pow, eval_C, eval_X]\n",
-        "      ring"
+        "          eval_add, eval_mul, eval_pow, eval_C, eval_X]))\n",
+        "      unless (← Lean.Elab.Tactic.getGoals).isEmpty do\n",
+        "        Lean.Elab.Tactic.evalTactic (← `(tactic| ring))"
     )
 }
 
