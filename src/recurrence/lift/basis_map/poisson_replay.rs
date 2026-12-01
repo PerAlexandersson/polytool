@@ -414,6 +414,27 @@ fn lean_rows(seeds: &[Vec<Q>], order: usize) -> String {
     lines.join("\n")
 }
 
+fn lean_coefficient_identity_proof(order: usize) -> &'static str {
+    if order == 0 {
+        return "  interval_cases j\n  norm_num [coefficients, poissonFactor]";
+    }
+    // Some identities close under normalization, including zero parameters,
+    // constant factors, and monomials. Require complete closure in the first
+    // branch so that the fallback's ring tactic always receives a goal.
+    concat!(
+        "  interval_cases j <;> apply Polynomial.funext <;> intro x <;>\n",
+        "    first\n",
+        "    | solve\n",
+        "      | norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n",
+        "          derivative_add, derivative_mul, derivative_C, derivative_X, derivative_pow,\n",
+        "          eval_add, eval_mul, eval_pow, eval_C, eval_X]\n",
+        "    | norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n",
+        "        derivative_add, derivative_mul, derivative_C, derivative_X, derivative_pow,\n",
+        "        eval_add, eval_mul, eval_pow, eval_C, eval_X]\n",
+        "      ring"
+    )
+}
+
 impl PoissonReplayExport {
     /// Reconstruct every exact coefficient, witness, source API pin and status.
     ///
@@ -521,10 +542,8 @@ impl PoissonReplayExport {
                 "theorem coefficient_identity (n j : ℕ) (hj : j ≤ {order}) :\n\
                  \x20   C (j.factorial : ℝ) * coefficients n j =\n\
                  \x20     C (parameter ^ j) * X ^ j * (derivative^[j]) (poissonFactor n) := by\n\
-                 \x20 interval_cases j <;> apply Polynomial.funext <;> intro x <;>\n\
-                 \x20   norm_num [coefficients, poissonFactor, parameter, Function.iterate_succ_apply,\n\
-                 \x20     derivative_add, derivative_mul, derivative_C, derivative_X, derivative_pow,\n\
-                 \x20     eval_add, eval_mul, eval_pow, eval_C, eval_X] <;> ring"
+                 {}",
+                lean_coefficient_identity_proof(order)
             ),
             String::new(),
             "/-- Every specialization has degree bounded by the exported finite derivative range. -/"

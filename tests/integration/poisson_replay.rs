@@ -226,6 +226,15 @@ fn arbitrary_finite_nonzero_derivative_orders_are_supported() {
     assert_eq!(export.coefficient_identities[9].factorial, "362880");
     assert_eq!(export.derivative_coefficients[9].coeffs[0][9], "19683/512");
     export.verify().unwrap();
+
+    // Even a positive-parameter nonconstant factor can normalize without ring.
+    let monomial = from_factor(vec![vec![q(0), q(1)]], &q(1));
+    let lean = export_poisson_replay(&monomial, &q(1))
+        .unwrap()
+        .to_lean("MonomialFactor")
+        .unwrap();
+    assert!(lean.contains("    | solve\n      | norm_num"));
+    assert!(!lean.contains("] <;> ring"));
 }
 
 #[test]
@@ -260,7 +269,19 @@ fn zero_parameter_zero_factor_and_constants_have_explicit_tails() {
         assert_eq!(coefficient.coeffs, [vec!["0"]]);
     }
     export.verify().unwrap();
+    let lean = export.to_lean("ZeroParameter").unwrap();
+    assert!(lean.contains("    | solve\n      | norm_num"));
+    assert!(!lean.contains("] <;> ring"));
     assert!(export_poisson_replay(&cubic(), &q(0)).is_err());
+
+    let mut tail = multiplication.recurrence.terms[0].clone();
+    tail.deriv_order = 7;
+    tail.coeff.coeffs = vec![vec!["0".into()]];
+    multiplication.recurrence.terms.push(tail);
+    let export = export_poisson_replay(&multiplication, &q(0)).unwrap();
+    assert_eq!(export.replay_order, 7);
+    let lean = export.to_lean("ZeroParameterTail").unwrap();
+    assert!(lean.contains("    | solve\n      | norm_num"));
 
     for parameter in [q(0), q(1), q(7) / q(3)] {
         for factor in [
@@ -268,10 +289,24 @@ fn zero_parameter_zero_factor_and_constants_have_explicit_tails() {
             vec![vec![q(2) / q(5)]],
             vec![vec![q(0)], vec![q(1)]],
         ] {
-            let export = export_poisson_replay(&record(vec![factor]), &parameter).unwrap();
+            let mut input = record(vec![factor]);
+            let export = export_poisson_replay(&input, &parameter).unwrap();
             assert_eq!(export.replay_order, 0);
             export.verify().unwrap();
-            assert!(export.to_lean("ConstantFactor").is_ok());
+            let lean = export.to_lean("ConstantFactor").unwrap();
+            assert!(lean.contains("  interval_cases j\n  norm_num [coefficients, poissonFactor]"));
+            assert!(!lean.contains("<;>"));
+            assert!(!lean.contains("ring"));
+
+            let mut tail = input.recurrence.terms[0].clone();
+            tail.deriv_order = 7;
+            tail.coeff.coeffs = vec![vec!["0".into()]];
+            input.recurrence.terms.push(tail);
+            let export = export_poisson_replay(&input, &parameter).unwrap();
+            assert_eq!(export.replay_order, 7);
+            let lean = export.to_lean("ConstantFactorTail").unwrap();
+            assert!(lean.contains("    | solve\n      | norm_num"));
+            assert!(!lean.contains("] <;> ring"));
         }
     }
     let zero = record(Vec::new());
