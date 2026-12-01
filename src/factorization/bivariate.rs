@@ -7,6 +7,7 @@ use super::arithmetic::{
 };
 use super::univariate::factor_rational;
 use super::{MonicBivariateFactor, PolynomialFactorizationError};
+use crate::numeric::binomial_bigint;
 use crate::Polynomial;
 
 type Bivariate = Vec<Vec<Q>>;
@@ -184,15 +185,6 @@ fn evaluate_at_x(input: &[Vec<Q>], x: &BigInt) -> Vec<Q> {
     input.iter().map(|row| evaluate_q(row, &x)).collect()
 }
 
-fn binomial(n: usize, k: usize) -> BigInt {
-    if k > n {
-        return BigInt::zero();
-    }
-    (0..k).fold(BigInt::one(), |result, index| {
-        result * BigInt::from(n - index) / BigInt::from(index + 1)
-    })
-}
-
 fn shifted_target(input: &[Vec<Q>], x0: &BigInt, degree: usize) -> Vec<Vec<Q>> {
     let x0 = Q::from_integer(x0.clone());
     let mut target = vec![Vec::new(); degree + 1];
@@ -204,7 +196,7 @@ fn shifted_target(input: &[Vec<Q>], x0: &BigInt, degree: usize) -> Vec<Vec<Q>> {
                 .skip(t_degree)
                 .map(|(x_degree, value)| {
                     value
-                        * binomial(x_degree, t_degree)
+                        * binomial_bigint(x_degree, t_degree)
                         * x0.clone().pow((x_degree - t_degree) as i32)
                 })
                 .fold(Q::zero(), |sum, value| sum + value);
@@ -312,7 +304,7 @@ fn series_to_bivariate(series: &[Vec<Q>], x0: &BigInt) -> Bivariate {
                 result_row.iter_mut().enumerate().take(t_degree + 1)
             {
                 let term = coefficient
-                    * binomial(t_degree, x_degree)
+                    * binomial_bigint(t_degree, x_degree)
                     * (-x0.clone()).pow((t_degree - x_degree) as i32);
                 *result_coefficient += term;
             }

@@ -1,7 +1,5 @@
-use exact_algebra::rational::{
-    add_big_rationals, divide_big_rationals, gcd_bigint, multiply_big_rationals,
-    reduced_big_rational, subtract_big_rationals,
-};
+use crate::{vec_poly, Polynomial};
+use exact_algebra::rational::{gcd_bigint, reduced_big_rational};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
@@ -9,11 +7,18 @@ use num_traits::{One, Signed, Zero};
 
 pub type Q = BigRational;
 
-pub fn trim_q(mut p: Vec<Q>) -> Vec<Q> {
-    while p.last().is_some_and(Zero::is_zero) {
-        p.pop();
-    }
+// The factorization code represents the zero polynomial by the empty vector
+// (the `Polynomial` convention); these shims keep that convention on top of
+// `vec_poly` and `Polynomial<Q>`, whose rational arithmetic runs through the
+// `exact_algebra` kernels.
+
+fn stripped(mut p: Vec<Q>) -> Vec<Q> {
+    vec_poly::strip_trailing_zeros(&mut p);
     p
+}
+
+pub fn trim_q(p: Vec<Q>) -> Vec<Q> {
+    stripped(p)
 }
 
 pub fn is_one_q(p: &[Q]) -> bool {
@@ -21,86 +26,30 @@ pub fn is_one_q(p: &[Q]) -> bool {
 }
 
 pub fn derivative_q(p: &[Q]) -> Vec<Q> {
-    if p.len() <= 1 {
-        return Vec::new();
-    }
-    trim_q(
-        p.iter()
-            .enumerate()
-            .skip(1)
-            .map(|(i, c)| multiply_big_rationals(c, &Q::from_integer(BigInt::from(i))))
-            .collect(),
-    )
+    stripped(vec_poly::derivative(p))
 }
 
 pub fn add_q(a: &[Q], b: &[Q]) -> Vec<Q> {
-    let mut result = vec![Q::zero(); a.len().max(b.len())];
-    for (i, value) in a.iter().enumerate() {
-        result[i] = add_big_rationals(&result[i], value);
-    }
-    for (i, value) in b.iter().enumerate() {
-        result[i] = add_big_rationals(&result[i], value);
-    }
-    trim_q(result)
+    stripped(vec_poly::add(a, b))
 }
 
 pub fn sub_q(a: &[Q], b: &[Q]) -> Vec<Q> {
-    let mut result = vec![Q::zero(); a.len().max(b.len())];
-    for (i, value) in a.iter().enumerate() {
-        result[i] = add_big_rationals(&result[i], value);
-    }
-    for (i, value) in b.iter().enumerate() {
-        result[i] = subtract_big_rationals(&result[i], value);
-    }
-    trim_q(result)
+    stripped(vec_poly::sub(a, b))
 }
 
 pub fn mul_q(a: &[Q], b: &[Q]) -> Vec<Q> {
-    if a.is_empty() || b.is_empty() {
-        return Vec::new();
-    }
-    let mut result = vec![Q::zero(); a.len() + b.len() - 1];
-    for (i, left) in a.iter().enumerate() {
-        for (j, right) in b.iter().enumerate() {
-            result[i + j] = add_big_rationals(&result[i + j], &multiply_big_rationals(left, right));
-        }
-    }
-    trim_q(result)
+    stripped(vec_poly::mul(a, b))
 }
 
 pub fn scale_q(a: &[Q], scalar: &Q) -> Vec<Q> {
-    trim_q(
-        a.iter()
-            .map(|value| multiply_big_rationals(value, scalar))
-            .collect(),
-    )
+    stripped(vec_poly::scale(a, scalar))
 }
 
+/// Quotient and remainder; panics on a zero divisor.
 pub fn div_rem_q(dividend: &[Q], divisor: &[Q]) -> (Vec<Q>, Vec<Q>) {
-    let divisor = trim_q(divisor.to_vec());
-    assert!(!divisor.is_empty(), "division by zero polynomial");
-    let mut remainder = trim_q(dividend.to_vec());
-    if remainder.len() < divisor.len() {
-        return (Vec::new(), remainder);
-    }
-    let mut quotient = vec![Q::zero(); remainder.len() - divisor.len() + 1];
-    let divisor_leading = divisor.last().expect("nonempty divisor").clone();
-    while remainder.len() >= divisor.len() && !remainder.is_empty() {
-        let shift = remainder.len() - divisor.len();
-        let multiple = divide_big_rationals(
-            remainder.last().expect("nonempty remainder"),
-            &divisor_leading,
-        );
-        quotient[shift] = multiple.clone();
-        for (i, value) in divisor.iter().enumerate() {
-            remainder[i + shift] = subtract_big_rationals(
-                &remainder[i + shift],
-                &multiply_big_rationals(&multiple, value),
-            );
-        }
-        remainder = trim_q(remainder);
-    }
-    (trim_q(quotient), remainder)
+    let (quotient, remainder) =
+        Polynomial::new(dividend.to_vec()).div_rem(&Polynomial::new(divisor.to_vec()));
+    (quotient.coeffs().to_vec(), remainder.coeffs().to_vec())
 }
 
 pub fn exact_div_q(dividend: &[Q], divisor: &[Q]) -> Vec<Q> {
@@ -110,12 +59,7 @@ pub fn exact_div_q(dividend: &[Q], divisor: &[Q]) -> Vec<Q> {
 }
 
 pub fn monic_q(p: &[Q]) -> Vec<Q> {
-    let p = trim_q(p.to_vec());
-    if p.is_empty() {
-        return p;
-    }
-    let leading = p.last().expect("nonempty polynomial").clone();
-    scale_q(&p, &(&Q::one() / leading))
+    Polynomial::new(p.to_vec()).make_monic().coeffs().to_vec()
 }
 
 /// The monic gcd over `Q` (modular integer gcd); empty when both are zero.
@@ -137,9 +81,7 @@ fn gcd_q_euclid(a: &[Q], b: &[Q]) -> Vec<Q> {
 }
 
 pub fn evaluate_q(p: &[Q], x: &Q) -> Q {
-    p.iter().rev().fold(Q::zero(), |value, coefficient| {
-        add_big_rationals(&multiply_big_rationals(&value, x), coefficient)
-    })
+    vec_poly::evaluate(p, x)
 }
 
 pub fn primitive_positive(p: &[Q]) -> (Vec<BigInt>, Q) {

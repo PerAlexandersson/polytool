@@ -10,6 +10,17 @@
   instead of a "converged" result with NaN roots (`f64::max` ignores NaN). The
   degree-47 symbol of the issue now converges in 48 sweeps to the moduli
   `numpy.roots` gives. New `Complex64::is_finite`.
+- Consolidation of private polynomial primitives (issue #115, first step): the
+  binomials in `complex_roots`, `factorization::bivariate`,
+  `recurrence::lift::normalized_equality` and `basis_map::riordan` use
+  `numeric::binomial_bigint` (the `riordan` copy multiplied in unchecked
+  `u128`); the factorization helpers over `Q` (`add_q`, `mul_q`, `div_rem_q`,
+  `monic_q`, `evaluate_q`, ...) are shims over `vec_poly` and `Polynomial<Q>`,
+  so their products use the fast rational kernels instead of a schoolbook loop;
+  exact division in the weak-interlacing check goes through
+  `Polynomial::div_rem`; the private `usize` gcds use `num_integer`. New
+  `vec_poly::trim_in_place`, the in-place form of `vec_poly::trim`. Results are
+  unchanged.
 
 - Exact solvers (issue #113): a consistent system with free columns modulo a
   prime now goes straight to the fraction-free elimination; the multimodular

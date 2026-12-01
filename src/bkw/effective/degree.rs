@@ -7,13 +7,6 @@ use crate::integer_range_sign::{
 };
 use crate::recurrence::RationalGeneratingSeries;
 
-fn gcd(mut a: usize, mut b: usize) -> usize {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
-}
-
 pub(super) fn newton_weight(d: &B) -> Option<(usize, usize)> {
     let (mut growth, mut weight) = (0, 1);
     for (j, row) in d.rows().iter().enumerate().skip(1) {
@@ -26,7 +19,7 @@ pub(super) fn newton_weight(d: &B) -> Option<(usize, usize)> {
     if growth == 0 {
         return None;
     }
-    let common = gcd(growth, weight);
+    let common = num_integer::Integer::gcd(&growth, &weight);
     Some((growth / common, weight / common))
 }
 
@@ -144,7 +137,10 @@ pub(super) fn newton_budget(n: &B, d: &B) -> Result<DegreeBudget, RecurrenceErro
             "Newton face reciprocal lacks a nonnegative-series certificate",
         ));
     }
-    let period = support.iter().copied().fold(0, gcd);
+    let period = support
+        .iter()
+        .copied()
+        .fold(0, |a, b| num_integer::Integer::gcd(&a, &b));
     // A residue class of rows that is identically zero never reaches a
     // positive Newton layer, and the layer search below would then run to its
     // guard with rapidly growing exact arithmetic. Rejection needs no proof, so
@@ -509,7 +505,7 @@ pub(super) fn close_phase(out: &mut EffectiveBkwCertificate) -> Result<(), Recur
             .filter(|d| *d != 0)
             .ok_or_else(|| failure("phase denominator doubling overflow"))?;
         period = period
-            .checked_mul(doubled / gcd(period, doubled))
+            .checked_mul(doubled / num_integer::Integer::gcd(&period, &doubled))
             .filter(|p| *p <= 1024)
             .ok_or_else(|| failure("phase residue period exceeds 1024"))?;
     }

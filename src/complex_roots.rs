@@ -7,6 +7,7 @@
 //! numerical source of candidate centres; no floating-point value enters a
 //! certificate.
 
+use crate::numeric::binomial_bigint;
 use crate::{BigRational, Complex64};
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -196,20 +197,12 @@ fn taylor_coefficients(coeffs: &[Q], center: &GaussianRational) -> Vec<GaussianR
     for k in 0..=degree {
         let mut coefficient = GaussianRational::zero();
         for j in k..=degree {
-            let binomial = binomial(j, k);
+            let binomial = Q::from_integer(binomial_bigint(j, k));
             coefficient = coefficient.add(&powers[j - k].scale(&(&coeffs[j] * binomial)));
         }
         result.push(coefficient);
     }
     result
-}
-
-fn binomial(n: usize, k: usize) -> Q {
-    let mut value = BigInt::one();
-    for j in 1..=k.min(n - k) {
-        value = value * BigInt::from(n + 1 - j) / BigInt::from(j);
-    }
-    Q::from_integer(value)
 }
 
 fn parse_q(value: &str) -> Option<Q> {
