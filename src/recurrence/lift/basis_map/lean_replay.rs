@@ -231,7 +231,10 @@ fn lean_definition(name: &str, seeds: &[Vec<Q>], doubled: bool) -> String {
         lines.push(format!("  | {i} => {}", lean_polynomial(row, false)));
     }
     let mut summands = Vec::new();
-    for (lag, a, b) in [(1, "a", "b"), (2, "c", "d")] {
+    for (lag, a, b) in [
+        (1, "lagOneMultiplication", "lagOneConstant"),
+        (2, "lagTwoMultiplication", "lagTwoConstant"),
+    ] {
         let previous = count - lag;
         let argument = if previous == 0 {
             "n".into()
@@ -246,7 +249,8 @@ fn lean_definition(name: &str, seeds: &[Vec<Q>], doubled: bool) -> String {
             a.clone()
         };
         summands.push(format!(
-            "((C ({a}) * X + C ({b})) * {name} {argument} +\n\
+            "((C ({a}) * X +\n\
+             \x20         C ({b})) * {name} {argument} +\n\
              \x20       C ({derivative}) * X * ({name} {argument}).derivative)"
         ));
     }
@@ -311,21 +315,40 @@ impl ReverseHermiteReplayExport {
             format!("namespace {namespace}"),
             String::new(),
         ];
-        for (name, coefficients) in [
-            ("a", first.multiplication),
-            ("b", first.constant),
-            ("c", second.multiplication),
-            ("d", second.constant),
+        for (name, description, coefficients) in [
+            (
+                "lagOneMultiplication",
+                "Multiplication coefficient at lag one",
+                first.multiplication,
+            ),
+            (
+                "lagOneConstant",
+                "Constant coefficient at lag one",
+                first.constant,
+            ),
+            (
+                "lagTwoMultiplication",
+                "Multiplication coefficient at lag two",
+                second.multiplication,
+            ),
+            (
+                "lagTwoConstant",
+                "Constant coefficient at lag two",
+                second.constant,
+            ),
         ] {
             let value = lean_polynomial(&coefficients, true);
+            lines.push(format!(
+                "/-- {description}, evaluated at the absolute target index. -/"
+            ));
             lines.push(if coefficients.iter().skip(1).all(Zero::is_zero) {
-                format!("private def {name} : ℕ → ℝ := fun _ => {value}")
+                format!("def {name} : ℕ → ℝ := fun _ => {value}")
             } else {
-                format!("private def {name} (n : ℕ) : ℝ := {value}")
+                format!("def {name} (n : ℕ) : ℝ := {value}")
             });
+            lines.push(String::new());
         }
         lines.extend([
-            String::new(),
             lean_definition("source", &source_seeds, false),
             String::new(),
             lean_definition("target", &target_seeds, true),
@@ -337,8 +360,10 @@ impl ReverseHermiteReplayExport {
                 .into(),
             format!(
                 "  refine eq_reverseHermiteTransform_of_lag_two (P := source) (Q := target)\n\
-                 \x20   {start} (fun n => a (n + {count})) (fun n => b (n + {count}))\n\
-                 \x20   (fun n => c (n + {count})) (fun n => d (n + {count}))\n\
+                 \x20   {start} (fun n => lagOneMultiplication (n + {count}))\n\
+                 \x20   (fun n => lagOneConstant (n + {count}))\n\
+                 \x20   (fun n => lagTwoMultiplication (n + {count}))\n\
+                 \x20   (fun n => lagTwoConstant (n + {count}))\n\
                  \x20   ?_ (fun _ => rfl) (fun _ => rfl) n"
             ),
             "  intro i hi\n\

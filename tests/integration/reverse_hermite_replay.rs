@@ -34,6 +34,15 @@ fn catalog_export_matches_exact_wire_and_lean_fixtures() {
     assert!(lean.contains("def source : ℕ → ℝ[X]"));
     assert!(lean.contains("def target : ℕ → ℝ[X]"));
     assert!(lean.contains("eq_reverseHermiteTransform_of_lag_two"));
+    for name in [
+        "lagOneMultiplication",
+        "lagOneConstant",
+        "lagTwoMultiplication",
+        "lagTwoConstant",
+    ] {
+        assert!(lean.contains(&format!("\ndef {name} :")));
+    }
+    assert!(!lean.contains("private def"));
     assert!(!lean.contains("sorry"));
 }
 
