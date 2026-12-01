@@ -102,7 +102,9 @@ mod tests {
     use super::*;
 
     fn falling_by_loop(x: &BigInt, k: usize) -> BigInt {
-        (0..k).fold(BigInt::from(1), |product, offset| product * (x - BigInt::from(offset)))
+        (0..k).fold(BigInt::from(1), |product, offset| {
+            product * (x - BigInt::from(offset))
+        })
     }
 
     #[test]
@@ -121,11 +123,18 @@ mod tests {
         for x in [-7i64, -1, 0, 1, 2, 5, 9, 40] {
             for k in 0..12 {
                 let x = BigInt::from(x);
-                assert_eq!(falling_factorial_bigint(&x, k), falling_by_loop(&x, k), "({x})_{k}");
+                assert_eq!(
+                    falling_factorial_bigint(&x, k),
+                    falling_by_loop(&x, k),
+                    "({x})_{k}"
+                );
             }
         }
         let huge = BigInt::from(u64::MAX) * 7u8;
-        assert_eq!(falling_factorial_bigint(&huge, 5), falling_by_loop(&huge, 5));
+        assert_eq!(
+            falling_factorial_bigint(&huge, 5),
+            falling_by_loop(&huge, 5)
+        );
         assert_eq!(
             falling_factorial_bigint(&BigInt::from(300), 300),
             factorial_bigint(300)
