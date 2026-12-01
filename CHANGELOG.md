@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Exact solvers (issue #113): a consistent system with free columns modulo a
+  prime now goes straight to the fraction-free elimination; the multimodular
+  route could only certify its pivot profile through the whole kernel basis,
+  which the solvers do not return. Rational reconstruction in the multimodular
+  route is attempted on a geometric schedule of prime counts instead of after
+  every prime. Results are unchanged. `recurrence` on the Gaussian binomials at
+  `q = 5` (A022169, rows 0 to 50): 9.2 s -> 1.2 s with the default budget and
+  identical output to the release before the multimodular route at
+  `--max-work 10^12` (505 s, against 810 s for that release on the same
+  machine); the fixture sweep is unchanged (19.9 s against 20.6 s, within
+  noise).
 - Fuzz targets for the exact decoders (issue #103): `fuzz/` (its own Cargo
   workspace, not in the published package) has cargo-fuzz targets for the
   text and byte codecs, single CBOR values and row streams; a weekly
