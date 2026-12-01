@@ -28,6 +28,8 @@ parallel = ["dep:rayon"]
 test-hooks = []
 
 [dependencies]
+# Shared exact kernels (modular integer gcd, content, exact quotients).
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
 num-bigint = "0.4"
 num-integer = "0.1"
 num-traits = "0.2"

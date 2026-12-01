@@ -15,7 +15,7 @@ use num_traits::{One, Zero};
 
 /// Check if a polynomial is real-rooted using Sturm chains with exact arithmetic.
 ///
-/// This is the slower rational Sturm-chain method. Prefer
+/// This is the Sturm-chain method. Prefer
 /// [`is_real_rooted`] unless you need the Sturm-chain route explicitly.
 ///
 /// Returns true for the zero polynomial and for constant/linear polynomials.
@@ -40,7 +40,7 @@ pub fn is_real_rooted_sturm(coeffs: &[i64]) -> bool {
 }
 
 /// Check if a `BigInt`-coefficient polynomial is real-rooted using Sturm
-/// chains with exact rational arithmetic.
+/// chains (exact integer arithmetic).
 pub fn is_real_rooted_sturm_bigint_coeffs(coeffs: &[BigInt]) -> bool {
     let Some(start) = coeffs.iter().position(|c| !c.is_zero()) else {
         return true;

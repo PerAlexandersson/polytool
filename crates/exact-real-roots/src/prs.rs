@@ -854,6 +854,26 @@ pub fn is_real_rooted_prs_bigint_coeffs(coeffs: &[BigInt]) -> bool {
     summary.real_roots == summary.squarefree_degree
 }
 
+/// The primitive Sturm chain of the square-free part of `coeffs` (ascending integer
+/// coefficients): `p0` is the primitive square-free part with positive leading
+/// coefficient, `p1` the primitive part of its derivative, and each further entry the
+/// primitive part of the negated pseudo-remainder with a positive multiplier.
+///
+/// Every entry is a positive multiple of the corresponding polynomial of the
+/// Euclidean Sturm chain over `Q`, so it has the same sign at every point, while the
+/// coefficients stay integral and primitive. The zero polynomial gives `[[]]`.
+///
+/// ```
+/// use exact_real_roots::primitive_sturm_chain_bigint_coeffs;
+/// use num_bigint::BigInt;
+/// // (x - 1)^2 (x + 1): square-free part x^2 - 1, derivative 2x -> x, remainder 1.
+/// let chain = primitive_sturm_chain_bigint_coeffs(&[1, -1, -1, 1].map(BigInt::from));
+/// assert_eq!(chain, [vec![-1, 0, 1], vec![0, 1], vec![1]].map(|p| p.into_iter().map(BigInt::from).collect::<Vec<_>>()));
+/// ```
+pub fn primitive_sturm_chain_bigint_coeffs(coeffs: &[BigInt]) -> Vec<Vec<BigInt>> {
+    sturm_chain_squarefree(coeffs)
+}
+
 /// The largest coefficient bit-size seen in a primitive Sturm/PRS chain.
 ///
 /// This is useful for benchmarking and diagnosing coefficient swell.

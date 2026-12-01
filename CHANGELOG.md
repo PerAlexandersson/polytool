@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Square-free parts (issue #115, step 3): `exact-real-roots` now depends on
+  `exact-algebra`, and its square-free part (used by root isolation, the
+  Uspensky route and the PRS Sturm chains) takes the gcd with the derivative by
+  the modular integer gcd instead of a primitive pseudo-remainder sequence;
+  content, primitive parts and exact quotients come from
+  `exact_algebra::integer_polynomial` as well. Measured on the square-free
+  part alone: degree 40 with large coefficients 210 ms -> 0.05 ms,
+  `prod_{i<=60} (x + i)` 2.9 ms -> 0.07 ms, `prod_{i<=25} (x - i)^2`
+  1.07 ms -> 0.15 ms. Results are unchanged.
+- `sturm::SturmChain` (BKW certificates, index sign decisions, the Sturm
+  fallback routes) is the primitive integer Sturm chain of `exact-real-roots`
+  (new public `exact_real_roots::primitive_sturm_chain_bigint_coeffs`) instead
+  of a Euclidean chain over `Q` that was then cleared of denominators; the
+  chain polynomials are positive multiples of the old ones up to one global
+  sign, so counts and isolating intervals are unchanged. Chain construction:
+  Eulerian `A_12` 397 us -> 30 us, `prod_{i<=30} (x + i)` 448 us -> 114 us, a
+  degree-30 polynomial with two real roots 4.2 ms -> 0.17 ms.
+
 - Factorials (issue #115): `exact_algebra::factorial::{factorial_bigint,
   falling_factorial_bigint, multinomial_bigint}` behind the `numeric`
   functions of the same names. Factors are packed into words and multiplied in

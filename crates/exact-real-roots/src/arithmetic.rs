@@ -1,9 +1,9 @@
 //! Integer coefficient arithmetic and primitive square-free parts.
 //! Coefficients are in ascending degree order; helpers support the root backends.
 
+use exact_algebra::integer_polynomial;
 use num_bigint::BigInt;
-use num_integer::Integer;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{Signed, ToPrimitive, Zero};
 
 pub(super) fn trim(mut p: Vec<BigInt>) -> Vec<BigInt> {
     while p.last().is_some_and(|c| c.is_zero()) {
@@ -34,25 +34,9 @@ pub(super) fn sign_i8(x: &BigInt) -> i8 {
     }
 }
 
-pub(super) fn content(p: &[BigInt]) -> BigInt {
-    let mut g = BigInt::zero();
-    for c in p {
-        if !c.is_zero() {
-            let a = c.abs();
-            g = if g.is_zero() { a } else { g.gcd(&a) };
-        }
-    }
-    g
-}
-
+/// `p / content(p)`, stripped, keeping the sign of the leading coefficient.
 pub(super) fn primitive_keep_sign(p: Vec<BigInt>) -> Vec<BigInt> {
-    let p = trim(p);
-    let g = content(&p);
-    if g.is_zero() || g.is_one() {
-        p
-    } else {
-        trim(p.into_iter().map(|c| c / &g).collect())
-    }
+    integer_polynomial::primitive_part(&p)
 }
 
 pub(super) fn primitive_positive(p: Vec<BigInt>) -> Vec<BigInt> {
@@ -184,54 +168,13 @@ pub(super) fn pseudo_remainder_positive_multiplier_into(
     }
 }
 
-fn primitive_gcd(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
-    let mut r0 = primitive_positive(trim_slice(a));
-    let mut r1 = primitive_positive(trim_slice(b));
-    if r0.is_empty() {
-        return r1;
-    }
-    if r1.is_empty() {
-        return r0;
-    }
-
-    while !r1.is_empty() {
-        let rem = primitive_positive(pseudo_remainder_positive_multiplier(&r0, &r1));
-        r0 = r1;
-        r1 = rem;
-    }
-    primitive_positive(r0)
-}
-
+/// The exact quotient `a / b` in `Z[x]`.
+///
+/// # Panics
+///
+/// When `b` is zero or does not divide `a`.
 pub(super) fn exact_div(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
-    let da = match degree(a) {
-        Some(d) => d,
-        None => return vec![],
-    };
-    let db = degree(b).expect("exact_div: division by zero polynomial");
-    if da < db {
-        return vec![];
-    }
-
-    let mut rem = trim_slice(a);
-    let mut q = vec![BigInt::zero(); da - db + 1];
-    let lc_b = leading(b);
-    for k in (0..=da - db).rev() {
-        let coeff = rem[db + k].clone();
-        if coeff.is_zero() {
-            continue;
-        }
-        assert!(
-            (&coeff % &lc_b).is_zero(),
-            "exact_div: non-exact leading quotient"
-        );
-        let qk = coeff / &lc_b;
-        q[k] = qk.clone();
-        for (j, bj) in b.iter().enumerate().take(db + 1) {
-            rem[j + k] -= &qk * bj;
-        }
-    }
-    debug_assert!(trim(rem).is_empty(), "exact_div: nonzero remainder");
-    trim(q)
+    integer_polynomial::exact_quotient(a, b).expect("exact_div: nonzero remainder")
 }
 
 pub(super) fn strip_initial_zeros_bigint(coeffs: &[BigInt]) -> &[BigInt] {
@@ -243,8 +186,9 @@ pub(super) fn strip_initial_zeros_bigint(coeffs: &[BigInt]) -> &[BigInt] {
 
 /// Return the primitive, positive-leading square-free part.
 ///
-/// This lower-level entry point is exposed so polynomial libraries can reuse
-/// the same fraction-free integer GCD as the root-counting backends.
+/// The gcd with the derivative is the modular integer gcd of
+/// `exact_algebra::integer_polynomial`; this lower-level entry point is exposed
+/// so polynomial libraries can reuse it.
 #[doc(hidden)]
 pub fn squarefree_part_primitive_bigint_coeffs(coeffs: &[BigInt]) -> Vec<BigInt> {
     let p = primitive_positive(trim_slice(coeffs));
@@ -255,7 +199,7 @@ pub fn squarefree_part_primitive_bigint_coeffs(coeffs: &[BigInt]) -> Vec<BigInt>
     if dp.is_empty() {
         return p;
     }
-    let g = primitive_gcd(&p, &dp);
+    let g = integer_polynomial::gcd(&p, &dp);
     if degree(&g).unwrap_or(0) == 0 {
         p
     } else {
