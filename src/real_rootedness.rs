@@ -105,7 +105,6 @@ mod ehrhart;
 mod enclosures;
 mod formatting;
 mod interlacing;
-mod qpoly;
 mod real_rooted;
 mod region;
 mod resultants;

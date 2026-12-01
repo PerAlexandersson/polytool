@@ -446,10 +446,6 @@ fn threshold_bound(leading_tail: &Q, degree: usize) -> Q {
     high
 }
 
-fn evaluate(coefficients: &[Q], point: &Q) -> Q {
-    crate::vec_poly::evaluate(coefficients, point)
-}
-
 /// Distinct roots in the closed interval between `a` and `b`, in either order.
 ///
 /// `SturmChain::count_roots_in` saturates to zero on a reversed interval, which
@@ -457,8 +453,8 @@ fn evaluate(coefficients: &[Q], point: &Q) -> Q {
 fn closed_root_count(coefficients: &[Q], sturm: &SturmChain, a: &Q, b: &Q) -> usize {
     let (a, b) = if a <= b { (a, b) } else { (b, a) };
     sturm.count_roots_in(a, b)
-        + usize::from(evaluate(coefficients, a).is_zero())
-        + usize::from(evaluate(coefficients, b).is_zero())
+        + usize::from(crate::vec_poly::evaluate(coefficients, a).is_zero())
+        + usize::from(crate::vec_poly::evaluate(coefficients, b).is_zero())
 }
 
 fn nearest_interval(
@@ -555,7 +551,7 @@ fn fiber_screen(
             search: None,
         });
     }
-    let b_at_l = evaluate(f, &l) / &l;
+    let b_at_l = crate::vec_poly::evaluate(f, &l) / &l;
     let mut polynomial = f.to_vec();
     if polynomial.len() > 1 {
         polynomial[1] -= &b_at_l;

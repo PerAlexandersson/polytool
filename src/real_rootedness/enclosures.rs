@@ -249,11 +249,11 @@ impl RealRootIsolation {
         if point >= &root.upper {
             return Ordering::Less;
         }
-        let at_point = sign(&evaluate(&self.squarefree, point));
+        let at_point = sign(&crate::vec_poly::evaluate(&self.squarefree, point));
         if at_point == 0 {
             return Ordering::Equal;
         }
-        if sign(&evaluate(&self.squarefree, &root.lower)) != at_point {
+        if sign(&crate::vec_poly::evaluate(&self.squarefree, &root.lower)) != at_point {
             Ordering::Less
         } else {
             Ordering::Greater
@@ -324,10 +324,10 @@ impl RealRootIsolation {
         assert!(max_width.is_positive(), "max_width must be positive");
         let two = Q::from_integer(BigInt::from(2));
         for root in &mut self.roots {
-            let mut lower_sign = sign(&evaluate(&self.squarefree, &root.lower));
+            let mut lower_sign = sign(&crate::vec_poly::evaluate(&self.squarefree, &root.lower));
             while !root.is_exact() && &(&root.upper - &root.lower) > max_width {
                 let middle = (&root.lower + &root.upper) / &two;
-                let middle_sign = sign(&evaluate(&self.squarefree, &middle));
+                let middle_sign = sign(&crate::vec_poly::evaluate(&self.squarefree, &middle));
                 if middle_sign == 0 {
                     root.lower = middle.clone();
                     root.upper = middle;
@@ -449,10 +449,6 @@ fn sign(value: &Q) -> i8 {
     } else {
         0
     }
-}
-
-fn evaluate(p: &[Q], x: &Q) -> Q {
-    crate::vec_poly::evaluate(p, x)
 }
 
 fn dyadic(value: &DyadicRational) -> Q {
@@ -963,7 +959,7 @@ mod tests {
             for x in &points {
                 assert_eq!(
                     sign_at_rational(&integer, x),
-                    sign(&evaluate(&factor, x)),
+                    sign(&crate::vec_poly::evaluate(&factor, x)),
                     "{factor:?} at {x}"
                 );
             }

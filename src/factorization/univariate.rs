@@ -5,11 +5,11 @@ use num_rational::BigRational;
 use num_traits::{One, Signed, Zero};
 
 use super::arithmetic::{
-    derivative_q, div_rem_q, exact_div_q, gcd_q, is_one_q, monic_q, primitive_positive, scale_q,
-    trim_q, Q,
+    derivative_q, div_rem_q, exact_div_q, is_one_q, monic_q, primitive_positive, scale_q, trim_q, Q,
 };
 use super::modular::{candidate_primes, factor_mod_prime, hensel_lift};
 use super::{PolynomialFactorizationError, RationalPolynomialFactorization};
+use exact_algebra::integer_polynomial::rational_gcd;
 
 pub(super) fn factor_bigint(
     coefficients: &[BigInt],
@@ -64,12 +64,12 @@ fn scalar_pow(scalar: &Q, exponent: usize) -> Q {
 
 fn squarefree_decomposition(polynomial: &[Q]) -> Vec<(Vec<Q>, usize)> {
     let derivative = derivative_q(polynomial);
-    let mut common = gcd_q(polynomial, &derivative);
+    let mut common = rational_gcd(polynomial, &derivative);
     let mut squarefree_part = exact_div_q(polynomial, &common);
     let mut multiplicity = 1;
     let mut result = Vec::new();
     while !is_one_q(&squarefree_part) {
-        let next_common = gcd_q(&squarefree_part, &common);
+        let next_common = rational_gcd(&squarefree_part, &common);
         let factor = exact_div_q(&squarefree_part, &next_common);
         if !is_one_q(&factor) {
             result.push((monic_q(&factor), multiplicity));

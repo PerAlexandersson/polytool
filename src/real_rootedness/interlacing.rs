@@ -2,14 +2,13 @@
 //! same-degree) interlacing, and the undirected `interlaces_either_order`.
 //!
 //! Directed functions return `Option<bool>`; `None` means the degree relation
-//! does not admit that directed test.  Shared factors are divided out over the
-//! rationals with the helpers in the sibling `qpoly` module.
+//! does not admit that directed test.  Shared factors are divided out with the
+//! modular integer gcd of `exact_algebra::integer_polynomial`.
 
 use super::bezout::{bezout_matrix_bigint_coeffs, is_positive_definite_bigint};
-use super::qpoly::{poly_exact_div_q, poly_gcd_q, q_degree, q_poly_to_primitive_bigint};
 use super::real_rooted::is_real_rooted_bigint_coeffs;
-use super::Q;
 use crate::vec_poly;
+use exact_algebra::integer_polynomial;
 use num_bigint::BigInt;
 use num_traits::{Signed, Zero};
 
@@ -321,15 +320,10 @@ fn has_nonzero_one_signed_trimmed_coefficients_bigint(coeffs: &[BigInt]) -> bool
 
 /// Core weak interlacing check for deg(g) = deg(f) + 1.
 fn check_weak_interlacing_impl(f: &[BigInt], g: &[BigInt]) -> Option<bool> {
-    let to_q = |coeffs: &[BigInt]| -> Vec<Q> {
-        coeffs.iter().map(|c| Q::from_integer(c.clone())).collect()
-    };
-
-    let pq = to_q(f);
-    let qq = to_q(g);
-
-    let gcd = poly_gcd_q(&pq, &qq);
-    let gcd_deg = q_degree(&gcd);
+    // The integer gcd (positive leading coefficient, content the gcd of the
+    // contents) divides `f` and `g` in Z[x].
+    let gcd = integer_polynomial::gcd(f, g);
+    let gcd_deg = vec_poly::degree(&gcd).unwrap_or(0);
 
     // If GCD is trivial (constant), just do strict interlacing
     if gcd_deg == 0 {
@@ -340,17 +334,21 @@ fn check_weak_interlacing_impl(f: &[BigInt], g: &[BigInt]) -> Option<bool> {
     // Bézoutian does not certify this: e.g. f=t(t^2+1), g=t^2+1 has a non-real
     // common factor, so the original pair cannot weakly interlace even though
     // the reduced pair is harmless.
-    let gcd_big = q_poly_to_primitive_bigint(&gcd);
-    if !is_real_rooted_bigint_coeffs(&gcd_big) {
+    if !is_real_rooted_bigint_coeffs(&gcd) {
         return Some(false);
     }
 
-    // Divide out the GCD
-    let f_red = poly_exact_div_q(&pq, &gcd);
-    let g_red = poly_exact_div_q(&qq, &gcd);
+    // Divide out the GCD (exact in Z[x]) and keep primitive parts.
+    let reduced = |p: &[BigInt]| {
+        let quotient = integer_polynomial::exact_quotient(p, &gcd)
+            .expect("the integer gcd divides both polynomials");
+        vec_poly::trim(&integer_polynomial::primitive_part(&quotient))
+    };
+    let f_big = reduced(f);
+    let g_big = reduced(g);
 
-    let df = q_degree(&f_red);
-    let dg = q_degree(&g_red);
+    let df = vec_poly::degree(&f_big).unwrap_or(0);
+    let dg = vec_poly::degree(&g_big).unwrap_or(0);
 
     if df == 0 && dg == 0 {
         // Both reduced to constants: all roots are shared.
@@ -362,8 +360,6 @@ fn check_weak_interlacing_impl(f: &[BigInt], g: &[BigInt]) -> Option<bool> {
         return None;
     }
 
-    let f_big = q_poly_to_primitive_bigint(&f_red);
-    let g_big = q_poly_to_primitive_bigint(&g_red);
     check_interlacing_bigint_coeffs(&f_big, &g_big)
 }
 

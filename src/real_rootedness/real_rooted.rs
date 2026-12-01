@@ -314,8 +314,6 @@ pub fn is_real_rooted_bezout(coeffs: &[i64]) -> bool {
 mod tests {
     use super::*;
 
-    use crate::real_rootedness::qpoly::{poly_exact_div_q, poly_gcd_q, q_poly_to_primitive_bigint};
-
     #[test]
     fn test_real_rooted() {
         assert!(is_real_rooted(&[1, 2, 1])); // (1+t)^2
@@ -495,16 +493,14 @@ mod tests {
                         .cloned()
                         .map(Q::from_integer)
                         .collect::<Vec<_>>();
-                    if actual_degree <= 1 {
-                        q_poly_to_primitive_bigint(&p)
+                    // Rational reference: p / gcd(p, p') by Euclid over Q.
+                    let p = crate::Polynomial::new(p);
+                    let squarefree = if actual_degree <= 1 {
+                        p
                     } else {
-                        let derivative = vec_poly::derivative(&trimmed)
-                            .into_iter()
-                            .map(Q::from_integer)
-                            .collect::<Vec<_>>();
-                        let gcd = poly_gcd_q(&p, &derivative);
-                        q_poly_to_primitive_bigint(&poly_exact_div_q(&p, &gcd))
-                    }
+                        p.exact_div(&p.euclidean_gcd(&p.derivative()))
+                    };
+                    vec_poly::primitive_integer_part(squarefree.coeffs())
                 } else {
                     vec![BigInt::zero()]
                 };

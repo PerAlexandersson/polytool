@@ -717,6 +717,29 @@ pub fn clear_denominators_with_scale(p: &[BigRational]) -> (BigInt, Vec<BigInt>)
     clear_denominators_with_scale_iter(p.iter())
 }
 
+/// The primitive integer polynomial proportional to `p`: denominators
+/// cleared and the content divided out, with the sign of the leading
+/// coefficient kept; the zero polynomial is `[0]`.
+///
+/// ```
+/// use num_bigint::BigInt;
+/// use num_rational::BigRational;
+/// use polytool::vec_poly;
+///
+/// let q = |n: i64, d: i64| BigRational::new(n.into(), d.into());
+/// // -1/2 + t/3 is proportional to -3 + 2t.
+/// assert_eq!(
+///     vec_poly::primitive_integer_part(&[q(-1, 2), q(1, 3), q(0, 1)]),
+///     vec![BigInt::from(-3), BigInt::from(2)]
+/// );
+/// assert_eq!(vec_poly::primitive_integer_part(&[]), vec![BigInt::from(0)]);
+/// ```
+pub fn primitive_integer_part(p: &[BigRational]) -> Vec<BigInt> {
+    canonical(exact_algebra::integer_polynomial::primitive_part(
+        &clear_denominators(p),
+    ))
+}
+
 /// The same scaling for coefficients of a matrix, sparse row or operator.
 pub(crate) fn clear_denominators_with_scale_iter<'a>(
     coefficients: impl Iterator<Item = &'a BigRational> + Clone,

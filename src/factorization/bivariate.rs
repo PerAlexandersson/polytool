@@ -2,13 +2,13 @@ use num_bigint::BigInt;
 use num_traits::{One, Zero};
 
 use super::arithmetic::{
-    add_q, derivative_q, div_rem_q, evaluate_q, exact_div_q, gcd_q, monic_q, mul_q, scale_q, sub_q,
-    trim_q, Q,
+    add_q, derivative_q, div_rem_q, exact_div_q, monic_q, mul_q, scale_q, sub_q, trim_q, Q,
 };
 use super::univariate::factor_rational;
 use super::{MonicBivariateFactor, PolynomialFactorizationError};
 use crate::numeric::binomial_bigint;
-use crate::Polynomial;
+use crate::{vec_poly, Polynomial};
+use exact_algebra::integer_polynomial::rational_gcd;
 
 type Bivariate = Vec<Vec<Q>>;
 type Series = Vec<Vec<Q>>;
@@ -72,7 +72,7 @@ fn squarefree_part_in_first_variable(
     let mut samples: Vec<(Q, Vec<Q>)> = Vec::new();
     for point in specialization_points().take(2 * needed + 16) {
         let value = evaluate_at_x(input, &point);
-        let common = gcd_q(&value, &derivative_q(&value));
+        let common = rational_gcd(&value, &derivative_q(&value));
         let radical = monic_q(&exact_div_q(&value, &common));
         let degree = radical.len() - 1;
         if degree > best_degree {
@@ -182,7 +182,10 @@ fn specialization_points() -> impl Iterator<Item = BigInt> {
 
 fn evaluate_at_x(input: &[Vec<Q>], x: &BigInt) -> Vec<Q> {
     let x = Q::from_integer(x.clone());
-    input.iter().map(|row| evaluate_q(row, &x)).collect()
+    input
+        .iter()
+        .map(|row| vec_poly::evaluate(row, &x))
+        .collect()
 }
 
 fn shifted_target(input: &[Vec<Q>], x0: &BigInt, degree: usize) -> Vec<Vec<Q>> {

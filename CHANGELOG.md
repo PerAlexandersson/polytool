@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- One implementation per polynomial primitive (finishes issue #115): the
+  remaining private helpers route to `vec_poly`, `Polynomial<Q>` and
+  `exact-algebra`. Weak interlacing divides out the common factor with the
+  modular integer gcd (no rational round trip); recurrence fitting uses
+  `exact_algebra::rational_reconstruction`; `exact-stability` uses the modular
+  integer gcd instead of a primitive remainder sequence. New
+  `vec_poly::primitive_integer_part`. Outputs are unchanged (every discovery
+  report of the catalog sweep and every `bench kernels --quick` digest is
+  byte-identical).
 - CI: pushes and pull requests run only the checks and tests. The release
   artifacts (Python wheels for every operating system, the sdist, the MCP
   release binary and the uploaded wasm bundle) are built only for release

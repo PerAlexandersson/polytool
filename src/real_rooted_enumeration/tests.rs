@@ -56,7 +56,7 @@ fn mul(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
 fn derivative_k(p: &[BigInt], k: usize) -> Vec<BigInt> {
     let mut p = p.to_vec();
     for _ in 0..k {
-        p = derivative(&p);
+        p = crate::vec_poly::derivative(&p);
     }
     p
 }
