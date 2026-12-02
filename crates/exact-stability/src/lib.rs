@@ -12,6 +12,7 @@
 
 pub mod dominance;
 pub mod gaussian;
+pub mod parametric;
 pub mod parse;
 pub mod univariate;
 

@@ -268,7 +268,10 @@ mod tests {
     fn gcd_squarefree_and_root_counts() {
         // (x - 1)^2 (x^2 + 1)
         let p = multiply(&poly(&[1, -2, 1]), &poly(&[1, 0, 1]));
-        assert_eq!(squarefree_part(&p), multiply(&poly(&[-1, 1]), &poly(&[1, 0, 1])));
+        assert_eq!(
+            squarefree_part(&p),
+            multiply(&poly(&[-1, 1]), &poly(&[1, 0, 1]))
+        );
         assert_eq!(gcd(&p, &derivative(&p)), poly(&[-1, 1]));
         assert_eq!(count_distinct_real_roots(&p), 1);
         assert_eq!(count_distinct_roots(&p), 3);
