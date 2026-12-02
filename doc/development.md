@@ -106,6 +106,11 @@ All Rust jobs use `Swatinem/rust-cache`. The same commands run locally (see
 `fuzz.yml` runs weekly (and on demand): each fuzz target in `fuzz/` for five
 minutes on nightly with `cargo fuzz`, keeping crashing inputs as artifacts.
 
+`discovery-sweep.yml` runs weekly (and on demand): the full proof-discovery
+fingerprint sweep (see "Proof-discovery fingerprints" below) in release mode
+with `POLYTOOL_THREADS=4`. When a fingerprint changes, the complete reports are
+uploaded as `discovery-reports`; explain the change and re-bless the fixture.
+
 `docs.yml` builds the site with `scripts/build-docs.py` (which fails on broken
 local links, unresolved guide links and symbolic links), checks that the front
 page, command reference, family index/seed pages/b-file, and the four rustdoc entry points exist, and uploads
@@ -363,6 +368,8 @@ release mode (about 7 s with `POLYTOOL_THREADS=8`; each entry has a limit of 120
 ```text
 cargo test --release --test integration discovery_fingerprints::every_ -- --ignored
 ```
+
+The `discovery-sweep.yml` workflow runs this sweep every week.
 
 The same sample and sweep check the library summary's status, first-index and
 zero-class scope and its 2 KiB budget. Optional audit output also records

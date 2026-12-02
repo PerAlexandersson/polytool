@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Weekly discovery sweep: the new `discovery-sweep.yml` workflow runs the full
+  proof-discovery fingerprint sweep over every catalog entry each Monday (and
+  on demand), keeping the complete reports as an artifact when a fingerprint
+  changes. Pull requests still run the 48-entry sample.
 - Web application CI: the web job builds the bundle with a pinned
   `wasm-pack` (0.15.0), stages the complete static site with the new
   `web/stage-site.sh` (page, assets, WASM bundle and a `provenance.json` with

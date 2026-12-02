@@ -1,0 +1,54 @@
+name: Discovery sweep
+
+# The full proof-discovery fingerprint sweep (doc/development.md,
+# "Proof-discovery fingerprints"), weekly and on demand. Pull requests run
+# only the 48-entry sample, so a change of results on the other catalog
+# entries shows up here. On failure the complete reports are kept as an
+# artifact; compare them with a local run to explain the change, then
+# re-bless the fixture.
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  sweep:
+    name: Discovery fingerprints (all catalog entries)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      POLYTOOL_THREADS: "4"
+      # The per-entry limit is wall-clock time under the four-thread load.
+      POLYTOOL_DISCOVERY_ENTRY_SECONDS: "600"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Set report directory
+        run: echo "POLYTOOL_DISCOVERY_REPORT_DIR=$RUNNER_TEMP/discovery-reports" >> "$GITHUB_ENV"
+
+      - name: Run the full sweep
+        run: >-
+          cargo test --release --locked --test integration
+          discovery_fingerprints::every_ -- --ignored
+
+      - name: Keep the discovery reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-reports
+          path: ${{ runner.temp }}/discovery-reports
+          if-no-files-found: ignore
+          retention-days: 14
