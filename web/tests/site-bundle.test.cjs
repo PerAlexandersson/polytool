@@ -32,8 +32,9 @@ test('every local asset of the staged page exists, the WASM module included', {s
 
 test('the staged site holds exactly the page, its assets and the provenance', {skip}, () => {
   const sourceScripts = fs.readdirSync(path.join(__dirname, '..', 'js')).map(name => 'js/' + name);
+  const vendorFiles = stagedFiles(path.join(__dirname, '..', 'vendor')).map(name => 'vendor/' + name);
   const expected = ['app.css', 'favicon.svg', 'index.html', 'pkg/polytool_web.js',
-    'pkg/polytool_web_bg.wasm', 'provenance.json', ...sourceScripts].sort();
+    'pkg/polytool_web_bg.wasm', 'provenance.json', ...sourceScripts, ...vendorFiles].sort();
   assert.deepEqual(stagedFiles(siteDir).sort(), expected);
 });
 

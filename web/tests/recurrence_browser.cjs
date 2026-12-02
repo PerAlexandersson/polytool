@@ -12,13 +12,15 @@ const siteDir = process.env.POLYTOOL_SITE_DIR;
 const wasmDir = siteDir ? path.join(siteDir, 'pkg') : process.env.POLYTOOL_WASM_DIR;
 assert.ok(wasmDir, 'Set POLYTOOL_SITE_DIR to a staged site or POLYTOOL_WASM_DIR to a built no-modules WASM bundle');
 const webDir = siteDir ? path.resolve(siteDir) : path.resolve(__dirname, '..');
-const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml'};
-// Static page assets: index.html, app.css, js/*.js, favicon.svg; pkg/ is the WASM bundle.
+const types = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2'};
+// Static page assets: index.html, app.css, js/*.js, favicon.svg, vendor/katex-*/ (script,
+// stylesheet, woff2 fonts); pkg/ is the WASM bundle.
 function resolveAsset(name) {
   if (name === '/pkg/polytool_web.js') return [path.join(wasmDir, 'polytool_web.js'), 'text/javascript'];
   if (name === '/pkg/polytool_web_bg.wasm') return [path.join(wasmDir, 'polytool_web_bg.wasm'), 'application/wasm'];
   const relative = name === '/' ? 'index.html' : name.slice(1);
-  if (relative.startsWith('pkg/') || !/^(?:index\.html|app\.css|favicon\.svg|js\/[\w.-]+\.js)$/.test(relative)) return null;
+  if (relative.startsWith('pkg/') || !/^(?:index\.html|app\.css|favicon\.svg|js\/[\w.-]+\.js|vendor\/katex-[\d.]+\/(?:katex\.min\.(?:js|css)|fonts\/[\w-]+\.woff2))$/.test(relative)) return null;
   return [path.join(webDir, relative), types[path.extname(relative)]];
 }
 let workerDelay = 0;
@@ -559,9 +561,16 @@ async function touchChecks(browser, origin) {
         page.setDefaultTimeout(15000);
         const errors = [];
         page.on('pageerror', e => errors.push(String(e)));
+        const loadRequests = [];
+        const recordRequest = request => loadRequests.push(request.url());
+        page.on('request', recordRequest);
         await page.goto(origin + '/#polynomial-sequence');
         await page.waitForFunction(() => wasmReady);
         await page.evaluate(() => document.fonts.ready);
+        await page.waitForFunction(() => window.katex && typeof window.katex.render === 'function');
+        page.off('request', recordRequest);
+        assert.deepEqual(loadRequests.filter(url => !url.startsWith(origin + '/') && !/^(?:blob|data):/.test(url)), [],
+          'loading the page makes no third-party request');
         await page.click('.tab[data-tab="recurrence"]');
         await page.check('input[name="searchMode"][value="spaces"]');
         assert.equal(await page.locator('#tryDenominator').isDisabled(), true);

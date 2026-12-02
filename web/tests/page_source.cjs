@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const isGenerated = url => Boolean(url) && /(^|\/)pkg\//.test(url);
+// vendor/ holds third-party files (KaTeX) shipped verbatim; they are not application source.
+const isVendored = url => Boolean(url) && /^vendor\//.test(url);
 const isLocal = url => !/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(url) && !/^(?:data|blob):/i.test(url);
 
 function loadPage(htmlPath = process.env.POLYTOOL_HTML || path.join(__dirname, '..', 'index.html')) {
@@ -31,9 +33,9 @@ function loadPage(htmlPath = process.env.POLYTOOL_HTML || path.join(__dirname, '
   }
   return {
     dir, markup, stylesheets, scripts,
-    // Application source in load order, excluding the generated wasm glue (pkg/).
-    js: scripts.filter(item => !isGenerated(item.url)).map(item => item.text).join(''),
-    css: stylesheets.map(item => item.text).join(''),
+    // Application source in load order, excluding the generated wasm glue (pkg/) and vendor/.
+    js: scripts.filter(item => !isGenerated(item.url) && !isVendored(item.url)).map(item => item.text).join(''),
+    css: stylesheets.filter(item => !isVendored(item.url)).map(item => item.text).join(''),
   };
 }
 

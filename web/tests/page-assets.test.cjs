@@ -19,7 +19,7 @@ test('index.html is markup only', () => {
 test('local assets exist and ASSET_VERSION is defined once, in the first application script', () => {
   assert.ok(version, 'ASSET_VERSION is defined');
   assert.equal(page.js.match(/const ASSET_VERSION\b/g).length, 1);
-  const appScripts = page.scripts.filter(item => !/(^|\/)pkg\//.test(item.url));
+  const appScripts = page.scripts.filter(item => !/(^|\/)pkg\//.test(item.url) && !/^vendor\//.test(item.url));
   assert.ok(appScripts[0].text.startsWith('const ASSET_VERSION = '), 'the first script defines the version');
   for (const item of [...page.stylesheets, ...page.scripts]) {
     assert.ok(fs.existsSync(item.file) || /(^|\/)pkg\//.test(item.url), `missing ${item.url}`);
@@ -36,6 +36,17 @@ test('every script under js/ is loaded by the page', () => {
   const loaded = new Set(page.scripts.map(item => item.url && item.url.split('?')[0]));
   for (const name of fs.readdirSync(path.join(page.dir, 'js'))) {
     assert.ok(loaded.has('js/' + name), `js/${name} is not referenced by index.html`);
+  }
+});
+
+test('the page makes no third-party requests on load (KaTeX is vendored)', () => {
+  assert.doesNotMatch(page.markup, /<(?:link|script)\b[^>]*(?:href|src)=["'](?:https?:)?\/\//i);
+  const katex = page.scripts.find(item => item.url && /^vendor\/katex-[\d.]+\/katex\.min\.js\?/.test(item.url));
+  assert.ok(katex, 'the page loads the vendored KaTeX script');
+  const fonts = path.join(path.dirname(katex.file), 'fonts');
+  const css = fs.readFileSync(path.join(path.dirname(katex.file), 'katex.min.css'), 'utf8');
+  for (const [, name] of css.matchAll(/url\(fonts\/([\w-]+\.woff2)\)/g)) {
+    assert.ok(fs.existsSync(path.join(fonts, name)), `missing KaTeX font ${name}`);
   }
 });
 

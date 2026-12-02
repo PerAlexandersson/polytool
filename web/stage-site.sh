@@ -47,6 +47,7 @@ fi
 mkdir -p "$output_dir/js" "$output_dir/pkg"
 cp "$script_dir/index.html" "$script_dir/favicon.svg" "$script_dir/app.css" "$output_dir/"
 cp "$script_dir"/js/*.js "$output_dir/js/"
+cp -R "$script_dir/vendor" "$output_dir/vendor"
 cp "$wasm_dir/polytool_web.js" "$wasm_dir/polytool_web_bg.wasm" "$output_dir/pkg/"
 
 # Provenance: source commit, versions and the SHA-256 of every staged file.
