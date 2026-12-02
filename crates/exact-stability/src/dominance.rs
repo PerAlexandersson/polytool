@@ -8,6 +8,11 @@
 //! a constant-coefficient recurrence with characteristic polynomial `P`;
 //! amplitude and nondegeneracy conditions are separate.
 
+pub mod bivariate;
+pub mod constant_term_cubic;
+pub mod degree_gap;
+pub mod fixed;
+pub mod level_interval;
 pub mod univariate;
 
 use crate::BigRational as Q;
