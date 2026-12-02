@@ -719,7 +719,7 @@ test('representation search view marks maps, duplicates, budget events and evide
   assert.match(one, /\(n\) Q_\{n\} = \(n \+ x\) Q_\{n-1\} \+ x Q'_\{n-1\}/);
   assert.match(one, /Q'_\{n\+1\} - Q'_\{n\} - Q_\{n\} = 0/);
   assert.match(one, /shift 1 · derivative order 1 · coefficient degree 1 · index degree 0 · 1 component · reconstruction cost 2/);
-  assert.match(one, /Found by: steps\[0\], fits/);
+  assert.match(one, /Found by: <span class="derivation">steps\[0\], fits<\/span>/);
   assert.match(one, /Why the description is unique.*evidence-certified[^>]*>Certified/s);
   assert.match(one, /Fit menu: complete; 42 configurations considered, 3 fit\(s\) found/);
   assert.match(one, /A transport step failed: step &lt;img/);
@@ -923,4 +923,52 @@ test('actual WASM: representation search runs, renders, replays and rejects tamp
   wrongSchema.request.limits.max_depth = 1;
   wrongSchema.schema = 'polytool.recurrence-transform.v1';
   assert.ok(JSON.parse(wasm.verify_recurrence_representation_search(JSON.stringify(wrongSchema))).error);
+});
+
+test('evidence badges are focusable and named by label and help', () => {
+  const {context} = pageContext();
+  const badge = context.evidenceBadge('finite_fit');
+  assert.match(badge, /^<span class="evidence evidence-fit" data-evidence="finite_fit" tabindex="0" aria-label="Finite fit: [^"]+">Finite fit<\/span>$/);
+  assert.doesNotMatch(badge, /title=/);
+});
+
+test('the headline lists at most three claims, strongest first, each with its own label', () => {
+  const {context} = pageContext();
+  const card = context.renderReportCard({report: syntheticTransformReport(), origin: 'computed', replay: null}, 0);
+  const headline = card.slice(card.indexOf('<div class="verdict'), card.indexOf('</div>', card.indexOf('<div class="verdict')));
+  assert.equal((headline.match(/class="verdict-line"/g) || []).length, 3);
+  assert.ok(headline.indexOf('Certified for the family') >= 0);
+  assert.ok(headline.indexOf('Transported identity') > headline.indexOf('Certified for the family'));
+  assert.ok(headline.indexOf('Exact on listed rows') > headline.indexOf('Transported identity'));
+  assert.doesNotMatch(headline, /Proposed window/);
+  assert.match(headline, /1 more claim is listed in the sections below/);
+  // The report actions sit in the header, once each.
+  assert.equal((card.match(/Copy report JSON/g) || []).length, 1);
+  assert.ok(card.indexOf('<header class="result-header">') < card.indexOf('Copy report JSON'));
+  assert.ok(card.indexOf('Copy report JSON') < card.indexOf('<div class="verdict'));
+  assert.equal(context.reportMainClaimText(syntheticTransformReport()).startsWith('Pₙ is real-rooted'), true);
+});
+
+test('a report whose strongest root claim is only a proposed window shows it with the assumption badge', () => {
+  const {context} = pageContext();
+  const report = {schema: 'polytool.recurrence-transform.v1', transformation: {kind: 'f_polynomial'},
+    root_domain: {claims: [{evidence: 'proposed_interval', subject: 'transformed', component: 0, property: 'real_roots_in',
+      interval: {lower: {value: '-1'}, upper: {value: '0'}}, first_index: 1, conditional_on: []}]}};
+  const headline = context.reportHeadlineHtml(report);
+  assert.match(headline, /evidence-assumption[^>]*>Proposed window/);
+  assert.match(headline, /\[-1, 0\]/);
+  assert.doesNotMatch(headline, /evidence-certified/);
+  assert.match(context.reportMainClaimText(report), /\(Proposed window\)$/);
+  assert.equal(context.reportHeadlineHtml({schema: 'polytool.recurrence-transform.v1'}), '');
+});
+
+test('scrolling regions are focusable and named; map text is typeset only when it parses', () => {
+  const {context} = pageContext();
+  const card = context.renderReportCard({report: syntheticTransformReport(), origin: 'computed', replay: null}, 0);
+  assert.match(card, /<div class="report-rows" tabindex="0" role="region" aria-label="[^"]+">/);
+  const typeset = context.mapLineHtml('Q_n(x) = (1 + x)^(d_n) P_n(x/(1 + x))  (decomposition::f_polynomial at bound d_n)');
+  assert.match(typeset, /<k>Q_\{n\}\(x\) = \(1 \+ x\)\^\{d_\{n\}\} P_\{n\}\(\\frac\{x\}\{1 \+ x\}\)<\/k>/);
+  assert.match(typeset, /<span class="derivation">decomposition::f_polynomial at bound d_n<\/span>/);
+  assert.match(context.mapLineHtml('P_n(x) = sum_i Q_(n,i) x^i'), /^<p class="report-text">P_n\(x\) = sum_i Q_\(n,i\) x\^i<\/p>$/);
+  assert.doesNotMatch(context.mapLineHtml('Q_n(x) = ' + unsafe), /<img/);
 });

@@ -333,7 +333,7 @@ function invalidateTransformResults() {
   if (transformRunning) cancelTransformJob(true);
   if (transformEntries.length) {
     transformEntries = [];
-    setResult('Settings changed. Press Transform to update the results.', 'transform');
+    setResult('<p class="notice notice-info">Settings changed. Press Transform to update the results.</p>', 'transform');
   }
 }
 
@@ -409,7 +409,12 @@ function setTransformBusy(busy, label) {
   document.getElementById('btnTransform').disabled = busy;
   document.getElementById('btnTransformImport').disabled = busy;
   document.getElementById('btnTransformCancel').style.display = busy ? '' : 'none';
-  if (busy) setStatus(label + '…');
+  if (busy) {
+    setStatus(label + '…', 'busy');
+  } else {
+    const summary = document.getElementById('transformSummary');
+    if (summary && summary.textContent) setStatus(summary.textContent, 'idle');
+  }
 }
 
 function callTransformWorker(fn, arg, label) {
@@ -460,7 +465,7 @@ function showTransformError(prefix, error) {
 function displayTransformResults(status) {
   try {
     renderTransformResults();
-    if (status) setStatus(status);
+    if (status) setStatus(status, 'ok');
   } catch (error) {
     setResult(span('err', 'Could not display the report: ' + (error && error.message || error)), 'transform');
     setStatus('Error displaying the report.');
@@ -491,7 +496,9 @@ async function runTransform() {
       return;
     }
     transformEntries = [{report: data, origin: 'computed', replay: null}];
-    displayTransformResults(transformReportSummary(data) + ' Returned in ' + (performance.now() - started).toFixed(0) + ' ms.');
+    const claim = reportMainClaimText(data);
+    const finished = claim ? transformReportDoneLabel(data) + ' done: ' + claim + '.' : transformReportSummary(data);
+    displayTransformResults(finished + ' Returned in ' + (performance.now() - started).toFixed(0) + ' ms.');
   } catch (error) {
     showTransformError('Error: ', error);
   }

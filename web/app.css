@@ -1229,6 +1229,23 @@ fieldset.group-first { border-top: 0; padding-top: 0; margin-top: 0; }
 .recurrence-code-stack { gap: 0; margin-top: 0; }
 .recurrence-note a { text-decoration: underline; }
 
+/* ---------- Transform reports ---------- */
+.report-card summary h4 { display: inline; margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--c-link); }
+.report-card summary .report-meta { margin-left: var(--space-1); }
+.report-card > details.disclosure { border-top: 1px solid var(--c-border); margin: 0; }
+.report-card > details.disclosure > summary { display: flex; align-items: baseline; padding: var(--space-2) 0; }
+.report-headline { margin-top: 0; }
+.report-headline .verdict-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.report-headline .verdict-line + .verdict-line { margin-top: var(--space-2); }
+.report-headline .evidence { margin: 0; }
+.report-headline .katex { font-size: 1em; }
+.derivation { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.report-followup { align-items: center; }
+.report-card .recurrence-display:focus-visible, .report-rows:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+/* Closed report sections form one wrapping row of disclosure links; open ones span the card. */
+.report-card > details.disclosure:not([open]) { display: inline-block; margin: 0 var(--space-4) 0 0; border-top: 0; }
+.report-card > details.disclosure:not([open]) > summary { display: inline-flex; }
+
 /* ---------- Links inside text are underlined (not colour alone) ---------- */
 footer a, p a, li a, td a, .field-note a, .recurrence-note a, .report-text a {
   text-decoration: underline;

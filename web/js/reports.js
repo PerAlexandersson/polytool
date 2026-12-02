@@ -65,13 +65,27 @@ function evidenceInfo(code) {
 function evidenceBadge(code) {
   const info = evidenceInfo(code);
   return '<span class="evidence evidence-' + info.tone + '" data-evidence="' + escAttr(code) +
-    '" title="' + escAttr(info.help) + '">' + esc(info.label) + '</span>';
+    '" tabindex="0" aria-label="' + escAttr(info.label + ': ' + info.help) + '">' + esc(info.label) + '</span>';
 }
 
 function evidenceLegendHtml() {
   return '<details class="evidence-legend"><summary>What the labels mean</summary><ul>' +
     EVIDENCE_TONES.map(([, code, text]) => '<li>' + evidenceBadge(code) + esc(text) + '</li>').join('') +
     '</ul></details>';
+}
+
+// Order of the tones, strongest support first; the headline and the root claims use it.
+const EVIDENCE_TONE_RANK = {certified: 0, transported: 1, theorem: 2, checked: 3, fit: 4, assumption: 5, fail: 6, neutral: 7};
+
+// A report section: a disclosure whose summary holds the literal <h4> title.
+function reportSectionHtml(title, body, open, suffix) {
+  return '<details class="disclosure"' + (open ? ' open' : '') + '><summary><h4>' + esc(title) + '</h4>' +
+    (suffix ? ' <span class="report-meta">' + esc(suffix) + '</span>' : '') + '</summary>' + body + '</details>';
+}
+
+// Backend identifiers (theorem names, provenance) are shown subordinate to the claim.
+function derivationHtml(text) {
+  return text ? '<p class="report-meta"><span class="derivation">' + esc(text) + '</span></p>' : '';
 }
 
 // --- Formulas: polytool's plain-text rules to TeX (coefficients unchanged) ---
@@ -108,7 +122,35 @@ function ruleTextTex(text, options) {
 }
 
 function formulaHtml(tex) {
-  return '<div class="recurrence-display">' + katexInline(tex) + '</div>';
+  return '<div class="recurrence-display" tabindex="0" role="region" aria-label="Formula">' + katexInline(tex) + '</div>';
+}
+
+// A coordinate map such as `Q_n(x) = (1 + x)^(d_n) P_n(x/(1 + x))` as TeX; null unless the whole
+// text is built from single-letter names, numbers and simple operators (nothing is reworded).
+function mapTextTex(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw || !/^[A-Za-z0-9_+\-*\/^(),'\s=]+$/.test(raw) || /[A-Za-z]{2,}/.test(raw)) return null;
+  let open = 0;
+  for (const ch of raw) { if (ch === '(') open++; if (ch === ')' && --open < 0) return null; }
+  if (open !== 0) return null;
+  return raw
+    .replace(/_([A-Za-z0-9]+)/g, '_{$1}')
+    .replace(/\^\(([^()]*)\)/g, '^{$1}')
+    .replace(/\^(\d+)/g, '^{$1}')
+    .replace(/([A-Za-z0-9_{}]+)\/\(([^()]*)\)/g, '\\frac{$1}{$2}')
+    .replace(/(\d+)\/(\d+)/g, '\\frac{$1}{$2}')
+    .replace(/\*/g, '\\cdot ');
+}
+
+// The map text with its trailing backend identifier `(decomposition::f_polynomial ...)` split off.
+function mapLineHtml(text, prefix) {
+  const raw = String(text == null ? '' : text);
+  const match = /^(.*?)\s+\(([a-z_]+::[^()]*)\)$/.exec(raw);
+  const head = match ? match[1] : raw;
+  const tex = mapTextTex(head);
+  const shown = tex ? katexInline(tex) : esc(head);
+  return '<p class="' + (prefix ? 'report-meta' : 'report-text') + '">' + (prefix ? esc(prefix) : '') + shown + '</p>' +
+    (match ? derivationHtml(match[2]) : '');
 }
 
 // A scalar polytool.recurrence.v1 record, typeset with the library's LaTeX.
@@ -220,7 +262,7 @@ function rootEnclosureText(root) {
 function rowsTableHtml(title, columns, rows, firstIndex, limit, variables) {
   if (!rows || !rows.length) return '';
   const shown = rows.slice(0, limit || 6);
-  let html = '<details><summary>' + esc(title) + ' (' + rows.length + ' rows)</summary><div class="report-rows"><table><thead><tr><th>n</th>' +
+  let html = '<details><summary>' + esc(title) + ' (' + rows.length + ' rows)</summary><div class="report-rows" tabindex="0" role="region" aria-label="' + escAttr(title) + ' table"><table><thead><tr><th>n</th>' +
     columns.map(c => '<th>' + katexInline(c) + '</th>').join('') + '</tr></thead><tbody>';
   shown.forEach((row, i) => {
     html += '<tr><td>' + esc(firstIndex + i) + '</td>' + row.map((cell, j) => '<td>' + katexInline(rowPolyTex(cell, variables && variables[j])) + '</td>').join('') + '</tr>';
@@ -235,7 +277,7 @@ function conditionsHtml(conditions) {
 }
 
 function reportActionButton(label, call) {
-  return '<button class="run-small" onclick="' + escAttr(call) + '">' + esc(label) + '</button>';
+  return '<button class="button button-small" onclick="' + escAttr(call) + '">' + esc(label) + '</button>';
 }
 
 // --- Report renderers ---
@@ -258,16 +300,33 @@ function jensenCapHtml(jensen) {
     '<p class="report-text">' + esc((jensen.roots || []).map(rootEnclosureText).join(', ') || 'no real roots') + '</p></details></div>';
 }
 
+// The claim about one subject of a root-location claim, in the same words in the headline and the body.
+function rootClaimTextHtml(claim, names) {
+  return '<strong>' + katexInline(subjectTex(claim.subject, claim.component, names)) + ' ' +
+    esc(rootPropertyText(claim.property, claim.interval)) + '</strong> ' + esc(indexRangeText(claim.first_index, claim.last_index));
+}
+
+function rootClaimPlainText(claim, names) {
+  const subject = claim.subject === 'source' ? 'Pₙ' : ((names && names[claim.component || 0]) || 'Q') + 'ₙ';
+  return (subject + ' ' + rootPropertyText(claim.property, claim.interval) + ' ' + indexRangeText(claim.first_index, claim.last_index)).trim();
+}
+
+function sortedRootClaims(rd) {
+  return (rd.claims || []).slice().sort((a, b) =>
+    EVIDENCE_TONE_RANK[evidenceInfo(a.evidence).tone] - EVIDENCE_TONE_RANK[evidenceInfo(b.evidence).tone]);
+}
+
+function rootClaimEntries(rd, names) {
+  return sortedRootClaims(rd).map(claim => ({evidence: claim.evidence, html: rootClaimTextHtml(claim, names),
+    text: rootClaimPlainText(claim, names)}));
+}
+
 function renderRootDomainSection(rd, names, index) {
-  const rank = {certified: 0, transported: 1, theorem: 2, checked: 3, fit: 4, assumption: 5, fail: 6, neutral: 7};
-  const claims = (rd.claims || []).slice().sort((a, b) =>
-    rank[evidenceInfo(a.evidence).tone] - rank[evidenceInfo(b.evidence).tone]);
-  let html = '<h4>Root location</h4>' +
-    metaHtml('Optional analysis. The algebraic results above never depend on it.');
+  const claims = sortedRootClaims(rd);
+  let html = metaHtml('Optional analysis. The algebraic results above never depend on it.');
   html += listItems(claims, claim =>
-    evidenceBadge(claim.evidence) + '<strong>' + katexInline(subjectTex(claim.subject, claim.component, names)) + ' ' +
-    esc(rootPropertyText(claim.property, claim.interval)) + '</strong> ' + esc(indexRangeText(claim.first_index, claim.last_index)) +
-    metaHtml(claim.derivation) +
+    evidenceBadge(claim.evidence) + rootClaimTextHtml(claim, names) +
+    derivationHtml(claim.derivation) +
     ((claim.conditional_on || []).length ? '<p class="report-meta">Depends on: ' + esc(claim.conditional_on.join('; ')) + '</p>' : ''));
   if (!claims.length) html += metaHtml('No root-location claims.');
   [['Recurrence step', rd.recurrence_theorem], ['Defining rule of Pₙ', rd.source_rule_theorem],
@@ -295,7 +354,7 @@ function renderRootDomainSection(rd, names, index) {
   }
   if ((rd.observations || []).length) {
     html += '<details><summary>Exact root enclosures of the observed rows (' + rd.observations.length + ')</summary>' +
-      '<div class="report-rows"><table><thead><tr><th>Row</th><th>Real-rooted</th><th>Roots</th></tr></thead><tbody>' +
+      '<div class="report-rows" tabindex="0" role="region" aria-label="Exact root enclosures of the observed rows"><table><thead><tr><th>Row</th><th>Real-rooted</th><th>Roots</th></tr></thead><tbody>' +
       rd.observations.map(o => '<tr><td>' + katexInline(subjectTex(o.subject, o.component, names).replace('_n', '_{' + o.index + '}')) +
         '</td><td>' + (o.real_rooted ? 'yes' : 'no') + '</td><td class="report-text">' +
         esc((o.roots || []).map(rootEnclosureText).join(', ') || 'none') + '</td></tr>').join('') +
@@ -305,43 +364,116 @@ function renderRootDomainSection(rd, names, index) {
   if ((rd.conventions || []).length) {
     html += '<details><summary>Conventions</summary>' + rd.conventions.map(metaHtml).join('') + '</details>';
   }
-  return html;
+  return reportSectionHtml('Root location', html, false, '(' + claims.length + (claims.length === 1 ? ' claim)' : ' claims)'));
+}
+
+// The transported rule on one line of TeX (a system of rules is joined by commas).
+function ruleInlineTex(rule, name, variable) {
+  if (!rule) return '';
+  if (rule.scalar) return recordFormulaTex(rule.scalar, rule.text, name, variable);
+  if (rule.text) return String(rule.text).split('; ').map(line => ruleTextTex(line, {variable: variable || 'x'})).join(',\\ ');
+  return '';
+}
+
+// The claims a report makes, as {evidence, html, text}; the body renders the same claims in full.
+function reportClaims(report) {
+  const claims = [];
+  const schema = report && report.schema;
+  if (schema === 'polytool.recurrence-transform.v1') {
+    const names = componentNames(report);
+    const tr = report.transported;
+    const tex = tr && tr.evidence ? ruleInlineTex(tr, names[0], transformVariable(report)) : '';
+    if (tex) {
+      claims.push({evidence: tr.evidence, html: '<strong>' + katexInline(tex) + '</strong>',
+        text: 'the recurrence for ' + names[0] + 'ₙ is transported from the defining recurrence'});
+    }
+    if (report.root_domain) claims.push.apply(claims, rootClaimEntries(report.root_domain, names));
+  } else if (schema === 'polytool.recurrence-implicit.v1') {
+    const assessment = report.assessment || {};
+    if (assessment.status) {
+      claims.push({evidence: assessment.status, html: '<strong>Generating description</strong>',
+        text: 'the generating description is ' + evidenceInfo(assessment.status).label.toLowerCase()});
+    }
+    if (report.root_domain) claims.push.apply(claims, rootClaimEntries(report.root_domain, ['Q']));
+  } else if (schema === 'polytool.recurrence-representation-search.v1') {
+    (report.ranked || []).slice(0, 3).forEach(item => {
+      const rep = (report.representations || []).find(r => r.id === item.representation);
+      const description = rep && (rep.descriptions || [])[item.description];
+      const tex = description ? descriptionInlineTex(description, repComponentName(rep)) : '';
+      claims.push({evidence: item.label, html: tex ? '<strong>' + katexInline(tex) + '</strong>' : esc(item.text || ''),
+        text: 'a description in representation ' + item.representation});
+    });
+  }
+  return claims;
+}
+
+function sortedReportClaims(report) {
+  return reportClaims(report).map((claim, i) => ({claim, i, rank: EVIDENCE_TONE_RANK[evidenceInfo(claim.evidence).tone]}))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i).map(entry => entry.claim);
+}
+
+const REPORT_HEADLINE_LIMIT = 3;
+const HEADLINE_VERDICT_TONES = {certified: 'certified', transported: 'info', theorem: 'info', checked: 'checked',
+  fit: 'fit', assumption: 'warn', fail: 'fail', neutral: 'info'};
+
+// At most three claims, strongest first by tone; each keeps its own label and is never reworded.
+function reportHeadlineHtml(report) {
+  const claims = sortedReportClaims(report);
+  if (!claims.length) return '';
+  const shown = claims.slice(0, REPORT_HEADLINE_LIMIT);
+  const tone = HEADLINE_VERDICT_TONES[evidenceInfo(shown[0].evidence).tone] || 'info';
+  return '<div class="verdict verdict-' + tone + ' report-headline">' +
+    shown.map(claim => '<p class="verdict-line">' + claim.html + ' ' + evidenceBadge(claim.evidence) + '</p>').join('') +
+    (claims.length > shown.length ? '<p class="report-meta">' + esc((claims.length - shown.length) +
+      (claims.length - shown.length === 1 ? ' more claim is' : ' more claims are') + ' listed in the sections below.') + '</p>' : '') +
+    '</div>';
+}
+
+// The main claim in words, for the status line.
+function reportMainClaimText(report) {
+  if (report.schema === 'polytool.recurrence-representation-search.v1') return '';
+  const claim = sortedReportClaims(report)[0];
+  return claim ? claim.text + ' (' + evidenceInfo(claim.evidence).label + ')' : '';
+}
+
+function followUpHtml(buttons) {
+  const html = buttons.filter(Boolean).join('');
+  return html ? '<div class="report-actions report-followup"><span class="report-meta">Follow-up:</span>' + html + '</div>' : '';
 }
 
 function renderTransformReport(report, index) {
   const t = report.transformation || {};
   const names = componentNames(report);
-  let html = '<h4>Coordinate change</h4><p class="report-text">' + esc(t.row_map || t.kind) + '</p>' +
-    metaHtml('Inverse: ' + (t.inverse || 'none')) +
+  let head = mapLineHtml(t.row_map || t.kind) + mapLineHtml(t.inverse || 'none', 'Inverse: ') +
     metaHtml('Index domain: ' + (t.index_domain || '') + (t.degree_schedule ? '; ' + t.degree_schedule : ''));
   if (transformVariable(report) === 'z') {
-    html += metaHtml(names[0] + 'ₙ is the gamma polynomial in z = x/(1 + x)², so the transported rule and the rows below use z.');
+    head += metaHtml(names[0] + 'ₙ is the gamma polynomial in z = x/(1 + x)², so the transported rule and the rows below use z.');
   }
-  html += '<div class="report-item">' + evidenceBadge(report.reconstruction_verified ? 'checked_supplied_rows' : 'failed_on_rows') +
+  head += '<div class="report-item">' + evidenceBadge(report.reconstruction_verified ? 'checked_supplied_rows' : 'failed_on_rows') +
     esc(report.reconstruction_verified ? 'The inverse reproduces all ' + (report.source_rows || []).length + ' source rows exactly.'
       : 'The inverse did not reproduce every source row.') + '</div>';
-  html += conditionsHtml(report.conditions);
+  head += conditionsHtml(report.conditions);
+  let html = reportSectionHtml('Coordinate change', head, false);
 
-  html += '<h4>Transported recurrence</h4>';
+  let transported = '';
   const tr = report.transported;
   if (tr) {
-    html += evidenceBadge(tr.evidence) + ruleFormulaHtml(tr, names[0], transformVariable(report)) +
+    transported = evidenceBadge(tr.evidence) + ruleFormulaHtml(tr, names[0], transformVariable(report)) +
       metaHtml('Holds from index ' + tr.valid_from_index + (tr.valid_to_index != null ? ' to ' + tr.valid_to_index : '') +
         '; checked on ' + tr.checked_targets + ' transformed rows' + (tr.holds_on_transformed_rows ? '.' : ', where it FAILED.'));
-    if (tr.scalar) html += '<div class="report-actions">' + reportActionButton('Check interlacing theorems for this recurrence', 'checkReportTheorems(' + index + ",'transported')") + '</div>';
   } else if (report.transport_error) {
-    html += metaHtml('Not transported: ' + report.transport_error);
+    transported = metaHtml('Not transported: ' + report.transport_error);
   } else {
-    html += metaHtml('No defining recurrence was supplied, so only the rows were mapped.');
+    transported = metaHtml('No defining recurrence was supplied, so only the rows were mapped.');
   }
+  html += reportSectionHtml('Transported recurrence', transported, false);
 
   const search = report.independent_search;
   if (search) {
-    html += '<h4>Independent fit in the new coordinates</h4>' + evidenceBadge(search.evidence) +
+    html += reportSectionHtml('Independent fit in the new coordinates', evidenceBadge(search.evidence) +
       '<span class="report-meta">' + esc(humanizeCode(search.status)) + '</span>' + ruleFormulaHtml(search, names[0], transformVariable(report)) +
       metaHtml(search.reason) +
-      (search.holds_on_transformed_rows === false ? metaHtml('The fit fails on a transformed row.') : '');
-    if (search.scalar) html += '<div class="report-actions">' + reportActionButton('Check interlacing theorems for the fit', 'checkReportTheorems(' + index + ",'fit')") + '</div>';
+      (search.holds_on_transformed_rows === false ? metaHtml('The fit fails on a transformed row.') : ''), false);
   }
   if (report.root_domain) html += renderRootDomainSection(report.root_domain, names, index);
 
@@ -350,10 +482,12 @@ function renderTransformReport(report, index) {
   html += rowsTableHtml('Rows', ['P_n'].concat(names.map(n => n + '_n')),
     (report.source_rows || []).map((row, i) => [row].concat(states[i] || [])), origin, undefined,
     ['x'].concat(names.map(() => transformVariable(report))));
-  html += '<div class="report-actions">' +
-    (report.source_rule ? reportActionButton('Check theorems for the source recurrence', 'checkReportTheorems(' + index + ",'source')") : '') +
-    reportActionButton('Exact roots of the source rows', 'isolateReportRows(' + index + ",'source')") +
-    reportActionButton('Exact roots of ' + names[0] + 'ₙ', 'isolateReportRows(' + index + ",'transformed')") + '</div>';
+  html += followUpHtml([
+    tr && tr.scalar ? reportActionButton('Check interlacing theorems for this recurrence', 'checkReportTheorems(' + index + ",'transported')") : '',
+    search && search.scalar ? reportActionButton('Check interlacing theorems for the fit', 'checkReportTheorems(' + index + ",'fit')") : '',
+    report.source_rule ? reportActionButton('Check theorems for the source recurrence', 'checkReportTheorems(' + index + ",'source')") : '',
+    reportActionButton('Exact roots of the source rows', 'isolateReportRows(' + index + ",'source')"),
+    reportActionButton('Exact roots of ' + names[0] + 'ₙ', 'isolateReportRows(' + index + ",'transformed')")]);
   return html;
 }
 
@@ -367,50 +501,51 @@ function renderImplicitReport(report, index) {
   const t = report.transformation || {};
   const assessment = report.assessment || {};
   const description = report.description || {};
-  let html = '<h4>Coefficient map</h4><p class="report-text">' + esc(t.row_map || t.kind) + '</p>' +
-    metaHtml('Inverse: ' + (t.inverse || 'none')) + conditionsHtml(report.map_conditions);
-  html += '<h4>Generating description</h4>' + evidenceBadge(assessment.status) +
+  let head = mapLineHtml(t.row_map || t.kind) + mapLineHtml(t.inverse || 'none', 'Inverse: ') + conditionsHtml(report.map_conditions);
+  let html = reportSectionHtml('Coefficient map', head, false);
+  let generating = evidenceBadge(assessment.status) +
     '<span class="report-meta">' + esc((description.seeds || []).length + ' seed rows from n = ' + description.first_index +
       (assessment.seeds_consistent === false ? '; the seeds are inconsistent' : '')) + '</span>';
-  html += listItems(description.relations, relationHtml);
+  generating += listItems(description.relations, relationHtml);
   if ((description.exceptional_index_conditions || []).length) {
-    html += '<p class="report-meta">Coefficient conditions at exceptional indices:</p>' +
+    generating += '<p class="report-meta">Coefficient conditions at exceptional indices:</p>' +
       listItems(description.exceptional_index_conditions, relationHtml);
   }
   if ((description.boundary_conditions || []).length) {
-    html += '<p class="report-meta">Supplied boundary conditions:</p>' + listItems(description.boundary_conditions, relationHtml);
+    generating += '<p class="report-meta">Supplied boundary conditions:</p>' + listItems(description.boundary_conditions, relationHtml);
   }
   if (assessment.uniqueness) {
     const u = assessment.uniqueness;
-    html += '<details><summary>Why the description is unique</summary>' + evidenceBadge(u.status) + metaHtml(u.statement) +
+    generating += '<details><summary>Why the description is unique</summary>' + evidenceBadge(u.status) + metaHtml(u.statement) +
       (u.reasons || []).map(metaHtml).join('') + '</details>';
   }
-  html += '<h4>Transported relations</h4>';
-  html += listItems(report.transports, transport => relationHtml(transport.relation) +
+  html += reportSectionHtml('Generating description', generating, false);
+  let transports = listItems(report.transports, transport => relationHtml(transport.relation) +
     metaHtml('From ' + humanizeCode(transport.source).toLowerCase() + '; checked at ' + transport.checked_bases + ' base indices' +
       (transport.holds_on_transformed_rows ? '.' : ', where it FAILED.')) +
     (transport.clearing ? '<p>' + evidenceBadge(transport.clearing.exceptional && transport.clearing.exceptional.status) +
       esc('Common multiplier H = ' + transport.clearing.multiplier_text) + '</p>' +
       '<details><summary>Clearing statement</summary>' + metaHtml(transport.clearing.statement) + '</details>' : '') +
     (transport.reconstruction ? '<details><summary>Reconstruction certificate</summary>' + metaHtml(transport.reconstruction.statement) + '</details>' : ''));
+  html += reportSectionHtml('Transported relations', transports, false);
   if ((report.additional_relations || []).length) {
-    html += '<h4>Additional row relations</h4>' + listItems(report.additional_relations, relationHtml);
+    html += reportSectionHtml('Additional row relations', listItems(report.additional_relations, relationHtml), false);
   }
   const search = report.independent_search;
   if (search) {
-    html += '<h4>Fitted successor rule</h4>' + evidenceBadge(search.evidence) +
+    html += reportSectionHtml('Fitted successor rule', evidenceBadge(search.evidence) +
       '<span class="report-meta">' + esc(humanizeCode(search.status)) + '</span>' +
-      (search.relation ? formulaHtml(ruleTextTex(search.relation.text)) : '') + metaHtml(search.reason);
-    if (search.scalar) html += '<div class="report-actions">' + reportActionButton('Check interlacing theorems for the fit', 'checkReportTheorems(' + index + ",'fit')") + '</div>';
+      (search.relation ? formulaHtml(ruleTextTex(search.relation.text)) : '') + metaHtml(search.reason), false);
   }
   if (report.root_domain) html += renderRootDomainSection(report.root_domain, ['Q'], index);
   const origin = report.row_origin || 0;
   const transformed = report.transformed_rows || [];
   html += rowsTableHtml('Rows', ['P_n', 'Q_n'], (report.source_rows || []).map((row, i) => [row, transformed[i] || []]), origin);
-  html += '<div class="report-actions">' +
-    (report.source_rule ? reportActionButton('Check theorems for the source recurrence', 'checkReportTheorems(' + index + ",'source')") : '') +
-    reportActionButton('Exact roots of the source rows', 'isolateReportRows(' + index + ",'source')") +
-    reportActionButton('Exact roots of Qₙ', 'isolateReportRows(' + index + ",'transformed')") + '</div>';
+  html += followUpHtml([
+    search && search.scalar ? reportActionButton('Check interlacing theorems for the fit', 'checkReportTheorems(' + index + ",'fit')") : '',
+    report.source_rule ? reportActionButton('Check theorems for the source recurrence', 'checkReportTheorems(' + index + ",'source')") : '',
+    reportActionButton('Exact roots of the source rows', 'isolateReportRows(' + index + ",'source')"),
+    reportActionButton('Exact roots of Qₙ', 'isolateReportRows(' + index + ",'transformed')")]);
   return html;
 }
 
@@ -453,7 +588,7 @@ function renderRootEnclosureReport(report) {
   const interval = report.request && report.request.interval;
   let html = evidenceBadge('finite_exact_observation') +
     '<span class="report-meta">Exact for these polynomials only.' + (interval ? ' Interval: ' + esc(intervalText(interval)) + '.' : '') + '</span>';
-  html += '<div class="report-rows"><table><thead><tr><th>n</th><th>Degree</th><th>Real-rooted</th><th>Roots (enclosures)</th>' +
+  html += '<div class="report-rows" tabindex="0" role="region" aria-label="Exact root enclosures table"><table><thead><tr><th>n</th><th>Degree</th><th>Real-rooted</th><th>Roots (enclosures)</th>' +
     (interval ? '<th>All roots in interval</th>' : '') + '</tr></thead><tbody>' +
     items.map(item => '<tr><td>' + esc(item.index) + '</td><td>' + esc(item.degree == null ? 'zero' : item.degree) +
       '</td><td>' + (item.real_rooted ? 'yes' : 'no') + ' (' + esc(item.real_root_count) + ' real)</td><td class="report-text">' +
@@ -511,6 +646,11 @@ function descriptionFormulaHtml(description, name) {
   if (description.scalar) return formulaHtml(recordFormulaTex(description.scalar, description.text, name));
   return String(description.text || '').split('; ')
     .map(line => formulaHtml(ruleTextTex(line, {variable: 'x', name}))).join('');
+}
+
+function descriptionInlineTex(description, name) {
+  if (description.scalar) return recordFormulaTex(description.scalar, description.text, name);
+  return String(description.text || '').split('; ').map(line => ruleTextTex(line, {variable: 'x', name})).join(',\\ ');
 }
 
 function repComponentName(rep) {
@@ -602,7 +742,7 @@ function renderRepresentationDescription(description, rep) {
     descriptionFormulaHtml(description, repComponentName(rep)) +
     '<p class="report-meta">' + esc(descriptionCostText(description.cost)) + '</p>';
   const found = [description.provenance].concat(description.also_found_by || []).filter(Boolean);
-  if (found.length) html += '<p class="report-meta">Found by: ' + esc(found.join(', ')) + '</p>';
+  if (found.length) html += '<p class="report-meta">Found by: <span class="derivation">' + esc(found.join(', ')) + '</span></p>';
   if (description.description) {
     const d = description.description;
     html += '<p class="report-meta">' + esc((d.seeds || []).length + ' seed rows from n = ' + d.first_index +
@@ -628,29 +768,29 @@ function renderRepresentationNode(report, rep, card) {
   const origin = rep.row_origin || 0;
   const columns = (rep.components || ['Q']).map(c => c + '_n');
   const open = (report.representations || []).length <= REPRESENTATION_OPEN_LIMIT ? ' open' : '';
-  let html = '<details class="rep-detail" id="rep-' + Number(card) + '-' + Number(rep.id) + '"' + open + '><summary><strong>Representation ' +
+  let html = '<details class="rep-detail disclosure" id="rep-' + Number(card) + '-' + Number(rep.id) + '"' + open + '><summary><strong>Representation ' +
     esc(rep.id) + '</strong> · ' + esc(representationChainLabel(report, rep)) + ' · ' + esc((rep.descriptions || []).length) +
     ' description(s) ' + (best ? evidenceBadge(best.label) : '') + '</summary>';
   const segments = (rep.map && rep.map.segments) || [];
-  html += '<h4>Coordinate map</h4>' + (rep.map && rep.map.identity
+  let map = (rep.map && rep.map.identity
     ? '<p class="report-meta">Identity: the source rows.</p>'
-    : segments.map(segment => '<p class="report-text">' + esc(segment) + '</p>').join('')) +
+    : segments.map(segment => mapLineHtml(segment)).join('')) +
     metaHtml('Index domain: ' + ((rep.map && rep.map.index_domain) || '') + '; components: ' + (rep.components || []).join(', '));
   if (rep.depth > 0) {
-    html += '<div class="report-item">' + evidenceBadge(rep.reconstruction_verified ? 'checked_supplied_rows' : 'failed_on_rows') +
+    map += '<div class="report-item">' + evidenceBadge(rep.reconstruction_verified ? 'checked_supplied_rows' : 'failed_on_rows') +
       esc(rep.reconstruction_verified ? 'Inverting the whole chain reproduces all source rows exactly.'
         : 'Inverting the chain did not reproduce every source row.') + '</div>';
   }
+  map += conditionsHtml(rep.map_conditions);
+  html += reportSectionHtml('Coordinate map', map, false);
   if (rep.equal_sequence_as) {
     html += '<div class="rep-equal"><strong>Same sequence as representation ' + esc(rep.equal_sequence_as.representation) +
       '.</strong> ' + esc(rep.equal_sequence_as.certificate) + '</div>';
   }
-  html += conditionsHtml(rep.map_conditions);
   (rep.notes || []).forEach(note => { html += metaHtml(note); });
-  html += '<h4>Descriptions, simplest first</h4>';
-  html += (rep.descriptions || []).length
+  html += reportSectionHtml('Descriptions, simplest first', (rep.descriptions || []).length
     ? rep.descriptions.map(description => renderRepresentationDescription(description, rep)).join('')
-    : metaHtml('No description was found in this representation.');
+    : metaHtml('No description was found in this representation.'), true);
   if (rep.fits) {
     html += metaHtml('Fit menu: ' + humanizeCode(rep.fits.status).toLowerCase() + '; ' + rep.fits.configurations_considered +
       ' configurations considered, ' + rep.fits.fits_found + ' fit(s) found' + (rep.fits.reason ? '. ' + rep.fits.reason : '.'));
@@ -673,31 +813,33 @@ function renderRepresentationSearchReport(report, index) {
     '<span class="report-meta">' + esc(reps.length) + ' representation(s), ' + esc((report.ranked || []).length) +
     ' description(s), ' + esc(report.steps_used == null ? '?' : report.steps_used) + ' backend call(s)</span></p>';
   html += repBudgetHtml(report);
-  html += '<h4>Source</h4><p class="report-meta">' + esc({defining_rule: 'Supplied defining rule', oeis: 'Bundled OEIS family',
+  let sourceHtml = '<p class="report-meta">' + esc({defining_rule: 'Supplied defining rule', oeis: 'Bundled OEIS family',
     rows_only: 'Rows only'}[source.kind] || humanizeCode(source.kind)) + '; ' + esc(source.row_count == null ? '?' : source.row_count) +
     ' rows from n = ' + esc(source.row_origin == null ? '?' : source.row_origin) + '.</p>';
   if (source.kind === 'rows_only') {
-    html += metaHtml('There is no defining rule, so every description is a finite fit to these rows.');
+    sourceHtml += metaHtml('There is no defining rule, so every description is a finite fit to these rows.');
   } else if (source.rule) {
-    html += formulaHtml(recordFormulaTex(source.rule, null, 'P'));
+    sourceHtml += formulaHtml(recordFormulaTex(source.rule, null, 'P'));
   }
   const maps = (report.request && report.request.transformations) || [];
-  html += '<p class="report-meta">Allowed maps: ' + esc(maps.map(transformationShortLabel).join('; ') || 'none') + '.</p>';
-  html += '<h4>Representations and maps</h4>' +
+  sourceHtml += '<p class="report-meta">Allowed maps: ' + esc(maps.map(transformationShortLabel).join('; ') || 'none') + '.</p>';
+  html += reportSectionHtml('Source', sourceHtml, false);
+  html += reportSectionHtml('Representations and maps',
     '<p class="report-meta">Each representation applies every allowed map. Maps are merged only when their normal forms are certified equal, never by comparing rows.</p>' +
-    representationTreeHtml(report, index);
+    representationTreeHtml(report, index), true);
   const ranked = (report.ranked || []).slice(0, 6);
   if (ranked.length) {
-    html += '<h4>Simplest descriptions overall</h4>' + listItems(ranked, item => {
+    let simplest = listItems(ranked, item => {
       const rep = reps.find(r => r.id === item.representation);
       const description = rep && (rep.descriptions || [])[item.description];
       return representationLinkButton(index, item.representation) + evidenceBadge(item.label) +
         (description ? descriptionFormulaHtml(description, repComponentName(rep)) : '<p class="report-text">' + esc(item.text) + '</p>') +
         '<p class="report-meta">' + esc(descriptionCostText(item.cost)) + '</p>';
     });
-    if ((report.ranked || []).length > ranked.length) html += metaHtml('Showing the first ' + ranked.length + ' of ' + report.ranked.length + '; every representation below lists its own.');
+    if ((report.ranked || []).length > ranked.length) simplest += metaHtml('Showing the first ' + ranked.length + ' of ' + report.ranked.length + '; every representation below lists its own.');
+    html += reportSectionHtml('Simplest descriptions overall', simplest, false);
   }
-  html += '<h4>Each representation</h4>' + reps.map(rep => renderRepresentationNode(report, rep, index)).join('');
+  html += reportSectionHtml('Each representation', reps.map(rep => renderRepresentationNode(report, rep, index)).join(''), false);
   html += metaHtml('Certification is relative to the defining source, the maps actually enumerated and the finite supports searched.');
   if ((report.conventions || []).length) {
     html += '<details><summary>Conventions</summary>' + report.conventions.map(metaHtml).join('') + '</details>';
@@ -751,17 +893,25 @@ function renderReportCard(entry, index) {
   const title = entry.title || (known ? known[0] : humanizeCode(report.schema || 'report'));
   let body = known ? known[1](report, index) : renderGenericEvidenceReport(report);
   if (entry.replay && entry.replay.error) body = '<details><summary>Show the unverified content</summary>' + body + '</details>';
-  return '<section class="report-card" data-schema="' + escAttr(report.schema || '') + '"><h3>' + esc(title) + '</h3>' +
-    replayBannerHtml(entry) + body +
-    '<div class="report-actions">' +
+  const headline = known && !(entry.replay && entry.replay.error) ? reportHeadlineHtml(report) : '';
+  return '<section class="report-card" data-schema="' + escAttr(report.schema || '') + '"><header class="result-header"><h3>' + esc(title) + '</h3>' +
+    '<div class="result-actions">' +
     reportActionButton('Copy report JSON', 'copyTransformReport(this,' + index + ')') +
     reportActionButton('Download JSON', 'downloadTransformReport(' + index + ')') +
-    reportActionButton('Replay (verify)', 'replayTransformReport(' + index + ')') + '</div></section>';
+    reportActionButton('Replay (verify)', 'replayTransformReport(' + index + ')') + '</div></header>' +
+    replayBannerHtml(entry) + headline + body + '</section>';
 }
 
 function renderTransformResults() {
   if (!transformEntries.length) { setResult('', 'transform'); return; }
-  setResult(evidenceLegendHtml() + transformEntries.map(renderReportCard).join(''), 'transform');
+  setResult(transformEntries.map(renderReportCard).join('') + evidenceLegendHtml(), 'transform');
+}
+
+// The name of a finished computation, the start of the status sentence that states the claim.
+function transformReportDoneLabel(report) {
+  if (report.schema === 'polytool.recurrence-implicit.v1') return 'Implicit relations';
+  if (report.schema === 'polytool.recurrence-representation-search.v1') return 'Representation search';
+  return 'Coordinate change';
 }
 
 function transformReportSummary(report) {

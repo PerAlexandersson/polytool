@@ -44,9 +44,14 @@ async function request(page, value) {
 const source = {coefficients: [['0', '1']], seeds: [['1']]};
 const shape = {kind: 'box', length: 1, variable_degree: 1};
 
+// Report sections are disclosures; text inside a closed one is not part of innerText.
+async function openReportSections(page) {
+  await page.evaluate(() => document.querySelectorAll('#results-transform details').forEach(d => { d.open = true; }));
+}
 async function transform(page) {
   await page.click('#btnTransform');
   await page.waitForFunction(() => !transformRunning);
+  await openReportSections(page);
   return page.locator('#results-transform').innerText();
 }
 // Reports are pasted into the import box by assigning its value: Playwright's
