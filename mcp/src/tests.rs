@@ -3273,3 +3273,30 @@ fn interlacing_refinement_tool_checks_replays_and_rejects_tampering() {
         ))
         .is_err());
 }
+
+#[test]
+fn bkw_dominance_decides_or_compiles() {
+    let server = PolynomialToolsServer::new();
+    let call = |request: serde_json::Value| {
+        server
+            .bkw_dominance(Parameters(serde_json::from_value(request).unwrap()))
+            .map(|Json(value)| value)
+    };
+    let pencil = call(serde_json::json!({"symbol": "1; -x; 1", "include_smtlib": true})).unwrap();
+    assert_eq!(pencil["status"], "formula");
+    assert_eq!(pencil["formula"]["route"], "Pencil");
+    assert!(pencil["formula"]["smtlib"]
+        .as_str()
+        .unwrap()
+        .contains("QF_NRA"));
+    let gap = call(serde_json::json!({"characteristic": "-x^3; 0; 0; 0; 1"})).unwrap();
+    assert_eq!(gap["status"], "nonreal_dominance_failure");
+    assert_eq!(gap["evidence"]["kind"], "even_degree_gap");
+    let limited = call(
+        serde_json::json!({"characteristic": "x; 1; x; 1", "compiler": "radial", "max_terms": 3}),
+    )
+    .unwrap();
+    assert_eq!(limited["status"], "resource_limit");
+    assert!(call(serde_json::json!({"characteristic": "1; x", "symbol": "1; x"})).is_err());
+    assert!(call(serde_json::json!({"characteristic": "1; -x; 2*x"})).is_err());
+}

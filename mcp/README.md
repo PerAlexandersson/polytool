@@ -22,6 +22,22 @@ sqrt-of-2, building on Shapiro–Štampach (arXiv:1702.00741)".
 A real limit set alone is never
 an all-row proof. Replay through the library or `polytool bkw certify --verify`.
 
+`bkw_dominance` takes exactly one of `characteristic` and `symbol`. Each is a
+string of semicolon-separated coefficients, each coefficient a rational
+polynomial in `x`. The tool decides whether some nonreal `x` gives `P(x, t)`
+two or more dominant roots, the spectral half of a BKW argument. Optional
+fields are `compiler` (`automatic`, `radial` or `first-order`),
+`max_terms` (at most 200000) and `include_smtlib`. The response follows
+`polytool.bkw-dominance.v1` and has one of three statuses:
+
+- `nonreal_dominance_failure`, with evidence;
+- `unique_simple_dominant_root`, with a reason;
+- `formula`, with the route, the formula size and the optional SMT-LIB text.
+
+A term limit or the 50-second guard gives `resource_limit`. The MCP tool never
+runs a solver; use `polytool bkw dominance --solver` for that. See
+`doc/dominance-queries.md`.
+
 For standard Hessenberg tails through bandwidth three, `toeplitz_region`
 records exact Schmidt-Spitzer region membership in rational normalized
 coordinates and the generating input/output hashes. A certified real limit
