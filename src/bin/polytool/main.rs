@@ -13,6 +13,7 @@ mod bench_kernels;
 mod bench_real_rootedness;
 mod bicyclic_sieving;
 mod bkw_certify;
+mod bkw_dominance;
 mod bkw_effective;
 mod bkw_scout;
 mod brenti_recognize;

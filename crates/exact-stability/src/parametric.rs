@@ -22,6 +22,7 @@ pub mod complex;
 pub mod formula;
 pub mod polynomial;
 pub mod schur;
+pub mod solver;
 
 pub use complex::SparseGaussianPolynomial;
 pub use formula::{FormulaBuilder, RealFormula, RealQuery, RealQueryStatistics, SignCondition};

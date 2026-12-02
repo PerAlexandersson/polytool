@@ -8498,6 +8498,172 @@
           "subcommands": [],
           "summary": "Prove all-index real-rootedness by an exact dominant-pair sign grid",
           "usage": []
+        },
+        {
+          "aliases": [],
+          "deprecated_aliases": [],
+          "description": "Read a characteristic polynomial P(x,t), monic in t (--characteristic: t-coefficients, ascending, each a polynomial in x), or a symbol D(x,z) with constant nonzero z^0 coefficient (--symbol, as in bkw-scout; P(x,t) = t^r D(x,1/t)). The question is the spectral half of a BKW argument: is there a nonreal x at which P(x,.) has two roots of maximal modulus counted with multiplicity? Exact prepasses (degree one, all roots zero, parameter-free input, every root repeated), the degree-gap theorem for A(t) - phi(x)B(t), and the constant-term cubic classification decide many inputs outright. Otherwise the answer is an existential quantifier-free real formula (coprime pencil in two variables, quadratic criterion, or first-order Schur-Cohn chains in (a, y, R) with x = a + i sqrt(y)); --smt2 writes it as SMT-LIB and --solver runs an external Z3 executable, replaying rational models exactly. A solver unsat is solver-backed, not a proof object. Amplitude and nondegeneracy conditions of BKW are not checked.",
+          "details": "",
+          "examples": [
+            "polytool bkw dominance --characteristic '1; -x; 1'",
+            "polytool bkw dominance --symbol '1; -x; 1' --solver z3 --json"
+          ],
+          "exit_codes": [
+            {
+              "code": 0,
+              "meaning": "exact decision or formula (with optional solver answer)"
+            },
+            {
+              "code": 2,
+              "meaning": "invalid input"
+            },
+            {
+              "code": 3,
+              "meaning": "term limit exceeded; no answer"
+            }
+          ],
+          "flags": [
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Semicolon-separated t-coefficients of P(x,t), ascending",
+              "hidden": false,
+              "long": "--characteristic",
+              "name": "characteristic",
+              "value": "TEXT",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Semicolon-separated z-coefficients of D(x,z), ascending",
+              "hidden": false,
+              "long": "--symbol",
+              "name": "symbol",
+              "value": "TEXT",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [
+                "automatic",
+                "radial",
+                "first-order"
+              ],
+              "default": "automatic",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Compiler once no exact decision applies",
+              "hidden": false,
+              "long": "--compiler",
+              "name": "compiler",
+              "value": "NAME",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "200000",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Term limit for intermediate polynomials",
+              "hidden": false,
+              "long": "--max-terms",
+              "name": "max-terms",
+              "value": "N",
+              "value_kind": "natural"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Write the SMT-LIB query to FILE",
+              "hidden": false,
+              "long": "--smt2",
+              "name": "smt2",
+              "value": "FILE",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Z3 executable to decide the formula",
+              "hidden": false,
+              "long": "--solver",
+              "name": "solver",
+              "value": "PATH",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": "60",
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Solver wall-clock limit in seconds",
+              "hidden": false,
+              "long": "--solver-seconds",
+              "name": "solver-seconds",
+              "value": "N",
+              "value_kind": "natural"
+            },
+            {
+              "arity": 1,
+              "choices": [
+                "text",
+                "json"
+              ],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Input and output",
+              "help": "Output format [default: text]",
+              "hidden": false,
+              "long": "--format",
+              "name": "format",
+              "value": "FORMAT"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Input and output",
+              "help": "Emit machine-readable JSON (same as --format json)",
+              "hidden": false,
+              "long": "--json",
+              "name": "json",
+              "value": null
+            }
+          ],
+          "group": "",
+          "input": null,
+          "name": "dominance",
+          "output": {
+            "default": "text",
+            "formats": [
+              "text",
+              "json"
+            ]
+          },
+          "positionals": [],
+          "see_also": [
+            "bkw certify",
+            "bkw-scout"
+          ],
+          "subcommands": [],
+          "summary": "Decide whether some nonreal x gives two or more dominant characteristic roots",
+          "usage": []
         }
       ],
       "summary": "Exact BKW certificates, theorem proofs and limit-set decisions",

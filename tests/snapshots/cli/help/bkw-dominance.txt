@@ -1,0 +1,48 @@
+Decide whether some nonreal x gives two or more dominant characteristic roots.
+
+Read a characteristic polynomial P(x,t), monic in t (--characteristic:
+t-coefficients, ascending, each a polynomial in x), or a symbol D(x,z) with
+constant nonzero z^0 coefficient (--symbol, as in bkw-scout; P(x,t) = t^r
+D(x,1/t)). The question is the spectral half of a BKW argument: is there a
+nonreal x at which P(x,.) has two roots of maximal modulus counted with
+multiplicity? Exact prepasses (degree one, all roots zero, parameter-free input,
+every root repeated), the degree-gap theorem for A(t) - phi(x)B(t), and the
+constant-term cubic classification decide many inputs outright. Otherwise the
+answer is an existential quantifier-free real formula (coprime pencil in two
+variables, quadratic criterion, or first-order Schur-Cohn chains in (a, y, R)
+with x = a + i sqrt(y)); --smt2 writes it as SMT-LIB and --solver runs an
+external Z3 executable, replaying rational models exactly. A solver unsat is
+solver-backed, not a proof object. Amplitude and nondegeneracy conditions of BKW
+are not checked.
+
+Usage: polytool bkw dominance [OPTIONS]
+
+Options:
+      --characteristic <TEXT>  Semicolon-separated t-coefficients of P(x,t), ascending
+      --symbol <TEXT>          Semicolon-separated z-coefficients of D(x,z), ascending
+      --compiler <NAME>        Compiler once no exact decision applies [default: automatic] [possible values: automatic, radial, first-order]
+      --max-terms <N>          Term limit for intermediate polynomials [default: 200000]
+      --smt2 <FILE>            Write the SMT-LIB query to FILE
+      --solver <PATH>          Z3 executable to decide the formula
+      --solver-seconds <N>     Solver wall-clock limit in seconds [default: 60]
+  -h, --help                   Print help
+
+Input and output:
+      --format <FORMAT>  Output format [default: text] [possible values: text, json]
+      --json             Emit machine-readable JSON (same as --format json)
+
+Global options:
+      --threads <N|auto>                Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
+      --integer-encoding <decimal|hex>  Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex [default: decimal] [possible values: decimal, hex]
+
+Examples:
+  polytool bkw dominance --characteristic '1; -x; 1'
+  polytool bkw dominance --symbol '1; -x; 1' --solver z3 --json
+
+Exit status:
+  0  exact decision or formula (with optional solver answer)
+  2  invalid input
+  3  term limit exceeded; no answer
+
+See also:
+  polytool bkw certify, polytool bkw-scout

@@ -63,7 +63,9 @@ fn point_r(r_squared: i64) -> [Q; 4] {
     ]
 }
 
-fn root_configurations() -> Vec<((i64, i64), Vec<(i64, i64)>)> {
+type RootConfiguration = ((i64, i64), Vec<(i64, i64)>);
+
+fn root_configurations() -> Vec<RootConfiguration> {
     vec![
         ((1, 0), vec![(1, 0), (0, 1)]),
         ((1, 0), vec![(1, 0), (1, 0)]),

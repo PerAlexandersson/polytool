@@ -8,12 +8,21 @@
 //! a constant-coefficient recurrence with characteristic polynomial `P`;
 //! amplitude and nondegeneracy conditions are separate.
 
+pub mod analysis;
 pub mod bivariate;
+pub mod compile;
 pub mod constant_term_cubic;
 pub mod degree_gap;
 pub mod fixed;
 pub mod level_interval;
+pub mod solving;
 pub mod univariate;
+
+pub use analysis::{
+    analyze_dominance, DominanceAnalysis, DominanceCompiler, DominanceFailureEvidence,
+    DominanceFormula, DominanceOptions, DominanceOutcome, DominanceReduction, DominanceRoute,
+    DominanceUniquenessReason,
+};
 
 use crate::BigRational as Q;
 use num_traits::{One, Zero};
@@ -173,3 +182,6 @@ impl fmt::Display for CharacteristicPolynomial {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

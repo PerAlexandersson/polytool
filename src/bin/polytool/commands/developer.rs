@@ -11,7 +11,7 @@ pub(crate) const BKW: CommandSpec = CommandSpec {
     group: GROUP,
     summary: "Exact BKW certificates, theorem proofs and limit-set decisions",
     description: "Certify stationary recurrences with rational polynomial coefficients and supplied seeds. Use bkw certify; the numerical bkw-scout remains evidence only.",
-    subcommands: &[BKW_CERTIFY,BKW_EFFECTIVE],
+    subcommands: &[BKW_CERTIFY,BKW_EFFECTIVE,BKW_DOMINANCE],
     examples: &["polytool bkw certify --recurrence recurrence.json --json"],
     run: Some(crate::bkw_certify::cmd_bkw),
     ..COMMAND
@@ -31,6 +31,27 @@ const BKW_EFFECTIVE:CommandSpec=CommandSpec{
     examples:&["polytool bkw effective --request request.json --json","polytool bkw effective --recurrence recurrence.json --json","polytool bkw effective --verify --json < certificate.json"],
     exit_codes:&[(0,"proved/not_proved report or successful replay"),(2,"invalid input or failed replay")],
     see_also:&["bkw certify","recurrence prove"],
+    ..COMMAND
+};
+
+const BKW_DOMINANCE: CommandSpec = CommandSpec {
+    name: "dominance",
+    summary: "Decide whether some nonreal x gives two or more dominant characteristic roots",
+    description: "Read a characteristic polynomial P(x,t), monic in t (--characteristic: t-coefficients, ascending, each a polynomial in x), or a symbol D(x,z) with constant nonzero z^0 coefficient (--symbol, as in bkw-scout; P(x,t) = t^r D(x,1/t)). The question is the spectral half of a BKW argument: is there a nonreal x at which P(x,.) has two roots of maximal modulus counted with multiplicity? Exact prepasses (degree one, all roots zero, parameter-free input, every root repeated), the degree-gap theorem for A(t) - phi(x)B(t), and the constant-term cubic classification decide many inputs outright. Otherwise the answer is an existential quantifier-free real formula (coprime pencil in two variables, quadratic criterion, or first-order Schur-Cohn chains in (a, y, R) with x = a + i sqrt(y)); --smt2 writes it as SMT-LIB and --solver runs an external Z3 executable, replaying rational models exactly. A solver unsat is solver-backed, not a proof object. Amplitude and nondegeneracy conditions of BKW are not checked.",
+    input: InputKind::None,
+    output: OutputKind::JsonSwitch,
+    flags: &[
+        option("characteristic","TEXT","Semicolon-separated t-coefficients of P(x,t), ascending"),
+        option("symbol","TEXT","Semicolon-separated z-coefficients of D(x,z), ascending"),
+        option("compiler","NAME","Compiler once no exact decision applies").choices(&["automatic","radial","first-order"]).default("automatic"),
+        option("max-terms","N","Term limit for intermediate polynomials").default("200000"),
+        option("smt2","FILE","Write the SMT-LIB query to FILE"),
+        option("solver","PATH","Z3 executable to decide the formula"),
+        option("solver-seconds","N","Solver wall-clock limit in seconds").default("60"),
+    ],
+    examples: &["polytool bkw dominance --characteristic '1; -x; 1'", "polytool bkw dominance --symbol '1; -x; 1' --solver z3 --json"],
+    exit_codes: &[(0,"exact decision or formula (with optional solver answer)"),(2,"invalid input"),(3,"term limit exceeded; no answer")],
+    see_also: &["bkw certify","bkw-scout"],
     ..COMMAND
 };
 

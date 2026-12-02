@@ -8,6 +8,7 @@ Usage: polytool bkw [OPTIONS] <COMMAND>
 Commands:
   certify    Decide sparse tie pencils, check the circle criterion, and search exact rows.
   effective  Prove all-index real-rootedness by an exact dominant-pair sign grid.
+  dominance  Decide whether some nonreal x gives two or more dominant characteristic roots.
 
 Options:
   -h, --help  Print help

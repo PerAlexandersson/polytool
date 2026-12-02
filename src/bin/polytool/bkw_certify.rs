@@ -9,8 +9,11 @@ pub(crate) fn cmd_bkw(args: &[String]) {
     if args.first().map(String::as_str) == Some("effective") {
         return crate::bkw_effective::cmd_bkw_effective(&args[1..]);
     }
+    if args.first().map(String::as_str) == Some("dominance") {
+        return crate::bkw_dominance::cmd_bkw_dominance(&args[1..]);
+    }
     if args.first().map(String::as_str) != Some("certify") {
-        crate::input::usage_error("bkw", "expected certify or effective");
+        crate::input::usage_error("bkw", "expected certify, effective or dominance");
     }
     match run(&args[1..]) {
         Ok(()) => {}
