@@ -114,7 +114,7 @@ struct Monomial {
 fn data() -> &'static RegionData {
     static DATA: OnceLock<RegionData> = OnceLock::new();
     DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../data/bkw/regions-v1.json"))
+        serde_json::from_str(include_str!("../../../../../data/bkw/regions-v1.json"))
             .expect("validated bundled BKW regions")
     })
 }

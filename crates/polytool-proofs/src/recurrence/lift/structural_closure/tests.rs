@@ -117,7 +117,7 @@ fn structural_closure_corpus_breadth() {
     let path = std::env::var("POLYTOOL_CLOSURE_AUDIT").expect("output JSONL path");
     let mut out = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
     let only = std::env::var("POLYTOOL_CLOSURE_AUDIT_IDS").ok();
-    for line in include_str!("../../../../data/oeis-catalog.jsonl").lines() {
+    for line in include_str!("../../../../../../data/oeis-catalog.jsonl").lines() {
         let e: serde_json::Value = serde_json::from_str(line).unwrap();
         let id = e["id"].as_str().unwrap();
         if only

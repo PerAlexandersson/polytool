@@ -32,16 +32,15 @@ needless_range_loop = "allow"
 default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
-parallel = ["polytool-core/parallel", "polytool-oeis/parallel", "polytool-recurrence/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
+parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
-full-tests = ["polytool-core/full-tests", "polytool-oeis/full-tests", "polytool-recurrence/full-tests"]
+full-tests = ["polytool-proofs/full-tests", "polytool-combinatorics/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
-test-hooks = ["polytool-core/test-hooks", "polytool-oeis/test-hooks", "polytool-recurrence/test-hooks", "exact-algebra/test-hooks"]
+test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks", "exact-algebra/test-hooks"]
 
 [dependencies]
-polytool-core = { version = "0.9.0", path = "crates/polytool-core", default-features = false }
-polytool-oeis = { version = "0.9.0", path = "crates/polytool-oeis", default-features = false }
-polytool-recurrence = { version = "0.9.0", path = "crates/polytool-recurrence", default-features = false }
+polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
+polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
 exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
 # clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.

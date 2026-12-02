@@ -16,6 +16,10 @@
 //! provide a deterministic bound for the subset trials used during
 //! recombination.
 
+mod cyclotomic;
+pub use cyclotomic::cyclotomic_polynomial_bigint;
+#[doc(hidden)]
+pub use cyclotomic::{cyclotomic_cached, divisors};
 mod arithmetic;
 mod bivariate;
 mod modular;

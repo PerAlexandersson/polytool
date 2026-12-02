@@ -30,7 +30,7 @@ pub(super) fn angle_from_cosine_squared(square: &Q, sign: i8) -> Result<Q, Recur
     let degree = equation.degree().unwrap();
     for order in 1..=2 * degree * degree {
         let cyclotomic = P::new(
-            crate::cyclotomic_polynomial_bigint(order)
+            crate::factorization::cyclotomic_polynomial_bigint(order)
                 .into_iter()
                 .map(Q::from_integer)
                 .collect(),

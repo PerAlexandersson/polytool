@@ -34,7 +34,7 @@
 //! [`CYCLIC_SIEVING_MAX_ORDER`]; [`bicyclic_sieving_report_bigint`] enforces
 //! [`BICYCLIC_MAX_GROUP_SIZE`].
 
-use crate::vec_poly::{degree, is_zero, strip_trailing_zeros};
+use crate::vec_poly::{degree, strip_trailing_zeros};
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_traits::{One, Zero};

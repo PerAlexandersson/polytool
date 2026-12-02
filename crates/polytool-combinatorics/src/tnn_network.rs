@@ -58,7 +58,7 @@ use num_traits::{One, Zero};
 use std::fmt;
 
 /// Exact rational type used for canonical network weights.
-pub use crate::BigRational;
+pub use polytool_core::BigRational;
 
 /// Canonical triangular planar network `Gamma_N(lambda)`.
 ///
