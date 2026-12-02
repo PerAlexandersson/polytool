@@ -379,10 +379,10 @@ function renderPropsTable(data, interlacingCounts) {
     idx++;
   }
   const header = '<tr class="hdr"><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' +
-    '<th>Polynomial</th>' +
-    '<th>' + headerLabel('Zeros and shape', 'Real-rooted implies ultra-log-concave, which implies log-concave.') + '</th>' +
-    '<th>' + headerLabel('Symmetry', 'Gamma-positive implies palindromic.') + '</th>' +
-    '<th>' + headerLabel('Interlacing', 'How many earlier polynomials of degree within one of this one it interlaces, counting back until the first failure (Bézout method).') + '</th></tr>';
+    '<th scope="col">Polynomial</th>' +
+    '<th scope="col">' + headerLabel('Zeros and shape', 'Real-rooted implies ultra-log-concave, which implies log-concave.') + '</th>' +
+    '<th scope="col">' + headerLabel('Symmetry', 'Gamma-positive implies palindromic.') + '</th>' +
+    '<th scope="col">' + headerLabel('Interlacing', 'How many earlier polynomials of degree within one of this one it interlaces, counting back until the first failure (Bézout method).') + '</th></tr>';
   const exact = typeof evidenceBadge === 'function' ? ' ' + evidenceBadge('finite_exact_observation') : '';
   const toolbar = '<div class="result-actions">' +
     resultButton('Find a recurrence', 'openRecurrenceTab()') +

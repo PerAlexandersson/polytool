@@ -1,4 +1,4 @@
-const ASSET_VERSION = '20261027d';
+const ASSET_VERSION = '20261202a';
 const EXAMPLES = {
   eulerian: {
     label: 'Eulerian polynomials A_n(t) \u2014 descent generating function on S_n',

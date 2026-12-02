@@ -210,7 +210,7 @@ test('table polynomials hide the symbols and offer a spoken form; headers and ba
   const html = results[0];
   assert.match(html, /<span aria-hidden="true">1 \+ 4t \+ t<sup>2<\/sup><\/span><span class="visually-hidden">1 plus 4 t plus t to the power 2<\/span>/);
   assert.match(html, /<th scope="col">n<span class="visually-hidden"> \(row number\)<\/span><\/th>/);
-  assert.match(html, /<th>Interlacing <button type="button" class="help-tip" aria-label="Help: Interlacing">/);
+  assert.match(html, /<th scope="col">Interlacing <button type="button" class="help-tip" aria-label="Help: Interlacing">/);
   assert.match(html, /visually-hidden">interlaces the previous polynomial \(1 before it\): yes</);
   assert.match(html, /visually-hidden">real-rooted: yes</);
   assert.match(html, /visually-hidden">gamma-positive: yes</);

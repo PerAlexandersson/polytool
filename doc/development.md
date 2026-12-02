@@ -250,7 +250,7 @@ node --test web/tests/*.test.cjs
 
 `web/stage-site.sh OUTPUT_DIR [WASM_DIR]` stages the complete static site the
 application serves: `index.html`, `favicon.svg`, `app.css`, `js/*.js`,
-`pkg/polytool_web.js`, `pkg/polytool_web_bg.wasm` and `provenance.json`
+`vendor/` (KaTeX), `pkg/polytool_web.js`, `pkg/polytool_web_bg.wasm` and `provenance.json`
 (schema `polytool.web-site.v1`: source commit, web crate and asset versions,
 `rustc` and `wasm-pack` versions, and the SHA-256 of every file). Without
 `WASM_DIR` it builds the bundle first with `web/build.sh`. It refuses a bundle
@@ -280,6 +280,16 @@ run the real WASM exports. With `POLYTOOL_CLI` naming a `polytool` binary as
 well, `recurrence-transforms.test.cjs` checks that the CLI and the browser
 produce identical transform and implicit reports and that each replays the
 other's reports.
+
+The browser test also checks the shell: routes (`#workflow/tab`), the tab
+keyboard pattern, help tips by focus and by tap, stale-result banners,
+example auto-run, the input-use notice, and that loading the page makes no
+third-party request. `shell.test.cjs`, `page-ids.test.cjs` and
+`properties-render.test.cjs` unit-test the route parser, the status tones,
+the element ids the scripts rely on, the verdict wording, the spoken forms of
+polynomials and badges, and exactness of large coefficients. For an
+accessibility pass, run axe-core over a staged site in a browser (it is not a
+dependency of the repository).
 
 ## Adding a real-rootedness theorem route
 

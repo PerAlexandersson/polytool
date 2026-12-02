@@ -1,6 +1,42 @@
 # Web arbitrary-precision contract and build
 
-The recurrence panel also offers **Compare representations**. It uses the
+## Page layout
+
+The page has two cards. The **Input** card holds the choice of input (one
+polynomial, a polynomial sequence, or an integer sequence; a bare URL opens the
+polynomial-sequence workflow), an example picker, the labelled input field with
+a live summary of what was parsed ("14 polynomials, degrees 0 to 13"), and a
+help tip listing the accepted formats. The **Tool** card holds the tabs
+Properties, Decomposition, Recurrence, Transform and OEIS; each panel has one
+primary button with the status line beside it. Routes have the form
+`#workflow/tab` (for example `#polynomial-sequence/transform`); the older
+`#workflow` hashes still work. Choosing an example runs the Properties or
+Decomposition tab at once; Ctrl+Enter runs the active tab.
+
+Every result starts with a verdict line and its evidence label, then the
+formula or table, then actions; code, JSON, bounds and long sections are
+collapsed. When the input changes, results computed from the old input are
+marked stale with a "Run again" button. When the active tool does not read the
+input (Transform on a bundled family, or a search on an example), a notice says
+so and offers "Use this input", and the input field is shown as a short strip.
+Help is given by small (?) tips that open on hover, keyboard focus and tap and
+close with Escape.
+
+Accessibility: the tabs follow the ARIA tab pattern (one tab stop, arrow keys),
+the status line is a polite live region that states the answer in words
+("14 polynomials checked: all real-rooted, …"), property badges and evidence
+labels have spoken names ("real-rooted: yes"), polynomials have a spoken form
+("t plus 7 t to the power 2"), and scrollable code and tables are focusable,
+labelled regions. The page uses system fonts and the vendored KaTeX in
+`web/vendor/katex-0.16.9/` (script, stylesheet, `woff2` fonts and licence,
+unchanged from the npm package), so loading it makes no third-party request;
+only the OEIS lookup contacts another server, on the user's request.
+
+## Recurrence tab
+
+The recurrence panel searches for **The simplest recurrence**, **A recurrence
+within bounds**, **Alternatives to compare** or **All recurrences within
+bounds**. **Alternatives to compare** It uses the
 visible length, coefficient-degree and derivative-order bounds, and a global
 configuration limit (default 2000). A table lets the user select a formula,
 copy its text/LaTeX/JSON, and extend the sequence with that selected formula.
@@ -8,7 +44,7 @@ It displays checked starting indices, held-out row counts, and partial coverage.
 The interface preserves the task-oriented UI and row-extension feature deployed
 from `878113b`, which had not yet reached the parent integration branch.
 
-The **Full search** mode uses the entered polynomial rows by default. Choose
+**All recurrences within bounds** uses the entered polynomial rows by default. Choose
 the maximum number of previous terms and derivative order; coefficient bounds
 are in a separate expandable section. The first-row index is explicit. The
 browser searches every length/order combination within these bounds, with up
@@ -34,6 +70,8 @@ The WASM exports `find_recurrence_spaces(request_json)` and
 For the sources `A171608` and the binomial example, the guided form can
 rescale coefficients first (`coefficient_rescaling`, divide the coefficient of
 `x^k` by `k!` or `(k!)^2`). Formulas then name the rescaled rows `Q`.
+
+## Transform tab
 
 The **Transform** tab (polynomial-sequence workflow) applies the coordinate
 changes of `recurrence transform` and the diagonal and antecedent maps of
@@ -134,6 +172,8 @@ and `certified_complete_space` use the certified style,
 (at most six representations) open every representation; larger ones open from
 the tree links.
 
+## Exact values across the WASM boundary
+
 The browser wrapper parses polynomial input with `parse_polynomials_bigint`.
 Every integer coefficient returned across its string-based WASM/JSON boundary
 is a canonical decimal string, including input, gamma, decomposition, and
@@ -141,6 +181,8 @@ recurrence-initial coefficients. Resultants and discriminants are decimal
 strings as well. Browser code must keep these values as strings or convert
 them to JavaScript `BigInt` for exact arithmetic; converting them to `Number`
 can round values above `2^53`.
+
+## Build and staging
 
 Build the no-modules bundle with `wasm-pack`:
 
@@ -155,10 +197,14 @@ it loads `pkg/polytool_web.js` and `pkg/polytool_web_bg.wasm`. Serve the
 whole `web/` directory (for example with `python3 -m http.server`) to try it
 locally. When a served file changes, bump `ASSET_VERSION` in `web/js/config.js`
 together with the `?v=` queries in `index.html`; `page-assets.test.cjs` checks
-that they agree.
+that they agree. To upgrade KaTeX, unpack the new npm package into a new
+`vendor/katex-VERSION/` directory (the version in the path keeps cached fonts
+apart), keep its `LICENSE`, ship only the `woff2` fonts, and update the two
+references in `index.html`.
 
 `web/stage-site.sh OUTPUT_DIR [WASM_DIR]` assembles exactly the served files
-(`index.html`, `favicon.svg`, `app.css`, `js/*.js` and the two `pkg/` files)
+(`index.html`, `favicon.svg`, `app.css`, `js/*.js`, `vendor/` and the two
+`pkg/` files)
 in `OUTPUT_DIR`, with a `provenance.json` naming the source commit, the
 versions and the SHA-256 of every file; serve that directory as it is. CI
 builds it on every push and pull request, runs the browser smoke test against

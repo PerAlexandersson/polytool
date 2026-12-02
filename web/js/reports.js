@@ -122,7 +122,8 @@ function ruleTextTex(text, options) {
 }
 
 function formulaHtml(tex) {
-  return '<div class="recurrence-display" tabindex="0" role="region" aria-label="Formula">' + katexInline(tex) + '</div>';
+  // A group, not a region: a report holds many formulas, and landmarks must have unique names.
+  return '<div class="recurrence-display" tabindex="0" role="group" aria-label="Formula">' + katexInline(tex) + '</div>';
 }
 
 // A coordinate map such as `Q_n(x) = (1 + x)^(d_n) P_n(x/(1 + x))` as TeX; null unless the whole
@@ -262,8 +263,9 @@ function rootEnclosureText(root) {
 function rowsTableHtml(title, columns, rows, firstIndex, limit, variables) {
   if (!rows || !rows.length) return '';
   const shown = rows.slice(0, limit || 6);
-  let html = '<details><summary>' + esc(title) + ' (' + rows.length + ' rows)</summary><div class="report-rows" tabindex="0" role="region" aria-label="' + escAttr(title) + ' table"><table><thead><tr><th>n</th>' +
-    columns.map(c => '<th>' + katexInline(c) + '</th>').join('') + '</tr></thead><tbody>';
+  let html = '<details><summary>' + esc(title) + ' (' + rows.length + ' rows)</summary><div class="report-rows" tabindex="0" role="region" aria-label="' + escAttr(title) + ' table"><table><thead><tr><th scope="col">n</th>' +
+    columns.map(c => '<th scope="col"><span class="visually-hidden">' + esc(c) + '</span><span aria-hidden="true">' +
+      katexInline(c) + '</span></th>').join('') + '</tr></thead><tbody>';
   shown.forEach((row, i) => {
     html += '<tr><td>' + esc(firstIndex + i) + '</td>' + row.map((cell, j) => '<td>' + katexInline(rowPolyTex(cell, variables && variables[j])) + '</td>').join('') + '</tr>';
   });

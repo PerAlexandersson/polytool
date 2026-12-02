@@ -723,7 +723,7 @@ test('representation search view marks maps, duplicates, budget events and evide
   assert.match(one, /Why the description is unique.*evidence-certified[^>]*>Certified/s);
   assert.match(one, /Fit menu: complete; 42 configurations considered, 3 fit\(s\) found/);
   assert.match(one, /A transport step failed: step &lt;img/);
-  assert.match(one, /<th><k>Q_n<\/k><\/th>/);
+  assert.match(one, /<th scope="col"><span class="visually-hidden">Q_n<\/span><span aria-hidden="true"><k>Q_n<\/k><\/span><\/th>/);
   const two = card.slice(card.indexOf('id="rep-3-2"'));
   assert.match(two, /Same sequence as representation 0\./);
   assert.match(two, /evidence-fail[^>]*>Fails on rows/);

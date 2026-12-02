@@ -65,7 +65,8 @@
   and keep adapters thin.
 - The web page `web/index.html` is markup only. Styles are in `web/app.css` and the
   classic (non-module) scripts in `web/js/`, loaded in the order listed in
-  `index.html`, so a later file may use earlier globals. `ASSET_VERSION`
+  `index.html`, so a later file may use earlier globals. Third-party files (KaTeX)
+  live unchanged in `web/vendor/`; the page makes no third-party request on load. `ASSET_VERSION`
   (`js/config.js`) must equal the `?v=` query on every local asset in `index.html`;
   bump it for every change to a served file (`web/tests/page_source.cjs` and
   `web/tests/page-assets.test.cjs` check this). The two Web Workers are still created

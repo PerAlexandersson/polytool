@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Web application redesign. The page has an Input card (workflow choice,
+  example picker, labelled input with a live summary of what was parsed) and a
+  Tool card (tabs Properties, Decomposition, Recurrence, Transform, OEIS; the
+  first tab was called Overview), with one primary button and the status line
+  per panel. Results lead with a verdict and its evidence label; code, JSON and
+  long sections are collapsed; property badges are spelled out ("real-rooted",
+  "gamma-positive") instead of codes. Results from an older input are marked
+  stale, and tools that do not read the input say so. Help paragraphs became
+  (?) tips that work by hover, keyboard focus and tap. Routes take the form
+  `#workflow/tab` (old hashes still work) and a bare URL opens the
+  polynomial-sequence workflow. Screen readers: ARIA tabs, a main landmark,
+  spoken names for badges and polynomials, labelled focusable scroll regions,
+  and a status line that states the answer in words. One stylesheet with
+  system fonts, a type and spacing scale and a matching dark scheme; no
+  sideways scrolling at 375 px. KaTeX 0.16.9 is vendored in `web/vendor/` and
+  Google Fonts are gone, so the page makes no third-party request on load.
+  No computed result changes.
 - Weekly discovery sweep: the new `discovery-sweep.yml` workflow runs the full
   proof-discovery fingerprint sweep over every catalog entry each Monday (and
   on demand), keeping the complete reports as an artifact when a fingerprint
