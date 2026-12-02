@@ -170,6 +170,14 @@
   pseudo-remainder sequence; `ore-algebra`'s kernel uses
   `exact_algebra::rational_reconstruction`. Results are unchanged.
 
+- `export_reverse_hermite_replay` exports exact finite lag coefficients and
+  seeds for homogeneous two-lag recurrences intertwined by the reverse-Hermite
+  map. The generated Lean file defines both sequences independently and applies
+  `RealRooted.eq_reverseHermiteTransform_of_lag_two`; it contains no proof holes.
+  The A261139 -> A261318 example and fixtures exercise the first transport.
+  Generation does not run Lean, establish an OEIS identification, or prove
+  real-rootedness; the export retains `lean_replay: "not_attempted"`.
+
 - `bkw-scout`, `BkwSymbol::roots_at` and `dominant_tie_at` (issue #43): the
   Durand--Kerner start circle uses Fujiwara's root bound
   `2 max_k |a_{n-k}|^(1/k)` instead of the Cauchy bound `1 + max_k |a_k|`,

@@ -1053,7 +1053,7 @@ companion form: the state `V(p) = (T(p), ..., T(u^(R-1) p))` satisfies
 | `(a + b t) f + kappa (t - l)(t - h) f'` | `[a + b l - kappa (h-l) m_l, a + b h + kappa (h-l) m_h] -> [l, h]`, iff | RealRooted `intervalBasisMap_maps_realRootedIn_iff` |
 | `(a + b t) f - kappa f'` | real-rooted inputs to real-rooted images | Ma--Wang Thm 2 |
 | `(L + k s) P_k`, `s >= 0` | `T = U_g o R_s`; `(-inf, 0] -> (-inf, h]` | RealRooted `basisMap_factorization_of_scalarIndex_recurrence`; Su--Yang--Zhang 2013 Thm 4; Brenti 1989 Thm 2.4.3 |
-| Narayana `N_(k,m)`, `m >= 0` | `(-inf, 0] -> (-inf, 0]` (PF to PF) | Mao--Wang arXiv:2607.01572 Thm 1; RealRooted `narayanaTransformPreservesPF`, `narayanaPolynomial_deriv_lag_rec` |
+| Narayana `N_(k,m)`, `m >= 0` | `(-inf, 0] -> (-inf, 0]` (PF to PF) | Mao--Wang arXiv:2607.01572 Thm 1; RealRooted `IsPFPolynomial.narayanaTransform`, `narayanaPolynomial_deriv_lag_rec` |
 | Eulerian `A°`: `1, t A_k` | `[-1, 0] -> (-inf, 0]` | Athanasiadis arXiv:2302.00754 Thm 1; RealRooted `EulerianTransform.transform_magicExpansion_isPF` |
 | derangement `d_k` | `[-1, 0] -> (-inf, 0]` (forward only) | Brändén--Solus arXiv:1808.04141 Cor 3.7; RealRooted `DerangementTransform.transform_magicExpansion_isPF` |
 

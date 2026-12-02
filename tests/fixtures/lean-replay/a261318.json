@@ -1,0 +1,168 @@
+{
+  "schema": "polytool.reverse-hermite-replay.v1",
+  "source": {
+    "schema": "polytool.recurrence.v1",
+    "first_index": 0,
+    "initial_polynomials": [
+      [
+        "1"
+      ],
+      [
+        "0"
+      ],
+      [
+        "0",
+        "0",
+        "1"
+      ]
+    ],
+    "recurrence": {
+      "terms": [
+        {
+          "offset": 1,
+          "deriv_order": 0,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "-2",
+                "1"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 1,
+          "deriv_order": 1,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "0",
+                "1"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 2,
+          "deriv_order": 0,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "-1",
+                "1"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 2,
+          "deriv_order": 1,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "0",
+                "1"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "target": {
+    "schema": "polytool.recurrence.v1",
+    "first_index": 0,
+    "initial_polynomials": [
+      [
+        "1"
+      ],
+      [
+        "0"
+      ],
+      [
+        "0",
+        "1",
+        "1"
+      ]
+    ],
+    "recurrence": {
+      "terms": [
+        {
+          "offset": 1,
+          "deriv_order": 0,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "-2",
+                "1"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 1,
+          "deriv_order": 1,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "0",
+                "2"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 2,
+          "deriv_order": 0,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "-1",
+                "1"
+              ]
+            ]
+          }
+        },
+        {
+          "offset": 2,
+          "deriv_order": 1,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "0",
+                "2"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "lag_coefficients": [
+    {
+      "multiplication": [
+        "1"
+      ],
+      "constant": [
+        "-2"
+      ]
+    },
+    {
+      "multiplication": [
+        "1"
+      ],
+      "constant": [
+        "-1"
+      ]
+    }
+  ],
+  "lean_replay": "not_attempted"
+}

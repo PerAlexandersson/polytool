@@ -138,7 +138,7 @@ pub(super) fn published(map: &BasisMap) -> Result<Option<Analysis>, RecurrenceEr
                  roots to a polynomial with only real nonpositive roots (PF to PF)",
                 format!("N_(k,{m})(t)"),
                 vec![
-                    "RealRooted.narayanaTransformPreservesPF",
+                    "RealRooted.IsPFPolynomial.narayanaTransform",
                     "RealRooted.narayanaPolynomial_deriv_lag_rec",
                     "RealRooted.narayanaPolynomial_one",
                 ],
