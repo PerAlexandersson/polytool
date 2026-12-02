@@ -204,7 +204,9 @@ For general recurrence proofs, use `polytool recurrence prove --recurrence
 recurrence.json`. The [proof-discovery guide](doc/proof-discovery.md) explains
 the exact theorem checks, certificates and Lean correspondence. Rational
 generating functions also have [effective dominant-pair certificates](doc/effective-bkw.md)
-through `polytool bkw effective`. For the
+through `polytool bkw effective`, and `polytool bkw dominance` decides
+whether some nonreal parameter gives two or more dominant characteristic roots
+([nonreal dominance queries](doc/dominance-queries.md)). For the
 degree law and the leading-coefficient signs of every row, use `polytool
 recurrence degree --recurrence recurrence.json` (see
 [doc/cli-recurrence.md](doc/cli-recurrence.md#degree-laws-and-leading-coefficients)).

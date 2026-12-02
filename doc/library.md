@@ -235,6 +235,9 @@ multiplicity: inside the open region, on its boundary, and outside.
 Regions include upper/lower and left/right half-planes, the unit disk and
 its exterior, rational-radius disks with Gaussian-rational centers, and
 arbitrary nonsingular Gaussian-rational Möbius images of the upper half-plane.
+`stability::dominance` decides nonreal dominance queries for parametric
+characteristic polynomials. `stability::parametric` holds its Schur–Cohn
+formula compiler. See [dominance-queries.md](dominance-queries.md).
 
 Upper/lower verdicts mean avoidance; left/right and disk/exterior verdicts
 mean all roots strictly inside. Use

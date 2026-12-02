@@ -5,7 +5,13 @@
 //! answer and time:
 //!
 //! ```text
-//! cargo run --release --example dominance_benchmark -- [z3-path] [seconds] [smt2-directory]
+//! cargo run --release --example dominance_benchmark -- [z3-path] [seconds] [smt2-directory] [compilers]
+//! ```
+//!
+//! `compilers` is a comma-separated subset of `automatic,first-order,radial`
+//! (default: all three); use `-` to skip writing SMT-LIB files.
+//!
+//! ```text
 //! ```
 
 use exact_stability::dominance::solving::solve_dominance_formula;
@@ -74,6 +80,30 @@ fn cases() -> Vec<(&'static str, CharacteristicPolynomial)> {
             "t^3-x^2*t-x",
             polynomial(&[&[0, -1], &[0, 0, -1], &[0], &[1]]),
         ),
+        (
+            "(t-2)(t^2-x*t+1)",
+            polynomial(&[&[-2], &[1, 2], &[-2, -1], &[1]]),
+        ),
+        (
+            "t^6-x*t^5-1",
+            polynomial(&[&[-1], &[0], &[0], &[0], &[0], &[0, -1], &[1]]),
+        ),
+        (
+            "t^8-x*t^7-1",
+            polynomial(&[&[-1], &[0], &[0], &[0], &[0], &[0], &[0], &[0, -1], &[1]]),
+        ),
+        (
+            "t^5-x*t^2-1",
+            polynomial(&[&[-1], &[0], &[0, -1], &[0], &[0], &[1]]),
+        ),
+        (
+            "t^4-x*t^3+x*t-1",
+            polynomial(&[&[-1], &[0, 1], &[0], &[0, -1], &[1]]),
+        ),
+        (
+            "t^3-x*t^2+x^2*t-1",
+            polynomial(&[&[-1], &[0, 0, 1], &[0, -1], &[1]]),
+        ),
     ]
 }
 
@@ -83,14 +113,21 @@ fn main() {
     let solver = arguments
         .first()
         .map(|path| SmtSolverCommand::z3(path, Duration::from_secs(seconds)));
-    let directory = arguments.get(2);
+    let directory = arguments.get(2).filter(|d| d.as_str() != "-");
+    let selected = arguments
+        .get(3)
+        .cloned()
+        .unwrap_or_else(|| "automatic,first-order,radial".into());
     println!("input\tcompiler\troute\tbuild_ms\tpolys\tterms\tmax_deg\tatoms\tsmt_bytes\tanswer\tsolve_ms");
     for (name, p) in cases() {
-        for compiler in [
-            DominanceCompiler::Automatic,
-            DominanceCompiler::FirstOrder,
-            DominanceCompiler::Radial,
+        for (label, compiler) in [
+            ("automatic", DominanceCompiler::Automatic),
+            ("first-order", DominanceCompiler::FirstOrder),
+            ("radial", DominanceCompiler::Radial),
         ] {
+            if !selected.split(',').any(|s| s == label) {
+                continue;
+            }
             let start = Instant::now();
             let analysis = analyze_dominance(
                 &p,

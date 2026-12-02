@@ -106,7 +106,34 @@ the term limit is reached. The JSON schema is `polytool.bkw-dominance.v1`.
 prints, for each input and compiler, the construction time, the formula size
 and the solver answer and time.
 
-BENCHMARK_TABLE
+Measured on one core with Z3 5.4.1 (`pip install z3-solver`) and a 60 s limit.
+"Automatic" is the default dispatch. Build times are under 3 ms unless stated.
+
+| Input `P(x, t)` | Route | Polys / terms / max degree | SMT-LIB bytes | Z3 |
+| --- | --- | --- | --- | --- |
+| `t² − xt + 1` | pencil | 5 / 13 / 4 | 439 | unsat, 15 ms |
+| `(t − x)(t − 1)` | pencil | 5 / 12 / 2 | 353 | sat, 15 ms |
+| `(t − 2(x+1))(t − (x+1))` | quadratic | 2 / 10 / 4 | 280 | unsat, 10 ms |
+| `t³ − 3t + x(1 − 5t²/2)` | pencil (cubic) | 7 / 84 / 16 | 2168 | sat, 30 ms |
+| `(t² + 1)(t + x)` | fixed factor + pencil | 4 / 10 / 4 | 390 | sat, 15 ms |
+| `(t − 2)(t² − xt + 1)` | fixed factor + pencil | 8 / 22 / 4 | 698 | sat, 15 ms |
+| `(t − x)²(t − 1)` | fixed factor `t − 1` + radial | 10 / 46 / 8 | 1253 | sat, 15 ms |
+| `t³ − (x+1)t² + xt − x` | pencil (cubic) | 7 / 125 / 16 | 3023 | sat, 4.7 s |
+| `t⁴ − xt³ + xt − 1` | pencil | 6 / 16 / 4 | 658 | unsat, 15 ms |
+| `t⁴ − xt² − 1` | pencil | 20 / 542 / 30 | 23854 | timeout |
+| `t⁵ − xt⁴ − 1` | pencil | 42 / 3642 / 64 | 289020 | timeout (build 25 ms) |
+| `t⁸ − xt⁷ − 1` | pencil | 186 / 93263 / 196 | 20.5 MB | timeout (build 49 s) |
+| `t³ − x²t − x` | first-order | 25 / 275 / 13 | 7313 | timeout |
+| `t³ − x³`, `t⁴ − x³` | degree gap | — | — | exact (certificate / witness) |
+| `t³ + t² + t − x` | constant-term cubic | — | — | exact witness |
+
+The general three-variable formulas are the reference. With `--compiler
+radial` or `first-order`, the cubic pencils above all exceed 60 s. One
+exception is `t³ − xt − 1`, where radial takes 35 ms and first-order 51 s.
+The reduced routes therefore matter. Pencils of degree 3 and sparse pencils of
+degree 4 are decided in milliseconds. Dense pencils from degree 4 on, and
+non-pencil cubics, give formulas that Z3 5.4.1 does not decide within a
+minute. Their SMT-LIB export is still exact and can go to other solvers.
 
 Sources: polytool issue #121 and its follow-up comment; Plaumann–Putinar,
 *A Relative Grace Theorem for Complex Polynomials* (Schur kernel);
