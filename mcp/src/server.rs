@@ -1055,7 +1055,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Decide whether some nonreal x gives P(x,t) two or more dominant roots (the spectral half of BKW). Exact prepasses, the degree-gap theorem and the constant-term cubic classification decide many inputs; otherwise returns an existential real formula (coprime pencil in (u,Y), quadratic, fixed-factor or first-order Schur-Cohn chains) with its size and optional SMT-LIB text (include_smtlib) for an external solver. No solver is run. Amplitude and nondegeneracy conditions are separate."
+        description = "Exact nonreal dominance query (BKW spectral half): does some nonreal x give P(x,t) two or more dominant roots? Returns an exact decision or an existential real formula (size, optional SMT-LIB); runs no solver."
     )]
     pub fn bkw_dominance(
         &self,
