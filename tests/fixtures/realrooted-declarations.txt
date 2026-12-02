@@ -1,4 +1,4 @@
-# RealRooted commit fb5ee4b2e6ba36c3787e679b46412d41b38218e5
+# RealRooted commit f85a6b5623d18fbcd9bb0f833c3bd9f7bad91000
 # Source declaration inventory; not a proof or axiom audit.
 declaration	RealRooted.BigDescents132.bigDescentPoly
 declaration	RealRooted.BigDescents321.bigDescentPoly_splits
@@ -82,6 +82,7 @@ declaration	RealRooted.Toeplitz.Circle.strictInterl_of_circleNonneg
 module	RealRooted.Transforms.PoissonTransport
 module	RealRooted.Transforms.ReverseHermite.Basic
 module	RealRooted.Transforms.ReverseHermiteTransport
+module	RealRooted.Transforms.TouchardTransport
 declaration	RealRooted.X_pow_mul_reverse_eq_zero_or_splits
 declaration	RealRooted.affineEndpointStep_closed
 declaration	RealRooted.affineEndpointStep_rootMultiplicity_neg_one
@@ -93,6 +94,7 @@ declaration	RealRooted.derivLag_eval_zero_pos
 declaration	RealRooted.derivLag_strictInterl_and_noCommonRoot
 declaration	RealRooted.derivLag_strictInterl_of_nonnegCoeffs
 declaration	RealRooted.derivativeRecurrence_natDegree_eq_and_leadingCoeff_pos_of_cancel
+declaration	RealRooted.eq_basisTransform_touchard_of_factor_recurrence
 declaration	RealRooted.eq_parityProduct_of_thirdOrderRecurrence
 declaration	RealRooted.eq_pow_mul_of_factoredThreeTerm
 declaration	RealRooted.eq_reverseHermiteTransform_of_lag_two

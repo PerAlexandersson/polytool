@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `export_touchard_replay` identifies independent product and differential
+  recurrences through the Touchard basis. It compares the complete factor
+  polynomials and every prefix seed, reuses the Poisson coefficient certificate,
+  and exports an all-index Lean identity. PF obligations remain on the
+  transformed factors and seeds; the source factors may have nonreal zeros.
+  Source generation retains `lean_replay: "not_attempted"`.
+
 - `export_poisson_replay` recognizes homogeneous single-lag differential
   recurrences by exact factorial coefficient identities in the row index
   and polynomial variable, including every required derivative coefficient.

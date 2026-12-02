@@ -397,6 +397,7 @@ mod lean_replay;
 mod library;
 mod poisson_replay;
 mod search;
+mod touchard_replay;
 pub use forward::{
     apply_basis_map_to_family, BasisMapImage, BasisMapImageConstruction, BasisMapImageOptions,
     BASIS_MAP_IMAGE_SCHEMA,
@@ -413,6 +414,10 @@ pub use poisson_replay::{
 pub use search::{
     find_basis_map_lifts, BasisMapLiftRejection, BasisMapLiftReport, BasisMapLiftSearchOptions,
     BASIS_MAP_LIFTS_SCHEMA,
+};
+pub use touchard_replay::{
+    export_touchard_replay, TouchardReplayExport, MAX_TOUCHARD_REPLAY_COEFFICIENT_CELLS,
+    TOUCHARD_REPLAY_SCHEMA,
 };
 
 pub(in crate::recurrence::lift) use certify::reverse_hermite_from_parent;
