@@ -373,9 +373,9 @@ function describeInputUse() {
   if (activeTab === 'recurrence' && spaces && spaces.checked) {
     const select = document.getElementById('spaceSource');
     if (!select || select.value === 'rows') return null;
-    if (select.value === 'custom') return 'Full search is using the custom request JSON below, not this input.';
+    if (select.value === 'custom') return 'The search for all recurrences is using the custom request JSON below, not this input.';
     const option = select.options[select.selectedIndex];
-    return 'Full search is using the example “' + option.text.replace(/^Example:\s*/, '') + '”, not this input.';
+    return 'The search for all recurrences is using the example “' + option.text.replace(/^Example:\s*/, '') + '”, not this input.';
   }
   return null;
 }

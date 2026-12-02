@@ -1118,6 +1118,64 @@ footer {
   .input-toolbar .example-picker { margin-left: 0; width: 100%; }
 }
 
+/* ---------- Recurrence and Transform forms ---------- */
+/* WP3 form markup additions: classes outside the section 4.2 contract. Tokens from section 4.1. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Label with its help tip on one line. */
+.field-label { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.field-label > label { font-size: var(--text-sm); font-weight: 600; }
+
+/* Fieldsets used as groups: legend with an optional tip, no frame. */
+fieldset.group-first { border-top: 0; padding-top: 0; margin-top: 0; }
+.group > legend, .schedule-group > legend, .maps-group > legend { display: flex; align-items: center; gap: var(--space-1); }
+.group-continued { margin: var(--space-3) 0 0; }
+.schedule-group, .maps-group { border: 0; padding: 0; margin: var(--space-3) 0 0; min-width: 0; }
+.schedule-group > legend, .maps-group > legend { padding: 0; font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-2); }
+.schedule-group[hidden] { display: none; }
+.schedule-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.schedule-row .field-inline { gap: var(--space-2); flex-wrap: nowrap; }
+.schedule-row .field-inline > label { font-weight: 600; }
+
+/* Search mode: vertical list on a phone, two by two on the desktop. */
+.mode-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-top: var(--space-1); }
+.check-row { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.check-list { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-top: var(--space-2); }
+.check-list > .check { margin-right: var(--space-4); }
+
+#repMapList.check-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-5); }
+
+.field > .field-note { margin: 0; }
+.action-bar .space-summary { flex: 1 1 100%; margin: 0; border-left: 0; padding-left: 0; order: 3; }
+
+.utility-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-5); margin: var(--space-4) 0 0; }
+.utility-row > details { flex: 1 1 14rem; margin: 0; }
+
+
+@media (max-width: 720px) {
+  .mode-list { flex-direction: column; }
+  #repMapList.check-columns { grid-template-columns: minmax(0, 1fr); }
+  .utility-row .field-inline { width: 100%; }
+}
+
+/* Tighter rhythm inside the tool card forms. */
+.tool-card .group { margin: var(--space-3) 0; padding-top: var(--space-3); }
+.tool-card .group > .field-grid, .tool-card .group > .check-list { margin-top: var(--space-1); margin-bottom: 0; }
+.tool-card .group-first { margin-top: var(--space-2); }
+.field-label-heading { font-size: var(--text-sm); font-weight: 600; margin: var(--space-2) 0 0; }
+.utility-row .field-inline select { width: min(40rem, 100%); }
+.maps-group + .schedule-group { margin-top: var(--space-3); }
+
 /* ===== Responsive ===== */
 @media (max-width: 720px) {
   body { padding: var(--space-3); }

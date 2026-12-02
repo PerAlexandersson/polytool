@@ -484,7 +484,7 @@ async function shellChecks(context, origin, width) {
   assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
   await page.check('input[name="searchMode"][value="spaces"]');
   await page.selectOption('#spaceSource', 'hermite');
-  assert.match(await page.locator('#inputUseNotice').innerText(), /Full search is using the example \u201cHermite polynomials\u201d/);
+  assert.match(await page.locator('#inputUseNotice').innerText(), /The search for all recurrences is using the example \u201cHermite polynomials\u201d/);
   await page.selectOption('#spaceSource', 'rows');
   assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
   await page.check('input[name="searchMode"][value="adaptive"]');
