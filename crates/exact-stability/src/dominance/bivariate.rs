@@ -262,6 +262,42 @@ pub fn interpolate(points: &[Q], values: &[Q]) -> Vec<Q> {
     result
 }
 
+/// Coefficient of `x^power`, as an ascending polynomial in `t`.
+pub fn x_power_column(p: &[Vec<Q>], power: usize) -> Vec<Q> {
+    u::trimmed(
+        &p.iter()
+            .map(|c| c.get(power).cloned().unwrap_or_else(Q::zero))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The fixed factor `G(t)`: the monic gcd in `ℚ[t]` of the coefficients of all
+/// powers of `x`. Its roots are roots of `P(x, ·)` for every `x`.
+pub fn fixed_factor(p: &[Vec<Q>]) -> Vec<Q> {
+    let x_degree = p.iter().filter_map(|c| u::degree(c)).max().unwrap_or(0);
+    (0..=x_degree).fold(Vec::new(), |g, power| u::gcd(&g, &x_power_column(p, power)))
+}
+
+/// `P / G(t)` for a fixed factor `G` of every `x`-power coefficient.
+pub fn divide_by_fixed_factor(p: &[Vec<Q>], g: &[Q]) -> BivariatePolynomial {
+    let x_degree = p.iter().filter_map(|c| u::degree(c)).max().unwrap_or(0);
+    let mut result: BivariatePolynomial = Vec::new();
+    for power in 0..=x_degree {
+        let column = u::divide_exact(&x_power_column(p, power), g).expect("fixed factor divides");
+        for (j, c) in column.iter().enumerate() {
+            if result.len() <= j {
+                result.resize(j + 1, Vec::new());
+            }
+            if result[j].len() <= power {
+                result[j].resize(power + 1, Q::zero());
+            }
+            result[j][power] = c.clone();
+        }
+    }
+    trim(&mut result);
+    result
+}
+
 /// `P = A(t) − φ(x)·B(t)` with `φ(0) = 0`, recognized from the coefficients of
 /// the powers of `x`.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -281,6 +281,21 @@ fn evaluate_at_root(polynomial: &[Q]) -> Gp {
     root_point().evaluate_integer_polynomial(&integer_polynomial(polynomial, &scale))
 }
 
+/// Comparison of a real expression with an algebraic constant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Relation {
+    /// `E < α`.
+    Less,
+    /// `E ≤ α`.
+    LessOrEqual,
+    /// `E = α`.
+    Equal,
+    /// `E ≥ α`.
+    GreaterOrEqual,
+    /// `E > α`.
+    Greater,
+}
+
 /// `y ∉ I_φ` for `y = N / D` with `D > 0`, as a formula in `N`, `D`.
 fn outside_level_interval(
     builder: &mut FormulaBuilder,
@@ -291,23 +306,32 @@ fn outside_level_interval(
     match interval {
         RealLevelInterval::Everything => RealFormula::False,
         RealLevelInterval::Empty => RealFormula::True,
-        RealLevelInterval::AtLeast(lower) => compare(builder, numerator, denominator, lower, true),
-        RealLevelInterval::AtMost(upper) => compare(builder, numerator, denominator, upper, false),
+        RealLevelInterval::AtLeast(lower) => {
+            compare(builder, numerator, denominator, lower, Relation::Less)
+        }
+        RealLevelInterval::AtMost(upper) => {
+            compare(builder, numerator, denominator, upper, Relation::Greater)
+        }
         RealLevelInterval::Closed { lower, upper } => {
-            let below = compare(builder, numerator, denominator, lower, true);
-            let above = compare(builder, numerator, denominator, upper, false);
+            let below = compare(builder, numerator, denominator, lower, Relation::Less);
+            let above = compare(builder, numerator, denominator, upper, Relation::Greater);
             builder.or([below, above])
         }
     }
 }
 
-/// `y < α` (when `below`) or `y > α`, for `y = N/D`, `D > 0`.
-fn compare(
+/// `N/D ⋈ α` for `D > 0`, without new variables.
+///
+/// For `α` the only root of the squarefree `p` in `(l, u)` and
+/// `s = sign p(l)`: on `(l, α)` `s·p > 0` and on `(α, u)` `s·p < 0`, so for
+/// example `E ≤ α ⇔ E ≤ l ∨ (l < E < u ∧ s·p(E) ≥ 0)`. `p(N/D)` is replaced by
+/// `D^deg p(N/D)`, which has the same sign.
+pub fn compare(
     builder: &mut FormulaBuilder,
     numerator: &P,
     denominator: &P,
     value: &RealAlgebraicNumber,
-    below: bool,
+    relation: Relation,
 ) -> RealFormula {
     // N − cD with c = n/d rational, scaled by d > 0.
     let shifted = |c: &Q| {
@@ -315,33 +339,26 @@ fn compare(
             .scale(c.denom())
             .subtract(&denominator.scale(c.numer()))
     };
-    let strict = if below {
-        SignCondition::Negative
-    } else {
-        SignCondition::Positive
-    };
-    let weak = if below {
-        SignCondition::NonPositive
-    } else {
-        SignCondition::NonNegative
+    let direct = match relation {
+        Relation::Less => SignCondition::Negative,
+        Relation::LessOrEqual => SignCondition::NonPositive,
+        Relation::Equal => SignCondition::Zero,
+        Relation::GreaterOrEqual => SignCondition::NonNegative,
+        Relation::Greater => SignCondition::Positive,
     };
     match value {
-        RealAlgebraicNumber::Rational(c) => builder.atom(&shifted(c), strict),
+        RealAlgebraicNumber::Rational(c) => builder.atom(&shifted(c), direct),
         RealAlgebraicNumber::Isolated {
             polynomial,
             lower,
             upper,
         } => {
-            // α is the only root of p in (l, u); s = sign p(l).
-            // y < α ⇔ y ≤ l ∨ (l < y < u ∧ s·p(y) > 0);
-            // y > α ⇔ y ≥ u ∨ (l < y < u ∧ s·p(y) < 0).
             let sign_at_lower = polynomial
                 .iter()
                 .rev()
                 .fold(Q::zero(), |acc, c| acc * lower + Q::from_integer(c.clone()))
                 .signum();
             let degree = polynomial.len() - 1;
-            // D^deg · p(N/D) = Σ p_k N^k D^{deg−k}.
             let mut homogenized = P::zero();
             for (k, c) in polynomial.iter().enumerate() {
                 homogenized = homogenized.add(
@@ -356,36 +373,46 @@ fn compare(
             } else {
                 homogenized
             };
-            let edge = if below {
-                builder.atom(&shifted(lower), weak)
-            } else {
-                builder.atom(&shifted(upper), weak)
-            };
+            // Inside (l, u), E ⋈ α corresponds to the opposite sign of s·p(E).
+            let inside_condition = direct.for_negated();
             let after_lower = builder.atom(&shifted(lower), SignCondition::Positive);
             let before_upper = builder.atom(&shifted(upper), SignCondition::Negative);
-            let side = builder.atom(&oriented, strict.for_negated());
+            let side = builder.atom(&oriented, inside_condition);
             let inside = builder.and([after_lower, before_upper, side]);
+            let edge = match relation {
+                Relation::Less | Relation::LessOrEqual => {
+                    builder.atom(&shifted(lower), SignCondition::NonPositive)
+                }
+                Relation::Greater | Relation::GreaterOrEqual => {
+                    builder.atom(&shifted(upper), SignCondition::NonNegative)
+                }
+                Relation::Equal => RealFormula::False,
+            };
             builder.or([edge, inside])
         }
     }
 }
 
-/// Pencil route for `P = A − φ(x)B` with `gcd(A, B) = 1`, `A` monic of
-/// degree `d ≥ 2` and `deg B < d`.
-///
-/// For a nonzero root `w = u + iv` with `B(w) ≠ 0`, `y = A(w)/B(w) = φ(x)`
-/// and the remaining roots divided by `w` are the roots of
-/// `q_w(z) = K(w, wz)` (degree `d − 1`). A nonreal dominance failure exists
-/// exactly when some such `w` has: a nonreal preimage `x` of `y`
-/// (`Y > 0 ∧ K(w, w̄) ≠ 0`, or `y` real outside `I_φ`), every root of `q_w` in
-/// the closed unit disk and at least one on its boundary. Two variables;
-/// `R` occurs only during construction.
-pub fn pencil_query(
+/// The pieces of the coprime pencil construction for a nonzero root
+/// `w = u + i√Y` of `P = A − φ(x)B`.
+struct PencilParts {
+    /// `Y ≥ 0 ∧ u² + Y > 0 ∧ |B(w)|² > 0 ∧ x ∉ ℝ` for some preimage `x`.
+    admissible: RealFormula,
+    /// Every other root has modulus at most `|w|` (w is dominant).
+    dominant: RealFormula,
+    /// `dominant` and some other root has modulus `|w|`.
+    tie: RealFormula,
+    /// `|w|² = u² + Y`.
+    modulus_squared: P,
+}
+
+fn pencil_parts(
+    builder: &mut FormulaBuilder,
     pencil: &Pencil,
     interval: &RealLevelInterval,
     limits: &ConstructionLimits,
     expired: &dyn Fn() -> bool,
-) -> Result<RealQuery, ConstructionError> {
+) -> Result<PencilParts, ConstructionError> {
     let table = bezoutian_table(&pencil.a, &pencil.b);
     let quotient: Vec<Gp> = {
         let coefficients = quotient_coefficients(&table);
@@ -395,29 +422,38 @@ pub fn pencil_query(
             .map(|c| root_point().evaluate_integer_polynomial(&integer_polynomial(c, &scale)))
             .collect()
     };
-    let mut builder = FormulaBuilder::new();
-    let disk = if quotient.len() == 3 {
-        cubic_pencil_boundary(&mut builder, &quotient)
-    } else {
-        let minors: Vec<P> = radial_leading_minors(&quotient, SCHUR, limits, expired)?
-            .iter()
-            .map(even_in_imaginary)
-            .collect();
-        let closed = closed_disk_formula_at(&mut builder, &minors, SQUARED_RADIUS, &BigInt::one());
-        let full = minors
-            .last()
-            .expect("positive degree")
-            .substitute_integer(SQUARED_RADIUS, &BigInt::one());
-        let boundary = builder.atom(&full, SignCondition::Zero);
-        builder.and([closed, boundary])
+    let (dominant, tie) = match quotient.len() {
+        // Degree one: w is the only root.
+        0 | 1 => (RealFormula::True, RealFormula::False),
+        3 => {
+            let tie = cubic_pencil_boundary(builder, &quotient);
+            let minors: Vec<P> = radial_leading_minors(&quotient, SCHUR, limits, expired)?
+                .iter()
+                .map(even_in_imaginary)
+                .collect();
+            let closed = closed_disk_formula_at(builder, &minors, SQUARED_RADIUS, &BigInt::one());
+            (closed, tie)
+        }
+        _ => {
+            let minors: Vec<P> = radial_leading_minors(&quotient, SCHUR, limits, expired)?
+                .iter()
+                .map(even_in_imaginary)
+                .collect();
+            let closed = closed_disk_formula_at(builder, &minors, SQUARED_RADIUS, &BigInt::one());
+            let full = minors
+                .last()
+                .expect("positive degree")
+                .substitute_integer(SQUARED_RADIUS, &BigInt::one());
+            let boundary = builder.atom(&full, SignCondition::Zero);
+            let tie = builder.and([closed.clone(), boundary]);
+            (closed, tie)
+        }
     };
     let w = root_point();
-    let modulus = builder.atom(
-        &P::variable(REAL_PART)
-            .power(2)
-            .add(&P::variable(SQUARED_IMAGINARY_PART)),
-        SignCondition::Positive,
-    );
+    let modulus_squared = P::variable(REAL_PART)
+        .power(2)
+        .add(&P::variable(SQUARED_IMAGINARY_PART));
+    let modulus = builder.atom(&modulus_squared, SignCondition::Positive);
     let y_nonnegative = builder.atom(
         &P::variable(SQUARED_IMAGINARY_PART),
         SignCondition::NonNegative,
@@ -453,11 +489,117 @@ pub fn pencil_query(
     let nonreal_level = builder.and([positive_y, off_axis]);
     // Re y = Re(A(w) conj B(w)) / |B(w)|².
     let real_numerator = even_in_imaginary(&a_value.multiply(&b_value.conjugate()).real);
-    let real_level_outside =
-        outside_level_interval(&mut builder, interval, &real_numerator, &b_norm);
+    let real_level_outside = outside_level_interval(builder, interval, &real_numerator, &b_norm);
     let nonreal_preimage = builder.or([nonreal_level, real_level_outside]);
-    let formula = builder.and([y_nonnegative, modulus, b_nonzero, nonreal_preimage, disk]);
+    let admissible = builder.and([y_nonnegative, modulus, b_nonzero, nonreal_preimage]);
+    Ok(PencilParts {
+        admissible,
+        dominant,
+        tie,
+        modulus_squared,
+    })
+}
+
+/// Pencil route for `P = A − φ(x)B` with `gcd(A, B) = 1`, `A` monic of
+/// degree `d ≥ 2` and `deg B < d`.
+///
+/// For a nonzero root `w = u + iv` with `B(w) ≠ 0`, `y = A(w)/B(w) = φ(x)`
+/// and the remaining roots divided by `w` are the roots of
+/// `q_w(z) = K(w, wz)` (degree `d − 1`). A nonreal dominance failure exists
+/// exactly when some such `w` has: a nonreal preimage `x` of `y`
+/// (`Y > 0 ∧ K(w, w̄) ≠ 0`, or `y` real outside `I_φ`), every root of `q_w` in
+/// the closed unit disk and at least one on its boundary. Two variables;
+/// `R` occurs only during construction.
+pub fn pencil_query(
+    pencil: &Pencil,
+    interval: &RealLevelInterval,
+    limits: &ConstructionLimits,
+    expired: &dyn Fn() -> bool,
+) -> Result<RealQuery, ConstructionError> {
+    let mut builder = FormulaBuilder::new();
+    let parts = pencil_parts(&mut builder, pencil, interval, limits, expired)?;
+    let formula = builder.and([parts.admissible, parts.tie]);
     Ok(builder.finish(PENCIL_NAMES, formula))
+}
+
+/// The fixed factor `G(t)` of `P = G·P₁`: `α = ρ_G²`, the largest squared
+/// root modulus of `G`, and whether `G` alone has two or more dominant roots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FixedFactorData {
+    /// `ρ_G² > 0` as an exact real algebraic number.
+    pub dominant_modulus_squared: RealAlgebraicNumber,
+    /// Whether `G` fails unique simple dominance on its own.
+    pub fails_alone: bool,
+}
+
+/// The failure of `P = G·P₁` from the dominant data of the moving factor at
+/// squared modulus `E` (`ρ₁² = E`): `(P₁ tie ∧ E ≥ α) ∨ E = α ∨ (G fails ∧ E ≤ α)`,
+/// all under "`E` is the dominant squared modulus of `P₁`".
+fn fixed_factor_combination(
+    builder: &mut FormulaBuilder,
+    fixed: &FixedFactorData,
+    tie: RealFormula,
+    modulus_squared: &P,
+) -> RealFormula {
+    let one = P::one();
+    let alpha = &fixed.dominant_modulus_squared;
+    let at_least = compare(
+        builder,
+        modulus_squared,
+        &one,
+        alpha,
+        Relation::GreaterOrEqual,
+    );
+    let equal = compare(builder, modulus_squared, &one, alpha, Relation::Equal);
+    let tie_above = builder.and([tie, at_least]);
+    let below = if fixed.fails_alone {
+        compare(builder, modulus_squared, &one, alpha, Relation::LessOrEqual)
+    } else {
+        RealFormula::False
+    };
+    builder.or([tie_above, equal, below])
+}
+
+/// Pencil route for `P = G(t)·(A − φ(x)B)` with a fixed factor `G` and
+/// coprime `A`, `B`.
+pub fn fixed_factor_pencil_query(
+    pencil: &Pencil,
+    interval: &RealLevelInterval,
+    fixed: &FixedFactorData,
+    limits: &ConstructionLimits,
+    expired: &dyn Fn() -> bool,
+) -> Result<RealQuery, ConstructionError> {
+    let mut builder = FormulaBuilder::new();
+    let parts = pencil_parts(&mut builder, pencil, interval, limits, expired)?;
+    let combination =
+        fixed_factor_combination(&mut builder, fixed, parts.tie, &parts.modulus_squared);
+    let formula = builder.and([parts.admissible, parts.dominant, combination]);
+    Ok(builder.finish(PENCIL_NAMES, formula))
+}
+
+/// Radial route for `P = G(t)·P₁(x, t)`: `R` is the dominant squared modulus
+/// of `P₁` (`C_R(P₁) ∧ M₁(R) = 0`, `R ≥ 0`), combined with the fixed factor as in
+/// [`fixed_factor_pencil_query`].
+pub fn fixed_factor_radial_query(
+    moving: &[Vec<Q>],
+    fixed: &FixedFactorData,
+    limits: &ConstructionLimits,
+    expired: &dyn Fn() -> bool,
+) -> Result<RealQuery, ConstructionError> {
+    let minors = parameter_radial_minors(moving, limits, expired)?;
+    let mut builder = FormulaBuilder::new();
+    let full = minors.last().expect("positive degree");
+    let nonreal = nonreal_parameter(&mut builder);
+    // R = 0 is allowed: the radial chains are valid there (all roots zero).
+    let radius = builder.atom(&P::variable(SQUARED_RADIUS), SignCondition::NonNegative);
+    let vanishes = builder.atom(full, SignCondition::Zero);
+    let disk = closed_disk_formula(&mut builder, &minors, SQUARED_RADIUS);
+    // Multiplicities are kept in P₁, so a repeated dominant root shows in M₁'.
+    let tie = builder.atom(&full.derivative(SQUARED_RADIUS), SignCondition::Zero);
+    let combination =
+        fixed_factor_combination(&mut builder, fixed, tie, &P::variable(SQUARED_RADIUS));
+    let formula = builder.and([nonreal, radius, vanishes, disk, combination]);
+    Ok(builder.finish(PARAMETER_NAMES, formula))
 }
 
 /// For `q(z) = αz² + βz + γ`, `α ≠ 0`: all roots in the closed unit disk and

@@ -219,13 +219,38 @@ fn coprime_cubic_pencil_and_noncoprime_fallback() {
             .query
             .evaluate(&point(Q::zero(), Q::one(), q(2, 1))));
     }
-    // (t^2 + 1)(t + x) is a non-coprime pencil: the first-order route finds
-    // the fixed tie ±i at x = i/2 (|x| < 1).
+    // (t^2 + 1)(t + x) is a non-coprime pencil with fixed factor t^2 + 1,
+    // whose roots ±i tie. The moving root w = -x has |w| <= 1 at x = i/2.
     let p = polynomial(&[&[0, 1], &[1], &[0, 1], &[1]]);
     let analysis = analyze(&p, DominanceCompiler::Automatic);
+    assert!(analysis.reductions.iter().any(|r| matches!(
+        r,
+        DominanceReduction::FixedFactor {
+            dominant_multiplicity: 2,
+            ..
+        }
+    )));
     let formula = formula_in(&analysis);
-    assert_eq!(formula.route, DominanceRoute::FirstOrder);
-    assert!(formula.query.evaluate(&point(Q::zero(), q(1, 4), Q::one())));
+    assert_eq!(formula.route, DominanceRoute::Pencil);
+    assert!(formula
+        .query
+        .evaluate(&point(Q::zero(), q(1, 4), Q::zero())));
+    check_with_solver(&p, formula, true);
+    // The first-order reference also accepts x = i/2 at R = 1.
+    let analysis = analyze(&p, DominanceCompiler::FirstOrder);
+    assert!(formula_in(&analysis)
+        .query
+        .evaluate(&point(Q::zero(), q(1, 4), Q::one())));
+    // (t - 2)(t^2 - x t + 1): the fixed root 2 dominates unless the moving
+    // pair reaches modulus 2; a nonreal x with a tie exists (w = 2i gives
+    // x = 2i + 1/(2i) = 3i/2, roots 2i and -i/2 next to 2).
+    let p = polynomial(&[&[-2], &[1, 2], &[-2, -1], &[1]]);
+    let analysis = analyze(&p, DominanceCompiler::Automatic);
+    let formula = formula_in(&analysis);
+    assert_eq!(formula.route, DominanceRoute::Pencil);
+    assert!(formula
+        .query
+        .evaluate(&point(Q::zero(), q(4, 1), Q::zero())));
     check_with_solver(&p, formula, true);
 }
 

@@ -28,7 +28,10 @@ fn cases() -> Vec<(&'static str, CharacteristicPolynomial)> {
     vec![
         ("t^2-x*t+1", polynomial(&[&[1], &[0, -1], &[1]])),
         ("(t-x)(t-1)", polynomial(&[&[0, 1], &[-1, -1], &[1]])),
-        ("(t-2(x+1))(t-(x+1))", polynomial(&[&[2, 4, 2], &[-3, -3], &[1]])),
+        (
+            "(t-2(x+1))(t-(x+1))",
+            polynomial(&[&[2, 4, 2], &[-3, -3], &[1]]),
+        ),
         (
             "t^3-3t+x(1-5/2t^2)",
             CharacteristicPolynomial::new(vec![
@@ -40,16 +43,37 @@ fn cases() -> Vec<(&'static str, CharacteristicPolynomial)> {
             .expect("monic"),
         ),
         ("(t^2+1)(t+x)", polynomial(&[&[0, 1], &[1], &[0, 1], &[1]])),
-        ("(t-x)^2(t-1)", polynomial(&[&[0, 0, -1], &[0, 2, 1], &[-1, -2], &[1]])),
+        (
+            "(t-x)^2(t-1)",
+            polynomial(&[&[0, 0, -1], &[0, 2, 1], &[-1, -2], &[1]]),
+        ),
         ("t^3-x*t^2-1", polynomial(&[&[-1], &[0], &[0, -1], &[1]])),
         ("t^3-x*t-1", polynomial(&[&[-1], &[0, -1], &[0], &[1]])),
-        ("t^3-(x+1)t^2+x*t-x", polynomial(&[&[0, -1], &[0, 1], &[-1, -1], &[1]])),
-        ("t^4-x*t^3-x*t-1", polynomial(&[&[-1], &[0, -1], &[0], &[0, -1], &[1]])),
-        ("t^4-x*t^2-1", polynomial(&[&[-1], &[0], &[0, -1], &[0], &[1]])),
-        ("t^5-x*t^4-1", polynomial(&[&[-1], &[0], &[0], &[0], &[0, -1], &[1]])),
+        (
+            "t^3-(x+1)t^2+x*t-x",
+            polynomial(&[&[0, -1], &[0, 1], &[-1, -1], &[1]]),
+        ),
+        (
+            "t^4-x*t^3-x*t-1",
+            polynomial(&[&[-1], &[0, -1], &[0], &[0, -1], &[1]]),
+        ),
+        (
+            "t^4-x*t^2-1",
+            polynomial(&[&[-1], &[0], &[0, -1], &[0], &[1]]),
+        ),
+        (
+            "t^5-x*t^4-1",
+            polynomial(&[&[-1], &[0], &[0], &[0], &[0, -1], &[1]]),
+        ),
         ("t^2-x^3*t+1", polynomial(&[&[1], &[0, 0, 0, -1], &[1]])),
-        ("t^3-x*t^2-x*t-x", polynomial(&[&[0, -1], &[0, -1], &[0, -1], &[1]])),
-        ("t^3-x^2*t-x", polynomial(&[&[0, -1], &[0, 0, -1], &[0], &[1]])),
+        (
+            "t^3-x*t^2-x*t-x",
+            polynomial(&[&[0, -1], &[0, -1], &[0, -1], &[1]]),
+        ),
+        (
+            "t^3-x^2*t-x",
+            polynomial(&[&[0, -1], &[0, 0, -1], &[0], &[1]]),
+        ),
     ]
 }
 
@@ -89,13 +113,17 @@ fn main() {
                 DominanceOutcome::NonrealDominanceFailure(evidence) => {
                     let kind = format!("{evidence:?}");
                     let kind = kind.split(['(', ' ', '{']).next().unwrap_or("");
-                    println!("{name}\t{compiler:?}\texact\t{build}\t-\t-\t-\t-\t-\tfailure ({kind})\t-");
+                    println!(
+                        "{name}\t{compiler:?}\texact\t{build}\t-\t-\t-\t-\t-\tfailure ({kind})\t-"
+                    );
                     continue;
                 }
                 DominanceOutcome::UniqueSimpleDominantRoot(reason) => {
                     let kind = format!("{reason:?}");
                     let kind = kind.split(['(', ' ', '{']).next().unwrap_or("");
-                    println!("{name}\t{compiler:?}\texact\t{build}\t-\t-\t-\t-\t-\tunique ({kind})\t-");
+                    println!(
+                        "{name}\t{compiler:?}\texact\t{build}\t-\t-\t-\t-\t-\tunique ({kind})\t-"
+                    );
                     continue;
                 }
             };

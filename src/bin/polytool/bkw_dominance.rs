@@ -95,6 +95,10 @@ fn evidence_json(evidence: &DominanceFailureEvidence) -> Value {
             "disk_center": [w.disk_center.real.to_string(), w.disk_center.imaginary.to_string()],
             "disk_radius": w.disk_radius.to_string(),
         }),
+        DominanceFailureEvidence::FixedFactorTieWhereMovingRootsVanish { common_factor } => json!({
+            "kind": "fixed_factor_tie_where_moving_roots_vanish",
+            "common_factor": common_factor.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        }),
         DominanceFailureEvidence::ConstantTermCubic { witness, scale } => json!({
             "kind": "constant_term_cubic",
             "normalized_parameter_real_part": witness.real_part.to_string(),
@@ -130,6 +134,14 @@ fn reduction_json(reduction: &DominanceReduction) -> Value {
             "a": p.a.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "b": p.b.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "phi": p.phi.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        }),
+        DominanceReduction::FixedFactor {
+            factor,
+            dominant_multiplicity,
+        } => json!({
+            "kind": "fixed_factor",
+            "factor": factor.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "dominant_multiplicity": dominant_multiplicity,
         }),
         DominanceReduction::DiscriminantFallback { discriminant } => json!({
             "kind": "discriminant_fallback",

@@ -9,7 +9,7 @@ use super::constant_term_cubic::{
 use super::degree_gap::{
     degree_gap_certificate, even_gap_witness, DegreeGapCertificate, EvenGapWitness,
 };
-use super::fixed::{fixed_polynomial_dominance, FixedPolynomialDominance};
+use super::fixed::{fixed_polynomial_dominance, largest_real_root, FixedPolynomialDominance};
 use super::level_interval::real_rooted_level_interval;
 use super::univariate as u;
 use super::CharacteristicPolynomial;
@@ -56,6 +56,13 @@ pub enum DominanceReduction {
     },
     /// `P = A − φ(x)B`.
     RecognizedPencil(Pencil),
+    /// `P = G(t)·P₁(x, t)` with a fixed factor `G` of positive degree.
+    FixedFactor {
+        /// Monic `G`, ascending.
+        factor: Vec<Q>,
+        /// `Σ m_ν²` over the dominant roots of `G` (one: unique and simple).
+        dominant_multiplicity: usize,
+    },
     /// The first-order formula needs the radial fallback at nonreal zeros of
     /// this discriminant `Δ(x)`.
     DiscriminantFallback {
@@ -85,6 +92,12 @@ pub enum DominanceFailureEvidence {
     DegreeGap(Box<DegreeGapCertificate>),
     /// Even degree gap: an explicit algebraic parameter with a conjugate tie.
     EvenDegreeGap(Box<EvenGapWitness>),
+    /// The fixed factor `G` has two or more dominant roots and every root of
+    /// the moving factor `P₁` vanishes at the nonreal roots of `common_factor`.
+    FixedFactorTieWhereMovingRootsVanish {
+        /// Monic gcd of the lower coefficients of `P₁`.
+        common_factor: Vec<Q>,
+    },
     /// Constant-term cubic classification with an explicit witness for the
     /// normalized family `t³ + αt² + βt + γ − x'`, where `x' = scale·x`.
     ConstantTermCubic {
@@ -298,6 +311,62 @@ pub fn analyze_dominance(
                     }),
                 );
             }
+        }
+        let factor = bv::fixed_factor(&q);
+        if u::degree(&factor).unwrap_or(0) > 0 {
+            let moving = bv::divide_by_fixed_factor(&q, &factor);
+            let gaussian: Vec<G> = factor.iter().cloned().map(G::from).collect();
+            let dominance = fixed_polynomial_dominance(&gaussian).expect("positive degree");
+            reductions.push(DominanceReduction::FixedFactor {
+                factor: factor.clone(),
+                dominant_multiplicity: dominance.dominant_multiplicity,
+            });
+            let fails_alone = !dominance.has_unique_simple_dominant_root();
+            let moving_degree = bv::t_degree(&moving).unwrap_or(0);
+            if fails_alone && moving_degree > 0 {
+                let lower = bv::content(&moving[..moving_degree]);
+                if lower.is_empty() || u::has_nonreal_root(&lower) {
+                    return finish(
+                        reductions,
+                        NonrealDominanceFailure(
+                            DominanceFailureEvidence::FixedFactorTieWhereMovingRootsVanish {
+                                common_factor: lower,
+                            },
+                        ),
+                    );
+                }
+            }
+            let fixed = compile::FixedFactorData {
+                dominant_modulus_squared: largest_real_root(&dominance.conjugate_product)
+                    .expect("the squared dominant modulus is a real root"),
+                fails_alone,
+            };
+            let pencil =
+                bv::recognize_pencil(&moving).filter(|p| u::degree(&u::gcd(&p.a, &p.b)) == Some(0));
+            let (route, query) = match pencil {
+                Some(pencil) => {
+                    let interval = real_rooted_level_interval(&pencil.phi);
+                    reductions.push(DominanceReduction::RecognizedPencil(pencil.clone()));
+                    (
+                        DominanceRoute::Pencil,
+                        compile::fixed_factor_pencil_query(
+                            &pencil,
+                            &interval,
+                            &fixed,
+                            &options.limits,
+                            expired,
+                        )?,
+                    )
+                }
+                None => (
+                    DominanceRoute::Radial,
+                    compile::fixed_factor_radial_query(&moving, &fixed, &options.limits, expired)?,
+                ),
+            };
+            return finish(
+                reductions,
+                RequiresSolver(DominanceFormula { route, query }),
+            );
         }
         if e == 2 {
             return finish(

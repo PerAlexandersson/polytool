@@ -8,6 +8,7 @@
 //! Hence `f` has a unique simple dominant root exactly when `ρ²` is a simple
 //! root of `M`. Real roots are isolated by integer Sturm bisection.
 
+use super::level_interval::RealAlgebraicNumber;
 use super::univariate as u;
 use crate::parametric::schur::{radial_leading_minors, SchurVariables};
 use crate::parametric::{ConstructionLimits, SparseGaussianPolynomial, SparseIntegerPolynomial};
@@ -58,6 +59,20 @@ pub fn largest_real_root_is_root_of(s: &[Q], q: &[Q]) -> Option<bool> {
                 (left * right).is_negative()
             }
         }
+    })
+}
+
+/// The largest real root of a nonzero polynomial, isolated exactly.
+pub fn largest_real_root(p: &[Q]) -> Option<RealAlgebraicNumber> {
+    let squarefree = u::to_primitive_integer(&u::squarefree_part(p));
+    let roots = isolate_real_roots_bigint_coeffs(&squarefree);
+    Some(match roots.last()? {
+        IsolatedRealRoot::Exact(root) => RealAlgebraicNumber::Rational(dyadic(root)),
+        IsolatedRealRoot::Interval { lower, upper } => RealAlgebraicNumber::Isolated {
+            polynomial: squarefree,
+            lower: dyadic(lower),
+            upper: dyadic(upper),
+        },
     })
 }
 
