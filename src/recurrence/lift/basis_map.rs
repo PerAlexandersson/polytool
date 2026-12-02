@@ -368,13 +368,12 @@ pub use even_derivative::{
     EvenDerivativeCertificate, EvenDerivativeCoefficients, EvenDerivativeSectionCertificate,
 };
 mod map;
-mod quadratic;
+use polytool_recurrence::recurrence::quadratic;
 mod theorems;
 
 pub use map::{
     BasisMap, BasisMapIntertwining, BasisMapIntertwiningTerm, BasisMapJson, MAX_BASIS_MAP_ROWS,
 };
-pub use quadratic::{AlgebraicEndpoint, AlgebraicInterval, QuadraticNumber};
 pub use theorems::{
     check_basis_map_preserves_pf, BasisMapConclusion, BasisMapCounterexample, BasisMapShape,
     BasisMapTheoremOptions, BasisMapTheoremReport, BasisMapTheoremStatus, BASIS_MAP_THEOREM_SCHEMA,

@@ -109,7 +109,8 @@ pub(in crate::recurrence) fn encode_bivariate(p: &B) -> Vec<Vec<String>> {
     p.rows().iter().map(|r| encode(r)).collect()
 }
 
-pub(in crate::recurrence) fn decode_bivariate(p: &[Vec<String>]) -> Result<B, RecurrenceError> {
+#[doc(hidden)]
+pub fn decode_bivariate(p: &[Vec<String>]) -> Result<B, RecurrenceError> {
     Ok(B::new(
         p.iter().map(|r| decode(r)).collect::<Result<_, _>>()?,
     ))
@@ -167,7 +168,8 @@ fn certified_coprime(a: &B, b: &B) -> bool {
     })
 }
 
-pub(crate) fn gcd_bivariate(a: &B, b: &B) -> B {
+#[doc(hidden)]
+pub fn gcd_bivariate(a: &B, b: &B) -> B {
     if a.is_zero() {
         return b.monic().1;
     }
@@ -196,7 +198,8 @@ pub(crate) fn gcd_bivariate(a: &B, b: &B) -> B {
     a.multiply(&B::from_index_polynomial(c.coeffs())).monic().1
 }
 
-pub(crate) fn exact_divide(a: &B, b: &B) -> Result<B, RecurrenceError> {
+#[doc(hidden)]
+pub fn exact_divide(a: &B, b: &B) -> Result<B, RecurrenceError> {
     let mut remainder = a.clone();
     let mut result = B::zero();
     let degree = b

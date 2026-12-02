@@ -250,12 +250,12 @@
 //! <= D(n)` by induction.  Every test is exact; a failure only means the
 //! route does not apply.
 
-use super::parent_theorems::rule_with_x_free_left_hand_factor;
 use super::veronese_algebra::classify_row;
 use super::*;
 use crate::integer_range_sign::{decide_index_polynomial_sign, IndexSignCondition, IntegerRange};
 use crate::oeis::{entries_with_real_rootedness_flag, OeisRealRootednessStatus};
 use crate::real_rootedness::RealInterval;
+use crate::recurrence::rule_with_x_free_left_hand_factor;
 use crate::renewal::{
     match_recurrence_theorems, CertificateScope, RecurrenceTheoremMatch, TheoremBoundaryStatus,
 };

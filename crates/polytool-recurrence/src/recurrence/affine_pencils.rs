@@ -1,3 +1,6 @@
+//! Universal affine pencil checks and quadratic copositivity of the matrix-orbit theorem,
+//! shared with the interlacing-refinement preservation checks.
+
 //! Exact universal pencil checks for nonnegative affine polynomial entries.
 //!
 //! The Wronskian quadratic is nonpositive on the line exactly when its two
@@ -6,10 +9,55 @@
 //! rational matrices. Their simplex minima require at most seven face systems.
 
 use super::*;
+use crate::Polynomial;
+use num_traits::{One, Signed, Zero};
+use serde::{Deserialize, Serialize};
 
-pub(in crate::recurrence) fn copositivity(
-    matrix: RationalMatrix,
-) -> Option<MatrixOrbitCopositivityCheck> {
+type Q = BigRational;
+#[doc(hidden)]
+pub type Poly = Polynomial<Q>;
+#[doc(hidden)]
+pub type Matrix = Vec<Vec<Poly>>;
+#[doc(hidden)]
+pub type RationalMatrix = Vec<Vec<Q>>;
+
+#[doc(hidden)]
+pub fn strings(values: &[Q]) -> Vec<String> {
+    values.iter().map(ToString::to_string).collect()
+}
+
+#[doc(hidden)]
+pub fn nonnegative(p: &Poly) -> bool {
+    p.coeffs().iter().all(|c| !c.is_negative())
+}
+
+/// Exact stationary points checked to decide quadratic copositivity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixOrbitCopositivityCheck {
+    /// Symmetric rational matrix, in row order.
+    pub matrix: Vec<Vec<String>>,
+    /// Minimum on the nonnegative unit simplex, as a rational string.
+    pub minimum: String,
+}
+
+/// Universal affine pencil check for one weakly ordered pair of index pairs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatrixOrbitPencilCheck {
+    /// Zero-based row indices, in weakly increasing order.
+    pub rows: [usize; 2],
+    /// Zero-based column indices, in weakly increasing order.
+    pub columns: [usize; 2],
+    /// True when one of the two pencils is identically zero.
+    pub zero_side: bool,
+    /// Rational constants A, C, K, D0, D1, D2 of the Wronskian reduction.
+    pub wronskian_parameters: Vec<String>,
+    /// The dimension-two and dimension-three copositivity checks, when nonzero.
+    pub copositivity: Vec<MatrixOrbitCopositivityCheck>,
+}
+
+pub fn copositivity(matrix: RationalMatrix) -> Option<MatrixOrbitCopositivityCheck> {
     let n = matrix.len();
     let mut minimum: Option<Q> = None;
     for mask in 1..1usize << n {
@@ -71,7 +119,7 @@ fn wronskian(f: &Poly, g: &Poly) -> Q {
     coefficient(f, 1) * coefficient(g, 0) - coefficient(f, 0) * coefficient(g, 1)
 }
 
-pub(in crate::recurrence) fn pencil(
+pub fn pencil(
     a: &Poly,
     b: &Poly,
     c: &Poly,
@@ -142,7 +190,7 @@ pub(in crate::recurrence) fn pencil(
 }
 // One formula over Q[t], also used for constant Q pencils. Parameters are
 // aa, cc, kk, d0, d1, d2 in the Wronskian discriminant reduction.
-pub(in crate::recurrence) fn pencil_forms(parameters: &[Vec<Q>; 6]) -> [Vec<Vec<Vec<Q>>>; 2] {
+pub fn pencil_forms(parameters: &[Vec<Q>; 6]) -> [Vec<Vec<Vec<Q>>>; 2] {
     use crate::vec_poly as vp;
     let [aa, cc, kk, d0, d1, d2] = parameters;
     let scaled = |p: &[Q], n: i64, d: i64| vp::scale(p, &Q::new(n.into(), d.into()));
@@ -182,7 +230,7 @@ pub(in crate::recurrence) fn pencil_forms(parameters: &[Vec<Q>; 6]) -> [Vec<Vec<
     [q2, q3]
 }
 
-pub(super) fn certify(matrix: &Matrix) -> Option<Vec<MatrixOrbitPencilCheck>> {
+pub fn certify(matrix: &Matrix) -> Option<Vec<MatrixOrbitPencilCheck>> {
     if matrix
         .iter()
         .flatten()
@@ -262,7 +310,7 @@ mod tests {
                                         let h =
                                             Poly::new(vec![beta.clone(), alpha.clone()]) * f + g;
                                         if !crate::is_real_rooted_bigint_coeffs(
-                                            &integer_coefficients(h.coeffs()),
+                                            &crate::vec_poly::clear_denominators(h.coeffs()),
                                         ) {
                                             witness = true;
                                         }

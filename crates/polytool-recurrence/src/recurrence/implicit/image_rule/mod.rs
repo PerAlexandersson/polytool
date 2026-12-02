@@ -673,5 +673,6 @@ impl ImageRecurrenceCertificate {
 mod preparation;
 use preparation::*;
 mod replay;
-pub(in crate::recurrence) use replay::runnable_record_from_annihilator;
+#[doc(hidden)]
+pub use replay::runnable_record_from_annihilator;
 use replay::*;

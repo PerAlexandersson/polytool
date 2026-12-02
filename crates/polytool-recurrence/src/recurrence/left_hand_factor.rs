@@ -31,6 +31,11 @@
 //! normalization from the original rule.
 
 use super::*;
+use crate::vec_poly;
+use num_traits::{One, Signed, Zero};
+use serde::{Deserialize, Serialize};
+
+type Q = BigRational;
 
 /// The record of an exact normalization of a left-hand factor `x^e f(n)`
 /// (module documentation of `parent_theorems`, "Left-hand factors
@@ -106,7 +111,7 @@ impl LeftHandFactorNormalization {
 /// The rule with a left-hand factor `x^e f(n)` normalized, with its record;
 /// `Ok(None)` when there is nothing to normalize (see
 /// [`LeftHandFactorNormalization::from_recurrence`]).
-pub(in crate::recurrence) fn normalize_left_hand_factor(
+pub fn normalize_left_hand_factor(
     rule: &Recurrence,
 ) -> Result<Option<(Recurrence, LeftHandFactorNormalization)>, RecurrenceError> {
     let Some(denominator) = &rule.denominator else {
@@ -199,7 +204,7 @@ pub(in crate::recurrence) fn normalize_left_hand_factor(
 /// # Errors
 ///
 /// As [`LeftHandFactorNormalization::from_recurrence`].
-pub(in crate::recurrence) fn rule_with_x_free_left_hand_factor(
+pub fn rule_with_x_free_left_hand_factor(
     rule: &Recurrence,
 ) -> Result<(Recurrence, Option<LeftHandFactorNormalization>), RecurrenceError> {
     Ok(match normalize_left_hand_factor(rule)? {
@@ -227,4 +232,84 @@ fn rule_of_json_data(data: &RecurrenceJsonData) -> Result<Recurrence, Recurrence
         latex_checked: None,
     };
     Ok(record.to_recurrence_parts()?.0)
+}
+
+/// `p` with the highest power first, for example `2 n^2 - n + 1/2`.
+#[doc(hidden)]
+pub fn format_index_polynomial(p: &[Q], variable: &str) -> String {
+    let mut text = String::new();
+    for (power, coefficient) in p.iter().enumerate().rev() {
+        if coefficient.is_zero() {
+            continue;
+        }
+        let magnitude = coefficient.abs();
+        let monomial = match power {
+            0 => String::new(),
+            1 => variable.to_string(),
+            _ => format!("{variable}^{power}"),
+        };
+        let body = if monomial.is_empty() {
+            format_rational_coeff(&magnitude)
+        } else if magnitude.is_one() {
+            monomial
+        } else {
+            format!("{} {monomial}", format_rational_coeff(&magnitude))
+        };
+        if text.is_empty() {
+            if coefficient.is_negative() {
+                text.push('-');
+            }
+        } else {
+            text.push_str(if coefficient.is_negative() {
+                " - "
+            } else {
+                " + "
+            });
+        }
+        text.push_str(&body);
+    }
+    if text.is_empty() {
+        "0".into()
+    } else {
+        text
+    }
+}
+
+/// Coefficient matrix `[i][j]` = coefficient of `n^i x^j`.
+#[doc(hidden)]
+pub type Bivariate = Vec<Vec<Q>>;
+
+#[doc(hidden)]
+pub fn add_bivariate(a: &Bivariate, b: &Bivariate) -> Bivariate {
+    let rows = a.len().max(b.len());
+    let width = x_width(a).max(x_width(b));
+    (0..rows)
+        .map(|i| {
+            (0..width)
+                .map(|j| entry(a, i, j) + entry(b, i, j))
+                .collect()
+        })
+        .collect()
+}
+
+#[doc(hidden)]
+pub fn x_width(b: &Bivariate) -> usize {
+    b.iter().map(Vec::len).max().unwrap_or(0)
+}
+
+/// The coefficient of `x^j` as a polynomial in `n`, without trailing zeros
+/// (empty for zero).
+#[doc(hidden)]
+pub fn x_column(b: &Bivariate, j: usize) -> Vec<Q> {
+    let mut column: Vec<Q> = (0..b.len()).map(|i| entry(b, i, j)).collect();
+    vec_poly::strip_trailing_zeros(&mut column);
+    column
+}
+
+#[doc(hidden)]
+pub fn entry(b: &Bivariate, i: usize, j: usize) -> Q {
+    b.get(i)
+        .and_then(|row| row.get(j))
+        .cloned()
+        .unwrap_or_else(Q::zero)
 }

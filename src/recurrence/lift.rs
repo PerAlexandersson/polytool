@@ -145,9 +145,9 @@ pub use preserver_image::*;
 mod interlacing_transfer;
 mod lift_summary;
 pub use lift_summary::{
-    lift_verdict, InterlacingOrientation, LiftHypothesis, LiftHypothesisStatus, LiftIdentityStatus,
-    LiftInterlacing, LiftInterlacingClaim, LiftInterlacingJustification, LiftInterlacingTransfer,
-    LiftOperation, LiftParent, LiftParentProof, LiftRootTransfer, LiftSummary, LiftVerdict,
+    lift_verdict, InterlacingOrientation, LiftIdentityStatus, LiftInterlacing,
+    LiftInterlacingClaim, LiftInterlacingJustification, LiftInterlacingTransfer, LiftOperation,
+    LiftParent, LiftParentProof, LiftRootTransfer, LiftSummary, LiftVerdict,
     LIFT_LEAN_REPLAY_NOT_ATTEMPTED,
 };
 mod parent_proof;
@@ -159,7 +159,6 @@ pub use parent_proof::{
     VeroneseParentProofRoute, VeroneseParentProofStatus,
 };
 mod parent_theorems;
-pub(in crate::recurrence) use parent_theorems::rule_with_x_free_left_hand_factor;
 pub use parent_theorems::*;
 use parent_theorems::{ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute, ROUTES};
 mod normalized_equality;
@@ -208,5 +207,3 @@ pub use symmetric_companion::*;
 
 mod structural_closure;
 pub use structural_closure::*;
-
-pub(in crate::recurrence) use parent_theorems::affine_pencils;

@@ -136,7 +136,8 @@ pub fn evidence_is_certified(evidence: &str) -> bool {
 // JSON helpers
 // ---------------------------------------------------------------------------
 
-pub(in crate::recurrence) fn biv_json(p: &Biv) -> BivarPolyJson {
+#[doc(hidden)]
+pub fn biv_json(p: &Biv) -> BivarPolyJson {
     BivarPolyJson {
         coeffs: p
             .to_bivar()
@@ -147,7 +148,8 @@ pub(in crate::recurrence) fn biv_json(p: &Biv) -> BivarPolyJson {
     }
 }
 
-pub(in crate::recurrence) fn biv_from_json(p: &BivarPolyJson) -> Result<Biv, RecurrenceError> {
+#[doc(hidden)]
+pub fn biv_from_json(p: &BivarPolyJson) -> Result<Biv, RecurrenceError> {
     p.coeffs
         .iter()
         .map(|row| {
@@ -159,14 +161,16 @@ pub(in crate::recurrence) fn biv_from_json(p: &BivarPolyJson) -> Result<Biv, Rec
         .map(Biv::new)
 }
 
-pub(in crate::recurrence) fn encode_poly(p: &[Q]) -> Vec<String> {
+#[doc(hidden)]
+pub fn encode_poly(p: &[Q]) -> Vec<String> {
     vec_poly::trim(p)
         .iter()
         .map(format_rational_coeff)
         .collect()
 }
 
-pub(in crate::recurrence) fn decode_poly(p: &[String]) -> Result<Vec<Q>, RecurrenceError> {
+#[doc(hidden)]
+pub fn decode_poly(p: &[String]) -> Result<Vec<Q>, RecurrenceError> {
     p.iter()
         .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
         .collect::<Result<Vec<_>, _>>()
@@ -218,7 +222,8 @@ pub struct ImplicitRelationJson {
 }
 
 impl ImplicitRelation {
-    pub(in crate::recurrence) fn op(&self) -> DOp {
+    #[doc(hidden)]
+    pub fn op(&self) -> DOp {
         let mut op = DOp::default();
         for term in &self.terms {
             op.add_term((term.shift, term.deriv_order), Biv::from_bivar(&term.coeff));
@@ -226,7 +231,8 @@ impl ImplicitRelation {
         op
     }
 
-    pub(in crate::recurrence) fn from_op(op: &DOp) -> Self {
+    #[doc(hidden)]
+    pub fn from_op(op: &DOp) -> Self {
         Self {
             terms: op
                 .0
@@ -445,7 +451,8 @@ fn join_signed(parts: &[String]) -> String {
     text
 }
 
-pub(in crate::recurrence) fn op_text(op: &DOp, symbol: &str) -> String {
+#[doc(hidden)]
+pub fn op_text(op: &DOp, symbol: &str) -> String {
     if op.is_zero() {
         return "0 = 0".into();
     }

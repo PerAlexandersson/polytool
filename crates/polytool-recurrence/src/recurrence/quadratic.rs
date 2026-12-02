@@ -669,7 +669,7 @@ impl fmt::Display for AlgebraicInterval {
 }
 
 /// The integer `value` as a rational.
-pub(super) fn integer(value: i64) -> Q {
+pub fn integer(value: i64) -> Q {
     Q::from_integer(BigInt::from(value))
 }
 

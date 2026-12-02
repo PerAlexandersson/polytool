@@ -916,7 +916,8 @@ pub(super) fn scalar_nonvanishing(scalar: &[Q], first_target: usize) -> bool {
 /// `m >= start`, decided exactly by [`crate::decide_index_polynomial_sign`];
 /// `None` when `p` vanishes or takes both signs at integers `m >= start`, or
 /// when the checker's budget is exceeded (which proves nothing).
-pub(crate) fn index_polynomial_sign_from(p: &[Q], start: usize) -> Option<std::cmp::Ordering> {
+#[doc(hidden)]
+pub fn index_polynomial_sign_from(p: &[Q], start: usize) -> Option<std::cmp::Ordering> {
     let range = IntegerRange::starting_at(start);
     match decide_index_polynomial_sign(p, &range, IndexSignCondition::Positive) {
         IndexSignDecision::Holds { .. } => Some(std::cmp::Ordering::Greater),
@@ -952,7 +953,8 @@ pub(super) fn index_polynomial_nonnegative_from(p: &[Q], start: usize, strict: b
 /// gcd is decided nonzero on the domain by
 /// [`crate::decide_index_polynomial_sign`] (`false` also over the checker's
 /// budget).
-pub(crate) fn bivariate_leader_nonvanishing(f: &BivarPoly, start: usize) -> bool {
+#[doc(hidden)]
+pub fn bivariate_leader_nonvanishing(f: &BivarPoly, start: usize) -> bool {
     let rows = bivar_rows(f);
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
     let mut gcd = Polynomial::<Q>::zero();

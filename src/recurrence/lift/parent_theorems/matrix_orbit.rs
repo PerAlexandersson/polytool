@@ -5,17 +5,14 @@
 //! checked as matrix polynomial identities, rather than fitted on rows.
 
 use super::*;
-use crate::Polynomial;
 use std::collections::BTreeSet;
 
-pub(in crate::recurrence) mod affine;
+pub(in crate::recurrence) use polytool_recurrence::recurrence::affine_pencils as affine;
 mod realization;
 #[cfg(test)]
 mod tests;
 
-type Poly = Polynomial<Q>;
-type Matrix = Vec<Vec<Poly>>;
-type RationalMatrix = Vec<Vec<Q>>;
+use affine::{nonnegative, strings, Matrix, Poly, RationalMatrix};
 
 /// Version of the matrix-orbit request/report protocol.
 pub const MATRIX_ORBIT_SCHEMA: &str = "polytool.matrix-orbit.v1";
@@ -45,32 +42,6 @@ pub struct MatrixOrbitRequest {
     /// Supplied realization; absence selects bounded automatic recognition.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_system: Option<MatrixOrbitStateSystem>,
-}
-
-/// Exact stationary points checked to decide quadratic copositivity.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MatrixOrbitCopositivityCheck {
-    /// Symmetric rational matrix, in row order.
-    pub matrix: Vec<Vec<String>>,
-    /// Minimum on the nonnegative unit simplex, as a rational string.
-    pub minimum: String,
-}
-
-/// Universal affine pencil check for one weakly ordered pair of index pairs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MatrixOrbitPencilCheck {
-    /// Zero-based row indices, in weakly increasing order.
-    pub rows: [usize; 2],
-    /// Zero-based column indices, in weakly increasing order.
-    pub columns: [usize; 2],
-    /// True when one of the two pencils is identically zero.
-    pub zero_side: bool,
-    /// Rational constants A, C, K, D0, D1, D2 of the Wronskian reduction.
-    pub wronskian_parameters: Vec<String>,
-    /// The dimension-two and dimension-three copositivity checks, when nonzero.
-    pub copositivity: Vec<MatrixOrbitCopositivityCheck>,
 }
 
 /// A successful state realization and its exact all-index proof data.
@@ -127,9 +98,6 @@ fn parse_numbers(values: &[String]) -> Result<Vec<Q>, RecurrenceError> {
                 .map_err(|_| invalid("invalid rational coefficient"))
         })
         .collect()
-}
-fn strings(values: &[Q]) -> Vec<String> {
-    values.iter().map(ToString::to_string).collect()
 }
 fn encode(matrix: &Matrix, seed: &[Poly], projection: &[Q]) -> MatrixOrbitStateSystem {
     MatrixOrbitStateSystem {
@@ -213,9 +181,6 @@ fn project(projection: &[Q], seed: &[Poly]) -> Poly {
     projection.iter().zip(seed).fold(Poly::zero(), |v, (a, b)| {
         v + Poly::new(vec![a.clone()]) * b.clone()
     })
-}
-fn nonnegative(p: &Poly) -> bool {
-    p.coeffs().iter().all(|c| !c.is_negative())
 }
 fn interlacing_seed(seed: &[Poly]) -> bool {
     let rows: Vec<Vec<BigInt>> = seed

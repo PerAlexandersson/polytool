@@ -14,8 +14,8 @@
 
 use crate::recurrence::implicit::algebra::DOp;
 use crate::recurrence::implicit::{biv_from_json, biv_json};
-use crate::recurrence::lift::parent_theorems::rule_with_x_free_left_hand_factor;
 use crate::recurrence::root_domain::bivariate_leader_nonvanishing;
+use crate::recurrence::rule_with_x_free_left_hand_factor;
 use crate::recurrence::LeftHandFactorNormalization;
 use crate::recurrence::{
     BivarPoly, ImplicitRelation, OperatorTermJson, Recurrence, RecurrenceError, RecurrenceTerm,

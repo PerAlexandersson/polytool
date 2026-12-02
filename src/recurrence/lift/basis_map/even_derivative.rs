@@ -618,7 +618,8 @@ pub(super) fn certificate(
                     symbol[2 * k] = if k % 2 == 0 { ck.clone() } else { -ck };
                 }
                 let pf = nonnegative
-                    && super::AlgebraicInterval::whole_line().contains_all_roots_of(&symbol);
+                    && crate::recurrence::AlgebraicInterval::whole_line()
+                        .contains_all_roots_of(&symbol);
                 (None, nonnegative, None, None, Some(text(&symbol)), pf)
             }
             EvenDerivativeCoefficients::RationalRatio {

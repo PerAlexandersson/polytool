@@ -8,7 +8,7 @@
 //! copositivity expansion handles polynomial dependence on the source index.
 
 use super::*;
-use crate::recurrence::lift::affine_pencils;
+use crate::recurrence::affine_pencils;
 use crate::vec_poly as vp;
 use crate::Polynomial;
 use num_traits::{One, Signed, Zero};

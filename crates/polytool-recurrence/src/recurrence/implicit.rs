@@ -8,14 +8,18 @@
 
 use super::*;
 
-pub(super) use polytool_core::recurrence::algebra;
+#[doc(hidden)]
+pub use polytool_core::recurrence::algebra;
 mod diagonal;
 pub use diagonal::*;
-mod image_rule;
+#[doc(hidden)]
+pub mod image_rule;
 pub use image_rule::*;
-mod lossy;
+#[doc(hidden)]
+pub mod lossy;
 pub use lossy::*;
-mod relation;
+#[doc(hidden)]
+pub mod relation;
 pub use relation::*;
 mod report;
 pub use report::*;

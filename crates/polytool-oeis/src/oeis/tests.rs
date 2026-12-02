@@ -43,7 +43,8 @@ fn catalog_is_sorted_unique_and_decodable() {
 }
 
 fn catalog_data_text() -> String {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/oeis-catalog.jsonl");
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/oeis-catalog.jsonl");
     std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()))
 }
@@ -919,7 +920,7 @@ fn bfile_offsets_account_for_complete_rows() {
 )]
 fn every_sparse_definition_reproduces_its_fixture_rows() {
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("fixtures/recurrence-benchmarks/rows");
+        .join("../../fixtures/recurrence-benchmarks/rows");
     sweep_catalog(|sequence| {
         if sequence.fixture_slug.is_empty() {
             return;
@@ -989,7 +990,7 @@ fn catalog_fingerprint(entry: &OeisSequenceDefinition) -> String {
 )]
 fn catalog_entries_match_recorded_fingerprints() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/oeis-catalog-fingerprints.tsv");
+        .join("../../tests/fixtures/oeis-catalog-fingerprints.tsv");
     if std::env::var_os("POLYTOOL_BLESS_OEIS_FINGERPRINTS").is_some() {
         let mut text = String::new();
         let lines = exact_algebra::parallel::ordered_map(

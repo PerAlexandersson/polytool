@@ -225,7 +225,6 @@ mod recurrence_equality;
 pub use recurrence_equality::{
     certify_recurrence_equality, RecurrenceEqualityCertificate, RECURRENCE_EQUALITY_SCHEMA,
 };
-mod left_hand_factor;
 // The registry of the theorem routes.
 mod registry;
 use registry::{
@@ -241,8 +240,6 @@ mod wire;
 pub use certificate::RouteCertificate;
 // Root-region helpers shared by the checks.
 mod region;
-pub(in crate::recurrence) use left_hand_factor::rule_with_x_free_left_hand_factor;
-pub use left_hand_factor::LeftHandFactorNormalization;
 use region::{
     has_real_roots_below, has_real_roots_in, has_real_roots_in_closed_region,
     has_real_roots_in_region, open_root_interval, proved_region, requested_region_contains,
@@ -1275,52 +1272,9 @@ impl IndexFunction {
     }
 }
 
-/// `p` with the highest power first, for example `2 n^2 - n + 1/2`.
-fn format_index_polynomial(p: &[Q], variable: &str) -> String {
-    let mut text = String::new();
-    for (power, coefficient) in p.iter().enumerate().rev() {
-        if coefficient.is_zero() {
-            continue;
-        }
-        let magnitude = coefficient.abs();
-        let monomial = match power {
-            0 => String::new(),
-            1 => variable.to_string(),
-            _ => format!("{variable}^{power}"),
-        };
-        let body = if monomial.is_empty() {
-            format_rational_coeff(&magnitude)
-        } else if magnitude.is_one() {
-            monomial
-        } else {
-            format!("{} {monomial}", format_rational_coeff(&magnitude))
-        };
-        if text.is_empty() {
-            if coefficient.is_negative() {
-                text.push('-');
-            }
-        } else {
-            text.push_str(if coefficient.is_negative() {
-                " - "
-            } else {
-                " + "
-            });
-        }
-        text.push_str(&body);
-    }
-    if text.is_empty() {
-        "0".into()
-    } else {
-        text
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Recurrence shapes and bivariate coefficients
 // ---------------------------------------------------------------------------
-
-/// Coefficient matrix `[i][j]` = coefficient of `n^i x^j`.
-type Bivariate = Vec<Vec<Q>>;
 
 /// The rule as `f(n) P_n = sum c_(k,d)(n, x) D^d P_(n-k)`, terms with the same
 /// `(k, d)` added, zero terms dropped.
@@ -1362,37 +1316,6 @@ fn recurrence_shape(rule: &Recurrence) -> Result<RecurrenceShape, String> {
     }
     terms.retain(|_, coefficients| x_degree(coefficients).is_some());
     Ok(RecurrenceShape { terms, denominator })
-}
-
-fn add_bivariate(a: &Bivariate, b: &Bivariate) -> Bivariate {
-    let rows = a.len().max(b.len());
-    let width = x_width(a).max(x_width(b));
-    (0..rows)
-        .map(|i| {
-            (0..width)
-                .map(|j| entry(a, i, j) + entry(b, i, j))
-                .collect()
-        })
-        .collect()
-}
-
-fn entry(b: &Bivariate, i: usize, j: usize) -> Q {
-    b.get(i)
-        .and_then(|row| row.get(j))
-        .cloned()
-        .unwrap_or_else(Q::zero)
-}
-
-fn x_width(b: &Bivariate) -> usize {
-    b.iter().map(Vec::len).max().unwrap_or(0)
-}
-
-/// The coefficient of `x^j` as a polynomial in `n`, without trailing zeros
-/// (empty for zero).
-fn x_column(b: &Bivariate, j: usize) -> Vec<Q> {
-    let mut column: Vec<Q> = (0..b.len()).map(|i| entry(b, i, j)).collect();
-    vec_poly::strip_trailing_zeros(&mut column);
-    column
 }
 
 /// The degree in `x`, `None` for zero.
@@ -1562,4 +1485,6 @@ fn earlier_seeds_hypothesis(
     ))
 }
 
-pub(in crate::recurrence) use matrix_orbit::affine as affine_pencils;
+use polytool_recurrence::recurrence::left_hand_factor::{
+    add_bivariate, format_index_polynomial, x_column, x_width, Bivariate,
+};

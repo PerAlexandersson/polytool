@@ -32,14 +32,16 @@ needless_range_loop = "allow"
 default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
-parallel = ["polytool-core/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
+parallel = ["polytool-core/parallel", "polytool-oeis/parallel", "polytool-recurrence/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
-full-tests = ["polytool-core/full-tests"]
+full-tests = ["polytool-core/full-tests", "polytool-oeis/full-tests", "polytool-recurrence/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
-test-hooks = ["polytool-core/test-hooks", "exact-algebra/test-hooks"]
+test-hooks = ["polytool-core/test-hooks", "polytool-oeis/test-hooks", "polytool-recurrence/test-hooks", "exact-algebra/test-hooks"]
 
 [dependencies]
 polytool-core = { version = "0.9.0", path = "crates/polytool-core", default-features = false }
+polytool-oeis = { version = "0.9.0", path = "crates/polytool-oeis", default-features = false }
+polytool-recurrence = { version = "0.9.0", path = "crates/polytool-recurrence", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
 exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
 # clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.
@@ -54,10 +56,6 @@ num-integer = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-
-[build-dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [dev-dependencies]
 # The determinism gate (tests/integration/parallel_determinism.rs) runs closures

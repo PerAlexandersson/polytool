@@ -182,22 +182,17 @@
 //!   sequences, structured TNN diagnostics, and Brändén--Saud Maia Leite chain
 //!   polynomials
 // Every layer below this crate, re-exported at the same paths.
-pub use polytool_core::*;
+pub use polytool_recurrence::*;
 pub mod bkw;
 pub mod brenti_recognition;
 pub mod brenti_sequence;
 pub mod cyclic_sieving;
-pub mod families;
 pub mod hstar_inequalities;
 pub mod interlacing_matrix;
 pub mod left_production;
-mod legacy_keys;
-pub mod oeis;
 pub mod pf_network;
 pub mod recurrence;
 pub mod renewal;
-pub mod row_checks;
-pub mod rows_document;
 pub mod tnn_network;
 pub mod version;
 pub use bkw::{

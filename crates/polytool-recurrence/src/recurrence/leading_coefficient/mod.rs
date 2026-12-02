@@ -142,7 +142,7 @@
 //! where their own degree steps are too narrow; `polytool
 //! recurrence degree` is the command-line query.
 
-use super::lift::rule_with_x_free_left_hand_factor;
+use super::rule_with_x_free_left_hand_factor;
 use super::{
     format_rational_coeff, LiftHypothesis, LiftHypothesisStatus, Recurrence, RecurrenceError,
     RecurrenceJson, RecurrenceSign,

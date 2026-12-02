@@ -211,7 +211,8 @@ pub(super) fn seed_count(m: &DOp, n0: usize) -> usize {
 
 /// The content in `n` of an operator: the gcd of the contents of all its
 /// coefficients (zero for the zero operator).
-fn operator_index_content(op: &DOp) -> Vec<Q> {
+#[doc(hidden)]
+pub fn operator_index_content(op: &DOp) -> Vec<Q> {
     let mut gcd = crate::polynomial::Polynomial::<Q>::zero();
     for c in op.0.values() {
         let (content, _) = content_and_primitive(c);
@@ -258,7 +259,8 @@ fn operator_index_content(op: &DOp) -> Vec<Q> {
 /// [`RecurrenceError::LimitExceeded`] when more than
 /// [`MAX_IMAGE_RECURRENCE_ROWS`] rows are needed, errors of `rows`, and
 /// [`RecurrenceError::VerificationFailed`] when the self-check fails.
-pub(in crate::recurrence) fn runnable_record_from_annihilator(
+#[doc(hidden)]
+pub fn runnable_record_from_annihilator(
     annihilator: &DOp,
     first_index: usize,
     proved_from_base: usize,

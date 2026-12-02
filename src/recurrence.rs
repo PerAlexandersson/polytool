@@ -80,35 +80,9 @@
 //! ([`RecurrenceEvaluationError`], [`VectorRecurrenceFitError`],
 //! [`TransformError`], ...).  Each `Display` text is the full message.
 
+pub use polytool_recurrence::recurrence::*;
+
 use num_bigint::BigInt;
 
-pub use polytool_core::recurrence::*;
-
-mod modular;
-use modular::*;
-
-mod closed_form;
-pub use closed_form::*;
-mod fit;
-pub use fit::*;
-pub mod generating_function;
-pub use generating_function::*;
-mod implicit;
-pub use implicit::*;
-mod leading_coefficient;
-pub use leading_coefficient::*;
 mod lift;
 pub use lift::*;
-mod refinement;
-pub use refinement::*;
-mod representation;
-pub use representation::*;
-mod root_domain;
-pub use root_domain::*;
-mod transform;
-pub use transform::*;
-
-#[cfg(test)]
-mod model_tests;
-#[cfg(test)]
-mod test_support;

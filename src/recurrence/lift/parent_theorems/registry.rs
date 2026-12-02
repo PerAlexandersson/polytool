@@ -155,8 +155,6 @@ macro_rules! theorem_routes {
                 MatrixOrbitStateSystem,
                 MatrixOrbitReport,
                 MatrixOrbitCertificate,
-                MatrixOrbitPencilCheck,
-                MatrixOrbitCopositivityCheck,
                 MATRIX_ORBIT_SCHEMA,
             };
             /// Exact dominant-pair sign-grid certificate with finite prefix.

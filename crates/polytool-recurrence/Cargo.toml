@@ -1,0 +1,40 @@
+[package]
+name = "polytool-recurrence"
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+description = "Polytool recurrence searches: fitting, transforms, implicit relations, closed forms, root domains, refinements and representations"
+repository = "https://github.com/PerAlexandersson/polytool"
+keywords = ["polynomials", "recurrences", "real-rootedness", "combinatorics"]
+categories = ["mathematics", "science"]
+
+[lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+[lints.clippy]
+needless_range_loop = "allow"
+
+[features]
+default = ["parallel"]
+parallel = ["polytool-core/parallel", "polytool-oeis/parallel"]
+full-tests = ["polytool-core/full-tests", "polytool-oeis/full-tests"]
+test-hooks = ["polytool-core/test-hooks", "polytool-oeis/test-hooks"]
+
+[dependencies]
+polytool-core = { version = "0.9.0", path = "../polytool-core", default-features = false }
+polytool-oeis = { version = "0.9.0", path = "../polytool-oeis", default-features = false }
+ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
+exact-real-roots = { version = "0.2.0", path = "../exact-real-roots" }
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+num-integer = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
