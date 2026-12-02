@@ -266,6 +266,10 @@ textarea {
   resize: vertical;
 }
 textarea#input { min-height: 10rem; max-height: 28rem; }
+/* A tool that does not read the input (Transform or the full search on an
+   example) shows it as a short scrollable strip. The height does not follow
+   focus, so leaving the field never shifts the controls below it. */
+textarea#input.input-unused { min-height: 0; height: 4.5rem; overflow-y: auto; }
 textarea:hover { border-color: var(--c-text-sub); }
 
 input[type=checkbox], input[type=radio] {
@@ -1224,6 +1228,12 @@ fieldset.group-first { border-top: 0; padding-top: 0; margin-top: 0; }
 .recurrence-code:focus-visible { outline: 2px solid var(--c-link); outline-offset: 2px; }
 .recurrence-code-stack { gap: 0; margin-top: 0; }
 .recurrence-note a { text-decoration: underline; }
+
+/* ---------- Links inside text are underlined (not colour alone) ---------- */
+footer a, p a, li a, td a, .field-note a, .recurrence-note a, .report-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* ===== Responsive ===== */
 @media (max-width: 720px) {
