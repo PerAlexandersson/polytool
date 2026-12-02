@@ -129,7 +129,6 @@ use ore_algebra::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fmt;
 
 pub(super) type Q = BigRational;
 
@@ -260,111 +259,6 @@ impl DegreeSchedule {
 // ---------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------
-
-/// Why a transformation, inverse or transport was rejected.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TransformError {
-    /// A map parameter is malformed (for example an unparsable rational).
-    InvalidParameter(String),
-    /// The Möbius or affine map is singular (`a e - b c = 0`, or `a = 0`).
-    SingularMobius,
-    /// The degree schedule is empty, negative somewhere, or unbounded while decreasing.
-    InvalidSchedule(String),
-    /// A row index lies outside the schedule's domain.
-    IndexOutsideDomain {
-        /// The offending original index.
-        index: usize,
-    },
-    /// A row has larger degree than the declared bound.
-    DegreeExceedsBound {
-        /// Original index of the row.
-        index: usize,
-        /// Actual degree of the row.
-        degree: usize,
-        /// Declared bound `d_index`.
-        bound: usize,
-    },
-    /// Removal of `x^power` was requested but `x^power` does not divide the row.
-    NotDivisible {
-        /// Original index of the row.
-        index: usize,
-        /// Requested power of `x`.
-        power: usize,
-    },
-    /// A row is not symmetric at the declared symmetry index.
-    NotSymmetric {
-        /// Original index of the row.
-        index: usize,
-        /// Declared symmetry index `d_index`.
-        symmetry_index: usize,
-    },
-    /// An inverse was applied to data outside the image of the map.
-    ImageCondition {
-        /// Original index of the row.
-        index: usize,
-        /// The violated condition.
-        reason: String,
-    },
-    /// A transformed state has the wrong number of components.
-    ComponentCount {
-        /// Number of components of the map's image.
-        expected: usize,
-        /// Number supplied.
-        found: usize,
-    },
-    /// The additive term would acquire an index-dependent power of `ell`.
-    InhomogeneousNotTransportable,
-    /// This transformation has no transport for the given rule.
-    TransportUnsupported(String),
-    /// A resource limit was exceeded.
-    Limit(String),
-}
-
-impl fmt::Display for TransformError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidParameter(message) => write!(f, "invalid map parameter: {message}"),
-            Self::SingularMobius => write!(f, "singular map: a e - b c (or a) is zero"),
-            Self::InvalidSchedule(message) => write!(f, "invalid degree schedule: {message}"),
-            Self::IndexOutsideDomain { index } => {
-                write!(f, "index {index} lies outside the declared index domain")
-            }
-            Self::DegreeExceedsBound {
-                index,
-                degree,
-                bound,
-            } => write!(
-                f,
-                "row {index} has degree {degree} above the declared bound {bound}"
-            ),
-            Self::NotDivisible { index, power } => {
-                write!(f, "x^{power} does not divide row {index}")
-            }
-            Self::NotSymmetric {
-                index,
-                symmetry_index,
-            } => write!(
-                f,
-                "row {index} is not symmetric at symmetry index {symmetry_index}"
-            ),
-            Self::ImageCondition { index, reason } => {
-                write!(f, "row {index} is outside the image of the map: {reason}")
-            }
-            Self::ComponentCount { expected, found } => {
-                write!(f, "expected {expected} components, found {found}")
-            }
-            Self::InhomogeneousNotTransportable => write!(
-                f,
-                "the additive term would acquire an index-dependent power of ell; \
-                 only h = 0 or a constant ell with ell^h = 1 is supported"
-            ),
-            Self::TransportUnsupported(message) => write!(f, "transport unsupported: {message}"),
-            Self::Limit(message) => write!(f, "limit exceeded: {message}"),
-        }
-    }
-}
-
-impl std::error::Error for TransformError {}
 
 /// The errors of an `ore-algebra` substitution as registry errors: a zero
 /// affine slope (or Möbius scale) and a singular Möbius map are

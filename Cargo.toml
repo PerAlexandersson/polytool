@@ -32,13 +32,14 @@ needless_range_loop = "allow"
 default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
-parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
+parallel = ["polytool-core/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
-full-tests = []
+full-tests = ["polytool-core/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
-test-hooks = ["exact-algebra/test-hooks"]
+test-hooks = ["polytool-core/test-hooks", "exact-algebra/test-hooks"]
 
 [dependencies]
+polytool-core = { version = "0.9.0", path = "crates/polytool-core", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
 exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
 # clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.

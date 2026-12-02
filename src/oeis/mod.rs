@@ -68,15 +68,15 @@
 //! text is the OEIS row number; the text is plain ASCII (`*`, `^`,
 //! `d/dx P(n-1,x)`, exact rationals `a/b`); see [`OeisRecurrencePresentation`].
 
+pub use crate::recurrence::OeisSequenceError;
 use crate::recurrence::{
-    parse_rational_coeff, BigRational, BivarPoly, Recurrence, RecurrenceEvaluationError,
-    RecurrenceRowIterator, RecurrenceSign, RecurrenceTerm,
+    parse_rational_coeff, BigRational, BivarPoly, Recurrence, RecurrenceRowIterator,
+    RecurrenceSign, RecurrenceTerm,
 };
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, VecDeque};
-use std::fmt;
 use std::iter::FusedIterator;
 
 mod rows;
@@ -339,70 +339,6 @@ impl OeisEvidenceAccumulator {
             first_failure,
             as_of: as_of.to_string(),
         })
-    }
-}
-
-/// Failure while decoding or evaluating a bundled sequence.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum OeisSequenceError {
-    /// A catalog entry could not be decoded (bad rational string, duplicate
-    /// monomial, index overflow); indicates a corrupt catalog entry.
-    InvalidDefinition {
-        /// A-number of the entry.
-        id: &'static str,
-        /// What went wrong.
-        message: String,
-    },
-    /// The recurrence evaluator failed.
-    Evaluation(RecurrenceEvaluationError),
-    /// A generated coefficient was not an integer.
-    NonIntegralCoefficient {
-        /// A-number of the entry.
-        id: &'static str,
-        /// Displayed row index where it occurred.
-        row: i64,
-    },
-    /// The requested displayed row precedes the first bundled row.
-    RowBeforeStart {
-        /// Requested displayed row index.
-        requested: i64,
-        /// First available displayed row index.
-        first: i64,
-    },
-    /// Flattened (b-file) offsets are unavailable because the bundled prefix
-    /// does not align with the OEIS data.
-    BFilePrefixNotVerified {
-        /// A-number of the entry.
-        id: &'static str,
-    },
-}
-
-impl fmt::Display for OeisSequenceError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidDefinition { id, message } => {
-                write!(formatter, "invalid OEIS catalog entry {id}: {message}")
-            }
-            Self::Evaluation(error) => error.fmt(formatter),
-            Self::NonIntegralCoefficient { id, row } => {
-                write!(formatter, "{id} generated a nonintegral coefficient in row {row}")
-            }
-            Self::RowBeforeStart { requested, first } => {
-                write!(formatter, "requested row {requested} is before first row {first}")
-            }
-            Self::BFilePrefixNotVerified { id } => write!(
-                formatter,
-                "strict b-file output for {id} is disabled because its OEIS prefix mapping is not verified"
-            ),
-        }
-    }
-}
-
-impl std::error::Error for OeisSequenceError {}
-
-impl From<RecurrenceEvaluationError> for OeisSequenceError {
-    fn from(error: RecurrenceEvaluationError) -> Self {
-        Self::Evaluation(error)
     }
 }
 

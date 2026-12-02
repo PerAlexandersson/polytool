@@ -1291,3 +1291,23 @@ fn eleven_additions_record_external_build_and_standard_axiom_audit() {
         );
     }
 }
+
+#[test]
+fn exponential_family_with_threshold_three_matches_a355144() {
+    use crate::exponential_rows::{BlockWeightSpec, ExponentialFamily};
+    let family = ExponentialFamily {
+        unmarked: BlockWeightSpec::Sizes { sizes: vec![1, 2] },
+        marked: BlockWeightSpec::Tail { minimum: 3 },
+    };
+    let rows = family.rows(14).unwrap();
+    let catalog = A355144().generate_rows(15).unwrap();
+    for (row, catalog_row) in rows.iter().zip(catalog) {
+        assert_eq!(
+            row.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            catalog_row
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+        );
+    }
+}

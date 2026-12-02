@@ -1,0 +1,42 @@
+[package]
+name = "polytool-core"
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+description = "Polytool core: exact polynomials, real-rootedness, interlacing, root counting, linear algebra, standard sequences and the recurrence model"
+repository = "https://github.com/PerAlexandersson/polytool"
+keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics"]
+categories = ["mathematics", "science"]
+
+[lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+[lints.clippy]
+needless_range_loop = "allow"
+
+[features]
+default = ["parallel"]
+parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
+full-tests = []
+test-hooks = ["exact-algebra/test-hooks"]
+
+[dependencies]
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+exact-stability = { version = "0.1.0", path = "../exact-stability" }
+exact-real-roots = { version = "0.2.0", path = "../exact-real-roots" }
+ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+num-integer = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[dev-dependencies]
+exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }
+exact-real-roots = { version = "0.2.0", path = "../exact-real-roots", features = ["test-hooks"] }

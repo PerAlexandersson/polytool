@@ -82,24 +82,19 @@
 
 use num_bigint::BigInt;
 
-/// Exact rational number used for every coefficient (`num_rational::Ratio<BigInt>`).
-pub use crate::BigRational;
+pub use polytool_core::recurrence::*;
 
-mod base;
-pub use base::*;
+mod modular;
+use modular::*;
+
 mod closed_form;
 pub use closed_form::*;
-mod error;
-pub use error::{ParseRationalError, RecurrenceError};
 mod fit;
 pub use fit::*;
 pub mod generating_function;
 pub use generating_function::*;
 mod implicit;
 pub use implicit::*;
-// The `BivarPoly` conversions of the Ore-algebra adapter, for every submodule.
-#[allow(unused_imports)]
-pub(in crate::recurrence) use implicit::algebra::BivarConversion;
 mod leading_coefficient;
 pub use leading_coefficient::*;
 mod lift;
@@ -113,5 +108,7 @@ pub use root_domain::*;
 mod transform;
 pub use transform::*;
 
+#[cfg(test)]
+mod model_tests;
 #[cfg(test)]
 mod test_support;

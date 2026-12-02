@@ -8,7 +8,7 @@
 
 use super::*;
 
-pub(super) mod algebra;
+pub(super) use polytool_core::recurrence::algebra;
 mod diagonal;
 pub use diagonal::*;
 mod image_rule;

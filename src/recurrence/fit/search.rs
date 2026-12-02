@@ -42,24 +42,6 @@ impl FitEntry for BigRational {
     }
 }
 
-pub(in crate::recurrence) fn rational_derivatives_up_to(
-    polys: &[Vec<BigRational>],
-    max_diff_deg: usize,
-) -> Vec<Vec<Vec<BigRational>>> {
-    polys
-        .iter()
-        .map(|p| {
-            let mut derivatives = Vec::with_capacity(max_diff_deg + 1);
-            derivatives.push(p.clone());
-            for d in 1..=max_diff_deg {
-                let next = poly_derivative_once_rational(&derivatives[d - 1]);
-                derivatives.push(next);
-            }
-            derivatives
-        })
-        .collect()
-}
-
 /// Search for a polynomial recurrence satisfied by a sequence of polynomials.
 ///
 /// `polys[i]` is P_{i+1}(t) given as a coefficient vector (index = power of t).

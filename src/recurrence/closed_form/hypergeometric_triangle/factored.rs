@@ -2,9 +2,9 @@
 //! hypergeometric term, their parser, composition and exact evaluation.
 
 use super::super::super::{BigRational as Q, RecurrenceError};
-use crate::recurrence::implicit::algebra::Biv;
+use crate::recurrence::implicit::algebra::{parse_polynomial_with_exponent_limit, Biv};
 use num_bigint::BigInt;
-use num_traits::{One, Signed, ToPrimitive, Zero};
+use num_traits::{One, Signed, Zero};
 use std::collections::BTreeMap;
 
 /// The linear form `index n + column k + constant`.
@@ -533,144 +533,10 @@ pub(super) fn parse_linear(text: &str) -> Result<Linear, RecurrenceError> {
         .ok_or_else(|| RecurrenceError::InvalidInput(format!("`{text}` is not linear in n and k")))
 }
 
-// ---------------------------------------------------------------------------
-// Polynomials in (n, k)
-// ---------------------------------------------------------------------------
-
-struct PolynomialParser<'a> {
-    exponent_limit: usize,
-    text: &'a str,
-    bytes: &'a [u8],
-    position: usize,
-}
-
-impl PolynomialParser<'_> {
-    fn error(&self, message: &str) -> RecurrenceError {
-        RecurrenceError::InvalidInput(format!(
-            "polynomial `{}`: {message} at position {}",
-            self.text, self.position
-        ))
-    }
-
-    fn peek(&mut self) -> Option<u8> {
-        while self.position < self.bytes.len() && self.bytes[self.position].is_ascii_whitespace() {
-            self.position += 1;
-        }
-        self.bytes.get(self.position).copied()
-    }
-
-    fn integer(&mut self) -> Result<BigInt, RecurrenceError> {
-        self.peek();
-        let start = self.position;
-        while self.position < self.bytes.len() && self.bytes[self.position].is_ascii_digit() {
-            self.position += 1;
-        }
-        if start == self.position {
-            return Err(self.error("expected an integer"));
-        }
-        self.text[start..self.position]
-            .parse::<BigInt>()
-            .map_err(|_| self.error("invalid integer"))
-    }
-
-    fn sum(&mut self) -> Result<Biv, RecurrenceError> {
-        let mut value = self.product()?;
-        while let Some(op @ (b'+' | b'-')) = self.peek() {
-            self.position += 1;
-            let right = self.product()?;
-            value = if op == b'+' {
-                value.add(&right)
-            } else {
-                value.subtract(&right)
-            };
-        }
-        Ok(value)
-    }
-
-    fn product(&mut self) -> Result<Biv, RecurrenceError> {
-        let mut value = self.unary()?;
-        loop {
-            match self.peek() {
-                Some(b'*') => {
-                    self.position += 1;
-                    value = value.multiply(&self.unary()?);
-                }
-                Some(b'/') => {
-                    self.position += 1;
-                    let divisor = self.integer()?;
-                    if divisor.is_zero() {
-                        return Err(self.error("division by zero"));
-                    }
-                    value = value.scale(&Q::new(BigInt::one(), divisor));
-                }
-                Some(b'n' | b'k' | b'(' | b'0'..=b'9') => {
-                    value = value.multiply(&self.unary()?);
-                }
-                _ => return Ok(value),
-            }
-        }
-    }
-
-    fn unary(&mut self) -> Result<Biv, RecurrenceError> {
-        if self.peek() == Some(b'-') {
-            self.position += 1;
-            return Ok(self.unary()?.scale(&-Q::one()));
-        }
-        let base = match self.peek() {
-            Some(b'(') => {
-                self.position += 1;
-                let inner = self.sum()?;
-                if self.peek() != Some(b')') {
-                    return Err(self.error("expected `)`"));
-                }
-                self.position += 1;
-                inner
-            }
-            Some(b'n') => {
-                self.position += 1;
-                Biv::monomial(1, 0, Q::one())
-            }
-            Some(b'k') => {
-                self.position += 1;
-                Biv::monomial(0, 1, Q::one())
-            }
-            Some(b'0'..=b'9') => Biv::constant(Q::from_integer(self.integer()?)),
-            _ => return Err(self.error("expected a number, `n`, `k` or `(`")),
-        };
-        if self.peek() == Some(b'^') {
-            self.position += 1;
-            let exponent = self
-                .integer()?
-                .to_usize()
-                .filter(|e| *e <= self.exponent_limit)
-                .ok_or_else(|| self.error("exponent out of range"))?;
-            return Ok(base.power(exponent));
-        }
-        Ok(base)
-    }
-}
-
 /// Parse a polynomial in `n` and `k` with rational coefficients (integer
 /// divisors only), for example `2n*k + n - 2k^2`.
 pub(super) fn parse_polynomial(text: &str) -> Result<Biv, RecurrenceError> {
     parse_polynomial_with_exponent_limit(text, 64)
-}
-
-pub(in crate::recurrence) fn parse_polynomial_with_exponent_limit(
-    text: &str,
-    exponent_limit: usize,
-) -> Result<Biv, RecurrenceError> {
-    let mut parser = PolynomialParser {
-        exponent_limit,
-        text,
-        bytes: text.as_bytes(),
-        position: 0,
-    };
-    let value = parser.sum()?;
-    if parser.peek().is_some() {
-        return Err(parser.error("unexpected character"));
-    }
-    Ok(value)
 }
 
 /// `M(n + shift, column_map(n, k))` for a polynomial `M` in `(n, k)`.
