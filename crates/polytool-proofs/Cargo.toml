@@ -20,15 +20,13 @@ needless_range_loop = "allow"
 
 [features]
 default = ["parallel"]
-parallel = ["polytool-core/parallel", "polytool-recurrence/parallel"]
-full-tests = ["polytool-core/full-tests", "polytool-recurrence/full-tests"]
-test-hooks = ["polytool-core/test-hooks", "polytool-recurrence/test-hooks"]
+parallel = ["polytool-recurrence/parallel"]
+full-tests = ["polytool-recurrence/full-tests"]
+test-hooks = ["polytool-recurrence/test-hooks"]
 
 [dependencies]
-polytool-core = { version = "0.9.0", path = "../polytool-core", default-features = false }
 polytool-recurrence = { version = "0.9.0", path = "../polytool-recurrence", default-features = false }
 ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
-exact-real-roots = { version = "0.2.0", path = "../exact-real-roots" }
 exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
 num-bigint = "0.4"
 num-rational = "0.4"
@@ -36,8 +34,6 @@ num-traits = "0.2"
 num-integer = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
-
 
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.

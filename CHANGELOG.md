@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- The library is split into layered crates (issue #120). `polytool` is now a
+  facade over `polytool-core` (polynomials, real-rootedness, interlacing,
+  root counting, factorization, linear algebra, sequences, power series,
+  exact encodings and the recurrence model), `polytool-oeis` (the bundled
+  catalog, family sidecars, row documents and row checks),
+  `polytool-recurrence` (the recurrence searches), `polytool-proofs` (proof
+  discovery, BKW and renewal) and `polytool-combinatorics` (network, sieving
+  and h* certificates), all in `crates/`. Every public path stays valid. A
+  change to one layer recompiles only that layer and the ones above it, and
+  each compiler invocation is much smaller (see `doc/development.md`). Path
+  changes: `Complex64` is defined in `complex_roots` (still re-exported from
+  `bkw`); `TransformError` and `OeisSequenceError` are defined with
+  `RecurrenceError` (still re-exported from `recurrence` and `oeis`; the
+  latter is now also `recurrence::OeisSequenceError`);
+  `cyclotomic_polynomial_bigint` is defined in `factorization` (still
+  re-exported from `cyclic_sieving` and the crate root). Search modules that
+  the proof routes use (`recurrence::implicit`, `recurrence::transform`, ...)
+  are hidden public modules. No computed result changes.
+- The `polytool` binary needs the new default `cli` feature, which owns the
+  `clap` dependency. The MCP server, the Python bindings and the fuzz targets
+  depend on the library without default features and no longer compile clap.
+  The Git commit of `--version` is embedded only in the small facade crate,
+  so a new commit no longer rebuilds the whole library.
 - Web application redesign. The page has an Input card (workflow choice,
   example picker, labelled input with a live summary of what was parsed) and a
   Tool card (tabs Properties, Decomposition, Recurrence, Transform, OEIS; the

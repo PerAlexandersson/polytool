@@ -181,12 +181,15 @@
 
 ## Verification
 
-- Everyday loop: `cargo test -p polytool` runs focused unit and integration
-  tests on small inputs. All integration modules share the single
+- Everyday loop: `cargo test -p polytool -p polytool-core -p polytool-oeis
+  -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics` runs
+  focused unit and integration tests on small inputs (the unit tests live in
+  the layer crates; `-p polytool` alone runs the integration and CLI tests;
+  `-p polytool-<layer>` tests one layer). All integration modules share the single
   `tests/integration/main.rs` test binary and `tests/integration/common/mod.rs`
   helpers; select a module with `cargo test -p polytool --test integration
   module_name::`.
-- `cargo test -p polytool --features full-tests` also runs the catalog sweeps,
+- Adding `--features polytool/full-tests` also runs the catalog sweeps,
   workload fingerprints and expensive regressions that the default tier
   ignores, including the expensive BKW regressions. MCP has its own
   `full-tests` feature for the corresponding tool regression. The full
@@ -204,13 +207,17 @@
 - Run focused library and CLI tests before broader checks. Include
   `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks`
   when changing the shared exact kernels.
-- Before finishing a change run `cargo fmt --all -- --check`,
+- Before finishing a change run `cargo fmt --all -- --check` (in the standalone
+  repository also `cargo fmt --manifest-path crates/polytool-<layer>/Cargo.toml
+  -- --check` for each layer),
   `rustfmt --edition 2021 --check crates/polytool-proofs/src/recurrence/lift/parent_theorems/*.rs crates/polytool-proofs/src/recurrence/lift/parent_theorems/*/mod.rs`
   from this directory (route modules are declared by a macro),
-  `cargo clippy --locked -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra --all-targets -- -D warnings`,
-  `cargo test --locked -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra --doc`,
-  `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra`
-  and `cargo +1.82 check --locked -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra`.
+  and, with `P="-p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
+  -p polytool-proofs -p polytool-combinatorics -p exact-real-roots -p exact-algebra
+  -p ore-algebra"`, `cargo clippy --locked $P --all-targets -- -D warnings`,
+  `cargo test --locked $P --doc`,
+  `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps $P`
+  and `cargo +1.82 check --locked $P`.
 - `cargo test --features full-tests --lib oeis::tests` checks the catalog data file (canonical lines,
   provenance tiers, recorded fingerprints) without external data.  With a
   local OEIS copy, `polytool oeis check --oeis-data DIR` re-validates every

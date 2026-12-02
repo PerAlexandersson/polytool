@@ -73,7 +73,7 @@ operating system and the sdist) are built only for a release tag (`v*` for
   shellcheck on the `run:` scripts) over every
   workflow, so an invalid expression or context fails the pull request instead
   of making GitHub reject the workflow file.
-- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests`, package check,
+- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade and its five layer crates, named with `-p` because they are path dependencies rather than workspace members), package check,
   `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
 - `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
   and of the fuzz targets in `fuzz/`.
@@ -122,13 +122,20 @@ application.
 
 ## Checks
 
-Run the everyday core tests (focused regressions on small inputs):
+Run the everyday core tests (focused regressions on small inputs). The unit
+tests live in the layer crate that owns the code, so name the facade and the
+layers; `cargo test -p polytool` alone runs only the integration tests, the CLI
+tests and the facade doctests:
 
 ```sh
-cargo test -p polytool
+cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence \
+    -p polytool-proofs -p polytool-combinatorics
 ```
 
-Use `cargo test -p polytool --features full-tests` for the full catalog,
+A change inside one layer can be tested with that crate alone, for example
+`cargo test -p polytool-recurrence`.
+
+Add `--features polytool/full-tests` for the full catalog,
 workload-fingerprint and expensive-regression tier. Existing explicitly
 ignored audits and timing runs are still selected with `--ignored`. The BKW
 sparse-cubic row-48 regression, quartic boundary certification and CLI replay

@@ -257,16 +257,10 @@ dependencies = [
 name = "polytool-combinatorics"
 version = "0.9.0"
 dependencies = [
- "exact-algebra",
- "exact-real-roots",
  "num-bigint",
  "num-integer",
- "num-rational",
  "num-traits",
  "polytool-core",
- "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -292,13 +286,11 @@ version = "0.9.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
- "num-integer",
  "num-rational",
  "num-traits",
  "polytool-core",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -306,17 +298,14 @@ name = "polytool-proofs"
 version = "0.9.0"
 dependencies = [
  "exact-algebra",
- "exact-real-roots",
  "num-bigint",
  "num-integer",
  "num-rational",
  "num-traits",
  "ore-algebra",
- "polytool-core",
  "polytool-recurrence",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -324,7 +313,6 @@ name = "polytool-recurrence"
 version = "0.9.0"
 dependencies = [
  "exact-algebra",
- "exact-real-roots",
  "num-bigint",
  "num-integer",
  "num-rational",
@@ -334,7 +322,6 @@ dependencies = [
  "polytool-oeis",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
