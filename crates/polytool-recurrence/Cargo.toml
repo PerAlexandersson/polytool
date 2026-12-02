@@ -39,3 +39,5 @@ serde_json = "1"
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
+# The fit tests use the scoped thread-count hooks of the parallel facade.
+exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }
