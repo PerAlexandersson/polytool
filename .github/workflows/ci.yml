@@ -54,6 +54,8 @@ jobs:
   core:
     name: Core crate
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -75,7 +77,9 @@ jobs:
         run: cargo check --locked --lib --bins
 
       # The library layer crates (crates/polytool-*) are path dependencies, not
-      # workspace members, so they are formatted, linted and tested by name.
+      # workspace members, so each is formatted, linted and tested through its
+      # own manifest (unlocked, like exact-algebra below) in the shared target
+      # directory.
       - name: Check formatting
         run: |
           cargo fmt --all -- --check
@@ -88,27 +92,33 @@ jobs:
       # (sorted, one record per line, stable key order), that provenance is
       # consistent, and that existing entries keep their recorded fingerprints.
       - name: Check OEIS catalog data
-        run: cargo test --locked -p polytool -p polytool-oeis --features polytool/full-tests --lib oeis::tests
+        run: cargo test --manifest-path crates/polytool-oeis/Cargo.toml --features full-tests --lib oeis::tests
 
       - name: Check lints
-        run: >-
-          cargo clippy --locked -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics
-          --all-targets -- -D warnings
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          for manifest in crates/polytool-*/Cargo.toml; do
+            cargo clippy --manifest-path "$manifest" --all-targets --features test-hooks -- -D warnings
+          done
 
       - name: Run tests
         # Debug builds on two-core runners need more than the 120 s local default for the
         # slowest stretch-catalog discovery entries (e.g. A140982).
         env:
           POLYTOOL_DISCOVERY_ENTRY_SECONDS: "600"
-        run: >-
-          cargo test --locked -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics
-          --features polytool/full-tests,polytool/test-hooks --all-targets
+        run: |
+          cargo test --locked --features full-tests,test-hooks --all-targets
+          for manifest in crates/polytool-*/Cargo.toml; do
+            cargo test --manifest-path "$manifest" --features full-tests,test-hooks --all-targets
+          done
 
       # --all-targets skips doctests; the layer crates' doctests use the facade.
       - name: Run doctests
-        run: >-
-          cargo test --locked -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
-          -p polytool-proofs -p polytool-combinatorics --doc
+        run: |
+          cargo test --locked --doc
+          for manifest in crates/polytool-*/Cargo.toml; do
+            cargo test --manifest-path "$manifest" --doc
+          done
 
       # A full `cargo package` resolves the internal math dependencies from
       # crates.io, where some are not published yet. Check the polytool file
@@ -140,6 +150,8 @@ jobs:
   threads:
     name: Default tests with POLYTOOL_THREADS=4
     runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -155,9 +167,11 @@ jobs:
       - name: Run the default tests on four threads
         env:
           POLYTOOL_THREADS: "4"
-        run: >-
-          cargo test --locked -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics
-          --all-targets
+        run: |
+          cargo test --locked --all-targets
+          for manifest in crates/polytool-*/Cargo.toml; do
+            cargo test --manifest-path "$manifest" --all-targets
+          done
 
   companions:
     name: Companion packages

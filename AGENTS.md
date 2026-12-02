@@ -185,7 +185,10 @@
   -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics` runs
   focused unit and integration tests on small inputs (the unit tests live in
   the layer crates; `-p polytool` alone runs the integration and CLI tests;
-  `-p polytool-<layer>` tests one layer). All integration modules share the single
+  `-p polytool-<layer>` tests one layer). In the standalone repository the
+  layers are not workspace members: run `cargo test` for the facade and
+  `cargo test --manifest-path crates/polytool-<layer>/Cargo.toml` for each
+  layer, as CI does. All integration modules share the single
   `tests/integration/main.rs` test binary and `tests/integration/common/mod.rs`
   helpers; select a module with `cargo test -p polytool --test integration
   module_name::`.

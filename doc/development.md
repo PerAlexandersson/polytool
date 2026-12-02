@@ -73,7 +73,7 @@ operating system and the sdist) are built only for a release tag (`v*` for
   shellcheck on the `run:` scripts) over every
   workflow, so an invalid expression or context fails the pull request instead
   of making GitHub reject the workflow file.
-- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade and its five layer crates, named with `-p` because they are path dependencies rather than workspace members), package check,
+- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade, then each of the five layer crates through its own manifest, since they are path dependencies rather than workspace members of the standalone repository), package check,
   `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
 - `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
   and of the fuzz targets in `fuzz/`.
@@ -133,7 +133,16 @@ cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence 
 ```
 
 A change inside one layer can be tested with that crate alone, for example
-`cargo test -p polytool-recurrence`.
+`cargo test -p polytool-recurrence`. That form needs a workspace in which the
+layers are members (as in the development monorepo). In this standalone
+repository they are path dependencies of `polytool`, and Cargo refuses `-p` for
+a non-member with dev-dependencies, so test the facade with `cargo test` and
+each layer through its manifest, as CI does:
+
+```sh
+cargo test
+for manifest in crates/polytool-*/Cargo.toml; do cargo test --manifest-path "$manifest"; done
+```
 
 Add `--features polytool/full-tests` for the full catalog,
 workload-fingerprint and expensive-regression tier. Existing explicitly

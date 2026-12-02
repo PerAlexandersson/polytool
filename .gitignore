@@ -1,4 +1,6 @@
 /target
+# The layer crates are tested through their own manifests in CI.
+/crates/*/Cargo.lock
 __pycache__/
 web/pkg/
 # Python bindings: `maturin develop` copies the extension module next to the
