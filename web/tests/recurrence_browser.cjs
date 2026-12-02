@@ -49,6 +49,15 @@ async function transform(page) {
   await page.waitForFunction(() => !transformRunning);
   return page.locator('#results-transform').innerText();
 }
+// Reports are pasted into the import box by assigning its value: Playwright's
+// fill goes through the editing pipeline, which takes over 15 s for a 95 kB
+// report on a two-core CI runner.
+async function pasteReport(page, text) {
+  await page.locator('#transformImportText').evaluate((element, value) => {
+    element.value = value;
+    element.dispatchEvent(new Event('input', {bubbles: true}));
+  }, text);
+}
 async function clickAndWait(page, locator) {
   await locator.click();
   await page.waitForFunction(() => !transformRunning);
@@ -108,12 +117,12 @@ async function transformChecks(page, width, setDelay) {
   const tampered = JSON.parse(downloaded);
   tampered.transformed_states[4][0][1] = '12345';
   await page.locator('#transformImport').evaluate(el => { el.open = true; });
-  await page.fill('#transformImportText', JSON.stringify(tampered));
+  await pasteReport(page, JSON.stringify(tampered));
   await clickAndWait(page, page.locator('#btnTransformImport'));
   text = await results.innerText();
   assert.match(text, /Replay failed/);
   assert.match(text, /Show the unverified content/);
-  await page.fill('#transformImportText', downloaded);
+  await pasteReport(page, downloaded);
   await clickAndWait(page, page.locator('#btnTransformImport'));
   assert.match(await results.innerText(), /Replay passed/);
   await page.fill('#transformImportText', '{"schema": "polytool.not-a-report.v1"}');
@@ -164,12 +173,12 @@ async function transformChecks(page, width, setDelay) {
   const tamperedImplicit = JSON.parse(implicitJson);
   tamperedImplicit.root_domain.jensen_fixed_cap.evidence = 'certified_all_indices';
   await page.locator('#transformImport').evaluate(el => { el.open = true; });
-  await page.fill('#transformImportText', JSON.stringify(tamperedImplicit));
+  await pasteReport(page, JSON.stringify(tamperedImplicit));
   await clickAndWait(page, page.locator('#btnTransformImport'));
   text = await results.innerText();
   assert.match(text, /Replay failed/);
   assert.match(text, /Show the unverified content/);
-  await page.fill('#transformImportText', implicitJson);
+  await pasteReport(page, implicitJson);
   await clickAndWait(page, page.locator('#btnTransformImport'));
   assert.match(await results.innerText(), /Replay passed/);
 
@@ -290,17 +299,17 @@ async function representationChecks(page, width) {
   const tampered = JSON.parse(downloaded);
   tampered.representations[1].states[2][0][1] = '3';
   await page.locator('#transformImport').evaluate(el => { el.open = true; });
-  await page.fill('#transformImportText', JSON.stringify(tampered));
+  await pasteReport(page, JSON.stringify(tampered));
   await clickAndWait(page, page.locator('#btnTransformImport'));
   text = await results.innerText();
   assert.match(text, /Replay failed/);
   assert.match(text, /Show the unverified content/);
   const relabelled = JSON.parse(downloaded);
   relabelled.representations[0].descriptions[0].label = 'finite_fit';
-  await page.fill('#transformImportText', JSON.stringify(relabelled));
+  await pasteReport(page, JSON.stringify(relabelled));
   await clickAndWait(page, page.locator('#btnTransformImport'));
   assert.match(await results.innerText(), /Replay failed/);
-  await page.fill('#transformImportText', downloaded);
+  await pasteReport(page, downloaded);
   await clickAndWait(page, page.locator('#btnTransformImport'));
   assert.match(await results.innerText(), /Replay passed/);
   assert.ok(await results.locator('.rep-tree').isVisible(), 'an imported report uses the dedicated view');
