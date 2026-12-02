@@ -1206,6 +1206,25 @@ fieldset.group-first { border-top: 0; padding-top: 0; margin-top: 0; }
   .decomp-controls { flex-wrap: wrap; }
 }
 
+/* ---------- Recurrence results ---------- */
+.recurrence-copy, .recurrence-next { justify-content: flex-start; margin: var(--space-2) 0; }
+.recurrence-group-label {
+  min-width: 4.5rem;
+  color: var(--c-text-sub);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.recurrence-stats { text-align: left; }
+.result-card.space-result { padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
+.result-card.space-result .result-header { margin-bottom: var(--space-1); }
+.space-outcome { color: var(--c-text-sub); font-size: var(--text-sm); }
+.recurrence-code-card { border: 0; padding: 0; background: none; margin: var(--space-2) 0; }
+.recurrence-code-card > .recurrence-note, .extension-card > .recurrence-note { margin-top: var(--space-1); }
+.extension-card { border: 0; background: none; padding: 0; margin: var(--space-2) 0; }
+.recurrence-code:focus-visible { outline: 2px solid var(--c-link); outline-offset: 2px; }
+.recurrence-code-stack { gap: 0; margin-top: 0; }
+.recurrence-note a { text-decoration: underline; }
+
 /* ===== Responsive ===== */
 @media (max-width: 720px) {
   body { padding: var(--space-3); }

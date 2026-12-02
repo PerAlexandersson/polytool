@@ -35,6 +35,7 @@ test('comparison selection changes exported formula and preserves checked domain
     esc: value => String(value).replaceAll('<', '&lt;'),
     setResult: value => { displayed = value; },
     renderRecurrenceExtension: n => `<extension rows="${n}">`,
+    evidenceBadge: code => `<span class="evidence" data-evidence="${code}">badge</span>`,
   });
   vm.runInContext(pageJs.slice(start, end), sandbox);
   sandbox.renderRecurrenceMenu(0);
@@ -42,6 +43,16 @@ test('comparison selection changes exported formula and preserves checked domain
   assert.match(displayed, /not proofs for all n/);
   assert.match(displayed, /incomplete/);
   assert.match(displayed, /extension rows="20"/);
+  // The result starts with its verdict in words; the evidence badge follows it.
+  assert.match(displayed, /^<div class="verdict verdict-fit"><p class="verdict-line">Search limit reached; this is a partial comparison\. Exact fits to the supplied rows, not proofs for all n\./);
+  assert.match(displayed, /data-evidence="finite_fit"/);
+  assert.equal((displayed.match(/data-evidence=/g) || []).length, 1);
+  assert.match(displayed, /<th scope="col">Previous terms<\/th><th scope="col">Derivative order<\/th>/);
+  assert.match(displayed, /<button type="button" class="button button-small" aria-pressed="true"[^>]*>Selected<\/button>/);
+  assert.match(displayed, /role="group" aria-label="Copy as"/);
+  assert.match(displayed, /onclick="openRecurrenceExtension\(\)">Extend this sequence/);
+  // The scrollable coverage block is keyboard reachable and named.
+  assert.match(displayed, /<pre class="recurrence-code" tabindex="0" role="region" aria-label="Search coverage">/);
   assert.equal(JSON.parse(sandbox.window._lastRecJson).initial_polynomials.length, 3);
   sandbox.renderRecurrenceMenu(1);
   assert.equal(sandbox.window._lastRecPlain, 'candidate-1-2');
@@ -55,7 +66,8 @@ test('comparison selection changes exported formula and preserves checked domain
   report.representations = [];
   report.frontier = [];
   sandbox.renderRecurrenceMenu(0);
-  assert.match(displayed, /No candidate returned/);
+  assert.match(displayed, /verdict-neutral"><p class="verdict-line">No candidate returned/);
+  assert.doesNotMatch(displayed, /data-evidence/);
 });
 
 test('actual WASM returns a menu and its selection generates exact rows', {

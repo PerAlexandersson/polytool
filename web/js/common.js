@@ -388,11 +388,13 @@ function renderRecurrenceCodeCard(title, note, code, link) {
     ? ' <a href="' + escAttr(link.href) + '" target="_blank" rel="noopener">' +
       esc(link.label) + '</a>.'
     : '';
-  return '<div class="recurrence-code-card">' +
-    '<h3>' + esc(title) + '</h3>' +
+  const isJson = /JSON$/.test(title);
+  return '<details class="disclosure recurrence-code-card">' +
+    '<summary>' + esc(isJson ? title : title + ' definition') + '</summary>' +
     '<div class="recurrence-note">' + esc(note) + linkHtml + '</div>' +
-    '<pre class="recurrence-code">' + esc(code) + '</pre>' +
-    '</div>';
+    '<pre class="recurrence-code" tabindex="0" role="region" aria-label="' +
+      escAttr(isJson ? title : title + ' code') + '">' + esc(code) + '</pre>' +
+    '</details>';
 }
 
 function renderRecurrenceCodeStack(data) {
@@ -426,12 +428,12 @@ function renderRecurrenceCodeStack(data) {
 }
 
 function renderRecurrenceExtension(sourceRows) {
-  return '<div class="extension-card">' +
-    '<h3>Extend this sequence</h3>' +
+  return '<details class="disclosure extension-card" id="extensionCard">' +
+    '<summary>Add rows to the sequence</summary>' +
     '<div class="recurrence-note">Generate exact new terms from the recurrence, preview them, then move the extended sequence back into the input.</div>' +
     '<div class="extension-controls"><label>Add <input type="number" id="extensionCount" value="10" min="1" max="200"> rows</label>' +
-    '<button class="run-small" onclick="previewRecurrenceExtension(' + sourceRows + ')">Generate preview</button></div>' +
-    '<div id="extensionResult"></div></div>';
+    '<button type="button" class="button button-small" onclick="previewRecurrenceExtension(' + sourceRows + ')">Generate preview</button></div>' +
+    '<div id="extensionResult"></div></details>';
 }
 
 function previewRecurrenceExtension(sourceRows) {
@@ -456,9 +458,9 @@ function previewRecurrenceExtension(sourceRows) {
     ? 'Generated ' + additional + ' new row' + (additional === 1 ? '' : 's') + ' exactly.'
     : 'The recurrence generated rational coefficients. They can be copied, but the current input accepts integer coefficients only.';
   slot.innerHTML = '<div class="recurrence-note">' + esc(note) + '</div>' +
-    '<pre class="recurrence-code extension-preview">' + esc(preview) + '</pre>' +
+    '<pre class="recurrence-code extension-preview" tabindex="0" role="region" aria-label="New rows">' + esc(preview) + '</pre>' +
     '<div class="extension-controls">' +
-      (data.integral ? '<button class="run-small" onclick="useGeneratedRows()">Use extended sequence</button>' : '') +
+      (data.integral ? '<button type="button" class="button button-small" onclick="useGeneratedRows()">Use extended sequence</button>' : '') +
       '<button class="run-small" onclick="copyGeneratedRows(this)">Copy full sequence</button></div>';
 }
 

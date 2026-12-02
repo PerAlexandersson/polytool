@@ -26,6 +26,7 @@ test('space display leads with formulas, preserves scope, and omits certificates
   assert.match(sandbox.spaceFormulaHtml('(1) P[n+1] = (2X) P[n+0] + (-1) D^1(P[n+0])'), /P_\{n\+1\} = \(2x\) P_\{n\} - P_\{n\}'/);
   sandbox.renderRecurrenceSpaces(report);
   assert.match(displayed, /2 of 3 searches finished; 1 unfinished/);
+  assert.match(displayed, /^<div class="verdict verdict-fit"><p class="verdict-line">Recurrence search results: 1 of 3 searches found a recurrence\./);
   assert.match(displayed, /2 previous terms · derivatives up to order 1/);
   assert.match(displayed, /Base index starts at n = 3/);
   assert.match(displayed, /fit the supplied rows exactly/);
