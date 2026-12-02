@@ -80,7 +80,7 @@ all 15 completed artifacts and their generator hashes before writing the
 bundles. Rust evaluates the bundled integer-polynomial expressions; it does
 not invoke Mathematica. No bandwidth-four region is bundled.
 
-Related Rust: [`Recurrence::generate_rows_rational_iter`](../../src/recurrence/base/iterate.rs)
+Related Rust: [`Recurrence::generate_rows_rational_iter`](../../crates/polytool-core/src/recurrence/base/iterate.rs)
 is the canonical exact row generator. The integration tests in
 [`bkw_regions.rs`](../../tests/integration/bkw_regions.rs) and
 [`bkw_certification.rs`](../../tests/integration/bkw_certification.rs)

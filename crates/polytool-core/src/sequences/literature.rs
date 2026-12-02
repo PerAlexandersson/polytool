@@ -562,9 +562,9 @@ pub fn big_descent_321_polynomials_recurrence() -> RecurrenceWithSeeds {
 /// `A_n(t) = ((1 + t)/2)^(n-1) W_n(4t/(1 + t)^2)` and
 /// `W_n(z) = 2^(n-1) Gamma_n(z/4)` with `Gamma_n` the gamma polynomial of
 /// `A_n`.  Substituting this into the gamma transport of the Eulerian rule
-/// ([`crate::recurrence::transport_gamma`]) gives the recurrence above; the
+/// (`polytool::recurrence::transport_gamma`) gives the recurrence above; the
 /// `polytool` tests compare the rows with a brute-force count of peaks.
-/// [`crate::recurrence::find_gamma_lifts`] certifies the identity with the
+/// `polytool::recurrence::find_gamma_lifts` certifies the identity with the
 /// Eulerian polynomials for every `n` and proves every `W_n` real-rooted.
 ///
 /// ```

@@ -1,9 +1,9 @@
 //! Cyclotomic polynomials and exact root-of-unity evaluations.
 
 use super::*;
+use crate::factorization::cyclotomic_cached;
 pub use crate::factorization::cyclotomic_polynomial_bigint;
 pub(super) use crate::factorization::divisors;
-use crate::factorization::cyclotomic_cached;
 
 pub(super) fn remainder_monic(mut numerator: Vec<BigInt>, divisor: &[BigInt]) -> Vec<BigInt> {
     strip_trailing_zeros(&mut numerator);

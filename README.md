@@ -151,6 +151,13 @@ by task; `polytool help --json` provides a machine-readable command index.
   remaining notes on the tool set are in [doc/mcp.md](doc/mcp.md).
 - `web/` contains a browser wrapper over the same Rust code (WebAssembly); see
   [doc/web.md](doc/web.md) for the arbitrary-precision contract and the build.
+- The library itself is split into layered crates under `crates/`, which the
+  `polytool` crate re-exports at the same paths: `polytool-core` (polynomials,
+  real-rootedness, interlacing, linear algebra, sequences and the recurrence
+  model), `polytool-oeis` (the bundled catalog), `polytool-recurrence` (the
+  recurrence searches), `polytool-proofs` (proof discovery, BKW, renewal) and
+  `polytool-combinatorics` (network, sieving and h* certificates). See
+  [doc/library.md](doc/library.md#crate-layers).
 - `crates/exact-real-roots` is the standalone exact root-counting crate that
   polytool depends on; see
   [crates/exact-real-roots/README.md](crates/exact-real-roots/README.md).

@@ -14,6 +14,31 @@ See the [README](../README.md#using-as-a-crate) for a short quick start.  This p
 collects the longer library examples; the command-line interface is described in
 [cli.md](cli.md).
 
+## Crate layers
+
+`polytool` is a facade over five library crates in `crates/`; every public
+path (`polytool::recurrence::...`, `polytool::oeis::...`, the root functions)
+is a re-export, so depending on `polytool` is all most tools need:
+
+| Crate | Contents | Depends on |
+| --- | --- | --- |
+| `polytool-core` | polynomials, real-rootedness, interlacing, root counting, factorization, linear algebra, sequences, power series, exact encodings, the recurrence model | the exact kernels |
+| `polytool-oeis` | the bundled OEIS catalog, family sidecars, row documents, row checks | core |
+| `polytool-recurrence` | recurrence searches: fitting, transforms, implicit relations, closed forms, generating functions, root domains, refinements, representations | oeis |
+| `polytool-proofs` | proof discovery (parent lifts and theorem checks), BKW, renewal | recurrence |
+| `polytool-combinatorics` | TNN and planar networks, Brenti strip digraphs, cyclic sieving, h*-inequalities | core |
+
+The split keeps each compiler invocation small (a change to a proof route
+recompiles only `polytool-proofs` and the facade) and lets a tool that needs
+only the general methods depend on `polytool-core` alone. The `polytool`
+crate's default `cli` feature builds the command-line binary (clap); library
+users can turn default features off and keep `parallel`:
+
+```toml
+[dependencies]
+polytool = { path = "../polytool", default-features = false, features = ["parallel"] }
+```
+
 ## Using polytool from another Rust tool
 
 Everything the CLI and the MCP server compute is reachable as typed library

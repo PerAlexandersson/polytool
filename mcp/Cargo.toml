@@ -29,7 +29,7 @@ needless_range_loop = "allow"
 full-tests = []
 
 [dependencies]
-polytool = { path = ".." }
+polytool = { path = "..", default-features = false, features = ["parallel"] }
 num-bigint = "0.4"
 rmcp = { version = "3.8.0", features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

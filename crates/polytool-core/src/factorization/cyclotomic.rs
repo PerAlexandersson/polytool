@@ -81,4 +81,3 @@ pub fn cyclotomic_polynomial_bigint(n: usize) -> Vec<BigInt> {
     assert!(n >= 1, "cyclotomic index must be positive");
     cyclotomic_cached(n, &mut BTreeMap::new())
 }
-

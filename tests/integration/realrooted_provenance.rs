@@ -26,10 +26,20 @@ fn citations(path: &Path, found: &mut BTreeSet<String>) {
 #[test]
 fn all_realrooted_citations_match_reviewed_inventory() {
     let mut found = BTreeSet::new();
-    citations(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut found,
-    );
+    // The facade (CLI) and every layer crate of the library.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    citations(&root.join("src"), &mut found);
+    for entry in std::fs::read_dir(root.join("crates")).unwrap() {
+        let path = entry.unwrap().path();
+        if path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("polytool-")
+        {
+            citations(&path.join("src"), &mut found);
+        }
+    }
     let inventory = include_str!("../fixtures/realrooted-declarations.txt");
     let revision = inventory
         .lines()

@@ -314,7 +314,7 @@ empty lists at the first catalog rows.
 
 We use `theorem_proved` for all five entries: the identifications above are
 mathematical arguments, and no Lean proofs of these identifications are
-asserted. Related Rust: `src/oeis/tests.rs`,
+asserted. Related Rust: `crates/polytool-oeis/src/oeis/tests.rs`,
 `structural_rook_attestations_match_catalog_rows_through_degree_40` and
 `structural_poisson_attestations_match_catalog_rows_through_degree_40`
 regenerate 41 exact rows per entry from the structures. These finite

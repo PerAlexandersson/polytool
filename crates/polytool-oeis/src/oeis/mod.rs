@@ -507,7 +507,7 @@ impl OeisSequenceDefinition {
     ///
     /// This is the record the MCP `discover_recurrence_proofs {oeis_id}` tool
     /// proves, so passing it to
-    /// [`crate::recurrence::discover_recurrence_proofs_with_stage_options`]
+    /// `polytool::recurrence::discover_recurrence_proofs_with_stage_options`
     /// gives the same report in process.  For a record at the displayed OEIS
     /// indices, including the prefix, use [`Self::recurrence_export_parts`].
     ///

@@ -29,35 +29,40 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [features]
-default = ["parallel"]
+default = ["parallel", "cli"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
-parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel", "exact-algebra/parallel", "exact-real-roots/parallel"]
+parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel"]
+# The `polytool` command-line binary (clap). Library users that do not need it, such as
+# the MCP server, the web app and the Python bindings, turn default features off.
+cli = ["dep:clap", "dep:clap_complete"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
 full-tests = ["polytool-proofs/full-tests", "polytool-combinatorics/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
-test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks", "exact-algebra/test-hooks"]
+test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks"]
+
+[[bin]]
+name = "polytool"
+path = "src/bin/polytool/main.rs"
+required-features = ["cli"]
 
 [dependencies]
 polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
 polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
-exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
 # clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.
-clap = { version = "~4.5.40", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
-clap_complete = "~4.5.40"
-exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots" }
-ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }
+clap = { version = "~4.5.40", optional = true, default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
+clap_complete = { version = "~4.5.40", optional = true }
 num-bigint = "0.4"
 num-rational = "0.4"
 num-traits = "0.2"
 num-integer = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
 
 [dev-dependencies]
 # The determinism gate (tests/integration/parallel_determinism.rs) runs closures
 # under scoped thread counts and the seeded stress schedule of the test hooks.
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra", features = ["test-hooks"] }
 exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots", features = ["test-hooks"] }
+ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }

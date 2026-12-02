@@ -18,7 +18,9 @@ import re
 
 
 def source_citations(root):
-    return {name.rstrip(".") for source in (root / "src").rglob("*.rs")
+    """Citations in the facade (CLI) and in every layer crate of the library."""
+    sources = [root / "src", *sorted((root / "crates").glob("polytool-*/src"))]
+    return {name.rstrip(".") for directory in sources for source in directory.rglob("*.rs")
             for name in re.findall(r"RealRooted\.[A-Za-z_][A-Za-z_0-9.]*", source.read_text())}
 
 

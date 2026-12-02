@@ -11,42 +11,57 @@
 
 ## Layout and where new code goes
 
-- `src/lib.rs` documents every public module and re-exports the main entry
-  points; keep its module list in sync when a module is added, renamed or
-  removed.
-- Module map (library crate):
-  - polynomial types and arithmetic: `polynomial` (`Polynomial<C>`, `CoeffRing`),
-    `vec_poly` (arithmetic on plain `&[C]` coefficient vectors), `numeric`
-    (binomials, factorials, q-analogues), `parse` (text to coefficients);
-  - real-rootedness, interlacing, log-concavity, gamma-positivity, resultants,
-    Ehrhart/h* conversion: `real_rootedness`; its default exact backend is the
-    separate `exact-real-roots` crate (`crates/exact-real-roots`), re-exported as
-    `root_count`; `sturm` and `sturm_cf` hold the Sturm-chain routes;
-    `real_rooted_enumeration` enumerates real-rooted integer polynomials with
-    a prescribed leading prefix (exact antiderivative-shift kernel);
-  - linear algebra, total non-negativity, determinants: `linalg`;
-  - recurrence search and renewal recognition: `recurrence`, `renewal`;
-    exact reduced rational row generating functions and Riordan decomposition:
-    the public `recurrence::generating_function` group; the
-    exact Ore algebra of shifts and derivatives (operators, pseudo-division,
-    common left multiples, image annihilators) is the separate `ore-algebra`
-    crate (`crates/ore-algebra`), adapted for the recurrence module in
-    `recurrence/implicit/algebra.rs`; bundled
-    OEIS families: `oeis` (data in `data/oeis-catalog.jsonl`, generated into
-    `$OUT_DIR` by `build.rs`; record schema in `src/oeis_catalog_schema.rs`);
-    curated submission-bound sequence families: `families` (strict sidecars in
-    `data/families/`, derived OEIS metadata, generator replay and OEIS exports;
-    guide `doc/cli-families.md`). Keep canonical OEIS generators and proof
-    flags in the OEIS catalog; sidecars supply background and public links;
-  - structured diagnostics: `coefficient_tests`, `hstar_inequalities`,
-    `cyclic_sieving`, `decomposition`, `basis`, `bkw`;
-    `family_check` selects the first failed finite-family requirement from
-    supplied verdicts; `oeis::source` owns the typed OEIS text parsers;
-  - planar-network and TNN certificates: `tnn_network`, `brenti_sequence`,
-    `brenti_recognition`, `interlacing_matrix`; Pólya frequency certificates
-    for rows: `pf_network` (height-invariant networks), `left_production`
-    (Chen--Fu--Ruan left production matrices);
-  - standard sequences: `sequences` (with `deco` and `literature`).
+- The library is split into layered crates under `crates/`; the `polytool`
+  crate (`src/lib.rs`) is a facade that re-exports all of them, so public paths
+  stay `polytool::<module>::...`.  Each layer depends only on the layers above
+  it in this list and re-exports them at its root (`pub use <lower>::*`), so
+  `crate::vec_poly`, `crate::recurrence::Recurrence` and similar paths work in
+  every layer:
+  - `polytool-core`: the general methods and the recurrence model.
+    Polynomial types and arithmetic (`polynomial`, `vec_poly`, `numeric`,
+    `parse`); real-rootedness, interlacing, log-concavity, gamma-positivity,
+    resultants and Ehrhart/h* conversion (`real_rootedness`, with the exact
+    backend `crates/exact-real-roots` re-exported as `root_count`; `sturm`,
+    `sturm_cf`; `real_rooted_enumeration`); `linalg`; `factorization`
+    (including cyclotomic polynomials); `integer_range_sign` and
+    `index_real_rootedness`; `basis`, `decomposition`, `coefficient_tests`,
+    `complex_roots`, `hurwitz`, `stability`; `power_series`,
+    `exponential_rows`; `digest`, `exact_encoding`, `exact_binary`;
+    `family_check`; `parallel`; standard sequences (`sequences`); and
+    `recurrence`: the recurrence model (`recurrence/base`: types, evaluation,
+    verification, display, export, JSON, counting), the Ore-algebra adapter
+    (`recurrence/algebra.rs`, over `crates/ore-algebra`) and the error types
+    (`RecurrenceError`, `TransformError`, `OeisSequenceError`).
+  - `polytool-oeis`: the bundled OEIS catalog `oeis` (data in
+    `data/oeis-catalog.jsonl` at this directory's root, generated into
+    `$OUT_DIR` by `crates/polytool-oeis/build.rs`; record schema in
+    `crates/polytool-oeis/src/oeis_catalog_schema.rs`); curated
+    submission-bound families `families` (strict sidecars in `data/families/`,
+    guide `doc/cli-families.md`); `rows_document`; `row_checks`. Keep
+    canonical OEIS generators and proof flags in the OEIS catalog; sidecars
+    supply background and public links.
+  - `polytool-recurrence`: the recurrence searches, merged into the
+    `recurrence` namespace: `fit`, `closed_form`, public
+    `generating_function`, `transform`, `implicit`, `root_domain`,
+    `refinement`, `representation`, `leading_coefficient`, modular
+    prefiltering, and the small types the proof routes share with them
+    (`LiftHypothesis`, `QuadraticNumber`, the affine pencil checks).
+  - `polytool-proofs`: the proof routes `recurrence/lift` (parent lifts,
+    theorem checks, proof discovery), `bkw` and `renewal`; its `recurrence`
+    module is the complete namespace the facade exports.
+  - `polytool-combinatorics`: leaf certificates built on core only:
+    `tnn_network`, `pf_network`, `left_production`, `interlacing_matrix`,
+    `brenti_sequence`, `brenti_recognition`, `cyclic_sieving`,
+    `hstar_inequalities`.
+  - `polytool`: the facade, `version` (the only module that embeds the Git
+    commit, so a new commit rebuilds only this small crate) and the CLI.
+- Put new code in the lowest layer whose dependencies it needs.  A module
+  must not reach into a higher layer; move a shared type down instead.
+  Items that a higher layer needs but that are not public API are
+  `#[doc(hidden)] pub` (search modules such as `recurrence::implicit` are
+  hidden public modules for the same reason).  Each layer crate keeps its
+  module list in `src/lib.rs` and its root re-exports; keep them in sync when
+  a module is added, renamed or removed.
 - The CLI is `src/bin/polytool/`: `cli.rs` builds the clap parser from the
   declarative specification (types in `src/bin/polytool/cli/spec.rs`, topic pages
   in `src/bin/polytool/cli/topics.rs`)
@@ -74,16 +89,18 @@
   in `js/transform.js`) that import `pkg/polytool_web.js`; deployments must copy
   `app.css` and `js/*.js` next to `index.html`.
 - `recurrence.rs`, `real_rootedness.rs` and `linalg.rs` are facades: their
-  private submodules (under `src/recurrence/`, `src/real_rootedness/`,
-  `src/linalg/`) are split by concern and re-exported, so public paths stay
+  private submodules are split by concern and re-exported, so public paths stay
   `polytool::recurrence::*` etc. Add new code to the matching submodule and
-  re-export it from the facade. `src/recurrence/` is grouped one level deeper
-  (`base`, `closed_form`, `fit`, public `generating_function`, `transform`, `implicit`, `root_domain`,
-  `representation`, `lift`, and `leading_coefficient` with degree laws and
-  leading-coefficient certificates);
-  each group has a `<group>.rs` or `<group>/mod.rs` facade that re-exports its members, and a
-  cross-group helper is `pub(in crate::recurrence)`. The MCP crate (`mcp/src/`)
-  is split the same way (requests, responses, parsing, server, tests).
+  re-export it from the facade. The `recurrence` namespace spans three crates:
+  `polytool-core` (`base`, the model), `polytool-recurrence` (`closed_form`,
+  `fit`, public `generating_function`, `transform`, `implicit`, `root_domain`,
+  `refinement`, `representation`, `leading_coefficient`) and `polytool-proofs`
+  (`lift`); each crate's `recurrence` module glob re-exports the one below.
+  Each group has a `<group>.rs` or `<group>/mod.rs` facade that re-exports its
+  members; a cross-group helper inside one crate is `pub(in crate::recurrence)`,
+  and one used by a higher crate is `#[doc(hidden)] pub`. The MCP crate
+  (`mcp/src/`) is split the same way (requests, responses, parsing, server,
+  tests).
 - Reuse before adding: look for an existing helper in `vec_poly`, `numeric` and
   `real_rootedness` before writing a new coefficient-vector routine, and build
   new real-rootedness checks on `is_real_rooted*` or `exact-real-roots` rather
@@ -93,9 +110,10 @@
   with provenance) rather than by hand; never change an existing entry's
   recurrence without a reason recorded in its provenance, and re-bless
   `tests/fixtures/oeis-catalog-fingerprints.tsv` only for intentional changes
-  (`POLYTOOL_BLESS_OEIS_FINGERPRINTS=1`).  `src/oeis_catalog_schema.rs` is
-  included by both `build.rs` and `src/oeis/mod.rs`, so it has no inner
-  attributes or `use` items.
+  (`POLYTOOL_BLESS_OEIS_FINGERPRINTS=1`).
+  `crates/polytool-oeis/src/oeis_catalog_schema.rs` is included by both
+  `crates/polytool-oeis/build.rs` and `crates/polytool-oeis/src/oeis/mod.rs`,
+  so it has no inner attributes or `use` items.
 
 ## Mathematical and API conventions
 
@@ -187,7 +205,7 @@
   `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks`
   when changing the shared exact kernels.
 - Before finishing a change run `cargo fmt --all -- --check`,
-  `rustfmt --edition 2021 --check src/recurrence/lift/parent_theorems/*.rs src/recurrence/lift/parent_theorems/*/mod.rs`
+  `rustfmt --edition 2021 --check crates/polytool-proofs/src/recurrence/lift/parent_theorems/*.rs crates/polytool-proofs/src/recurrence/lift/parent_theorems/*/mod.rs`
   from this directory (route modules are declared by a macro),
   `cargo clippy --locked -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra --all-targets -- -D warnings`,
   `cargo test --locked -p polytool -p exact-real-roots -p exact-algebra -p ore-algebra --doc`,

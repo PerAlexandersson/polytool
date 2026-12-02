@@ -343,63 +343,6 @@ pub fn analyze_zeros(p: &Biv, first: usize, last: Option<usize>) -> ZeroAnalysis
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn theta_round_trip_and_composition() {
-        // L = x D^2 + (1 + x) D - n.
-        let mut op = DOp::default();
-        op.add_term((0, 2), Biv::from_variable_polynomial(&[q(0), q(1)]));
-        op.add_term((0, 1), Biv::from_variable_polynomial(&[q(1), q(1)]));
-        op.add_term((0, 0), Biv::from_index_polynomial(&[q(0), q(-1)]));
-        let (j, theta) = to_theta(&op);
-        assert_eq!(j, 2);
-        assert_eq!(from_theta(&theta), op.multiply_by_variable_power(2));
-        // D o x = x D + 1.
-        let d = DOp::single(0, 1, Biv::one());
-        let x = DOp::single(0, 0, Biv::from_variable_polynomial(&[q(0), q(1)]));
-        let mut expected = DOp::single(0, 1, Biv::from_variable_polynomial(&[q(0), q(1)]));
-        expected.add_term((0, 0), Biv::one());
-        assert_eq!(d.compose(&x), expected);
-        // S o n = (n + 1) S.
-        let s = DOp::single(1, 0, Biv::one());
-        let n = DOp::single(0, 0, Biv::from_index_polynomial(&[q(0), q(1)]));
-        assert_eq!(
-            s.compose(&n),
-            DOp::single(1, 0, Biv::from_index_polynomial(&[q(1), q(1)]))
-        );
-    }
-
-    #[test]
-    fn zero_sets() {
-        // k (k - 3): uniform zeros {0, 3}.
-        let p = Biv::from_variable_polynomial(&[q(0), q(-3), q(1)]);
-        let a = analyze_zeros(&p, 0, None);
-        assert!(a.certified);
-        assert_eq!(a.uniform_indices, vec![0, 3]);
-        // (n - 2)(k + 1): singular at n = 2, no uniform zeros.
-        let p = Biv::from_index_polynomial(&[q(-2), q(1)])
-            .multiply(&Biv::from_variable_polynomial(&[q(1), q(1)]));
-        let a = analyze_zeros(&p, 0, None);
-        assert_eq!(a.singular_indices, vec![2]);
-        assert!(a.uniform_indices.is_empty() && a.certified);
-        // n + k + 1 has no zeros on the quadrant.
-        let p = Biv::new(vec![vec![q(1), q(1)], vec![q(1)]]);
-        assert!(analyze_zeros(&p, 0, None).certified);
-        // k - n is not uniformly certified.
-        let p = Biv::new(vec![vec![q(0), q(1)], vec![q(-1)]]);
-        assert!(!analyze_zeros(&p, 0, None).certified);
-        assert_eq!(
-            nonnegative_integer_roots(&[q(-6), q(11), q(-6), q(1)])
-                .into_iter()
-                .collect::<Vec<_>>(),
-            vec![BigInt::from(1), BigInt::from(2), BigInt::from(3)]
-        );
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Polynomials in (n, k)
 // ---------------------------------------------------------------------------
@@ -534,4 +477,61 @@ pub fn parse_polynomial_with_exponent_limit(
         return Err(parser.error("unexpected character"));
     }
     Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn theta_round_trip_and_composition() {
+        // L = x D^2 + (1 + x) D - n.
+        let mut op = DOp::default();
+        op.add_term((0, 2), Biv::from_variable_polynomial(&[q(0), q(1)]));
+        op.add_term((0, 1), Biv::from_variable_polynomial(&[q(1), q(1)]));
+        op.add_term((0, 0), Biv::from_index_polynomial(&[q(0), q(-1)]));
+        let (j, theta) = to_theta(&op);
+        assert_eq!(j, 2);
+        assert_eq!(from_theta(&theta), op.multiply_by_variable_power(2));
+        // D o x = x D + 1.
+        let d = DOp::single(0, 1, Biv::one());
+        let x = DOp::single(0, 0, Biv::from_variable_polynomial(&[q(0), q(1)]));
+        let mut expected = DOp::single(0, 1, Biv::from_variable_polynomial(&[q(0), q(1)]));
+        expected.add_term((0, 0), Biv::one());
+        assert_eq!(d.compose(&x), expected);
+        // S o n = (n + 1) S.
+        let s = DOp::single(1, 0, Biv::one());
+        let n = DOp::single(0, 0, Biv::from_index_polynomial(&[q(0), q(1)]));
+        assert_eq!(
+            s.compose(&n),
+            DOp::single(1, 0, Biv::from_index_polynomial(&[q(1), q(1)]))
+        );
+    }
+
+    #[test]
+    fn zero_sets() {
+        // k (k - 3): uniform zeros {0, 3}.
+        let p = Biv::from_variable_polynomial(&[q(0), q(-3), q(1)]);
+        let a = analyze_zeros(&p, 0, None);
+        assert!(a.certified);
+        assert_eq!(a.uniform_indices, vec![0, 3]);
+        // (n - 2)(k + 1): singular at n = 2, no uniform zeros.
+        let p = Biv::from_index_polynomial(&[q(-2), q(1)])
+            .multiply(&Biv::from_variable_polynomial(&[q(1), q(1)]));
+        let a = analyze_zeros(&p, 0, None);
+        assert_eq!(a.singular_indices, vec![2]);
+        assert!(a.uniform_indices.is_empty() && a.certified);
+        // n + k + 1 has no zeros on the quadrant.
+        let p = Biv::new(vec![vec![q(1), q(1)], vec![q(1)]]);
+        assert!(analyze_zeros(&p, 0, None).certified);
+        // k - n is not uniformly certified.
+        let p = Biv::new(vec![vec![q(0), q(1)], vec![q(-1)]]);
+        assert!(!analyze_zeros(&p, 0, None).certified);
+        assert_eq!(
+            nonnegative_integer_roots(&[q(-6), q(11), q(-6), q(1)])
+                .into_iter()
+                .collect::<Vec<_>>(),
+            vec![BigInt::from(1), BigInt::from(2), BigInt::from(3)]
+        );
+    }
 }

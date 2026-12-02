@@ -1,7 +1,7 @@
 # Development
 
 The standalone regression fixture `tests/fixtures/realrooted-declarations.txt`
-records all `RealRooted.*` citations in `src/`, including comments. After
+records all `RealRooted.*` citations in `src/` and `crates/polytool-*/src/`, including comments. After
 checking a citation against the current public Lean declaration and its
 statement, run `python3 scripts/realrooted-declarations.py` to regenerate it
 (`--check` compares without writing). The Rust integration test checks this
@@ -113,7 +113,7 @@ uploaded as `discovery-reports`; explain the change and re-bless the fixture.
 
 `docs.yml` builds the site with `scripts/build-docs.py` (which fails on broken
 local links, unresolved guide links and symbolic links), checks that the front
-page, command reference, family index/seed pages/b-file, and the four rustdoc entry points exist, and uploads
+page, command reference, family index/seed pages/b-file, and the rustdoc entry points (the facade, the five layer crates and the three exact kernels) exist, and uploads
 the Pages artifact. Pull requests only build. A push to `main`, or a manual run
 on `main` with `publish` left enabled, deploys to GitHub Pages through the
 `github-pages` environment. One-time setup: in the repository settings set
@@ -188,7 +188,7 @@ work used after a spread of candidates (where a speculative total stops fitting
 and the candidate is replayed), candidate limits alone and with a work limit,
 the denominator escalation and left-hand variation passes, a search without a
 recurrence and the representation search; the unit tests of
-`src/recurrence/fit/adaptive/tests.rs` compare the speculative and sequential
+`crates/polytool-recurrence/src/recurrence/fit/adaptive/tests.rs` compare the speculative and sequential
 loops on further ladders and check that windows were dispatched. A change that
 adds a parallel region adds its workloads to this module:
 
@@ -204,7 +204,7 @@ record `threads` (and `jobs` where cases run concurrently); time with one job.
 The gate also covers `--jobs` of `bench recurrence-fixtures` (TSV and JSON, at 1, 2 and
 8 jobs, with a stress seed) and `bench real-rootedness`, and the refusal of
 `bench compare` across different `jobs`/`threads`. The `full-tests` catalog sweeps
-(`src/oeis/tests.rs`, `tests/integration/discovery_fingerprints.rs`) run their entries
+(`crates/polytool-oeis/src/oeis/tests.rs`, `tests/integration/discovery_fingerprints.rs`) run their entries
 through `ordered_map` and compare results in catalog order, so
 `POLYTOOL_THREADS=8 cargo test --release -p polytool --features full-tests` and the
 ignored discovery sweep (`--test integration discovery_fingerprints::every_ -- --ignored`)
@@ -296,11 +296,11 @@ dependency of the repository).
 The theorem routes of `recurrence::check_real_rootedness_theorem`, of the
 proof discovery (`recurrence::discover_recurrence_proofs`) and of the parent
 cascade (`recurrence::prove_parent_real_rootedness`) are listed once, in the
-private registry `src/recurrence/lift/parent_theorems/registry.rs`.
+private registry `crates/polytool-proofs/src/recurrence/lift/parent_theorems/registry.rs`.
 Its `theorem_routes!` table generates `ROUTES`, in the order of
 `RealRootednessTheorem::ALL`. A new route has these implementation touch points:
 
-1. one module under `src/recurrence/lift/parent_theorems/` with the check at
+1. one module under `crates/polytool-proofs/src/recurrence/lift/parent_theorems/` with the check at
    the supplied seeds, its public wrapper `check_..._theorem` (a call of
    `check_real_rootedness_theorem`) and its registry entry `ROUTE`: the
    base reference, the check, the start policy (`MovesStart` or `OwnStarts`),
@@ -321,7 +321,7 @@ Its `theorem_routes!` table generates `ROUTES`, in the order of
    the route's base reference; `lean_declarations_in` provides the declarations
    of its matched report, including supporting declarations of composed checks;
 3. when the route carries a certificate, one row in `route_certificates!` in
-   `src/recurrence/lift/parent_theorems/certificate.rs`: typed variant, replay module, existing-style
+   `crates/polytool-proofs/src/recurrence/lift/parent_theorems/certificate.rs`: typed variant, replay module, existing-style
    public accessor, and sub-check delay-bound validation. The enum and every
    dispatch are generated from that row; the replay implementation stays in
    the route module;
@@ -349,11 +349,11 @@ does not enroll a route in those menus automatically.
 
 The table generates module declarations, so rustfmt does not discover those
 modules through `cargo fmt`. Format the file and directory modules explicitly with
-`rustfmt --edition 2021 src/recurrence/lift/parent_theorems/*.rs src/recurrence/lift/parent_theorems/*/mod.rs` from the
+`rustfmt --edition 2021 crates/polytool-proofs/src/recurrence/lift/parent_theorems/*.rs crates/polytool-proofs/src/recurrence/lift/parent_theorems/*/mod.rs` from the
 Polytool directory. The workspace check runs the matching formatting check.
 
 The theorem report's Serde contract lives in the private
-`src/recurrence/lift/parent_theorems/wire.rs`: `ReportWire` owns the typed
+`crates/polytool-proofs/src/recurrence/lift/parent_theorems/wire.rs`: `ReportWire` owns the typed
 input fields, and `ReportWireRef` borrows the public report for serialization.
 Keep their field order, defaults, skip rules and diagnostic name synchronized.
 Parsing checks the structure; replay checks the theorem/certificate agreement.
@@ -449,7 +449,7 @@ linalg_workloads::every_ -- --ignored`.
 To profile, `valgrind --tool=callgrind` on the test binary (with
 `LINALG_WORKLOAD_ONLY` set to one workload) works where `perf` does not.  The
 elimination used to spend about 80% of these workloads in the gcd reductions of
-`num_rational`; `src/linalg/integer_elimination.rs` now does it on integer rows
+`num_rational`; `crates/polytool-core/src/linalg/integer_elimination.rs` now does it on integer rows
 (see its module documentation), and the remaining cost is `num_bigint`
 multiplication and exact division.
 

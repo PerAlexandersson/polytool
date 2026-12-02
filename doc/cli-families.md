@@ -49,7 +49,7 @@ kind for review rather than claiming to be new sequences.
 
 `data/families/*.json` contains strict version-1 sidecars keyed by `A######`
 or `PT-F####`; the filename must equal the ID. The Rust serde schema in
-`src/families/schema.rs` is authoritative. Unknown fields, invalid enum values,
+`crates/polytool-oeis/src/families/schema.rs` is authoritative. Unknown fields, invalid enum values,
 invalid calendar dates, unresolved generator IDs, mismatched OEIS layout or
 indices, duplicate IDs/reference keys, dangling theorem/related references,
 incorrect initial rows and inconsistent submission bookkeeping are rejected.
