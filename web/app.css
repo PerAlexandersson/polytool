@@ -1035,7 +1035,6 @@ details { margin: var(--space-2) 0; }
 .decomp-stack-line.sub { padding-top: var(--space-1); border-top: 1px dashed var(--c-border); }
 .decomp-stack-label { color: var(--c-text-muted); white-space: nowrap; }
 .decomp-stack-value { min-width: 0; }
-.decomp-icons { display: flex; flex-wrap: nowrap; gap: var(--space-1); min-width: 9.5rem; white-space: nowrap; }
 .coords { font-family: var(--font-mono); white-space: normal; min-width: 16rem; word-break: break-word; }
 .coords.unavailable { min-width: 0; color: var(--c-text-muted); }
 .coords.compact { white-space: nowrap; min-width: 0; }
@@ -1175,6 +1174,37 @@ fieldset.group-first { border-top: 0; padding-top: 0; margin-top: 0; }
 .field-label-heading { font-size: var(--text-sm); font-weight: 600; margin: var(--space-2) 0 0; }
 .utility-row .field-inline select { width: min(40rem, 100%); }
 .maps-group + .schedule-group { margin-top: var(--space-3); }
+
+/* ---------- Properties, Decomposition and OEIS results ---------- */
+
+/* Decomposition: segmented control with its help tip, copy row, badges that wrap */
+.decomp-controls { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.decomp-controls .segmented { margin-bottom: 0; }
+.decomp-copybar { margin: var(--space-3) 0; }
+.decomp-copy-label { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); font-weight: 600; color: var(--c-text-sub); }
+.decomp-icons { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 12rem; }
+.decomp-as-stated { color: var(--c-text-muted); font-size: var(--text-xs); }
+
+/* Properties: the full polynomial in its tip, toolbar spacing, verdict next to its badge */
+.poly-full { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.verdict + .result-actions { margin: var(--space-3) 0; }
+.single-summary .result-actions { margin-top: var(--space-1); }
+.verdict .evidence { margin-left: var(--space-2); vertical-align: middle; }
+.prop-table .icons { white-space: normal; }
+
+/* Phone layout of the Properties table: a two-line block per row, no sideways scrolling */
+@media (max-width: 720px) {
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody { display: block; }
+  .table-stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--c-border); }
+  .table-stack td { display: block; padding: 0; border: 0; min-width: 0; }
+  .table-stack td.idx { width: 1.75rem; flex: none; }
+  .table-stack td.poly { flex: 1 1 calc(100% - 3rem); overflow-wrap: anywhere; }
+  .table-stack td.icons { width: auto; }
+  .table-stack td[colspan] { flex: 1 1 calc(100% - 3rem); }
+  .prop-table-wrap, .prop-table-scroll { overflow: visible; }
+  .decomp-controls { flex-wrap: wrap; }
+}
 
 /* ===== Responsive ===== */
 @media (max-width: 720px) {

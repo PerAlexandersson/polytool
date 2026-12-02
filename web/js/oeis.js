@@ -69,15 +69,15 @@ function copyData(btn) {
   });
 }
 
-function queryLink(label, seq) {
+function queryLink(label, seq, external) {
   if (!seq.length) return '';
-  return '<a class="oeis-link" href="' + oeisSearchHref(seq) + '" target="_blank" rel="noopener" title="' +
-    escAttr(seq.join(', ')) + '">' + esc(label) + '</a>';
+  return '<a class="button button-small" href="' + oeisSearchHref(seq) + '" target="_blank" rel="noopener">' +
+    esc(label) + (external ? ' <span aria-hidden="true">\u2197</span>' : '') + '</a>';
 }
 
 function queryButton(label, seq, slotId, queryLabel, queryLabelHtml) {
   if (!seq.length || !slotId) return '';
-  return '<button class="run-small" data-oeis-seq="' + escAttr(seq.join(',')) +
+  return '<button type="button" class="button button-small" data-oeis-seq="' + escAttr(seq.join(',')) +
     '" data-oeis-slot="' + escAttr(slotId) +
     '" data-oeis-label="' + escAttr(queryLabel || label) +
     '" data-oeis-label-html="' + escAttr(queryLabelHtml || '') +
@@ -89,12 +89,9 @@ function columnCopyButton(labelTex, rows, options) {
   if (!usableRows.length) return '';
   const text = usableRows.map(serializeCoeffRow).join('\n');
   const labelHtml = 'Copy ' + katexInline(labelTex);
-  const skipped = rows.length - usableRows.length;
-  const baseTitle = (options && options.title) || ('Copy ' + usableRows.length + ' coefficient row(s) as newline-separated input.');
-  const title = skipped > 0 ? (baseTitle + ' Unavailable rows are skipped.') : baseTitle;
-  return '<button class="run-small" data-copy="' + escAttr(text) +
+  return '<button type="button" class="button button-small" data-copy="' + escAttr(text) +
     '" data-label-html="' + escAttr(labelHtml) +
-    '" onclick="copyData(this)" title="' + escAttr(title) + '">' + labelHtml + '</button>';
+    '" onclick="copyData(this)">' + labelHtml + '</button>';
 }
 
 function renderDecompCopyBar(view, data) {
@@ -122,10 +119,8 @@ function renderDecompCopyBar(view, data) {
 
   const note = 'Copy a displayed column as newline-separated coefficient vectors; you can paste the result back into the main input box.' +
     (omitted ? ' Rows with analysis errors are skipped.' : '');
-  return '<div class="decomp-copybar">' +
-    '<div class="oeis-note">' + note + '</div>' +
-    '<div class="oeis-actions">' + buttons.filter(Boolean).join('') + '</div>' +
-    '</div>';
+  return '<div class="decomp-copybar result-actions"><span class="decomp-copy-label">Copy column' +
+    infoTip(note, 'copying a column') + '</span>' + buttons.filter(Boolean).join('') + '</div>';
 }
 
 function oeisDataPreview(data) {
@@ -138,7 +133,7 @@ function oeisDataPreview(data) {
 function renderOeisMatches(payload) {
   const results = Array.isArray(payload && payload.results) ? payload.results : [];
   if (!results.length) {
-    return '<div class="oeis-none">No automatic match returned for this query yet. Try the OEIS link above.</div>';
+    return '<p class="oeis-none">No sequence with these terms came back automatically. Open the query on OEIS to search more broadly.</p>';
   }
 
   let html = '';
@@ -159,23 +154,28 @@ function renderOeisMatches(payload) {
     html += '</div>';
   }
   if (payload.count > results.length) {
-    html += '<div class="oeis-none">Showing the first ' + results.length + ' of ' + payload.count + ' OEIS matches.</div>';
+    html += '<p class="oeis-none">Showing the first ' + results.length + ' of ' + payload.count + ' OEIS matches.</p>';
   }
   return html;
 }
 
 function renderOeisMatchesWithContext(seq, label, labelHtml, payload) {
   let html = '<div class="oeis-note">Showing matches for <strong>' + (labelHtml || esc(label)) +
-    '</strong>. <a href="' + oeisSearchHref(seq) + '" target="_blank" rel="noopener">Open this query on OEIS</a>.</div>';
+    '</strong>. ' + queryLink('Open on OEIS', seq, true) + '</div>';
   html += renderOeisMatches(payload);
   return html;
+}
+
+function oeisFailureNotice(seq) {
+  return '<p class="notice notice-warn">Could not reach the lookup service. ' + queryLink('Open on OEIS', seq, true) +
+    ' still works.</p>';
 }
 
 async function fetchOeisMatches(seq, slotId, token) {
   const slot = document.getElementById(slotId);
   if (!slot || !seq.length) return { ok: false, skipped: true };
 
-  slot.innerHTML = '<div class="oeis-none">Looking up OEIS...</div>';
+  slot.innerHTML = '<div class="oeis-none">Looking up OEIS\u2026</div>';
 
   try {
     const resp = await fetch(
@@ -193,7 +193,7 @@ async function fetchOeisMatches(seq, slotId, token) {
     return { ok: true, matches: (payload.results || []).length, total: payload.count || 0 };
   } catch (e) {
     if (token !== oeisLookupToken) return { ok: false, stale: true };
-    slot.innerHTML = '<div class="oeis-none">Automatic lookup is unavailable right now. Use the OEIS link above.</div>';
+    slot.innerHTML = oeisFailureNotice(seq);
     return { ok: false, error: e };
   }
 }
@@ -208,7 +208,7 @@ async function runOeisInlineQuery(btn) {
 
   const token = String(++oeisInlineRequestToken);
   slot.dataset.inlineToken = token;
-  slot.innerHTML = '<div class="oeis-none">Looking up OEIS for ' + labelHtml + '...</div>';
+  slot.innerHTML = '<div class="oeis-none">Looking up OEIS for ' + labelHtml + '\u2026</div>';
 
   try {
     const resp = await fetch(
@@ -225,8 +225,7 @@ async function runOeisInlineQuery(btn) {
     slot.innerHTML = renderOeisMatchesWithContext(seq, label, labelHtml, payload);
   } catch (e) {
     if (slot.dataset.inlineToken !== token) return;
-    slot.innerHTML = '<div class="oeis-none">Automatic lookup is unavailable right now. <a href="' +
-      oeisSearchHref(seq) + '" target="_blank" rel="noopener">Open this query on OEIS</a>.</div>';
+    slot.innerHTML = oeisFailureNotice(seq);
   }
 }
 
@@ -246,7 +245,7 @@ function renderOeisSection(title, seq, options) {
   if (hasInlineSlot && !options.autoFetch) {
     actions.push(queryButton(primaryButtonLabel, seq, slotId, primaryQueryLabel, primaryQueryLabelHtml));
   } else if (!hasInlineSlot) {
-    actions.push(queryLink('Search OEIS', seq));
+    actions.push(queryLink('Search OEIS', seq, true));
   }
   if (trimmed.length && trimmed.length < seq.length) {
     actions.push(hasInlineSlot
@@ -284,22 +283,23 @@ function renderOeisSection(title, seq, options) {
         : queryLink(query.label, query.seq));
     }
   }
-  actions.push(queryLink('Open on OEIS', seq));
-  actions.push('<button class="run-small" data-copy="' + escAttr(seq.join(', ')) + '" onclick="copyData(this)">Copy terms</button>');
+  actions.push(queryLink('Open on OEIS', seq, true));
+  actions.push('<button type="button" class="button button-small" data-copy="' + escAttr(seq.join(', ')) + '" onclick="copyData(this)">Copy terms</button>');
 
   let html = '<div class="oeis-section oeis-card">';
-  html += '<h3>' + (options.titleHtml || esc(title)) + '</h3>';
+  html += '<h3>' + (options.titleHtml || esc(title));
   if (options.noteHtml || options.note) {
-    html += '<div class="oeis-note">' + (options.noteHtml || esc(options.note)) + '</div>';
+    html += infoTipHtml(options.noteHtml || esc(options.note), title);
   }
+  html += '</h3>';
   html += '<div class="oeis-seq">' + esc(seq.slice(0, previewLimit).join(', ')) +
     (seq.length > previewLimit ? ', \u2026' : '') + '</div>';
   html += '<div class="oeis-actions">' + actions.join('') + '</div>';
   if (slotId) {
     const initial = options.initialResultsHtml ||
       (options.autoFetch
-        ? '<div class="oeis-none">Looking up OEIS...</div>'
-        : '<div class="oeis-none">Use a query button above to load OEIS matches here.</div>');
+        ? '<div class="oeis-none">Looking up OEIS\u2026</div>'
+        : '<div class="oeis-none">Choose a query above to load matches here.</div>');
     html += '<div id="' + escAttr(slotId) + '" class="oeis-results">' + initial + '</div>';
   }
   html += '</div>';
@@ -415,8 +415,11 @@ function renderSheetOeisHelpers(view, data) {
     }));
   }
 
-  return '<div class="oeis-note">OEIS helpers for the displayed data above. These use the same full-width card layout as the main OEIS tab; the main sequence is the row-sum sequence when available, and the triangle actions search the full displayed object row by row.</div>' +
-    '<div class="sheet-oeis-stack">' + groups.join('') + '</div>';
+  const shown = groups.filter(Boolean);
+  if (!shown.length) return '';
+  return '<details class="disclosure"><summary>Look up these columns on OEIS (' + shown.length +
+    (shown.length === 1 ? ' sequence' : ' sequences') + ')</summary>' +
+    '<div class="sheet-oeis-stack">' + shown.join('') + '</div></details>';
 }
 
 async function runOeis() {
@@ -436,11 +439,11 @@ async function runOeis() {
     if (!text.trim()) { setStatus('No input.'); return; }
     const data = JSON.parse(check_properties(text));
     const polys = data.filter(d => !d.error && d.coefficients);
-    if (polys.length === 0) { setResult('<span class="err">No valid polynomials found.</span>'); return; }
+    if (polys.length === 0) { setResult(resultNoticeHtml('error', 'No valid polynomials found.')); return; }
 
     if (activeWorkflow === 'polynomial') {
       if (polys.length !== 1) {
-        setResult('<span class="err">This view expects exactly one polynomial.</span>');
+        setResult(resultNoticeHtml('error', 'This view expects exactly one polynomial.'));
         return;
       }
       sections = [{
@@ -481,7 +484,8 @@ async function runOeis() {
   let html = '';
   const token = ++oeisLookupToken;
 
-  html += '<div class="oeis-note">Automatic matches below are fetched through the OEIS proxy at <code>arxiv.symmetricfunctions.com</code>. The buttons still open OEIS directly with the full query.</div>';
+  html += '<p class="oeis-note">Closest matches on OEIS' +
+    infoTip('Automatic matches are fetched through a proxy at arxiv.symmetricfunctions.com. The Open on OEIS buttons go to OEIS directly with the full query.', 'the OEIS lookup') + '</p>';
   html += sections.map((section, idx) => renderOeisSection(section.title, section.seq, {
     titleHtml: section.titleHtml,
     note: section.note,
@@ -502,8 +506,8 @@ async function runOeis() {
   const withMatches = lookups.filter(item => item && item.ok && item.matches > 0).length;
   const failed = lookups.filter(item => item && item.error).length;
   if (failed) {
-    setStatus('Fetched OEIS matches for ' + withMatches + ' of ' + sections.length + ' sequence' + (sections.length === 1 ? '' : 's') + '; some proxy lookups failed, but direct OEIS links remain available.');
+    setStatus('Fetched OEIS matches for ' + withMatches + ' of ' + sections.length + ' sequence' + (sections.length === 1 ? '' : 's') + '; the lookup service could not be reached for the rest, but Open on OEIS still works.', 'error');
   } else {
-    setStatus('Fetched OEIS matches for ' + withMatches + ' of ' + sections.length + ' sequence' + (sections.length === 1 ? '' : 's') + '.');
+    setStatus('Fetched OEIS matches for ' + withMatches + ' of ' + sections.length + ' sequence' + (sections.length === 1 ? '' : 's') + '.', 'ok');
   }
 }

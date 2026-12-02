@@ -20,32 +20,76 @@ function abbreviatePoly(full) {
   return joinSignedTerms([...clean.slice(0, 3), '\u2026', clean[clean.length - 1]]);
 }
 
-function polyTooltip(full, abbrev) {
-  if (full === abbrev) return esc(full);
-  return '<span class="poly-tip" title="' + escAttr(full) + '">' + esc(abbrev) + '</span>';
+// A polynomial written by polytool ("1 + 11t + 11t^2") with exponents raised. The coefficients are
+// escaped text, never converted to numbers, so large integers stay verbatim.
+function polynomialHtml(text) {
+  return esc(text).replace(/\^(\d+)/g, '<sup>$1</sup>');
+}
+
+// How a screen reader should say a polynomial: "1 + 7t^2" becomes "1 plus 7 t to the power 2".
+// Pure text rewriting; every digit is kept as written.
+function spokenPolynomial(text) {
+  return String(text)
+    .replace(/\^(\d+)/g, ' to the power $1')
+    .replace(/\s*\+\s*/g, ' plus ')
+    .replace(/(^|\s)-\s*/g, '$1minus ')
+    .replace(/(\d)([A-Za-z])/g, '$1 $2')
+    .replace(/\u2026/g, ' and further terms ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// The visible polynomial is hidden from assistive technology; the spoken form follows it.
+function polynomialWithSpokenForm(visibleHtml, fullText) {
+  return '<span aria-hidden="true">' + visibleHtml + '</span><span class="visually-hidden">' +
+    esc(spokenPolynomial(fullText)) + '</span>';
+}
+
+// The shortened polynomial for a table cell; the full polynomial is in a help tip.
+function polynomialCellHtml(full) {
+  const abbrev = abbreviatePoly(full);
+  if (abbrev === full) return polynomialWithSpokenForm(polynomialHtml(full), full);
+  return polynomialWithSpokenForm(polynomialHtml(abbrev), full) + ' ' +
+    helpTipHtml('the full polynomial', '<span class="poly-full">' + polynomialHtml(full) + '</span>');
+}
+
+// A property badge: symbol from the stylesheet, then a spelled-out word. `state` is true, false
+// or null (not available); `kind` names the property for scripts and tests. `spoken` is the
+// property's own name, read with the verdict ("real-rooted: yes"); the visible word is hidden
+// from assistive technology so the badge is not read twice.
+function propertyBadge(kind, state, word, tip, spoken) {
+  const tone = state === true ? 'yes' : (state === false ? 'no' : 'neutral');
+  const verdict = state === true ? 'yes' : (state === false ? 'no' : 'not available');
+  return '<span class="property property-' + tone + '" data-property="' + escAttr(kind) +
+    '" tabindex="0"><span aria-hidden="true">' + esc(word) + '</span><span class="visually-hidden">' +
+    esc((spoken || word) + ': ' + verdict) + '</span><span class="tip" hidden>' + esc(tip || word) + '</span></span>';
 }
 
 function concavityLabel(item) {
   if (item.real_rooted) {
-    return mini('RR', true, 'Real-rooted => ultra-log-concave => log-concave => unimodal');
+    return propertyBadge('zeros', true, 'real-rooted',
+      'Real-rooted implies ultra-log-concave, which implies log-concave, which implies unimodal.', 'real-rooted');
   }
   if (item.ultra_log_concave) {
-    return mini('ULC', true, 'Ultra-log-concave => log-concave => unimodal (but not real-rooted)');
+    return propertyBadge('zeros', true, 'ultra-log-concave',
+      'Ultra-log-concave implies log-concave and unimodal. Not all zeros are real.', 'ultra-log-concave');
   }
   if (item.log_concave) {
-    return mini('LC', true, 'Log-concave => unimodal (not ultra-log-concave)');
+    return propertyBadge('zeros', true, 'log-concave',
+      'Log-concave implies unimodal. Not ultra-log-concave, and not all zeros are real.', 'log-concave');
   }
-  return mini('—', null, '', '', 'Not log-concave');
+  return propertyBadge('zeros', false, 'not log-concave', 'The coefficients are not log-concave.', 'log-concave');
 }
 
 function symmetryLabel(item) {
   if (item.gamma_positive && item.gamma_coefficients) {
-    return mini('\u03b3+', true, '\u03b3-positive (implies palindromic). \u03b3 = [' + item.gamma_coefficients.join(', ') + ']');
+    return propertyBadge('symmetry', true, 'gamma-positive',
+      'Gamma-positive implies palindromic. The gamma vector is [' + item.gamma_coefficients.join(', ') + '].', 'gamma-positive');
   }
   if (item.palindromic) {
-    return mini('pal', true, 'Palindromic (but not \u03b3-positive)');
+    return propertyBadge('symmetry', true, 'palindromic', 'Palindromic, but not gamma-positive.', 'palindromic');
   }
-  return mini('—', null, '', '', 'Not palindromic');
+  return propertyBadge('symmetry', false, 'not palindromic', 'The coefficients are not palindromic.', 'palindromic');
 }
 
 let lastPropsData = null;  // stored for interlacing check
@@ -79,14 +123,34 @@ function gammaBasisLatex(item) {
   }).join('');
 }
 
+function resultNoticeHtml(tone, text) {
+  return '<p class="notice notice-' + tone + '">' + esc(text) + '</p>';
+}
+
+function resultButton(label, onclick) {
+  return '<button type="button" class="button button-small" onclick="' + onclick + '">' + esc(label) + '</button>';
+}
+
+function copyRowsButton(label, rows) {
+  const usable = rows.filter(row => row != null);
+  if (!usable.length) return '';
+  return '<button type="button" class="button button-small" data-copy="' +
+    escAttr(usable.map(serializeCoeffRow).join('\n')) + '" onclick="copyData(this)">' + esc(label) + '</button>';
+}
+
+function verdictHtml(tone, lines) {
+  return '<div class="verdict verdict-' + tone + '"><p class="verdict-line">' + esc(lines[0]) + '</p>' +
+    lines.slice(1).map(line => '<p>' + esc(line) + '</p>').join('') + '</div>';
+}
+
 function renderSinglePolynomial(data) {
   if (data.length !== 1) {
-    setResult('<span class="err">This view expects exactly one polynomial. Choose “Polynomial sequence” to analyze several rows.</span>');
+    setResult(resultNoticeHtml('error', 'This view expects exactly one polynomial. Choose “Polynomial sequence” to analyze several rows.'));
     return;
   }
   const item = data[0];
   if (item.error) {
-    setResult('<span class="err">' + esc(item.error) + '</span>');
+    setResult(resultNoticeHtml('error', item.error));
     return;
   }
   const rootClass = item.real_rooted ? 'yes' : 'no';
@@ -100,7 +164,7 @@ function renderSinglePolynomial(data) {
   let gammaDetail = 'A gamma expansion requires palindromic coefficients.';
   if (item.gamma_coefficients) {
     gammaValue = item.gamma_positive ? 'Gamma-positive' : 'Gamma expansion found';
-    gammaDetail = 'γ = [' + item.gamma_coefficients.join(', ') + ']';
+    gammaDetail = 'γ = [' + esc(item.gamma_coefficients.join(', ')) + ']';
     const expansion = gammaBasisLatex(item);
     if (expansion !== null) gammaDetail += '<div class="recurrence-display">' + katexInline('p(t)=' + expansion) + '</div>';
   }
@@ -109,7 +173,10 @@ function renderSinglePolynomial(data) {
     item.ultra_log_concave ? 'ultra-log-concave' : 'not ultra-log-concave',
     item.palindromic ? 'palindromic' : 'not palindromic',
   ].join('; ');
-  const html = '<div class="single-summary">' +
+  const verdict = item.real_rooted
+    ? verdictHtml('yes', ['The polynomial is real-rooted: all its zeros are real.'])
+    : verdictHtml('warn', ['The polynomial is not real-rooted: some zeros are not real.']);
+  const html = '<section class="result-card single-result">' + verdict + '<div class="single-summary">' +
     '<div class="single-poly"><div class="single-poly-expression">' + katexInline('p(t)=' + item.polynomial.replace(/\^([0-9]+)/g, '^{$1}')) + '</div>' +
     '<div class="summary-detail">Degree ' + item.degree + '; coefficients [' + esc(item.coefficients.join(', ')) + ']</div></div>' +
     '<div class="summary-grid">' +
@@ -121,8 +188,11 @@ function renderSinglePolynomial(data) {
         (item.palindromic ? 'Symmetric' : 'Asymmetric') + '</div><div class="summary-detail">' + esc(shape) +
         '</div></div>' +
     '</div>' +
-    '<div class="oeis-actions"><button class="run-small" onclick="openOeisTab()">Look up these coefficients on OEIS</button></div>' +
-    '</div>';
+    '<div class="result-actions">' +
+      resultButton('Look up these coefficients on OEIS', 'openOeisTab()') +
+      resultButton('Decomposition', 'openDecompositionTab()') +
+      copyRowsButton('Copy coefficients', [item.coefficients]) +
+    '</div></div></section>';
   setResult(html);
 }
 
@@ -131,19 +201,64 @@ function openOeisTab() {
   run('oeis');
 }
 
+function openDecompositionTab() {
+  switchTab('decomposition');
+  run('decomposition');
+}
+
+function openRecurrenceTab() {
+  switchTab('recurrence');
+}
+
 function renderProperties(text) {
   const t0 = performance.now();
   const data = JSON.parse(check_properties(text));
   lastPropsData = data;
   const ms = (performance.now() - t0).toFixed(1);
+  const failed = data.filter(item => item.error).length;
+  let counts = null;
   if (activeWorkflow === 'polynomial') {
     renderSinglePolynomial(data);
-    setStatus('Polynomial checked exactly in ' + ms + ' ms.');
   } else {
-    const counts = computeInterlacingCounts(data);
+    counts = computeInterlacingCounts(data);
     renderPropsTable(data, counts);
-    setStatus(data.length + ' polynomial(s) checked in ' + ms + ' ms, including consecutive interlacing profile.');
   }
+  if (failed) {
+    const rows = data.length === 1 ? 'The polynomial' : failed + ' of ' + data.length + ' rows';
+    const rest = data.length === failed ? '.' : '; the other ' + (data.length - failed) + ' checked in ' + ms + ' ms.';
+    setStatus(rows + ' could not be parsed' + rest, 'error');
+  } else if (activeWorkflow === 'polynomial') {
+    setStatus(propertiesStatusText(data, null, ms), 'ok');
+  } else {
+    setStatus(propertiesStatusText(data, counts, ms), 'ok');
+  }
+  if (typeof clearStale === 'function') clearStale('properties');
+}
+
+// The overall answer in words, for the status region: screen-reader users hear it without the table.
+function propertiesStatusText(data, interlacingCounts, ms) {
+  const valid = data.filter(item => !item.error);
+  const count = (words, holds) => {
+    const good = valid.filter(holds).length;
+    return good === valid.length ? 'all ' + words : (good === 0 ? 'none ' + words : good + ' of ' + valid.length + ' ' + words);
+  };
+  if (interlacingCounts === null) {
+    const item = valid[0];
+    const facts = [item.real_rooted ? 'real-rooted' : 'not real-rooted',
+      item.gamma_positive ? 'gamma-positive' : (item.palindromic ? 'palindromic, not gamma-positive' : 'not palindromic')];
+    return 'Polynomial checked exactly in ' + ms + ' ms: ' + facts.join(', ') + '.';
+  }
+  const parts = [count('real-rooted', item => item.real_rooted), count('gamma-positive', item => item.gamma_positive)];
+  const pairs = [];
+  data.forEach((item, index) => {
+    if (index > 0 && !item.error && interlacingCounts[index] !== null) pairs.push(interlacingCounts[index] > 0);
+  });
+  if (pairs.length) {
+    const good = pairs.filter(Boolean).length;
+    parts.push(good === pairs.length ? 'consecutive ones interlace'
+      : (good === 0 ? 'no consecutive ones interlace' : good + ' of ' + pairs.length + ' consecutive pairs interlace'));
+  }
+  return data.length + ' polynomial' + (data.length === 1 ? '' : 's') + ' checked in ' + ms + ' ms: ' + parts.join(', ') + '.';
 }
 
 function computeInterlacingCounts(data) {
@@ -175,48 +290,112 @@ function computeInterlacingCounts(data) {
   return counts;
 }
 
+// One count line: "All 14 ...", "12 of 14 ...; first exception at row 9.", or "None ...".
+// `rows` are the row numbers (1-based) of the polynomials examined; `holds` their outcomes.
+function countLine(rows, holds, all, some, none) {
+  const total = rows.length;
+  const good = holds.filter(Boolean).length;
+  if (good === total) return all(total);
+  if (good === 0) return none(total);
+  return some(good, total) + '; first exception at row ' + rows[holds.indexOf(false)] + '.';
+}
+
+// Verdict lines over the exact per-row results: counts and the first exception only.
+function sequenceVerdict(data, interlacingCounts) {
+  const rows = [];
+  data.forEach((item, index) => { if (!item.error) rows.push(index + 1); });
+  const valid = data.filter(item => !item.error);
+  const failedRows = data.length - valid.length;
+  const lines = [];
+  let tone = 'yes';
+  if (valid.length) {
+    const rootLine = countLine(rows, valid.map(item => Boolean(item.real_rooted)),
+      total => total === 1 ? 'The polynomial is real-rooted.' : 'All ' + total + ' polynomials are real-rooted.',
+      (good, total) => good + ' of ' + total + ' polynomials are real-rooted',
+      total => total === 1 ? 'The polynomial is not real-rooted.' : 'None of the ' + total + ' polynomials is real-rooted.');
+    lines.push(rootLine);
+    if (valid.some(item => !item.real_rooted)) tone = 'warn';
+    lines.push(countLine(rows, valid.map(item => Boolean(item.gamma_positive)),
+      total => (total === 1 ? 'It is' : 'All ' + total + ' are') + ' gamma-positive (hence palindromic).',
+      (good, total) => good + ' of ' + total + ' are gamma-positive',
+      total => total === 1 ? 'It is not gamma-positive.' : 'None is gamma-positive.'));
+    if (interlacingCounts) {
+      const pairRows = [];
+      const pairHolds = [];
+      data.forEach((item, index) => {
+        if (index === 0 || item.error || interlacingCounts[index] === null) return;
+        pairRows.push(index + 1);
+        pairHolds.push(interlacingCounts[index] > 0);
+      });
+      if (pairRows.length) {
+        lines.push(countLine(pairRows, pairHolds,
+          total => total === 1 ? 'It interlaces its predecessor.' : 'Each interlaces its predecessor.',
+          (good, total) => good + ' of ' + total + ' interlace their predecessor',
+          total => total === 1 ? 'It does not interlace its predecessor.' : 'None interlaces its predecessor.'));
+      }
+    }
+  }
+  if (failedRows) {
+    tone = 'error';
+    const first = data.findIndex(item => item.error) + 1;
+    lines.unshift(failedRows + ' of ' + data.length + ' rows could not be parsed (first at row ' + first + ').');
+  }
+  if (!lines.length) lines.push('No polynomials to check.');
+  return { tone, lines };
+}
+
 function renderPropsTable(data, interlacingCounts) {
-  let rows = [];
+  const verdict = sequenceVerdict(data, interlacingCounts);
+  const rows = [];
   let idx = 1;
   for (const item of data) {
     if (item.error) {
-      rows.push('<tr><td class="idx">' + idx + '</td><td colspan="4" class="err">' +
-                esc(item.error) + '</td></tr>');
+      rows.push('<tr><td class="idx">' + idx + '</td><td colspan="4" class="err">' + esc(item.error) + '</td></tr>');
       idx++;
       continue;
     }
-    const full = item.polynomial;
-    const abbrev = abbreviatePoly(full);
     let intCell;
-    if (interlacingCounts === null) {
-      intCell = '<td class="icons interlace-pending">' + mini('—', null, '', '', 'Run interlacing to populate this column') + '</td>';
+    const count = interlacingCounts === null ? undefined : interlacingCounts[idx - 1];
+    if (idx === 1) {
+      intCell = propertyBadge('interlacing', null, 'no predecessor', 'The first polynomial has nothing before it to interlace.', 'interlaces the previous polynomial');
+    } else if (count === undefined || count === null) {
+      intCell = propertyBadge('interlacing', null, 'unavailable', 'Interlacing data is unavailable for this row.', 'interlaces the previous polynomial');
+    } else if (count > 0) {
+      intCell = propertyBadge('interlacing', true, count + ' before it',
+        'Interlaces ' + count + ' consecutive earlier polynomial' + (count === 1 ? '' : 's') + ' before the first failure.',
+        'interlaces the previous polynomial (' + count + ' before it)');
     } else {
-      const count = interlacingCounts[idx - 1];
-      if (count === undefined || count === null) {
-        intCell = '<td class="icons">' + mini('—', null, '', '', 'Interlacing data unavailable') + '</td>';
-      } else if (count > 0) {
-        intCell = '<td class="icons">' + mini(String(count), true, 'Interlaces ' + count + ' consecutive previous polynomial(s) before first failure') + '</td>';
-      } else {
-        intCell = '<td class="icons">' + mini('0', null, '', '', 'No previous consecutive interlacing before first failure') + '</td>';
-      }
+      intCell = propertyBadge('interlacing', false, 'none', 'Does not interlace the polynomial before it.', 'interlaces the previous polynomial');
     }
     rows.push(
       '<tr>' +
       '<td class="idx">' + idx + '</td>' +
-      '<td class="poly">' + polyTooltip(full, abbrev) + '</td>' +
+      '<td class="poly">' + polynomialCellHtml(item.polynomial) + '</td>' +
       '<td class="icons">' + concavityLabel(item) + '</td>' +
       '<td class="icons">' + symmetryLabel(item) + '</td>' +
-      intCell +
+      '<td class="icons">' + intCell + '</td>' +
       '</tr>'
     );
     idx++;
   }
-  const intHeader = '<th>' + headerLabel('interlaces', 'Number of earlier polynomials with |\u0394deg| \u2264 1 that this one interlaces (B\u00e9zout method).') + '</th>';
-  const header = '<tr class="hdr"><th></th><th>polynomial</th>' +
-    '<th>' + headerLabel('concavity', 'Concavity hierarchy: RealRooted => ULC => LogConcave.') + '</th>' +
-    '<th>' + headerLabel('symmetry', '\u03b3-positive => palindromic.') + '</th>' +
-    intHeader + '</tr>';
-  setResult('<div class="prop-table-wrap"><div class="prop-table-scroll"><table class="prop-table">' + header + rows.join('') + '</table></div></div>');
+  const header = '<tr class="hdr"><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' +
+    '<th>Polynomial</th>' +
+    '<th>' + headerLabel('Zeros and shape', 'Real-rooted implies ultra-log-concave, which implies log-concave.') + '</th>' +
+    '<th>' + headerLabel('Symmetry', 'Gamma-positive implies palindromic.') + '</th>' +
+    '<th>' + headerLabel('Interlacing', 'How many earlier polynomials of degree within one of this one it interlaces, counting back until the first failure (Bézout method).') + '</th></tr>';
+  const exact = typeof evidenceBadge === 'function' ? ' ' + evidenceBadge('finite_exact_observation') : '';
+  const toolbar = '<div class="result-actions">' +
+    resultButton('Find a recurrence', 'openRecurrenceTab()') +
+    resultButton('Decomposition', 'openDecompositionTab()') +
+    resultButton('Look up on OEIS', 'openOeisTab()') +
+    copyRowsButton('Copy rows', data.map(item => item.error ? null : item.coefficients)) +
+    '</div>';
+  setResult(
+    '<div class="verdict verdict-' + verdict.tone + '"><p class="verdict-line">' + esc(verdict.lines[0]) + exact + '</p>' +
+      verdict.lines.slice(1).map(line => '<p>' + esc(line) + '</p>').join('') + '</div>' +
+    toolbar +
+    '<div class="prop-table-wrap"><div class="prop-table-scroll"><table class="table prop-table table-stack"><thead>' +
+    header + '</thead><tbody>' + rows.join('') + '</tbody></table></div></div>');
 }
 
 function serializeCoeffRow(coeffs) {
@@ -261,102 +440,28 @@ function gammaPolyText(coeffs) {
   return coeffsToPolyText(coeffs, 'z');
 }
 
-function infoTip(text) {
-  return ' <span class="info">i<span class="tip">' + esc(text) + '</span></span>';
+// Help tips are small (?) buttons; ui.js shows their content in one floating layer on hover,
+// focus and tap. `subject` names the tip for assistive technology.
+function infoTip(text, subject) {
+  return ' ' + helpTipHtml(subject || 'this column', esc(text));
 }
 
-function infoTipHtml(html) {
-  return ' <span class="info">i<span class="tip">' + html + '</span></span>';
+function infoTipHtml(html, subject) {
+  return ' ' + helpTipHtml(subject || 'this column', html);
 }
 
 function headerLabel(label, tip) {
-  return esc(label) + (tip ? infoTip(tip) : '');
+  return esc(label) + (tip ? infoTip(tip, label) : '');
+}
+
+// Plain-text subject for a TeX header such as "a(t),\ \gamma_a(z)".
+function texSubject(tex) {
+  return String(tex).replace(/\\widetilde\{(\w)\}/g, '$1~').replace(/\\gamma/g, 'gamma')
+    .replace(/\\[ ,;]/g, ' ').replace(/[\\{}]/g, '');
 }
 
 function mathHeader(tex, tipHtml) {
-  return katexInline(tex) + (tipHtml ? infoTipHtml(tipHtml) : '');
-}
-
-let floatingInfoTipEl = null;
-let activeInfoAnchor = null;
-
-function ensureFloatingInfoTip() {
-  if (floatingInfoTipEl) return floatingInfoTipEl;
-  floatingInfoTipEl = document.createElement('div');
-  floatingInfoTipEl.className = 'floating-info-tip';
-  floatingInfoTipEl.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(floatingInfoTipEl);
-  return floatingInfoTipEl;
-}
-
-function positionFloatingInfoTip(anchor) {
-  if (!anchor || !floatingInfoTipEl) return;
-
-  const rect = anchor.getBoundingClientRect();
-  const margin = 8;
-
-  floatingInfoTipEl.style.visibility = 'hidden';
-  floatingInfoTipEl.style.display = 'block';
-  floatingInfoTipEl.style.left = '0px';
-  floatingInfoTipEl.style.top = '0px';
-
-  const tipRect = floatingInfoTipEl.getBoundingClientRect();
-  let left = rect.left + rect.width / 2 - tipRect.width / 2;
-  left = Math.max(margin, Math.min(left, window.innerWidth - tipRect.width - margin));
-
-  let top = rect.top - tipRect.height - 10;
-  let placement = 'top';
-  if (top < margin) {
-    top = rect.bottom + 10;
-    placement = 'bottom';
-  }
-
-  floatingInfoTipEl.dataset.placement = placement;
-  floatingInfoTipEl.style.left = left + 'px';
-  floatingInfoTipEl.style.top = top + 'px';
-  floatingInfoTipEl.style.visibility = 'visible';
-}
-
-function showFloatingInfoTip(anchor) {
-  const tip = anchor && anchor.querySelector('.tip');
-  if (!tip) return;
-  activeInfoAnchor = anchor;
-  const layer = ensureFloatingInfoTip();
-  layer.innerHTML = tip.innerHTML;
-  renderInlineMath(layer);
-  positionFloatingInfoTip(anchor);
-}
-
-function hideFloatingInfoTip(anchor) {
-  if (anchor && activeInfoAnchor && anchor !== activeInfoAnchor) return;
-  activeInfoAnchor = null;
-  if (!floatingInfoTipEl) return;
-  floatingInfoTipEl.style.display = 'none';
-  floatingInfoTipEl.innerHTML = '';
-}
-
-function installInfoTooltipLayer() {
-  document.addEventListener('mouseover', event => {
-    const info = event.target.closest('.info');
-    if (!info || info.contains(event.relatedTarget)) return;
-    showFloatingInfoTip(info);
-  }, true);
-
-  document.addEventListener('mouseout', event => {
-    const info = event.target.closest('.info');
-    if (!info || info.contains(event.relatedTarget)) return;
-    hideFloatingInfoTip(info);
-  }, true);
-
-  window.addEventListener('scroll', () => {
-    if (activeInfoAnchor) positionFloatingInfoTip(activeInfoAnchor);
-  }, true);
-
-  window.addEventListener('resize', () => {
-    if (activeInfoAnchor) positionFloatingInfoTip(activeInfoAnchor);
-  });
-
-  document.addEventListener('DOMContentLoaded', () => renderInlineMath(document));
+  return katexInline(tex) + (tipHtml ? infoTipHtml(tipHtml, texSubject(tex)) : '');
 }
 
 function renderInlineMath(root) {
@@ -371,41 +476,8 @@ function renderInlineMath(root) {
   });
 }
 
-function polyTextToLatex(text) {
-  return String(text)
-    .replace(/…/g, '\\cdots')
-    .replace(/([A-Za-z])\^(\d+)/g, '$1^{$2}');
-}
-
 function allZeroSeq(values) {
   return !values || !values.length || values.every(isZeroValue);
-}
-
-function polyTextInner(text) {
-  if (!text) return '\u2014';
-  const abbrev = abbreviatePoly(text);
-  const rendered = katexInline(polyTextToLatex(abbrev));
-  if (text === abbrev) return rendered;
-  return '<span class="poly-tip" title="' + escAttr(text) + '">' + rendered + '</span>';
-}
-
-function polyTextCell(text, extraClass, compact) {
-  const cls = 'poly' + (compact ? '' : ' wide') + (extraClass ? ' ' + extraClass : '');
-  return '<td class="' + cls + '">' + polyTextInner(text) + '</td>';
-}
-
-function stackedPolyCell(mainLabelTex, mainText, subLabelTex, subText, compact) {
-  const cls = 'poly' + (compact ? '' : ' wide doublewide');
-  return '<td class="' + cls + '"><div class="decomp-stack">' +
-    '<div class="decomp-stack-line">' +
-    '<div class="decomp-stack-label">' + katexInline(mainLabelTex) + '</div>' +
-    '<div class="decomp-stack-value">' + polyTextInner(mainText) + '</div>' +
-    '</div>' +
-    '<div class="decomp-stack-line sub">' +
-    '<div class="decomp-stack-label">' + katexInline(subLabelTex) + '</div>' +
-    '<div class="decomp-stack-value">' + polyTextInner(subText) + '</div>' +
-    '</div>' +
-    '</div></td>';
 }
 
 function vectorInner(values, compact) {
@@ -413,7 +485,7 @@ function vectorInner(values, compact) {
     return '<div class="coords unavailable' + (compact ? ' compact' : '') + '">\u2014</div>';
   }
   const text = values.length ? values.join(', ') : '0';
-  return '<div class="coords' + (compact ? ' compact' : '') + '" title="' + escAttr(text) + '">' + esc(text) + '</div>';
+  return '<div class="coords' + (compact ? ' compact' : '') + '">' + esc(text) + '</div>';
 }
 
 function vectorCell(values, compact) {
@@ -446,17 +518,10 @@ function partialSumTooltip(magic) {
   return 'Fails first at j = ' + failAt + ': L_' + failAt + ' = ' + left + ' > R_' + failAt + ' = ' + right + '.';
 }
 
-function mini(code, flag, yesTitle, noTitle, neutralTitle) {
-  let cls = 'neutral';
-  let title = neutralTitle || (code + ': not available');
-  if (flag === true) {
-    cls = 'yes';
-    title = yesTitle;
-  } else if (flag === false) {
-    cls = 'no';
-    title = noTitle;
-  }
-  return '<span class="mini ' + cls + '">' + esc(code) + '<span class="tip">' + esc(title) + '</span></span>';
+// A property badge from a boolean flag; callers pass the spelled-out word.
+function mini(word, flag, yesTitle, noTitle, neutralTitle) {
+  const tip = flag === true ? yesTitle : (flag === false ? noTitle : neutralTitle);
+  return propertyBadge('', flag === true || flag === false ? flag : null, word, tip || word, word);
 }
 
 function iconRow(items) {
@@ -492,7 +557,13 @@ function renderDecompositions(text) {
   lastDecompData = mergeDecompositionData(JSON.parse(analyze_decompositions(text)), text);
   const ms = (performance.now() - t0).toFixed(1);
   renderDecompositionView();
-  setStatus(lastDecompData.length + ' polynomial(s) analyzed in ' + ms + ' ms.');
+  const failed = lastDecompData.filter(item => item.error).length;
+  if (failed) {
+    setStatus(failed + ' of ' + lastDecompData.length + ' rows could not be analyzed; the others took ' + ms + ' ms.', 'error');
+  } else {
+    setStatus(lastDecompData.length + ' polynomial' + (lastDecompData.length === 1 ? '' : 's') + ' analyzed in ' + ms + ' ms.', 'ok');
+  }
+  if (typeof clearStale === 'function') clearStale('decomposition');
 }
 
 function setDecompView(view) {
@@ -500,33 +571,171 @@ function setDecompView(view) {
   if (lastDecompData) renderDecompositionView();
 }
 
+const DECOMPOSITION_VIEWS = [
+  ['core', 'Symmetric decomposition'],
+  ['companion', 'R_d decomposition'],
+  ['magic', 'Magic basis'],
+];
+
+// Badge for a boolean flag with a spelled-out word for each state.
+function flagBadge(kind, flag, yesWord, noWord, yesTip, noTip, unavailableWord) {
+  if (flag === true) return propertyBadge(kind, true, yesWord, yesTip, yesWord);
+  if (flag === false) return propertyBadge(kind, false, noWord, noTip, yesWord);
+  return propertyBadge(kind, null, unavailableWord || (yesWord + ': unavailable'), 'This could not be determined for this row.', yesWord);
+}
+
+// The properties shown per view: [kind, label of the property, read from a row, badge words and tips].
+function decompositionStatements(view) {
+  const partial = item => item.magic && item.magic.left_leq_right;
+  const core = [
+    ['a-real-rooted', 'a real-rooted', item => item.a_real_rooted],
+    ['gamma-a', 'γ(a) ≥ 0', item => item.gamma_a_positive],
+    ['b-real-rooted', 'b real-rooted', item => item.b_real_rooted],
+    ['gamma-b', 'γ(b) ≥ 0', item => item.gamma_b_positive],
+    ['b-interlaces-a', 'b interlaces a', item => item.b_interlaces_a],
+    ['alternating', 'alternatingly increasing', item => item.alternatingly_increasing],
+  ];
+  const companion = [
+    ['r-interlaces-f', 'R_d(f) interlaces f', item => item.r_interlaces_f],
+    ['magic-nonnegative', 'magic coordinates nonnegative', item => item.magic.all_nonnegative],
+    ['partial-sums', 'left partial sums ≤ right', partial],
+  ];
+  const magic = [
+    ['magic-nonnegative', 'magic coordinates nonnegative', item => item.magic.all_nonnegative],
+    ['partial-sums', 'left partial sums ≤ right', partial],
+    ['alternating', 'alternatingly increasing', item => item.alternatingly_increasing],
+  ];
+  return { core, companion, magic }[view];
+}
+
+// One sentence per group of properties, from the exact flags the analysis reports.
+function decompositionVerdict(view, clean) {
+  const total = clean.length;
+  if (!total) return { tone: 'info', lines: ['No row could be analyzed.'] };
+  const every = [];
+  const none = [];
+  const some = [];
+  for (const [, label, read] of decompositionStatements(view)) {
+    const count = clean.filter(item => read(item) === true).length;
+    if (count === total) every.push(label);
+    else if (count === 0) none.push(label);
+    else some.push(label + ' (' + count + ' of ' + total + ')');
+  }
+  const lines = [];
+  const rowWord = total === 1 ? 'the row' : 'every row';
+  if (every.length) lines.push('In ' + rowWord + ': ' + every.join('; ') + '.');
+  if (some.length) lines.push('In some rows only: ' + some.join('; ') + '.');
+  if (none.length) lines.push('In no row: ' + none.join('; ') + '.');
+  return { tone: every.length && !some.length && !none.length ? 'yes' : 'info', lines };
+}
+
+function decompositionHelpHtml(view) {
+  if (view === 'core') {
+    return '<strong>Symmetric decomposition.</strong> For ' + katexInline('p(t)') + ' of degree at most ' + katexInline('d') +
+      ', there are unique ' + katexInline('a(t)') + ' and ' + katexInline('b(t)') + ' with ' + katexInline('p(t)=a(t)+tb(t)') +
+      ', ' + katexInline('I_d(a)=a') + ' and ' + katexInline('I_{d-1}(b)=b') + ', where ' + katexInline('I_d(q)(t)=t^d q(1/t)') +
+      '. Gamma vectors are listed under ' + katexInline('a') + ' and ' + katexInline('b') +
+      '. Reference: Petter Br&auml;nd&eacute;n and Liam Solus, <a href="https://academic.oup.com/imrn/article/2021/10/7764/5425553" target="_blank" rel="noopener">Symmetric decompositions and real-rootedness</a>, IMRN 2021:10.';
+  }
+  if (view === 'companion') {
+    return '<strong>' + katexInline('R_d') + ' decomposition.</strong> With ' + katexInline('f(t)=\\sum_{k=0}^d p_k t^k(1+t)^{d-k}') +
+      ' and ' + katexInline('R_d(f)(t)=(-1)^d f(-1-t)') + ', write ' + katexInline('f=\\widetilde{a}+t\\widetilde{b}') +
+      ' with ' + katexInline('R_d(\\widetilde{a})=\\widetilde{a}') + ' and ' + katexInline('R_{d-1}(\\widetilde{b})=\\widetilde{b}') + '.';
+  }
+  return '<strong>Magic basis.</strong> The coordinates ' + katexInline('c_j') + ' of ' + katexInline('p(t)') + ' in the basis ' +
+    katexInline('t^j(1+t)^{d-j}') + '. The partial-sum check asks ' +
+    katexInline('c_0+\\cdots+c_j\\le c_d+\\cdots+c_{d-j}') + ' for every ' + katexInline('j') + '.';
+}
+
+function decompositionControlsHtml() {
+  const buttons = DECOMPOSITION_VIEWS.map(([key, label]) =>
+    '<button type="button" aria-pressed="' + (activeDecompView === key ? 'true' : 'false') +
+    '" onclick="setDecompView(\'' + key + '\')">' + esc(label) + '</button>').join('');
+  return '<div class="decomp-controls"><div class="segmented" role="group" aria-label="Decomposition view">' + buttons + '</div>' +
+    helpTipHtml('the decomposition definitions', decompositionHelpHtml(activeDecompView)) + '</div>';
+}
+
+function decompositionBadgesAll(view, item) {
+  if (view === 'core') {
+    return ([
+      flagBadge('a-real-rooted', item.a_real_rooted, 'a real-rooted', 'a not real-rooted',
+        'The symmetric part a(t) has only real zeros.', 'The symmetric part a(t) has a non-real zero.'),
+      flagBadge('gamma-a', item.gamma_a_positive, 'γ(a) ≥ 0', 'γ(a) has a negative entry',
+        'The gamma vector of a(t) is nonnegative.', 'The gamma vector of a(t) has a negative coefficient.', 'γ(a) unavailable'),
+      flagBadge('b-real-rooted', item.b_real_rooted, 'b real-rooted', 'b not real-rooted',
+        'The companion b(t) has only real zeros.', 'The companion b(t) has a non-real zero.'),
+      flagBadge('gamma-b', item.gamma_b_positive, 'γ(b) ≥ 0', 'γ(b) has a negative entry',
+        'The gamma vector of b(t) is nonnegative.', 'The gamma vector of b(t) has a negative coefficient.', 'γ(b) unavailable'),
+      flagBadge('b-interlaces-a', item.b_interlaces_a, 'b interlaces a', 'b does not interlace a',
+        'b(t) interlaces a(t).', 'b(t) does not interlace a(t).', 'b versus a unavailable'),
+      flagBadge('alternating', item.alternatingly_increasing, 'alternatingly increasing', 'not alternatingly increasing',
+        'The coefficients are alternatingly increasing.', 'The coefficients are not alternatingly increasing.'),
+    ]);
+  }
+  const magicNonnegative = flagBadge('magic-nonnegative', item.magic.all_nonnegative, 'magic coordinates nonnegative',
+    'some magic coordinate negative', 'All coordinates in the basis t^j(1+t)^(d-j) are nonnegative.',
+    'Some coordinate in the basis t^j(1+t)^(d-j) is negative.');
+  const partialSums = flagBadge('partial-sums', item.magic.left_leq_right, 'left partial sums ≤ right',
+    'partial-sum inequality fails', partialSumTooltip(item.magic), partialSumTooltip(item.magic), 'partial sums unavailable');
+  if (view === 'companion') {
+    return ([
+      flagBadge('r-interlaces-f', item.r_interlaces_f, 'R_d(f) interlaces f', 'R_d(f) does not interlace f',
+        'R_d(f) interlaces f.', 'R_d(f) does not interlace f.', 'R_d(f) versus f unavailable'),
+      magicNonnegative, partialSums,
+    ]);
+  }
+  return ([
+    magicNonnegative, partialSums,
+    flagBadge('alternating', item.alternatingly_increasing, 'alternatingly increasing', 'not alternatingly increasing',
+      'The coefficients are alternatingly increasing.', 'The coefficients are not alternatingly increasing.'),
+  ]);
+}
+
+// Properties that hold in every row are stated once in the verdict; a row lists only the others.
+function decompositionUniformKinds(view, clean) {
+  const kinds = new Set();
+  if (!clean.length) return kinds;
+  for (const [kind, , read] of decompositionStatements(view)) {
+    if (clean.every(item => read(item) === true)) kinds.add(kind);
+  }
+  return kinds;
+}
+
+function decompositionBadges(view, item, uniform) {
+  const shown = decompositionBadgesAll(view, item, uniform).filter(html => {
+    const match = /data-property="([^"]*)"/.exec(html);
+    return !(match && uniform.has(match[1]));
+  });
+  return shown.length ? iconRow(shown) : '<span class="decomp-as-stated">as stated above</span>';
+}
+
+function decompositionRows(view, columns, row) {
+  const uniform = decompositionUniformKinds(view, lastDecompData.filter(item => !item.error));
+  return lastDecompData.map((item, idx) => {
+    if (item.error) {
+      return '<tr><td class="idx">' + (idx + 1) + '</td><td colspan="' + columns + '" class="err">' + esc(item.error) + '</td></tr>';
+    }
+    return '<tr><td class="idx">' + (idx + 1) + '</td><td class="compact">' + item.degree + '</td>' + row(item) +
+      '<td>' + decompositionBadges(view, item, uniform) + '</td></tr>';
+  });
+}
+
+const DECOMPOSITION_PROPERTIES_TIP = 'Each row shows which properties of its parts hold: real-rootedness, nonnegative gamma vectors, interlacing, magic-basis coordinates and partial sums.';
+
 function renderDecompositionView() {
   if (!lastDecompData) {
-    setResult('<div class="decomp-empty">Run the decomposition analysis to populate the sheet.</div>');
+    setResult('<div class="empty-state"><p>Run the decomposition analysis to populate the sheet.</p></div>');
     return;
   }
 
-  const subtabs = [
-    ['core', 'Symmetric Split'],
-    ['companion', 'R_d Split'],
-    ['magic', 'Magic basis'],
-  ].map(([key, label]) =>
-    '<button class="decomp-subtab' + (activeDecompView === key ? ' active' : '') +
-    '" onclick="setDecompView(\'' + key + '\')">' + esc(label) + '</button>'
-  ).join('');
-
-  const helpHtml = {
-    core: '<strong>Symmetric decomposition</strong>For a polynomial ' + katexInline('p(t)') + ' of degree at most ' + katexInline('d') + ', define ' + katexInline('I_d(p)(t)=t^d p(1/t)') + '. Then there are unique polynomials ' + katexInline('a(t)') + ' and ' + katexInline('b(t)') + ' such that ' + katexInline('p(t)=a(t)+tb(t)') + ', with ' + katexInline('I_d(a)=a') + ' and ' + katexInline('I_{d-1}(b)=b') + '; equivalently ' + katexInline('I_d(p)=a+b') + '. This table lists the coefficient vectors of ' + katexInline('p(t)') + ', ' + katexInline('a(t)') + ', and ' + katexInline('b(t)') + ', with the corresponding gamma-coefficient vectors directly underneath. Reference: Petter Br&auml;nd&eacute;n and Liam Solus, <a href="https://academic.oup.com/imrn/article/2021/10/7764/5425553" target="_blank" rel="noopener">Symmetric decompositions and real-rootedness</a>, <i>International Mathematics Research Notices</i> 2021:10, 7764-7810.',
-    companion: '<strong>Companion ' + katexInline('R_d') + ' decomposition</strong>Starting from the input polynomial ' + katexInline('p(t)=\\sum_{k=0}^d p_k t^k') + ', define the auxiliary polynomial ' + katexInline('f(t)=(1+t)^d p\\!\\left(\\frac{t}{1+t}\\right)=\\sum_{k=0}^d p_k t^k(1+t)^{d-k}') + '. Then define ' + katexInline('R_d(f)(t)=(-1)^d f(-1-t)') + '. This tab shows the decomposition ' + katexInline('f(t)=\\widetilde{a}(t)+t\\widetilde{b}(t)') + ', written as coefficient vectors, where ' + katexInline('R_d(\\widetilde{a})=\\widetilde{a}') + ' and ' + katexInline('R_{d-1}(\\widetilde{b})=\\widetilde{b}') + '.',
-    magic: '<strong>Magic-basis coordinates</strong>This tab records the coordinates ' + katexInline('c_j') + ' in the basis ' + katexInline('t^j(1+t)^{d-j}') + '. The flag ' + katexInline('S\\le') + ' checks the partial-sum inequalities ' + katexInline('L_j=c_0+\\cdots+c_j\\le R_j=c_d+\\cdots+c_{d-j}') + '; hover it to see the first failing index when one occurs.',
-  }[activeDecompView];
+  const view = activeDecompView;
   const clean = lastDecompData.filter(item => !item.error);
+  const degreeHeader = '<th>' + headerLabel('Degree', 'Degree after trimming trailing zeros.') + '</th>';
+  const propertiesHeader = '<th>' + headerLabel('Properties', DECOMPOSITION_PROPERTIES_TIP) + '</th>';
   let header = '';
   let rows = [];
-  let colspan = 7;
 
-  if (activeDecompView === 'core') {
-    colspan = 5;
+  if (view === 'core') {
     const compactP = clean.every(item => allZeroSeq(item.coefficients));
     const compactA = clean.every(item => allZeroSeq(item.a.coefficients));
     const compactGammaA = clean.every(item => allZeroSeq(item.gamma_a_coefficients));
@@ -534,100 +743,53 @@ function renderDecompositionView() {
     const compactGammaB = clean.every(item => allZeroSeq(item.gamma_b_coefficients));
     const compactAStack = compactA && compactGammaA;
     const compactBStack = compactB && compactGammaB;
-    header = '<tr>' +
-      '<th></th>' +
-      '<th>' + headerLabel('deg', 'Degree after trimming trailing zeros.') + '</th>' +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
       '<th>' + mathHeader('p(t)', 'Coefficient vector of the input polynomial ' + katexInline('p(t)') + '.') + '</th>' +
       '<th>' + mathHeader('a(t),\\ \\gamma_a(z)', 'The first line gives the coefficient vector of the unique ' + katexInline('I_d') + '-symmetric part ' + katexInline('a(t)') + ', and the second line gives the gamma-coefficient vector of ' + katexInline('\\gamma_a(z)=\\sum_i \\gamma_i z^i') + '.') + '</th>' +
       '<th>' + mathHeader('b(t),\\ \\gamma_b(z)', 'The first line gives the coefficient vector of the unique ' + katexInline('I_{d-1}') + '-symmetric companion ' + katexInline('b(t)') + ', and the second line gives the gamma-coefficient vector of ' + katexInline('\\gamma_b(z)=\\sum_i \\gamma_i z^i') + '.') + '</th>' +
-      '<th>' + headerLabel('Properties', 'aRR: a real-rooted. ga+: gamma(a) has nonnegative coefficients. bRR: b real-rooted. gb+: gamma(b) has nonnegative coefficients. b≺a: b interlaces a. AI: alternatingly increasing.') + '</th>' +
-      '</tr>';
-    rows = lastDecompData.map((item, idx) => {
-      if (item.error) {
-        return '<tr><td class="idx">' + (idx + 1) + '</td><td colspan="' + colspan + '" class="err">' + esc(item.error) + '</td></tr>';
-      }
-      return '<tr>' +
-        '<td class="idx">' + (idx + 1) + '</td>' +
-        '<td class="compact">' + item.degree + '</td>' +
-        vectorCell(item.coefficients, compactP) +
-        stackedVectorCell('a(t)', item.a.coefficients, '\\gamma_a(z)', item.gamma_a_coefficients, compactAStack) +
-        stackedVectorCell('b(t)', item.b.coefficients, '\\gamma_b(z)', item.gamma_b_coefficients, compactBStack) +
-        '<td>' + iconRow([
-          mini('aRR', item.a_real_rooted, 'a(t) is real-rooted', 'a(t) is not real-rooted'),
-          mini('ga+', item.gamma_a_positive, 'gamma(a) has nonnegative coefficients', 'gamma(a) has a negative coefficient', 'gamma(a): unavailable'),
-          mini('bRR', item.b_real_rooted, 'b(t) is real-rooted', 'b(t) is not real-rooted'),
-          mini('gb+', item.gamma_b_positive, 'gamma(b) has nonnegative coefficients', 'gamma(b) has a negative coefficient', 'gamma(b): unavailable'),
-          mini('b\u226aa', item.b_interlaces_a, 'b interlaces a', 'b does not interlace a', 'b versus a: unavailable'),
-          mini('AI', item.alternatingly_increasing, 'alternatingly increasing', 'not alternatingly increasing'),
-        ]) + '</td>' +
-        '</tr>';
-    });
-  } else if (activeDecompView === 'companion') {
-    colspan = 6;
+      propertiesHeader + '</tr>';
+    rows = decompositionRows(view, 5, item =>
+      vectorCell(item.coefficients, compactP) +
+      stackedVectorCell('a(t)', item.a.coefficients, '\\gamma_a(z)', item.gamma_a_coefficients, compactAStack) +
+      stackedVectorCell('b(t)', item.b.coefficients, '\\gamma_b(z)', item.gamma_b_coefficients, compactBStack));
+  } else if (view === 'companion') {
     const compactF = clean.every(item => allZeroSeq(item.f_polynomial.coefficients));
     const compactR = clean.every(item => allZeroSeq(item.r_transform_of_f.coefficients));
     const compactRA = clean.every(item => allZeroSeq(item.r_a.coefficients));
     const compactRB = clean.every(item => allZeroSeq(item.r_b.coefficients));
-    header = '<tr>' +
-      '<th></th>' +
-      '<th>' + headerLabel('deg', 'Degree after trimming trailing zeros.') + '</th>' +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
       '<th>' + mathHeader('f(t)', 'The auxiliary polynomial attached to the input ' + katexInline('p(t)') + ', namely ' + katexInline('f(t)=(1+t)^d p\\!\\left(\\frac{t}{1+t}\\right)=\\sum_{k=0}^d p_k t^k(1+t)^{d-k}') + '.') + '</th>' +
       '<th>' + mathHeader('R_d(f)', 'Coefficient vector of ' + katexInline('R_d(f)(t)=(-1)^d f(-1-t)') + '.') + '</th>' +
       '<th>' + mathHeader('\\widetilde{a}(t)', 'Coefficient vector of the unique ' + katexInline('R_d') + '-symmetric part in ' + katexInline('f(t)=\\widetilde{a}(t)+t\\widetilde{b}(t)') + ', so ' + katexInline('R_d(\\widetilde{a})=\\widetilde{a}') + '.') + '</th>' +
       '<th>' + mathHeader('\\widetilde{b}(t)', 'Coefficient vector of the unique companion part in ' + katexInline('f(t)=\\widetilde{a}(t)+t\\widetilde{b}(t)') + ', so ' + katexInline('R_{d-1}(\\widetilde{b})=\\widetilde{b}') + '.') + '</th>' +
-      '<th>' + headerLabel('Properties', 'R≺f: R_d(f) interlaces f. M+: all magic-basis coordinates are nonnegative. S≤: all left partial sums are at most the corresponding right partial sums.') + '</th>' +
-      '</tr>';
-    rows = lastDecompData.map((item, idx) => {
-      if (item.error) {
-        return '<tr><td class="idx">' + (idx + 1) + '</td><td colspan="' + colspan + '" class="err">' + esc(item.error) + '</td></tr>';
-      }
-      return '<tr>' +
-        '<td class="idx">' + (idx + 1) + '</td>' +
-        '<td class="compact">' + item.degree + '</td>' +
-        vectorCell(item.f_polynomial.coefficients, compactF) +
-        vectorCell(item.r_transform_of_f.coefficients, compactR) +
-        vectorCell(item.r_a.coefficients, compactRA) +
-        vectorCell(item.r_b.coefficients, compactRB) +
-        '<td>' + iconRow([
-          mini('R\u226af', item.r_interlaces_f, 'R_d(f) interlaces f', 'R_d(f) does not interlace f', 'R_d(f) versus f: unavailable'),
-          mini('M+', item.magic.all_nonnegative, 'all magic-basis coordinates are nonnegative', 'some magic-basis coordinates are negative'),
-          mini('S\u2264', item.magic.left_leq_right, partialSumTooltip(item.magic), partialSumTooltip(item.magic), 'partial-sum data unavailable'),
-        ]) + '</td>' +
-        '</tr>';
-    });
+      propertiesHeader + '</tr>';
+    rows = decompositionRows(view, 6, item =>
+      vectorCell(item.f_polynomial.coefficients, compactF) +
+      vectorCell(item.r_transform_of_f.coefficients, compactR) +
+      vectorCell(item.r_a.coefficients, compactRA) +
+      vectorCell(item.r_b.coefficients, compactRB));
   } else {
-    colspan = 4;
     const compactP = clean.every(item => allZeroSeq(item.coefficients));
     const compactCoords = clean.every(item => allZeroSeq(item.magic.coordinates));
-    header = '<tr>' +
-      '<th></th>' +
-      '<th>' + headerLabel('deg', 'Degree after trimming trailing zeros.') + '</th>' +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
       '<th>' + mathHeader('p(t)', 'Coefficient vector of the input polynomial ' + katexInline('p(t)') + '.') + '</th>' +
       '<th>' + mathHeader('c_j', 'Coordinates ' + katexInline('c_j') + ' in the basis ' + katexInline('t^j(1+t)^{d-j}') + '.') + '</th>' +
-      '<th>' + headerLabel('Properties', 'M+: all magic-basis coordinates are nonnegative. S≤: the partial-sum inequalities L_j ≤ R_j hold; hover to see the first failing index when they do not. AI: alternatingly increasing.') + '</th>' +
-      '</tr>';
-    rows = lastDecompData.map((item, idx) => {
-      if (item.error) {
-        return '<tr><td class="idx">' + (idx + 1) + '</td><td colspan="' + colspan + '" class="err">' + esc(item.error) + '</td></tr>';
-      }
-      return '<tr>' +
-        '<td class="idx">' + (idx + 1) + '</td>' +
-        '<td class="compact">' + item.degree + '</td>' +
-        vectorCell(item.coefficients, compactP) +
-        vectorCell(item.magic.coordinates, compactCoords) +
-        '<td>' + iconRow([
-          mini('M+', item.magic.all_nonnegative, 'all magic-basis coordinates are nonnegative', 'some magic-basis coordinates are negative'),
-          mini('S\u2264', item.magic.left_leq_right, partialSumTooltip(item.magic), partialSumTooltip(item.magic), 'partial-sum data unavailable'),
-          mini('AI', item.alternatingly_increasing, 'alternatingly increasing', 'not alternatingly increasing'),
-        ]) + '</td>' +
-        '</tr>';
-    });
+      propertiesHeader + '</tr>';
+    rows = decompositionRows(view, 4, item =>
+      vectorCell(item.coefficients, compactP) +
+      vectorCell(item.magic.coordinates, compactCoords));
   }
 
-  const html = '<div class="decomp-subtabs">' + subtabs + '</div>' +
-    '<div class="decomp-help">' + helpHtml + '</div>' +
-    '<div class="decomp-sheet-wrap"><div class="decomp-sheet-scroll"><table class="decomp-sheet">' + header + rows.join('') + '</table></div></div>' +
-    renderDecompCopyBar(activeDecompView, lastDecompData) +
-    renderSheetOeisHelpers(activeDecompView, lastDecompData);
-  setResult(html);
+  const verdict = decompositionVerdict(view, clean);
+  const failed = lastDecompData.length - clean.length;
+  const verdictLines = failed
+    ? [failed + ' of ' + lastDecompData.length + ' rows could not be analyzed.'].concat(verdict.lines)
+    : verdict.lines;
+  setResult(
+    decompositionControlsHtml() +
+    verdictHtml(failed ? 'error' : verdict.tone, verdictLines) +
+    renderDecompCopyBar(view, lastDecompData) +
+    '<div class="decomp-sheet-wrap"><div class="decomp-sheet-scroll"><table class="table decomp-sheet"><thead>' + header +
+    '</thead><tbody>' + rows.join('') + '</tbody></table></div></div>' +
+    renderSheetOeisHelpers(view, lastDecompData));
 }
