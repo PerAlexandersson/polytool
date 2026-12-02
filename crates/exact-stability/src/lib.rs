@@ -10,6 +10,7 @@
 //! The zero polynomial is stable by the avoidance convention but has no
 //! finite root counts (`counts: None`) and fails the all-inside convention.
 
+pub mod dominance;
 pub mod gaussian;
 pub mod parse;
 pub mod univariate;
