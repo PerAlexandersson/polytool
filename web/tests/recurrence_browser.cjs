@@ -364,6 +364,180 @@ async function representationChecks(page, width) {
   assert.match(await transform(page), /Coordinate transformation/);
 }
 
+// Shell: routes, tab roles, help tips, accessible names, example auto-run, status tones, stale results.
+async function shellChecks(context, origin, width) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const open = async hash => {
+    await page.goto(origin + '/' + hash);
+    await page.reload();
+    await page.waitForFunction(() => wasmReady);
+  };
+  const state = () => page.evaluate(() => ({workflow: activeWorkflow, tab: activeTab, hash: location.hash}));
+
+  // Routes: the old forms keep working, the new form opens a tab, the hash follows clicks.
+  await open('');
+  assert.deepEqual(await state(), {workflow: 'polynomial-sequence', tab: 'properties', hash: ''});
+  for (const [hash, workflow, tab] of [['#polynomial', 'polynomial', 'properties'],
+    ['#polynomial-sequence', 'polynomial-sequence', 'properties'],
+    ['#integer-sequence', 'integer-sequence', 'recurrence'],
+    ['#polynomial-sequence/transform', 'polynomial-sequence', 'transform'],
+    ['#polynomial/recurrence', 'polynomial', 'properties'],
+    ['#nonsense/oeis', 'polynomial-sequence', 'oeis']]) {
+    await open(hash);
+    const now = await state();
+    assert.deepEqual([now.workflow, now.tab], [workflow, tab], hash);
+    assert.equal(await page.locator('#panel-' + tab).isVisible(), true, hash);
+  }
+  await open('#polynomial-sequence/transform');
+  assert.equal(await page.locator('#tab-transform').getAttribute('aria-selected'), 'true');
+  await page.click('.tab[data-tab="oeis"]');
+  assert.equal(await page.evaluate(() => location.hash), '#polynomial-sequence/oeis');
+  await page.click('.tab[data-tab="properties"]');
+  assert.equal(await page.evaluate(() => location.hash), '#polynomial-sequence');
+  await page.evaluate(() => { location.hash = '#integer-sequence/oeis'; });
+  await page.waitForFunction(() => activeWorkflow === 'integer-sequence' && activeTab === 'oeis');
+  await page.evaluate(() => { location.hash = '#polynomial-sequence/decomposition'; });
+  await page.waitForFunction(() => activeWorkflow === 'polynomial-sequence' && activeTab === 'decomposition');
+  assert.equal(await page.locator('#panel-decomposition').isVisible(), true);
+
+  // Tabs: roles, one selected tab, one tab stop, arrow keys, the status follows the tab.
+  assert.equal(await page.locator('.tabs').getAttribute('role'), 'tablist');
+  assert.equal(await page.locator('.tab:visible[role="tab"]').count(), 5);
+  assert.equal(await page.locator('.tab:visible[aria-selected="true"]').count(), 1);
+  assert.equal(await page.locator('.tab:visible[tabindex="0"]').count(), 1);
+  await page.click('.tab[data-tab="properties"]');
+  await page.focus('.tab[data-tab="properties"]');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => activeTab), 'decomposition');
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), 'decomposition');
+  await page.keyboard.press('End');
+  assert.equal(await page.evaluate(() => activeTab), 'oeis');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => activeTab), 'properties');
+  await page.keyboard.press('Home');
+  assert.equal(await page.locator('#panel-recurrence').getAttribute('aria-labelledby'), 'tab-recurrence');
+  await page.click('.tab[data-tab="recurrence"]');
+  assert.equal(await page.evaluate(() => document.getElementById('status').closest('.tab-panel').id), 'panel-recurrence');
+
+  // The input has an accessible name; an empty run reports it in the action bar.
+  assert.equal(await page.getByLabel(/Polynomial sequence/).evaluate(el => el.id), 'input');
+  await page.click('.tab[data-tab="properties"]');
+  await page.click('#btnProperties');
+  assert.equal(await page.locator('#status').innerText(), 'Enter a polynomial sequence first.');
+  assert.equal(await page.locator('#status').getAttribute('data-tone'), 'error');
+  assert.equal(await page.locator('#input').getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+
+  // Choosing an example runs Properties; the parsed-input summary says what was read.
+  await page.selectOption('#sequencePicker', 'A008292');
+  assert.ok((await page.locator('#results-properties').innerText()).trim().length > 0, 'Properties ran');
+  assert.equal(await page.locator('#results-properties .empty-state').count(), 0);
+  await page.waitForFunction(() => /^14 polynomials, degrees 0 to 13$/.test(document.getElementById('inputSummary').textContent));
+  assert.equal(await page.locator('#input').getAttribute('aria-invalid'), null);
+  await page.fill('#input', '1\ninvalid row\n3');
+  await page.waitForFunction(() => /^Polynomial 2 could not be read/.test(document.getElementById('inputSummary').textContent));
+  assert.equal(await page.locator('#input').getAttribute('aria-invalid'), 'true');
+  await page.fill('#input', '1, 11, 11, 1');
+  await page.waitForFunction(() => document.getElementById('inputSummary').textContent === '1 polynomial of degree 3');
+
+  // Editing after a result marks it stale outside the result text; running again clears it.
+  await page.fill('#input', '1\n1, 1\n1, 4, 1');
+  await page.click('#btnProperties');
+  assert.equal(await page.locator('#stale-properties').isVisible(), false);
+  await page.fill('#input', '1\n1, 1\n1, 5, 1');
+  assert.equal(await page.locator('#stale-properties').isVisible(), true);
+  assert.match(await page.locator('#stale-properties').innerText(), /The input changed since this result was computed/);
+  assert.equal(await page.locator('#results-properties').evaluate(el => el.classList.contains('is-stale')), true);
+  await page.click('#stale-properties button');
+  assert.equal(await page.locator('#stale-properties').isVisible(), false);
+  assert.equal(await page.locator('#results-properties').evaluate(el => el.classList.contains('is-stale')), false);
+  // Ctrl+Enter in the input runs the instantaneous tools.
+  await page.fill('#input', '1\n1, 2, 1');
+  await page.locator('#input').press('Control+Enter');
+  assert.match(await page.locator('#status').innerText(), /checked/);
+
+  // Switching the search mode clears the previous recurrence result and hides the manual bounds.
+  await page.fill('#input', '1\n2\n4\n8\n16\n32\n64\n128');
+  await page.click('.tab[data-tab="recurrence"]');
+  assert.equal(await page.locator('#manualOpts').isVisible(), false);
+  assert.ok((await run(page)).length > 0);
+  await page.check('input[name="searchMode"][value="manual"]');
+  assert.equal(await page.locator('#results-recurrence').innerText(), '');
+  assert.equal(await page.locator('#manualOpts').isVisible(), true);
+  await page.check('input[name="searchMode"][value="adaptive"]');
+  assert.equal(await page.locator('#manualOpts').isVisible(), false);
+
+  // The input card says when the active tool is not reading the input, and offers the switch.
+  assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
+  await page.click('.tab[data-tab="transform"]');
+  assert.match(await page.locator('#inputUseNotice').innerText(), /Transform is using the bundled family A008292, not this input/);
+  assert.equal(await page.locator('#input').evaluate(el => el.classList.contains('input-unused')), true);
+  await page.click('#inputUseNotice button');
+  assert.equal(await page.locator('#transformSource').inputValue(), 'rows');
+  assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
+  await page.selectOption('#transformSource', 'oeis');
+  assert.equal(await page.locator('#inputUseNotice').isVisible(), true);
+  await page.click('.tab[data-tab="recurrence"]');
+  assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
+  await page.check('input[name="searchMode"][value="spaces"]');
+  await page.selectOption('#spaceSource', 'hermite');
+  assert.match(await page.locator('#inputUseNotice').innerText(), /Full search is using the example \u201cHermite polynomials\u201d/);
+  await page.selectOption('#spaceSource', 'rows');
+  assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
+  await page.check('input[name="searchMode"][value="adaptive"]');
+
+  // Help tips open on focus, close on Escape and are never a native title.
+  const tip = page.locator('.help-tip').first();
+  await tip.focus();
+  assert.equal(await page.locator('.floating-info-tip').isVisible(), true);
+  assert.equal(await page.locator('.floating-info-tip').getAttribute('role'), 'tooltip');
+  assert.ok(await fitsViewport(page), 'the tip layer fits the viewport');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.floating-info-tip').isVisible(), false);
+  const panelTip = page.locator('#panel-recurrence .help-tip');
+  if (await panelTip.count()) {
+    await panelTip.first().focus();
+    assert.equal(await page.locator('.floating-info-tip').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.floating-info-tip').isVisible(), false);
+  }
+
+  // Decomposition results fit the viewport.
+  await page.click('.tab[data-tab="decomposition"]');
+  await page.fill('#input', '1\n1, 1\n1, 4, 1\n1, 11, 11, 1');
+  await page.click('#btnDecomposition');
+  assert.ok((await page.locator('#results-decomposition').innerText()).trim().length > 0);
+  // The phone layout of the decomposition sheet is a stylesheet matter (audit 40): WP7 enables the narrow check.
+  if (width > 720) assert.ok(await fitsViewport(page), 'Decomposition results fit the viewport');
+  await screenshot(page, width + '-shell-decomposition');
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+// Phones: a tap opens a help tip, a tap elsewhere closes it.
+async function touchChecks(browser, origin) {
+  const context = await browser.newContext({viewport: {width: 375, height: 800}, hasTouch: true, isMobile: true});
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(origin + '/#polynomial-sequence');
+    await page.waitForFunction(() => wasmReady);
+    const layer = page.locator('.floating-info-tip');
+    await page.locator('.help-tip').first().tap();
+    assert.equal(await layer.isVisible(), true);
+    assert.ok(await fitsViewport(page), 'the tip fits the phone viewport');
+    await page.locator('h2.card-title').first().tap();
+    assert.equal(await layer.isVisible(), false);
+    await page.locator('.help-tip').nth(1).tap();
+    assert.equal(await layer.isVisible(), true);
+    await page.locator('.help-tip').nth(1).tap();
+    assert.equal(await layer.isVisible(), false);
+  } finally { await context.close(); }
+}
+
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -502,9 +676,11 @@ async function representationChecks(page, width) {
         await transformChecks(page, width, ms => { workerDelay = ms; });
         await representationChecks(page, width);
         assert.deepEqual(errors, []);
-        console.log(`${width}px: guided controls, exact rows/origins, examples, copy, backend replay, partial search, errors, stale input, tab routing, cancellation, legacy modes and the Transform tab and representation search passed`);
+        await shellChecks(context, origin, width);
+        console.log(`${width}px: guided controls, exact rows/origins, examples, copy, backend replay, partial search, errors, stale input, tab routing, cancellation, legacy modes, the Transform tab, representation search and the page shell passed`);
       } finally { await context.close(); }
     }
+    await touchChecks(browser, origin);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

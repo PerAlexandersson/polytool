@@ -188,26 +188,55 @@ const WORKFLOW_EXAMPLES = {
   },
 };
 
+const DEFAULT_WORKFLOW = 'polynomial-sequence';
+
 const WORKFLOW_CONFIG = {
   polynomial: {
     label: 'Polynomial',
-    help: 'Enter coefficients in ascending degree, or an expanded polynomial.',
-    placeholder: 'Enter one polynomial.\n\n  1, 11, 11, 1\n  [1, 11, 11, 1]\n  1 + 11t + 11t^2 + t^3',
+    description: 'Real zeros, gamma expansion, and OEIS lookup of one polynomial.',
+    formats: 'Coefficients in ascending degree: <code>1, 11, 11, 1</code>, <code>1 11 11 1</code> or <code>[1, 11, 11, 1]</code>; or an expanded polynomial such as <code>1 + 11t + 11t^2 + t^3</code> in any single variable. Lines starting with # are ignored.',
+    placeholder: 'e.g. 1, 11, 11, 1',
+    emptyMessage: 'Enter a polynomial first.',
+    emptyPrompt: 'Enter a polynomial above, or try one of these:',
+    emptyExamples: [
+      { label: 'Eulerian polynomial', example: 'eulerian4' },
+      { label: 'Repeated real zeros', example: 'repeatedRoots' },
+      { label: 'Non-real zeros', example: 'nonreal' },
+    ],
     defaultTab: 'properties',
+    tabs: ['properties', 'decomposition', 'oeis'],
   },
   'polynomial-sequence': {
     label: 'Polynomial sequence',
-    help: 'Enter one coefficient row per line; coefficients use ascending degree.',
-    placeholder: 'Enter polynomials, one per line.\n\n  1\n  1, 1\n  1, 4, 1\n  1, 11, 11, 1\n\nOEIS rows, nested lists, and expanded polynomials are accepted.',
+    description: 'Properties, recurrence search, transformations and OEIS lookup of a sequence of polynomials.',
+    formats: 'One polynomial per line, as coefficients in ascending degree (<code>1, 11, 11, 1</code>, <code>1 11 11 1</code>, <code>[1, 11, 11, 1]</code>) or expanded (<code>1 + 11t + 11t^2 + t^3</code>). OEIS rows and nested lists are accepted. Lines starting with # are ignored.',
+    placeholder: 'One polynomial per line, e.g.\n1\n1, 1\n1, 4, 1\n1, 11, 11, 1',
+    emptyMessage: 'Enter a polynomial sequence first.',
+    emptyPrompt: 'Enter a polynomial sequence above, or try one of these:',
+    emptyExamples: [
+      { label: 'Eulerian polynomials', example: 'A008292' },
+      { label: 'Narayana polynomials', example: 'A001263' },
+      { label: 'Fibonacci matching polynomials', example: 'fibonacci' },
+    ],
     defaultTab: 'properties',
+    tabs: ['properties', 'decomposition', 'recurrence', 'transform', 'oeis'],
   },
   'integer-sequence': {
     label: 'Integer sequence',
-    help: 'Paste comma-, space-, semicolon-, or newline-separated integers; OEIS b-files also work.',
-    placeholder: 'Enter integer terms.\n\n  0, 1, 1, 2, 3, 5, 8, 13\n\nor one term per line. Two-column OEIS b-files are accepted.',
+    description: 'Recurrence search and direct OEIS lookup of integer terms.',
+    formats: 'Integers separated by commas, spaces, semicolons or new lines. Two-column OEIS b-files are accepted. Lines starting with # are ignored.',
+    placeholder: 'e.g. 0, 1, 1, 2, 3, 5, 8, 13',
+    emptyMessage: 'Enter an integer sequence first.',
+    emptyPrompt: 'Enter an integer sequence above, or try one of these:',
+    emptyExamples: [
+      { label: 'Fibonacci numbers', example: 'fibonacci' },
+      { label: 'Catalan numbers', example: 'catalan' },
+      { label: 'Squares', example: 'squares' },
+    ],
     defaultTab: 'recurrence',
+    tabs: ['recurrence', 'oeis'],
   },
 };
 
-let activeWorkflow = 'polynomial';
+let activeWorkflow = DEFAULT_WORKFLOW;
 const workflowDrafts = { polynomial: '', 'polynomial-sequence': '', 'integer-sequence': '' };

@@ -16,127 +16,156 @@
 </head>
 <body>
 
-<nav class="topbar">
-  <a href="https://www.symmetricfunctions.com"><svg class="nav-icon" viewBox="0 0 20 20" width="16" height="16"><rect x="2" y="3" width="16" height="3" rx="1" fill="currentColor"/><rect x="2" y="8.5" width="16" height="3" rx="1" fill="currentColor" opacity=".7"/><rect x="2" y="14" width="16" height="3" rx="1" fill="currentColor" opacity=".4"/></svg> SymCat</a>
-  <a href="https://www.symmetricfunctions.com/realRooted.htm"><svg class="nav-icon" viewBox="0 0 24 20" width="18" height="15"><path d="M1 17 C4 17 5 3 8 3 C11 3 10 17 13 17 C16 17 15 6 18 6 C20 6 21 10 23 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5.5" cy="10" r="2" fill="hsl(212,80%,55%)" opacity=".8"/><circle cx="13" cy="17" r="2" fill="hsl(212,80%,55%)" opacity=".8"/></svg> Real-rootedness</a>
+<nav class="topbar" aria-label="Site links">
+  <a href="https://www.symmetricfunctions.com"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 20 20" width="16" height="16"><rect x="2" y="3" width="16" height="3" rx="1" fill="currentColor"/><rect x="2" y="8.5" width="16" height="3" rx="1" fill="currentColor" opacity=".7"/><rect x="2" y="14" width="16" height="3" rx="1" fill="currentColor" opacity=".4"/></svg> SymCat</a>
+  <a href="https://www.symmetricfunctions.com/realRooted.htm"><svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 20" width="18" height="15"><path d="M1 17 C4 17 5 3 8 3 C11 3 10 17 13 17 C16 17 15 6 18 6 C20 6 21 10 23 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5.5" cy="10" r="2" fill="hsl(212,80%,55%)" opacity=".8"/><circle cx="13" cy="17" r="2" fill="hsl(212,80%,55%)" opacity=".8"/></svg> Real-rootedness</a>
   <a href="https://github.com/PerAlexandersson/polytool" target="_blank" rel="noopener">GitHub</a>
   <a href="https://ko-fi.com/W7W41VN3WK" target="_blank" rel="noopener" class="kofi">&#9749; Support</a>
 </nav>
-<h1>Polynomial &amp; Sequence Lab</h1>
-<p class="subtitle">Examine zeros, gamma expansions, recurrences, and OEIS connections &mdash; exact computations run locally in your browser.</p>
+<header class="page-header">
+  <h1>Polynomial &amp; Sequence Lab</h1>
+  <button type="button" class="help-tip" aria-label="Help: About this tool"><span class="tip" hidden>Examine zeros, gamma expansions, recurrences, and OEIS connections &mdash; exact computations run locally in your browser.</span></button>
+</header>
 
-<div class="card">
-<div class="workflow-picker" role="group" aria-label="Choose what to analyze">
-  <button class="workflow-button active" data-workflow="polynomial" onclick="setWorkflow('polynomial')">
-    <strong>One polynomial</strong><span>Real zeros, gamma expansion, and OEIS</span>
-  </button>
-  <button class="workflow-button" data-workflow="polynomial-sequence" onclick="setWorkflow('polynomial-sequence')">
-    <strong>Polynomial sequence</strong><span>Properties, recurrence, OEIS, and extension</span>
-  </button>
-  <button class="workflow-button" data-workflow="integer-sequence" onclick="setWorkflow('integer-sequence')">
-    <strong>Integer sequence</strong><span>Recurrence search and direct OEIS lookup</span>
-  </button>
+<section class="card input-card" aria-labelledby="inputCardTitle">
+<h2 class="card-title" id="inputCardTitle">Input</h2>
+<div class="input-toolbar">
+  <div class="segmented workflow-picker" role="group" aria-label="Choose what to analyze">
+    <button type="button" class="workflow-button" data-workflow="polynomial" aria-pressed="false" onclick="setWorkflow('polynomial')">One polynomial</button>
+    <button type="button" class="workflow-button active" data-workflow="polynomial-sequence" aria-pressed="true" onclick="setWorkflow('polynomial-sequence')">Polynomial sequence</button>
+    <button type="button" class="workflow-button" data-workflow="integer-sequence" aria-pressed="false" onclick="setWorkflow('integer-sequence')">Integer sequence</button>
+  </div>
+  <button type="button" class="help-tip" aria-label="Help: What each input type does"><span class="tip" hidden id="workflowHelpText"></span></button>
+
+  <div class="example-picker">
+    <div class="examples workflow-examples" id="singlePolynomialExamples" hidden>
+      <label class="sequence-picker" for="singlePolynomialPicker">
+        <span>Example</span>
+        <select id="singlePolynomialPicker" onchange="loadWorkflowExample('polynomial', this.value)">
+          <option value="">Choose a polynomial&hellip;</option>
+          <option value="eulerian4">Eulerian polynomial: 1 + 11t + 11t² + t³</option>
+          <option value="repeatedRoots">Repeated real zeros: (t + 1)²(t - 2)</option>
+          <option value="nonreal">Non-real zeros: 1 + t²</option>
+        </select>
+      </label>
+    </div>
+    <div class="examples workflow-examples" id="polynomialSequenceExamples">
+      <label class="sequence-picker" for="sequencePicker">
+        <span>Example</span>
+        <select id="sequencePicker" onchange="loadExample(this.value)">
+          <option value="">Choose a sequence&hellip;</option>
+          <optgroup label="Eulerian and descent families">
+            <option value="derangement">A008290 &mdash; derangements by excedances</option>
+            <option value="A008292">A008292 &mdash; Eulerian numbers</option>
+            <option value="A008303">A008303 &mdash; permutation peaks</option>
+            <option value="A008517">A008517 &mdash; second-order Eulerian numbers</option>
+            <option value="A046739">A046739 &mdash; no-successions rises</option>
+            <option value="A059427">A059427 &mdash; alternating runs</option>
+            <option value="A060187">A060187 &mdash; type-B Eulerian numbers</option>
+            <option value="A065826">A065826 &mdash; weighted Eulerian numbers</option>
+            <option value="simsun">A094503 &mdash; Simsun descent polynomials</option>
+            <option value="A099759">A099759 &mdash; doubled Eulerian recurrence</option>
+            <option value="A120987">A120987 &mdash; ternary-word increasing runs</option>
+            <option value="A134434">A134434 &mdash; descents with even top</option>
+            <option value="A141689">A141689 &mdash; Eulerian&ndash;Pascal average</option>
+            <option value="A219836">A219836 &mdash; derangement descents</option>
+          </optgroup>
+          <optgroup label="Narayana and Catalan families">
+            <option value="A001263">A001263 &mdash; Narayana numbers</option>
+            <option value="A033282">A033282 &mdash; polygon dissections / two-pattern parking ascents</option>
+            <option value="A390883">A390883 &mdash; associahedron toric g-vectors</option>
+          </optgroup>
+          <optgroup label="Stirling and set partitions">
+            <option value="touchard">A008277 &mdash; Touchard polynomials</option>
+            <option value="A019538">A019538 &mdash; ordered set partitions</option>
+            <option value="A039755">A039755 &mdash; type-B Stirling numbers</option>
+            <option value="A321331">A321331 &mdash; distinguished-block partitions</option>
+            <option value="A348576">A348576 &mdash; ordered partitions, first block non-singleton</option>
+          </optgroup>
+          <optgroup label="Lattice paths">
+            <option value="A008288">A008288 &mdash; Delannoy numbers by antidiagonals</option>
+            <option value="A035607">A035607 &mdash; cubic-lattice L1 spheres</option>
+            <option value="A055151">A055151 &mdash; Motzkin polynomials</option>
+            <option value="A104684">A104684 &mdash; bilateral Schr&ouml;der paths</option>
+            <option value="A108558">A108558 &mdash; type-D lattice differences</option>
+            <option value="A126216">A126216 &mdash; Schr&ouml;der paths / two-pattern parking descents</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="A171608">A171608 &mdash; length / derivative tradeoffs</option>
+            <option value="fibonacci">A011973 &mdash; Fibonacci matching polynomials</option>
+            <option value="A089627">A089627 &mdash; a binomial-product triangle</option>
+            <option value="A091044">A091044 &mdash; selected Pascal entries</option>
+            <option value="A110319">A110319 &mdash; RNA structures by blocks</option>
+            <option value="A155495">A155495 &mdash; a binomial-product triangle</option>
+            <option value="A156289">A156289 &mdash; even-line rhyme patterns</option>
+          </optgroup>
+        </select>
+      </label>
+    </div>
+    <div class="examples workflow-examples" id="integerSequenceExamples" hidden>
+      <label class="sequence-picker" for="integerSequencePicker">
+        <span>Example</span>
+        <select id="integerSequencePicker" onchange="loadWorkflowExample('integer-sequence', this.value)">
+          <option value="">Choose an integer sequence&hellip;</option>
+          <option value="fibonacci">Fibonacci numbers</option>
+          <option value="catalan">Catalan numbers</option>
+          <option value="squares">Squares</option>
+        </select>
+      </label>
+    </div>
+  </div>
 </div>
 
-<div class="examples workflow-examples" id="singlePolynomialExamples">
-  <label class="sequence-picker" for="singlePolynomialPicker">
-    <span>Example:</span>
-    <select id="singlePolynomialPicker" onchange="loadWorkflowExample('polynomial', this.value)">
-      <option value="">Choose a polynomial&hellip;</option>
-      <option value="eulerian4">Eulerian polynomial: 1 + 11t + 11t² + t³</option>
-      <option value="repeatedRoots">Repeated real zeros: (t + 1)²(t - 2)</option>
-      <option value="nonreal">Non-real zeros: 1 + t²</option>
-    </select>
-  </label>
+<div class="field input-field">
+  <label for="input" id="inputLabel">Polynomial sequence</label>
+  <textarea id="input" rows="7" spellcheck="false" aria-describedby="inputSummary" placeholder="One polynomial per line, e.g.
+1
+1, 1
+1, 4, 1
+1, 11, 11, 1"></textarea>
 </div>
-<div class="examples workflow-examples" id="polynomialSequenceExamples" hidden>
-  <label class="sequence-picker" for="sequencePicker">
-    <span>Example:</span>
-    <select id="sequencePicker" onchange="loadExample(this.value)">
-      <option value="">Choose a sequence&hellip;</option>
-      <option value="A171608">A171608 &mdash; length / derivative tradeoffs</option>
-      <option value="A001263">A001263 &mdash; Narayana numbers</option>
-      <option value="touchard">A008277 &mdash; Touchard polynomials</option>
-      <option value="A008288">A008288 &mdash; Delannoy numbers by antidiagonals</option>
-      <option value="derangement">A008290 &mdash; derangements by excedances</option>
-      <option value="A008292">A008292 &mdash; Eulerian numbers</option>
-      <option value="A008303">A008303 &mdash; permutation peaks</option>
-      <option value="A008517">A008517 &mdash; second-order Eulerian numbers</option>
-      <option value="fibonacci">A011973 &mdash; Fibonacci matching polynomials</option>
-      <option value="A019538">A019538 &mdash; ordered set partitions</option>
-      <option value="A033282">A033282 &mdash; polygon dissections / two-pattern parking ascents</option>
-      <option value="A035607">A035607 &mdash; cubic-lattice L1 spheres</option>
-      <option value="A039755">A039755 &mdash; type-B Stirling numbers</option>
-      <option value="A046739">A046739 &mdash; no-successions rises</option>
-      <option value="A055151">A055151 &mdash; Motzkin polynomials</option>
-      <option value="A059427">A059427 &mdash; alternating runs</option>
-      <option value="A060187">A060187 &mdash; type-B Eulerian numbers</option>
-      <option value="A065826">A065826 &mdash; weighted Eulerian numbers</option>
-      <option value="A089627">A089627 &mdash; a binomial-product triangle</option>
-      <option value="A091044">A091044 &mdash; selected Pascal entries</option>
-      <option value="simsun">A094503 &mdash; Simsun descent polynomials</option>
-      <option value="A099759">A099759 &mdash; doubled Eulerian recurrence</option>
-      <option value="A104684">A104684 &mdash; bilateral Schr&ouml;der paths</option>
-      <option value="A108558">A108558 &mdash; type-D lattice differences</option>
-      <option value="A110319">A110319 &mdash; RNA structures by blocks</option>
-      <option value="A120987">A120987 &mdash; ternary-word increasing runs</option>
-      <option value="A126216">A126216 &mdash; Schr&ouml;der paths / two-pattern parking descents</option>
-      <option value="A134434">A134434 &mdash; descents with even top</option>
-      <option value="A141689">A141689 &mdash; Eulerian&ndash;Pascal average</option>
-      <option value="A155495">A155495 &mdash; a binomial-product triangle</option>
-      <option value="A156289">A156289 &mdash; even-line rhyme patterns</option>
-      <option value="A219836">A219836 &mdash; derangement descents</option>
-      <option value="A321331">A321331 &mdash; distinguished-block partitions</option>
-      <option value="A348576">A348576 &mdash; ordered partitions, first block non-singleton</option>
-      <option value="A390883">A390883 &mdash; associahedron toric g-vectors</option>
-    </select>
-  </label>
+<p class="notice notice-info" id="inputUseNotice" hidden><span id="inputUseText"></span> <button type="button" class="button button-small" onclick="useInputForActiveTool()">Use this input</button></p>
+<div class="input-meta">
+  <span class="input-formats">Accepted formats <button type="button" class="help-tip" aria-label="Help: Accepted input formats"><span class="tip" hidden id="inputFormatsText"></span></button></span>
+  <span class="input-summary" id="inputSummary" aria-live="polite"></span>
+  <button type="button" class="button button-small" onclick="clearInput()">Clear</button>
 </div>
-<div class="examples workflow-examples" id="integerSequenceExamples" hidden>
-  <label class="sequence-picker" for="integerSequencePicker">
-    <span>Example:</span>
-    <select id="integerSequencePicker" onchange="loadWorkflowExample('integer-sequence', this.value)">
-      <option value="">Choose an integer sequence&hellip;</option>
-      <option value="fibonacci">Fibonacci numbers</option>
-      <option value="catalan">Catalan numbers</option>
-      <option value="squares">Squares</option>
-    </select>
-  </label>
-</div>
-<div class="input-heading"><strong id="inputLabel">Polynomial</strong><span class="input-help" id="inputHelp">Enter coefficients in ascending degree, or an expanded polynomial.</span></div>
-<textarea id="input" spellcheck="false" placeholder="Enter one polynomial. Accepted formats:
+</section>
 
-  1, 11, 11, 1            (comma-separated coefficients, ascending degree)
-  1 11 11 1               (space-separated)
-  [1, 11, 11, 1]          (bracketed)
-  1 + 11t + 11t^2 + t^3   (expanded, any single variable)
-
-Lines starting with # are ignored."></textarea>
-
-<div class="tabs">
-  <button class="tab active" data-tab="properties" data-workflows="polynomial polynomial-sequence" onclick="switchTab('properties', this)">Overview</button>
-  <button class="tab" data-tab="decomposition" data-workflows="polynomial polynomial-sequence" onclick="switchTab('decomposition', this)">Decomposition</button>
-  <button class="tab" data-tab="recurrence" data-workflows="polynomial-sequence integer-sequence" onclick="switchTab('recurrence', this)">Recurrence</button>
-  <button class="tab" data-tab="transform" data-workflows="polynomial-sequence" onclick="switchTab('transform', this)">Transform</button>
-  <button class="tab" data-tab="oeis" data-workflows="polynomial polynomial-sequence integer-sequence" onclick="switchTab('oeis', this)">OEIS</button>
+<section class="card tool-card" aria-label="Analysis tools">
+<div class="tabs" role="tablist" aria-label="Tools">
+  <button type="button" class="tab active" role="tab" id="tab-properties" aria-controls="panel-properties" aria-selected="true" data-tab="properties" onclick="switchTab('properties', this)">Properties</button>
+  <button type="button" class="tab" role="tab" id="tab-decomposition" aria-controls="panel-decomposition" aria-selected="false" tabindex="-1" data-tab="decomposition" onclick="switchTab('decomposition', this)">Decomposition</button>
+  <button type="button" class="tab" role="tab" id="tab-recurrence" aria-controls="panel-recurrence" aria-selected="false" tabindex="-1" data-tab="recurrence" onclick="switchTab('recurrence', this)">Recurrence</button>
+  <button type="button" class="tab" role="tab" id="tab-transform" aria-controls="panel-transform" aria-selected="false" tabindex="-1" data-tab="transform" onclick="switchTab('transform', this)">Transform</button>
+  <button type="button" class="tab" role="tab" id="tab-oeis" aria-controls="panel-oeis" aria-selected="false" tabindex="-1" data-tab="oeis" onclick="switchTab('oeis', this)">OEIS</button>
 </div>
 
-<div id="panel-properties" class="tab-panel active">
-  <button class="run" onclick="run('properties')" id="btnProperties">Examine polynomial</button>
+<div id="panel-properties" class="tab-panel active" role="tabpanel" aria-labelledby="tab-properties">
+  <div class="action-bar">
+    <button type="button" class="button button-primary run" onclick="run('properties')" id="btnProperties">Check sequence properties</button>
+    <span class="shortcut-hint">Ctrl+Enter</span>
+    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-tone="idle"></div>
+  </div>
   <div id="results-properties" class="tab-results"></div>
 </div>
 
-<div id="panel-decomposition" class="tab-panel">
-  <button class="run" onclick="run('decomposition')">Analyze decomposition</button>
+<div id="panel-decomposition" class="tab-panel" role="tabpanel" aria-labelledby="tab-decomposition">
+  <div class="action-bar">
+    <button type="button" class="button button-primary run" onclick="run('decomposition')" id="btnDecomposition">Analyze decomposition</button>
+    <span class="shortcut-hint">Ctrl+Enter</span>
+  </div>
   <div id="results-decomposition" class="tab-results"></div>
 </div>
 
-<div id="panel-oeis" class="tab-panel">
-  <button class="run" onclick="run('oeis')">Look up on OEIS</button>
+<div id="panel-oeis" class="tab-panel" role="tabpanel" aria-labelledby="tab-oeis">
+  <div class="action-bar">
+    <button type="button" class="button button-primary run" onclick="run('oeis')" id="btnOeis">Look up on OEIS</button>
+  </div>
   <div id="results-oeis" class="tab-results"></div>
 </div>
 
-<div id="panel-recurrence" class="tab-panel">
+<div id="panel-recurrence" class="tab-panel" role="tabpanel" aria-labelledby="tab-recurrence">
   <div class="mode-group">
     <span class="mode-choice"><label><input type="radio" name="searchMode" value="adaptive" checked onchange="toggleSearchMode()"> Adaptive</label>
     <span class="info">i<span class="tip">Tries increasingly complex recurrence shapes, starting from the simplest. Polynomial sequences use bounds up to depth 10, <span data-tex="t">t</span>-degree 5, <span data-tex="n">n</span>-degree 5, and derivative order 5; integer sequences use scalar recurrences in <span data-tex="n">n</span>. There is no time or candidate-count cutoff: it stops at the first match or after exhausting the bounded search. An unsuccessful exhaustive search can take a long time; use Cancel to stop it.</span></span></span>
@@ -260,12 +289,14 @@ Lines starting with # are ignored."></textarea>
       </details>
     </div>
   </div>
-  <button class="run" onclick="run('recurrence')" id="btnRec">Find recurrence</button>
-  <button class="cancel" onclick="cancelRecurrence()" id="btnCancel" style="display:none">Cancel</button>
+  <div class="action-bar">
+    <button class="run" onclick="run('recurrence')" id="btnRec">Find recurrence</button>
+    <button class="cancel" onclick="cancelRecurrence()" id="btnCancel" style="display:none">Cancel</button>
+  </div>
   <div id="results-recurrence" class="tab-results"></div>
 </div>
 
-<div id="panel-transform" class="tab-panel">
+<div id="panel-transform" class="tab-panel" role="tabpanel" aria-labelledby="tab-transform">
   <p class="space-help">Change polynomial coordinates and carry the defining recurrence along exactly, or search a bounded set of coordinate changes for equivalent descriptions. Each result is labelled by what supports it: a finite fit, a consequence of the defining recurrence, a certificate for every index, or a conditional theorem match.</p>
   <div class="space-form" id="transformForm">
     <div class="space-field">
@@ -460,8 +491,10 @@ Lines starting with # are ignored."></textarea>
       <textarea id="transformRequest" rows="9" spellcheck="false" oninput="editTransformRequest()" aria-label="Transformation request JSON"></textarea>
     </details>
   </div>
-  <button class="run" onclick="runTransform()" id="btnTransform">Transform</button>
-  <button class="cancel" onclick="cancelTransformJob()" id="btnTransformCancel" style="display:none">Cancel</button>
+  <div class="action-bar">
+    <button class="run" onclick="runTransform()" id="btnTransform">Transform</button>
+    <button class="cancel" onclick="cancelTransformJob()" id="btnTransformCancel" style="display:none">Cancel</button>
+  </div>
   <details class="space-form" id="transformImport">
     <summary>Import a report and replay it</summary>
     <p class="space-help">Paste or open a polytool report (coordinate transformation, implicit relations, root enclosures, theorem matches, recurrence search or representation search). Replay recomputes it exactly from its embedded request; a changed number or label is rejected.</p>
@@ -473,9 +506,7 @@ Lines starting with # are ignored."></textarea>
   </details>
   <div id="results-transform" class="tab-results"></div>
 </div>
-</div>
-
-<div id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+</section>
 
 <footer>
   Maintained by <a href="https://alexandersson.symmetricfunctions.com">Per Alexandersson</a>.
@@ -487,6 +518,7 @@ Lines starting with # are ignored."></textarea>
 <script src="js/config.js?v=20261027d"></script>
 <script src="js/sequence-catalog.js?v=20261027d"></script>
 <script src="js/common.js?v=20261027d"></script>
+<script src="js/ui.js?v=20261027d"></script>
 <script src="js/properties.js?v=20261027d"></script>
 <script src="js/recurrence.js?v=20261027d"></script>
 <script src="js/reports.js?v=20261027d"></script>

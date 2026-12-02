@@ -1,29 +1,89 @@
+// Examples are loaded by assigning to the input, so the input event keeps every listener
+// (rows of Full search and Transform, stale marking, summary) in step.
+function setInputText(text) {
+  const input = document.getElementById('input');
+  input.value = text;
+  workflowDrafts[activeWorkflow] = text;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  refreshInputSummary();
+}
+
+// Properties and Decomposition take milliseconds, so they run when an example is chosen.
+// Recurrence, Transform and OEIS wait for their button.
+function runInstantaneousTool() {
+  if (!wasmReady || (activeTab !== 'properties' && activeTab !== 'decomposition')) return false;
+  run(activeTab);
+  return true;
+}
+
+function syncExamplePicker(workflow, name) {
+  const id = workflow === 'polynomial' ? 'singlePolynomialPicker' :
+    (workflow === 'polynomial-sequence' ? 'sequencePicker' : 'integerSequencePicker');
+  const picker = document.getElementById(id);
+  if (picker) picker.value = Array.from(picker.options).some(o => o.value === name) ? name : '';
+}
+
 function loadExample(name) {
   const ex = EXAMPLES[name] || SEQUENCE_CATALOG[name];
   if (!ex) return;
-  document.getElementById('input').value = ex.lines.join('\n');
-  spaceMainInputChanged();
+  setInputText(ex.lines.join('\n'));
+  syncExamplePicker('polynomial-sequence', name);
   setStatus('Loaded: ' + ex.label);
+  runInstantaneousTool();
 }
 
 function loadWorkflowExample(workflow, name) {
   const text = WORKFLOW_EXAMPLES[workflow] && WORKFLOW_EXAMPLES[workflow][name];
   if (!text) return;
-  document.getElementById('input').value = text;
-  workflowDrafts[workflow] = text;
-  spaceMainInputChanged();
+  setInputText(text);
+  syncExamplePicker(workflow, name);
   setStatus('Example loaded.');
+  runInstantaneousTool();
 }
 
-function switchTab(name, trigger) {
+// Chips of the empty state.
+function useEmptyStateExample(workflow, name) {
+  if (workflow === 'polynomial-sequence') loadExample(name);
+  else loadWorkflowExample(workflow, name);
+}
+
+function clearInput() {
+  const input = document.getElementById('input');
+  setInputText('');
+  input.focus();
+}
+
+// The input card says when the active tool is not reading it; this switches the tool over.
+function useInputForActiveTool() {
+  if (activeTab === 'transform') {
+    document.getElementById('transformSource').value = 'rows';
+    transformControlsChanged();
+  } else if (activeTab === 'recurrence') {
+    document.getElementById('spaceSource').value = 'rows';
+    changeSpaceSource();
+  }
+  updateInputUseNotice();
+}
+
+function switchTab(name, trigger, options) {
   const panel = document.getElementById('panel-' + name);
   const tab = trigger || document.querySelector('.tab[data-tab="' + name + '"]');
   if (!panel || !tab || tab.hidden) return;
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => {
+    const selected = t === tab;
+    t.classList.toggle('active', selected);
+    t.setAttribute('aria-selected', selected ? 'true' : 'false');
+    t.tabIndex = selected ? 0 : -1;
+  });
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  tab.classList.add('active');
   panel.classList.add('active');
   activeTab = name;
+  moveStatusTo(panel);
+  updateInputUseNotice();
+  hideHelpTip();
+  if (!(options && options.skipHash) && history.replaceState) {
+    history.replaceState(null, '', routeHash(activeWorkflow, name));
+  }
 }
 
 function setWorkflow(name, options) {
@@ -38,19 +98,24 @@ function setWorkflow(name, options) {
   const config = WORKFLOW_CONFIG[name];
 
   document.querySelectorAll('.workflow-button').forEach(button => {
-    button.classList.toggle('active', button.dataset.workflow === name);
+    const selected = button.dataset.workflow === name;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', selected ? 'true' : 'false');
   });
   document.querySelectorAll('.workflow-examples').forEach(group => { group.hidden = true; });
   const examplesId = name === 'polynomial' ? 'singlePolynomialExamples' :
     (name === 'polynomial-sequence' ? 'polynomialSequenceExamples' : 'integerSequenceExamples');
   document.getElementById(examplesId).hidden = false;
   document.getElementById('inputLabel').textContent = config.label;
-  document.getElementById('inputHelp').textContent = config.help;
+  document.getElementById('workflowHelpText').innerHTML = Object.keys(WORKFLOW_CONFIG).map(key =>
+    '<strong>' + esc(WORKFLOW_CONFIG[key].label) + '.</strong> ' + esc(WORKFLOW_CONFIG[key].description)).join('<br>');
+  document.getElementById('inputFormatsText').innerHTML = config.formats;
   input.placeholder = config.placeholder;
   if (!opts.keepInput) input.value = workflowDrafts[name] || '';
+  fitInputRows();
 
   document.querySelectorAll('.tab').forEach(tab => {
-    tab.hidden = !tab.dataset.workflows.split(/\s+/).includes(name);
+    tab.hidden = !config.tabs.includes(tab.dataset.tab);
   });
   document.querySelectorAll('.tab-panel').forEach(panel => {
     const tab = document.querySelector('.tab[data-tab="' + panel.id.replace('panel-', '') + '"]');
@@ -61,12 +126,16 @@ function setWorkflow(name, options) {
   document.querySelectorAll('.polynomial-recurrence-option').forEach(option => {
     option.hidden = name === 'integer-sequence';
   });
-  updateSpaceControls();
-  refreshSpaceRequestPreview();
-  window._recurrenceSpaces = null;
-  switchTab(config.defaultTab);
+  toggleSearchMode();
+  const tab = config.tabs.includes(opts.tab) ? opts.tab : config.defaultTab;
+  switchTab(tab, null, { skipHash: true });
   document.querySelectorAll('.tab-results').forEach(result => { result.innerHTML = ''; });
+  document.querySelectorAll('.tab-results').forEach(result => clearStale(result.id.replace('results-', '')));
+  if (!input.value.trim() && tab === config.defaultTab) {
+    document.getElementById('results-' + tab).innerHTML = emptyStateHtml(name);
+  }
   setStatus('');
+  refreshInputSummary();
   if (!opts.skipHash && history.replaceState) history.replaceState(null, '', '#' + name);
 }
 
@@ -75,15 +144,18 @@ function toggleSearchMode() {
   const adaptive = document.querySelector('input[name="searchMode"][value="adaptive"]').checked;
   const compare = document.querySelector('input[name="searchMode"][value="representations"]').checked;
   const spaces = document.querySelector('input[name="searchMode"][value="spaces"]').checked;
+  // The previous result belongs to the previous mode.
+  window._recurrenceSpaces = null;
+  document.getElementById('results-recurrence').innerHTML = '';
   document.getElementById('spaceOptions').hidden = !spaces;
   document.getElementById('legacyRecurrenceOptions').hidden = spaces;
   document.querySelectorAll('#legacyRecurrenceOptions input').forEach(input => { input.disabled = spaces; });
-  document.getElementById('manualOpts').hidden = spaces;
-  document.getElementById('manualOpts').classList.toggle('disabled', adaptive);
+  document.getElementById('manualOpts').hidden = spaces || adaptive;
   updateSpaceControls();
   refreshSpaceRequestPreview();
   document.getElementById('comparisonOptions').hidden = !compare;
   document.getElementById('btnRec').textContent = spaces ? 'Find recurrences' : (compare ? 'Compare representations' : 'Find recurrence');
+  updateInputUseNotice();
 }
 
 let wasmReady = false;
@@ -101,14 +173,17 @@ async function init() {
     wasmReady = true;
     populateTransformCatalog();
     refreshTransformRequestPreview();
+    refreshInputSummary();
     setStatus('');
   } catch (e) {
-    setStatus('Failed to load WASM: ' + e);
+    setStatus('Error: failed to load WASM: ' + e);
   }
 }
 
-function setStatus(msg) {
-  document.getElementById('status').textContent = msg;
+function setStatus(msg, tone) {
+  const status = document.getElementById('status');
+  status.textContent = msg;
+  status.dataset.tone = tone || defaultStatusTone(msg);
 }
 
 let activeTab = 'properties';
@@ -118,7 +193,7 @@ let oeisInlineRequestToken = 0;
 let oeisInlineSlotSerial = 0;
 
 function setResult(html, tab = activeTab) {
-  hideFloatingInfoTip();
+  hideHelpTip();
   document.getElementById('results-' + tab).innerHTML = html;
 }
 
@@ -396,19 +471,14 @@ function useGeneratedRows() {
   const data = window._lastGeneratedRows;
   if (!data || !data.integral) return;
   const text = generatedRowsText(data, window._lastGeneratedWorkflow);
-  document.getElementById('input').value = text;
-  workflowDrafts[activeWorkflow] = text;
+  setInputText(text);
   setStatus('Extended sequence moved into the input; you can analyze it or search again.');
 }
 
 function copyGeneratedRows(button) {
   const data = window._lastGeneratedRows;
   if (!data) return;
-  navigator.clipboard.writeText(generatedRowsText(data, window._lastGeneratedWorkflow)).then(() => {
-    const label = button.textContent;
-    button.textContent = 'Copied!';
-    setTimeout(() => { button.textContent = label; }, 1500);
-  });
+  copyWithFeedback(button, generatedRowsText(data, window._lastGeneratedWorkflow));
 }
 
 function span(cls, text) {
@@ -433,19 +503,30 @@ function katexInline(tex) {
 }
 
 async function run(action) {
-  if (!wasmReady) { setStatus('WASM not loaded yet.'); return; }
+  if (!wasmReady) { setStatus('WASM not loaded yet.', 'busy'); return; }
+  const input = document.getElementById('input');
   try {
     const spaces = action === 'recurrence' && document.querySelector('input[name="searchMode"][value="spaces"]').checked;
     const text = spaces ? prepareSpaceRequest() : getInput();
-    if (!text.trim()) { setStatus('No input.'); return; }
+    if (!text.trim()) {
+      setStatus(WORKFLOW_CONFIG[activeWorkflow].emptyMessage, 'error');
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
     switch (action) {
       case 'properties': renderProperties(text); break;
       case 'decomposition': renderDecompositions(text); break;
       case 'recurrence': startRecurrence(text); break;
       case 'oeis': await runOeis(); break;
     }
+    // Rows that cannot be read are listed in the result; the status says so too.
+    if (action === 'properties' || action === 'decomposition') {
+      const summary = refreshInputSummary();
+      if (summary.error) setStatus(summary.text, 'error');
+    }
   } catch (e) {
     setResult(span('err', 'Error: ' + e), action === 'recurrence' ? 'recurrence' : undefined);
-    if (action === 'recurrence') setStatus('Check the input and search settings.');
+    setStatus(action === 'recurrence' ? 'Check the input and search settings.' : 'Error: see the message below.', 'error');
   }
 }

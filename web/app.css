@@ -1092,16 +1092,52 @@ footer {
   color: var(--c-text-muted);
 }
 
+/* ---------- Shell: input card, summary, stale results ---------- */
+.page-header { display: flex; align-items: center; gap: var(--space-2); }
+.page-header h1 { margin: 0; }
+
+.input-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.input-toolbar .example-picker { margin-left: auto; }
+.input-field textarea { width: 100%; }
+.input-unused { opacity: 0.6; }
+
+.input-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-sm); }
+.input-formats { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--c-text-sub); }
+.input-summary { flex: 1 1 12rem; color: var(--c-text-sub); }
+.input-summary[data-tone="error"] { color: var(--c-no); }
+
+.notice[hidden], .help-tip .tip[hidden], .stale-banner[hidden] { display: none !important; }
+.tab-results.is-stale { opacity: 0.6; }
+
+.action-bar .shortcut-hint { order: 2; margin-left: auto; color: var(--c-text-muted); font-size: var(--text-xs); }
+.action-bar .status { order: 1; }
+
+.empty-state-examples { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+@media (max-width: 720px) {
+  .input-toolbar .example-picker { margin-left: 0; width: 100%; }
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 720px) {
   body { padding: var(--space-3); }
-  .segmented, .workflow-picker { display: flex; flex-direction: column; border-radius: var(--radius-md); width: 100%; }
-  .segmented > button, .workflow-button { border-left: 0; border-top: 1px solid var(--c-border); text-align: left; }
-  .segmented > button:first-child, .workflow-button:first-child { border-top: 0; }
+  .topbar { gap: var(--space-3); }
+  .input-toolbar { gap: var(--space-2); }
+  .segmented, .workflow-picker { display: flex; flex: 1 1 0; min-width: 0; }
+  .segmented > button, .workflow-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    white-space: normal;
+    line-height: 1.2;
+    font-size: var(--text-sm);
+  }
   .input-heading { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
   .input-help { text-align: left; }
-  .sequence-picker { flex-direction: column; align-items: stretch; }
-  .sequence-picker select { width: 100%; max-width: 100%; }
+  .sequence-picker { flex-direction: row; align-items: center; width: 100%; min-width: 0; }
+  .example-picker, .workflow-examples { min-width: 0; max-width: 100%; }
+  .topbar .nav-icon { display: none; }
+  .sequence-picker select { flex: 1 1 0; min-width: 0; width: auto; max-width: 100%; }
   .summary-grid { grid-template-columns: 1fr; }
   .tabs { overflow-x: auto; flex-wrap: nowrap; }
   .tab { white-space: nowrap; padding: 0 var(--space-3); }
