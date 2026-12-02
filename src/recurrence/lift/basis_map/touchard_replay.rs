@@ -30,8 +30,7 @@ pub const TOUCHARD_REPLAY_SCHEMA: &str = "polytool.touchard-replay.v1";
 pub const MAX_TOUCHARD_REPLAY_COEFFICIENT_CELLS: usize = MAX_BASIS_MAP_OPERATOR_TERMS;
 
 const LEAN_MODULE: &str = "RealRooted.Transforms.TouchardTransport";
-const LEAN_IDENTITY_THEOREM: &str =
-    "RealRooted.eq_basisTransform_touchard_of_factor_recurrence";
+const LEAN_IDENTITY_THEOREM: &str = "RealRooted.eq_basisTransform_touchard_of_factor_recurrence";
 const LEAN_SOURCE_REVISION: &str = "f85a6b5623d18fbcd9bb0f833c3bd9f7bad91000";
 
 /// Finite input identifying an independent sequence as a Touchard image.
@@ -184,7 +183,9 @@ fn check_budget(
     // Source recurrence, source-factor field, and temporary transformed factor.
     charge(
         &mut total,
-        height.checked_mul(width).and_then(|cells| cells.checked_mul(3)),
+        height
+            .checked_mul(width)
+            .and_then(|cells| cells.checked_mul(3)),
     )?;
     for seed in seeds {
         // The source seed and its temporary basis image.
@@ -276,8 +277,7 @@ pub fn export_touchard_replay(
     );
     if bivariate_json(&transformed_factor) != target.poisson_factor {
         return Err(RecurrenceError::Unsupported(
-            "the target Poisson factor is not the exact Touchard image of the source factor"
-                .into(),
+            "the target Poisson factor is not the exact Touchard image of the source factor".into(),
         ));
     }
     for (i, (source_seed, target_seed)) in source_seeds.iter().zip(&target_seeds).enumerate() {
@@ -295,12 +295,7 @@ pub fn export_touchard_replay(
     Ok(TouchardReplayExport {
         schema: TOUCHARD_REPLAY_SCHEMA.into(),
         basis: "touchard".into(),
-        source: RecurrenceJson::from_recurrence_rational(
-            &canonical_source,
-            0,
-            &source_seeds,
-            None,
-        ),
+        source: RecurrenceJson::from_recurrence_rational(&canonical_source, 0, &source_seeds, None),
         unresolved_obligations: target.unresolved_obligations.clone(),
         target,
         source_factor: bivariate_json(&factor),
@@ -343,7 +338,11 @@ fn lean_basis_lemmas(rows: &[Vec<Q>]) -> Vec<String> {
             let initial = if i == 0 {
                 "simp only [touchard_zero]".into()
             } else {
-                format!("simp only [touchard_succ {}, touchard_row_{}]", i - 1, i - 1)
+                format!(
+                    "simp only [touchard_succ {}, touchard_row_{}]",
+                    i - 1,
+                    i - 1
+                )
             };
             format!(
                 "/-- Exact Touchard basis row, proved from its predecessor. -/\n\
@@ -395,7 +394,11 @@ fn lean_transform_rules(polynomial: &Biv) -> String {
             rules.push("basisTransform_add".into());
         }
         rules.push("basisTransform_C_mul_X_pow".into());
-        rules.extend(degrees.iter().map(|degree| format!("touchard_row_{degree}")));
+        rules.extend(
+            degrees
+                .iter()
+                .map(|degree| format!("touchard_row_{degree}")),
+        );
     }
     rules.join(", ")
 }

@@ -43,7 +43,12 @@ fn target_from_factor(factor: &[Vec<BigRational>]) -> RecurrenceJson {
 
 fn cubic_pair() -> (RecurrenceJson, RecurrenceJson) {
     (
-        record(vec![vec![vec![q(9) / q(8), q(9) / q(4), q(1) / q(2), q(1)]]]),
+        record(vec![vec![vec![
+            q(9) / q(8),
+            q(9) / q(4),
+            q(1) / q(2),
+            q(1),
+        ]]]),
         record(vec![
             vec![vec![q(9) / q(8), q(15) / q(4), q(7) / q(2), q(1)]],
             vec![vec![q(0), q(15) / q(4), q(7), q(3)]],
@@ -69,12 +74,18 @@ fn complex_source_cubic_matches_exact_wire_and_lean_fixtures() {
         export.target.poisson_factor.coeffs[0],
         ["9/8", "15/4", "7/2", "1"]
     );
-    assert_eq!(export.unresolved_obligations, export.target.unresolved_obligations);
+    assert_eq!(
+        export.unresolved_obligations,
+        export.target.unresolved_obligations
+    );
     assert_eq!(export.lean_replay, "not_attempted");
     let lean = export
         .to_lean("RealRooted.Tactic.Examples.TouchardReplayGenerated")
         .unwrap();
-    assert_eq!(lean, include_str!("../fixtures/lean-replay/touchard_cubic.lean"));
+    assert_eq!(
+        lean,
+        include_str!("../fixtures/lean-replay/touchard_cubic.lean")
+    );
     for expected in [
         "def source : ℕ → ℝ[X]",
         "def rows : ℕ → ℝ[X]",
@@ -107,8 +118,14 @@ fn symbolic_index_and_every_exceptional_seed_are_preserved() {
         vec!["0".into(), "0".into(), "0".into(), "1".into()],
     ];
     let expected = export_touchard_replay(&source, &target).unwrap();
-    assert_eq!(expected.source.initial_polynomials, source.initial_polynomials);
-    assert_eq!(expected.target.recurrence.initial_polynomials, target.initial_polynomials);
+    assert_eq!(
+        expected.source.initial_polynomials,
+        source.initial_polynomials
+    );
+    assert_eq!(
+        expected.target.recurrence.initial_polynomials,
+        target.initial_polynomials
+    );
     assert_eq!(expected.source_factor.coeffs[1][1], "1");
     let mut split = source.clone();
     for row in &mut split.recurrence.terms[0].coeff.coeffs {
@@ -116,7 +133,10 @@ fn symbolic_index_and_every_exceptional_seed_are_preserved() {
             *value = format_rational_coeff(&(parse_rational_coeff(value).unwrap() / q(2)));
         }
     }
-    split.recurrence.terms.push(split.recurrence.terms[0].clone());
+    split
+        .recurrence
+        .terms
+        .push(split.recurrence.terms[0].clone());
     assert_eq!(export_touchard_replay(&split, &target).unwrap(), expected);
     let lean = expected.to_lean("IndexDependent").unwrap();
     assert!(lean.contains("sourceFactor (m + 3)"));
@@ -232,7 +252,10 @@ fn unsupported_source_shapes_and_origins_are_rejected() {
             }
             _ => changed.initial_polynomials.clear(),
         }
-        assert!(export_touchard_replay(&changed, &target).is_err(), "mutation {mutation}");
+        assert!(
+            export_touchard_replay(&changed, &target).is_err(),
+            "mutation {mutation}"
+        );
     }
     let mut shifted_target = target;
     shifted_target.first_index = 1;
