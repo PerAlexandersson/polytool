@@ -13,7 +13,10 @@
 
 - The library is split into layered crates under `crates/`; the `polytool`
   crate (`src/lib.rs`) is a facade that re-exports all of them, so public paths
-  stay `polytool::<module>::...`.  Each layer depends only on the layers above
+  stay `polytool::<module>::...`.  Users normally depend on the facade; a
+  consumer that needs only a few layers may depend on those layer crates
+  directly (same paths under `polytool_core::`, `polytool_oeis::`, ...), which
+  keeps edits in the proof layers from rebuilding it.  Each layer depends only on the layers above
   it in this list and re-exports them at its root (`pub use <lower>::*`), so
   `crate::vec_poly`, `crate::recurrence::Recurrence` and similar paths work in
   every layer:
