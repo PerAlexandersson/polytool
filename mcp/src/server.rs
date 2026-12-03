@@ -170,24 +170,37 @@ impl PolynomialToolsServer {
         crate::stability::response(input, &self.report_store).map(Json)
     }
 
-    #[tool(description = "Read extended tool syntax and limits.")]
+    #[tool(description = "Read a tool's syntax and limits.")]
     pub fn tool_help(
         &self,
         Parameters(input): Parameters<crate::requests::ToolHelpRequest>,
     ) -> Result<Json<serde_json::Value>, McpError> {
         match input.tool.as_str() {
-            "generate_exponential_rows" => Ok(Json(json!({"tool":input.tool,"help":include_str!("../../doc/cli-exp-rows.md")}))),
+            "generate_exponential_rows" => Ok(Json(
+                json!({"tool":input.tool,"help":include_str!("../../doc/cli-exp-rows.md")}),
+            )),
             "stability_univariate" => Ok(Json(
                 json!({"tool":input.tool,"help":crate::stability::HELP}),
             )),
-            "parallelism" => Ok(Json(json!({"tool":input.tool,"help":crate::parallel_setting::HELP}))),
+            "parallelism" => Ok(Json(
+                json!({"tool":input.tool,"help":crate::parallel_setting::HELP}),
+            )),
             "discover_interlacing_refinements" => Ok(Json(json!({
                 "tool":input.tool,
                 "help":include_str!("../../doc/interlacing-refinements.md")
             }))),
-            _ => Err(invalid_params(
-                "extended help is available for stability_univariate, discover_interlacing_refinements, generate_exponential_rows and parallelism",
-            )),
+            name => {
+                let tool = self.tool_router.get(name).ok_or_else(|| {
+                    invalid_params(format!(
+                        "unknown tool `{name}`; tool_help accepts every tool name of tools/list and the topic parallelism"
+                    ))
+                })?;
+                Ok(Json(json!({
+                    "tool": name,
+                    "help": tool.description,
+                    "input_schema": tool.input_schema,
+                })))
+            }
         }
     }
 
@@ -975,8 +988,10 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<GenerateRecurrenceRowsRequest>,
     ) -> Result<Json<GenerateRecurrenceRowsResponse>, McpError> {
-        if input.rows.is_some() == input.additional.is_some() {
-            return Err(invalid_params("provide exactly one of rows or additional"));
+        if input.count.is_some() == input.additional_count.is_some() {
+            return Err(invalid_params(
+                "provide exactly one of count or additional_count",
+            ));
         }
         validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
         let recurrence_json: RecurrenceJson = serde_json::from_str(&input.recurrence_json)
@@ -984,11 +999,11 @@ impl PolynomialToolsServer {
         let (recurrence, first_index, initial_polys) = recurrence_json
             .to_recurrence_parts()
             .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
-        let row_count = match (input.rows, input.additional) {
-            (Some(rows), None) => rows,
-            (None, Some(additional)) => initial_polys
+        let row_count = match (input.count, input.additional_count) {
+            (Some(count), None) => count,
+            (None, Some(additional_count)) => initial_polys
                 .len()
-                .checked_add(additional)
+                .checked_add(additional_count)
                 .ok_or_else(|| invalid_params("recurrence row count overflow"))?,
             _ => unreachable!("validated exactly one row-count option"),
         };
@@ -1032,8 +1047,14 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<crate::requests::BkwCertificationToolRequest>,
     ) -> Result<Json<serde_json::Value>, McpError> {
-        let record: RecurrenceJson = serde_json::from_value(input.recurrence_json)
-            .map_err(|e| invalid_params(e.to_string()))?;
+        let record: RecurrenceJson = match input.recurrence_json {
+            serde_json::Value::String(text) => {
+                validate_mcp_text(&text, "recurrence JSON").map_err(invalid_params)?;
+                serde_json::from_str(&text)
+            }
+            object => serde_json::from_value(object),
+        }
+        .map_err(|e| invalid_params(format!("failed to parse recurrence JSON: {e}")))?;
         let (rule, _, seeds) = record
             .to_recurrence_parts()
             .map_err(|e| invalid_params(e.to_string()))?;
@@ -1908,10 +1929,9 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<GenerateOeisRowsRequest>,
     ) -> Result<Json<GenerateOeisRowsResponse>, McpError> {
-        const MAX_ROWS: usize = 200;
-        if input.rows > MAX_ROWS {
+        if input.count > MCP_MAX_RECURRENCE_ROWS {
             return Err(invalid_params(format!(
-                "rows must be at most {MAX_ROWS} for MCP generation"
+                "count must be at most {MCP_MAX_RECURRENCE_ROWS} for MCP generation"
             )));
         }
         let entry = polytool::oeis::by_id(&input.id).ok_or_else(|| {
@@ -1925,9 +1945,29 @@ impl PolynomialToolsServer {
                 entry.id
             )));
         }
-        let first_row = input.first_row.unwrap_or(entry.first_row);
+        let first_row = input.from_index.unwrap_or(entry.first_row);
+        // Rows before `from_index` are generated too, so the MCP row limit
+        // bounds the skipped rows plus the returned ones.
+        let skipped_rows = i128::from(first_row) - i128::from(entry.first_row);
+        if skipped_rows < 0 {
+            return Err(invalid_params(format!(
+                "from_index {first_row} is before the first index {} of {}",
+                entry.first_row, entry.id
+            )));
+        }
+        if skipped_rows + input.count as i128 > MCP_MAX_RECURRENCE_ROWS as i128 {
+            return Err(invalid_params(format!(
+                "from_index {first_row} with count {} needs {} generated rows of {}; \
+                 MCP generation covers the first {MCP_MAX_RECURRENCE_ROWS} rows \
+                 (from_index + count <= {})",
+                input.count,
+                skipped_rows + input.count as i128,
+                entry.id,
+                i128::from(entry.first_row) + MCP_MAX_RECURRENCE_ROWS as i128,
+            )));
+        }
         let generated = entry
-            .generate_rows_from(first_row, input.rows)
+            .generate_rows_from(first_row, input.count)
             .map_err(|error| invalid_params(error.to_string()))?;
         let rows = generated
             .into_iter()

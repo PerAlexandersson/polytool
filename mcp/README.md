@@ -11,7 +11,13 @@ or see [the stability guide](../doc/stability.md).
 `polytool`. It exposes exact univariate polynomial computations to MCP
 clients over stdio.
 
-`bkw_certify` accepts a `polytool.recurrence.v1` object with seeds,
+Recurrence and report inputs follow one rule: `recurrence_json` and
+`report_json` are JSON text (the `recurrence_json` string that
+`find_recurrence` returns can be passed on unchanged), while `request` and
+`report` are JSON objects. `bkw_certify` also accepts `recurrence_json` as an
+object.
+
+`bkw_certify` accepts a `polytool.recurrence.v1` record with seeds,
 `max_row_index` (optional, default and maximum 200), and `radius`
 (optional rational string). It returns `polytool.bkw-certification.v1`:
 exact sparse BKW decisions, separate finite refutations, and public
@@ -79,7 +85,10 @@ verified. This is a commit check: it does not detect uncommitted source edits,
 and it does not build or install anything.
 
 The initialization instructions group all registered tools by task. Use
-`tool_help {"tool": "NAME"}` for individual syntax and limits; the sections
+`tool_help {"tool": "NAME"}` for individual syntax and limits (every tool
+returns its description and input schema; `stability_univariate`,
+`discover_interlacing_refinements`, `generate_exponential_rows` and the
+topic `parallelism` have extended pages); the sections
 below and linked guides document the tools in detail. The stdio regression
 checks the capability map against the complete tool list.
 
@@ -458,9 +467,11 @@ verified finite fit retains its finite scope.
 
 ### Catalog generation and network certificates
 
-- `generate_oeis_rows`: `{"id":"A008292","rows":8}` generates exact
-  coefficient strings, with native indices. Optional `first_row` selects
-  the native starting row; at most 200 rows. Experimental records require
+- `generate_oeis_rows`: `{"id":"A008292","count":8}` generates exact
+  coefficient strings, with native indices. Optional `from_index` selects
+  the native starting row; the skipped and the returned rows together are
+  at most 200 (`from_index + count <= first index + 200`). The old names
+  `rows` and `first_row` are accepted. Experimental records require
   `include_experimental: true`.
 - `recognize_pf_network`: polynomial rows (`text` or `polynomials`) and
   bounded step/search options; searches height-invariant planar networks.
@@ -843,14 +854,14 @@ Example arguments:
 ```json
 {
   "recurrence_json": "{ ... JSON string returned by find_recurrence ... }",
-  "rows": 20
+  "count": 20
 }
 ```
 
-Use exactly one of:
+Use exactly one of (the old names `rows` and `additional` are accepted):
 
-- `rows`: total number of rows to return, including initial rows;
-- `additional`: append this many rows after the initial rows.
+- `count`: total number of rows to return, including initial rows;
+- `additional_count`: append this many rows after the initial rows.
 
 The response contains `first_index`, `row_count`, and `polynomials`, where
 coefficients are exact rational strings in ascending powers of `t`.

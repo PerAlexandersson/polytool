@@ -18,7 +18,7 @@ pub struct ToolHelpRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BkwCertificationToolRequest {
-    /// A polytool.recurrence.v1 record, including every seed row.
+    /// polytool.recurrence.v1 text or object with all seed rows.
     pub recurrence_json: serde_json::Value,
     /// Inclusive absolute row-search bound (default 200, at most 200).
     #[serde(rename = "max_row_index", alias = "maximum_row_index")]
@@ -637,10 +637,10 @@ pub struct GetOeisSequenceRequest {
 #[serde(deny_unknown_fields)]
 pub struct GenerateOeisRowsRequest {
     pub id: String,
-    #[serde(rename = "count", alias = "rows")]
-    pub rows: usize,
-    #[serde(rename = "from_index", alias = "first_row")]
-    pub first_row: Option<i64>,
+    #[serde(alias = "rows")]
+    pub count: usize,
+    #[serde(alias = "first_row")]
+    pub from_index: Option<i64>,
     pub include_experimental: Option<bool>,
 }
 
@@ -659,10 +659,10 @@ pub enum SequenceKind {
 #[serde(deny_unknown_fields)]
 pub struct GenerateRecurrenceRowsRequest {
     pub recurrence_json: String,
-    #[serde(rename = "count", alias = "rows")]
-    pub rows: Option<usize>,
-    #[serde(rename = "additional_count", alias = "additional")]
-    pub additional: Option<usize>,
+    #[serde(alias = "rows")]
+    pub count: Option<usize>,
+    #[serde(alias = "additional")]
+    pub additional_count: Option<usize>,
 }
 
 /// A supplied `polytool.recurrence.v1` record to check against the

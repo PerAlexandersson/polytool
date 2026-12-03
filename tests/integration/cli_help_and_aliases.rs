@@ -152,6 +152,129 @@ fn usage_errors_point_to_help_and_suggest_corrections() {
 }
 
 #[test]
+fn positional_values_starting_with_two_dashes_stay_positional() {
+    // `--t` is the expression -(-t); after `--` it is a positional value, never an option.
+    let output = run(&["stability", "--", "--t"], "");
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).starts_with("0: degree=1 "));
+    // The positional is analysed, not standard input (a degree-2 row).
+    let output = run(&["stability", "--", "--region"], "1,0,1\n");
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).starts_with("0: degree=1 "));
+    for (args, expected) in [
+        (vec!["sequence", "--", "--x", "3"], "unknown sequence: --x"),
+        (
+            vec!["oeis", "info", "--", "--bogus"],
+            "unknown bundled OEIS sequence: --bogus",
+        ),
+        (
+            vec!["oeis", "info", "--", "--json"],
+            "unknown bundled OEIS sequence: --json",
+        ),
+        (vec!["families", "show", "--", "--x"], "unknown family ID"),
+    ] {
+        let output = run(&args, "");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(
+            stderr(&output).contains(expected),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
+fn extreme_numeric_values_are_usage_errors_or_answers() {
+    let largest = u64::MAX.to_string();
+    for (args, input, expected) in [
+        (
+            vec!["bernstein-expansion", "--degree", largest.as_str()],
+            "1,2,1\n",
+            "expected a value at most 100000",
+        ),
+        (
+            vec![
+                "enumerate-real-rooted",
+                "--degree",
+                largest.as_str(),
+                "--leading-coefficients-descending",
+                "1,0,-3",
+            ],
+            "",
+            "expected a value at most 100000",
+        ),
+        (
+            vec!["bernstein-expansion", "--degree", "100001"],
+            "1,2,1\n",
+            "expected a value at most 100000",
+        ),
+        (
+            vec!["stapledon", largest.as_str()],
+            "1,4,1\n",
+            "the degree bound must be at most 100000",
+        ),
+        (
+            vec!["stapledon", "100001"],
+            "1,4,1\n",
+            "the degree bound must be at most 100000",
+        ),
+    ] {
+        let output = run(&args, input);
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains(expected),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
+    // Search margins have no bound: an unreachable margin finds nothing, and
+    // so many extra rows fit on every row but the held-out ones.
+    let geometric = "1\n2\n4\n8\n16\n32\n";
+    let output = run(
+        &["recurrence", "find", "--fit-extra-rows", largest.as_str()],
+        geometric,
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(stdout(&output).starts_with("P(n) = 2 P(n-1)"));
+    for extra in [&[][..], &["--no-held-out-rows"][..]] {
+        let mut args = vec![
+            "recurrence",
+            "find",
+            "--min-equation-margin",
+            largest.as_str(),
+        ];
+        args.extend_from_slice(extra);
+        let output = run(&args, geometric);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        assert!(stderr(&output).contains("No recurrence found"), "{args:?}");
+    }
+    let index = index();
+    let degree = index["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|command| command["name"] == "bernstein-expansion")
+        .unwrap()["flags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|flag| flag["name"] == "degree")
+        .unwrap()
+        .clone();
+    assert_eq!(degree["maximum"], 100000);
+}
+
+#[test]
 fn completion_covers_subcommands_flags_and_topics() {
     for shell in ["bash", "zsh", "fish"] {
         let script = stdout(&run(&["completions", shell], ""));

@@ -57,6 +57,9 @@ fn flag_help(flag: &FlagSpec) -> String {
     if let Some(default) = flag.default {
         text.push_str(&format!(" [default: {default}]"));
     }
+    if let Some(maximum) = flag.maximum {
+        text.push_str(&format!(" [at most: {maximum}]"));
+    }
     protect(text)
 }
 
@@ -74,8 +77,7 @@ fn value_arg(arg: Arg, flag: &'static FlagSpec) -> Arg {
     if !flag.choices.is_empty() {
         arg = arg.value_parser(PossibleValuesParser::new(flag.choices));
     } else if flag.kind != ValueKind::Text {
-        let kind = flag.kind;
-        arg = arg.value_parser(move |text: &str| kind.check(text).map(|()| text.to_string()));
+        arg = arg.value_parser(move |text: &str| flag.check(text).map(|()| text.to_string()));
     }
     arg
 }
@@ -562,7 +564,13 @@ fn normalize(spec: &'static CommandSpec, matches: &ArgMatches, path: &str) -> Ve
             .enumerate()
         {
             let position = indices.get(offset).copied().unwrap_or(0);
-            items.push((position, vec![value.clone()]));
+            // `polytool stability -- --t`: keep the value positional.
+            let tokens = if value.starts_with("--") {
+                vec![arguments::POSITIONAL_ESCAPE.to_string(), value.clone()]
+            } else {
+                vec![value.clone()]
+            };
+            items.push((position, tokens));
         }
     }
     items.sort_by_key(|(position, _)| *position);
@@ -1038,7 +1046,7 @@ pub(crate) fn print_top_level_help(out: &mut dyn Write) {
 }
 
 fn flag_json(flag: &FlagSpec, heading: Option<&str>) -> Value {
-    json!({
+    let mut value = json!({
         "name": flag.name,
         "long": format!("--{}", flag.name),
         "value": flag.value,
@@ -1054,7 +1062,11 @@ fn flag_json(flag: &FlagSpec, heading: Option<&str>) -> Value {
         "heading": heading.unwrap_or("Options"),
         "hidden": flag.hidden,
         "value_kind": flag.value.map(|_| flag.kind.json_name()),
-    })
+    });
+    if let Some(maximum) = flag.maximum {
+        value["maximum"] = json!(maximum);
+    }
+    value
 }
 
 fn command_json(spec: &CommandSpec) -> Value {

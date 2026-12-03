@@ -69,11 +69,26 @@ pub(crate) fn parse_bigint_coefficient(input: &BigIntCoefficientInput) -> Result
                     value.len()
                 ));
             }
+            if !is_decimal_integer(value) {
+                return Err(format!(
+                    "invalid integer '{value}': expected an optional sign followed by decimal digits"
+                ));
+            }
             value
                 .parse::<BigInt>()
                 .map_err(|e| format!("invalid integer '{}': {}", value, e))
         }
     }
+}
+
+/// Whether `text` is an optional `+` or `-` followed by one or more ASCII
+/// digits. `str::parse` for `BigInt` also accepts `_` separators (`"1_0"` is
+/// 10), which in a coefficient list is more likely a typing error.
+fn is_decimal_integer(text: &str) -> bool {
+    let digits = text
+        .strip_prefix(|sign| sign == '+' || sign == '-')
+        .unwrap_or(text);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 pub(crate) fn parse_bigint_coefficients(
@@ -462,7 +477,15 @@ pub(crate) fn parse_error_summary(errors: &[ParsePolynomialItem]) -> String {
     parts.join("; ")
 }
 
+/// Parse an exact rational `a` or `a/b`, where `a` and `b` are decimal
+/// integers in the strict form of [`is_decimal_integer`].
 pub(crate) fn parse_rational(input: &str) -> Result<BigRational, String> {
+    let (numerator, denominator) = input.split_once('/').unwrap_or((input, "1"));
+    if !is_decimal_integer(numerator) || !is_decimal_integer(denominator) {
+        return Err(format!(
+            "invalid rational `{input}`: expected a or a/b with decimal integers a and b"
+        ));
+    }
     input
         .parse::<BigRational>()
         .map_err(|e| format!("invalid rational `{input}`: {e}"))
@@ -485,6 +508,32 @@ mod tests {
         assert!(error.contains("floating-point JSON number"), "{error}");
         assert!(error.contains("quoted decimal strings"), "{error}");
         assert!(error.contains("9007199254740991"), "{error}");
+    }
+
+    #[test]
+    fn integer_and_rational_strings_are_strict_decimal() {
+        let text = |value: &str| BigIntCoefficientInput::Text(value.to_string());
+        for (value, expected) in [("+3", 3), ("007", 7), ("-0", 0), ("-12", -12)] {
+            assert_eq!(
+                parse_bigint_coefficient(&text(value)),
+                Ok(BigInt::from(expected))
+            );
+        }
+        for value in ["1_0", "_1", "1_", "", "+", "- 1", "1e3", "0x10", "++1"] {
+            let error = parse_bigint_coefficient(&text(value)).unwrap_err();
+            assert!(error.contains("invalid integer"), "{value}: {error}");
+        }
+        assert_eq!(
+            parse_rational("-6/4"),
+            Ok(BigRational::new(BigInt::from(-3), BigInt::from(2)))
+        );
+        assert_eq!(
+            parse_rational("+5"),
+            Ok(BigRational::from_integer(5.into()))
+        );
+        for value in ["1_0/3", "1/3_0", "1/", "/2", "1/2/3", "0.5"] {
+            assert!(parse_rational(value).is_err(), "{value}");
+        }
     }
 
     #[test]

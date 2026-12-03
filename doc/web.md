@@ -177,10 +177,9 @@ the tree links.
 The browser wrapper parses polynomial input with `parse_polynomials_bigint`.
 Every integer coefficient returned across its string-based WASM/JSON boundary
 is a canonical decimal string, including input, gamma, decomposition, and
-recurrence-initial coefficients. Resultants and discriminants are decimal
-strings as well. Browser code must keep these values as strings or convert
-them to JavaScript `BigInt` for exact arithmetic; converting them to `Number`
-can round values above `2^53`.
+recurrence-initial coefficients. Browser code must keep these values as
+strings or convert them to JavaScript `BigInt` for exact arithmetic;
+converting them to `Number` can round values above `2^53`.
 
 ## Build and staging
 

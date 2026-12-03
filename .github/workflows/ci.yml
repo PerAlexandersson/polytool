@@ -86,6 +86,11 @@ jobs:
           for manifest in crates/polytool-*/Cargo.toml; do
             cargo fmt --manifest-path "$manifest" -- --check
           done
+          # The theorem route modules are declared by a macro, which cargo fmt
+          # does not follow.
+          rustfmt --edition 2021 --check \
+            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs \
+            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs
 
       # build.rs generates the catalog from data/oeis-catalog.jsonl and rejects
       # malformed records; these tests check that the data file is canonical
@@ -137,8 +142,15 @@ jobs:
           cargo clippy --manifest-path crates/exact-algebra/Cargo.toml --all-targets --features test-hooks -- -D warnings
           cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
 
-      - name: Test the ore-algebra crate
-        run: cargo test --manifest-path crates/ore-algebra/Cargo.toml --all-targets
+      - name: Check and test the exact-real-roots crate
+        run: |
+          cargo clippy --manifest-path crates/exact-real-roots/Cargo.toml --all-targets --features test-hooks -- -D warnings
+          cargo test --manifest-path crates/exact-real-roots/Cargo.toml --features test-hooks
+
+      - name: Check and test the ore-algebra crate
+        run: |
+          cargo clippy --manifest-path crates/ore-algebra/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/ore-algebra/Cargo.toml --all-targets
 
       - name: Check and test the exact-stability crate
         run: |
@@ -198,7 +210,9 @@ jobs:
         run: cargo test --manifest-path mcp/Cargo.toml --features full-tests --all-targets
 
       - name: Check web package
-        run: cargo check --manifest-path web/Cargo.toml
+        run: |
+          cargo fmt --manifest-path web/Cargo.toml --all -- --check
+          cargo clippy --manifest-path web/Cargo.toml --all-targets -- -D warnings
 
       # The fuzz targets run weekly on nightly (fuzz.yml); keep them compiling.
       - name: Check fuzz targets

@@ -435,7 +435,7 @@ impl fmt::Display for RealRootedEnumerationError {
             Self::PrefixLength { prefix_len, degree } => write!(
                 f,
                 "expected between 3 and {} leading coefficients for degree {degree}, got {prefix_len}",
-                degree + 1
+                *degree as u128 + 1
             ),
             Self::ZeroLeadingCoefficient => write!(f, "the leading coefficient a_0 must be nonzero"),
             Self::CertificationFailure { message } => {
@@ -1174,7 +1174,8 @@ pub fn enumerate_real_rooted_integer_polynomials_bigint(
         return Err(RealRootedEnumerationError::DegreeTooSmall { degree: n });
     }
     let t = prefix.len();
-    if t < 3 || t > n + 1 {
+    // `t - 1 > n` rather than `t > n + 1`, which overflows for `n == usize::MAX`.
+    if t < 3 || t - 1 > n {
         return Err(RealRootedEnumerationError::PrefixLength {
             prefix_len: t,
             degree: n,
@@ -1185,8 +1186,8 @@ pub fn enumerate_real_rooted_integer_polynomials_bigint(
     }
 
     let mut stats = RealRootedEnumerationStats {
-        derivative_levels: n + 1 - t,
-        polynomials_by_level: vec![0; n + 2 - t],
+        derivative_levels: n - (t - 1),
+        polynomials_by_level: vec![0; n - (t - 2)],
         ..RealRootedEnumerationStats::default()
     };
     let mut polynomials: Vec<Vec<BigInt>> = Vec::new();
@@ -1307,7 +1308,7 @@ pub fn enumerate_real_rooted_integer_polynomials_bigint(
 
     // A result-limit stop counted a child that was not emitted.
     if status == RealRootedEnumerationStatus::ResourceLimit(RealRootedEnumerationLimit::Results) {
-        stats.polynomials_by_level[n + 1 - t] -= 1;
+        stats.polynomials_by_level[n - (t - 1)] -= 1;
     }
     stats.exact_root_isolations = counters.isolations;
     stats.refinement_steps = counters.refinements;

@@ -102,7 +102,9 @@ binary="$build_dir/release/polytool-mcp"
 
 if [[ "$skip_build" -eq 0 ]]; then
   command -v "$cargo_bin" >/dev/null 2>&1 || die "cargo not found: $cargo_bin"
-  "$cargo_bin" build \
+  # Overflow checks as in .cargo/config.toml, which Cargo reads only for
+  # builds started inside the repository.
+  CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true "$cargo_bin" build \
     --release \
     --manifest-path "$manifest" \
     --target-dir "$build_dir" \

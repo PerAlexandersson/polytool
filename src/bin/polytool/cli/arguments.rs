@@ -15,6 +15,10 @@
 //!   a repeatable option, in order;
 //! - [`Arguments::positionals`] and [`Arguments::subcommand`].
 //!
+//! A positional value that itself starts with `--` (`polytool stability --
+//! --t`) is preceded by the token [`POSITIONAL_ESCAPE`], so it is never read
+//! as an option.
+//!
 //! Values whose [`ValueKind`](crate::cli::spec::ValueKind) is numeric were
 //! checked by the parser, so [`Arguments::value`] only fails for a value that
 //! does not fit the handler's type; it then exits with a usage error, like the
@@ -23,6 +27,10 @@
 use crate::cli::spec::{CommandSpec, OutputKind};
 use crate::input::{usage_error, OutputFormat};
 use std::str::FromStr;
+
+/// The token that `cli::normalize` puts before a positional value starting
+/// with `--`: the next token is a positional value, not an option.
+pub(crate) const POSITIONAL_ESCAPE: &str = "--";
 
 /// One argument, in command-line order.
 #[derive(Clone, Copy, Debug)]
@@ -72,7 +80,13 @@ impl<'a> Arguments<'a> {
         let mut index = 0;
         while index < tokens.len() {
             let token = tokens[index].as_str();
-            if let Some(name) = token.strip_prefix("--") {
+            if token == POSITIONAL_ESCAPE {
+                if let Some(value) = tokens.get(index + 1) {
+                    arguments.items.push(Item::Positional(value));
+                    arguments.positionals.push(value);
+                }
+                index += 2;
+            } else if let Some(name) = token.strip_prefix("--") {
                 let arity = arity(spec, name).unwrap_or_else(|| {
                     panic!("`{token}` is not an option of `{}`", arguments.path)
                 });

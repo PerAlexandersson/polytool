@@ -75,6 +75,23 @@ fn bkw_certificate_tool_uses_exact_library_and_limits() {
     };
     let Json(report) = server.bkw_certify(Parameters(request.clone())).unwrap();
     assert_eq!(report["result"], "refuted");
+    // recurrence_json is JSON text in the other tools (and find_recurrence
+    // returns text); bkw_certify accepts that form as well as the object.
+    let Json(from_text) = server
+        .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
+            recurrence_json: json!(request.recurrence_json.to_string()),
+            ..request.clone()
+        }))
+        .unwrap();
+    assert_eq!(from_text, report);
+    let invalid = server
+        .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
+            recurrence_json: json!("not json"),
+            ..request.clone()
+        }))
+        .err()
+        .expect("invalid recurrence text");
+    assert!(invalid.message.contains("failed to parse recurrence JSON"));
     assert_eq!(report["first_failing_row"]["index"], 2);
     let certificate: polytool::bkw::certified::CertificationReport =
         serde_json::from_value(report).unwrap();
@@ -598,8 +615,8 @@ fn lists_and_generates_oeis_catalog_rows() {
     let Json(response) = server
         .generate_oeis_rows(Parameters(GenerateOeisRowsRequest {
             id: "a008292".to_string(),
-            rows: 3,
-            first_row: None,
+            count: 3,
+            from_index: None,
             include_experimental: None,
         }))
         .unwrap();
@@ -1015,8 +1032,8 @@ fn recurrence_search_examples() {
     let Json(generated) = server
         .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
             recurrence_json,
-            rows: Some(6),
-            additional: None,
+            count: Some(6),
+            additional_count: None,
         }))
         .unwrap();
     assert_eq!(
@@ -1477,8 +1494,8 @@ fn mcp_bounds_generation_and_reports_exact_conversion_errors() {
     let too_many_rows =
         server.generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
             recurrence_json,
-            rows: Some(MCP_MAX_RECURRENCE_ROWS + 1),
-            additional: None,
+            count: Some(MCP_MAX_RECURRENCE_ROWS + 1),
+            additional_count: None,
         }));
     assert!(format!("{:?}", too_many_rows.err().expect("row limit error")).contains("MCP limit"));
 
@@ -2784,8 +2801,8 @@ fn veronese_section_lifts_finds_the_worked_example() {
     let Json(rows) = server
         .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
             recurrence_json: best["parent_recurrence"].to_string(),
-            rows: Some(4),
-            additional: None,
+            count: Some(4),
+            additional_count: None,
         }))
         .unwrap();
     assert_eq!(rows.polynomials[3], vec!["1", "3", "3", "1"]);
@@ -2953,7 +2970,10 @@ fn renamed_request_fields_accept_old_and_new_names() {
     let request: GenerateRecurrenceRowsRequest =
         serde_json::from_value(json!({"recurrence_json": "{}", "count": 3, "additional_count": 1}))
             .unwrap();
-    assert_eq!((request.rows, request.additional), (Some(3), Some(1)));
+    assert_eq!(
+        (request.count, request.additional_count),
+        (Some(3), Some(1))
+    );
     let request: CyclicSievingSequenceRequest =
         serde_json::from_value(json!({"text": "1", "order_offsets": [0]})).unwrap();
     assert_eq!(request.offsets, Some(vec![0]));
@@ -3299,4 +3319,37 @@ fn bkw_dominance_decides_or_compiles() {
     assert_eq!(limited["status"], "resource_limit");
     assert!(call(serde_json::json!({"characteristic": "1; x", "symbol": "1; x"})).is_err());
     assert!(call(serde_json::json!({"characteristic": "1; -x; 2*x"})).is_err());
+}
+
+#[test]
+fn tool_help_answers_for_every_listed_tool() {
+    let server = PolynomialToolsServer::new();
+    let tools = PolynomialToolsServer::tools_for_tests();
+    assert!(tools.len() > 50);
+    for tool in &tools {
+        let Json(help) = server
+            .tool_help(Parameters(crate::requests::ToolHelpRequest {
+                tool: tool.name.to_string(),
+            }))
+            .unwrap_or_else(|error| panic!("tool_help {}: {error:?}", tool.name));
+        assert_eq!(help["tool"], tool.name.as_ref());
+        assert!(
+            help["help"].as_str().is_some_and(|text| !text.is_empty()),
+            "{}",
+            tool.name
+        );
+    }
+    let Json(plain) = server
+        .tool_help(Parameters(crate::requests::ToolHelpRequest {
+            tool: "find_recurrence".into(),
+        }))
+        .unwrap();
+    assert_eq!(plain["input_schema"]["type"], "object");
+    let unknown = server
+        .tool_help(Parameters(crate::requests::ToolHelpRequest {
+            tool: "no_such_tool".into(),
+        }))
+        .err()
+        .expect("unknown tool");
+    assert!(unknown.message.contains("unknown tool `no_such_tool`"));
 }

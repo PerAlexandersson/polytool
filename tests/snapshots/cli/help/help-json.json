@@ -896,6 +896,7 @@
           "help": "Degree n >= 2 (required)",
           "hidden": false,
           "long": "--degree",
+          "maximum": 100000,
           "name": "degree",
           "value": "N",
           "value_kind": "natural"
@@ -5892,6 +5893,7 @@
           "help": "Use ambient degree N for every row (default: degree of each row)",
           "hidden": false,
           "long": "--degree",
+          "maximum": 100000,
           "name": "degree",
           "value": "N",
           "value_kind": "natural"
@@ -6244,7 +6246,7 @@
       "positionals": [
         {
           "choices": [],
-          "help": "Degree bound (nonnegative integer)",
+          "help": "Degree bound (nonnegative integer, at most 100000)",
           "multiple": false,
           "name": "N",
           "required": true

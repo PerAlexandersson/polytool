@@ -12,6 +12,7 @@ repository = "https://github.com/PerAlexandersson/polytool"
 keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics"]
 categories = ["mathematics", "science"]
 exclude = [
+    "/.cargo/",
     "/.github/",
     "/AGENTS.md",
     "/bench-results/",

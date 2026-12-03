@@ -1,0 +1,7 @@
+# Release builds keep integer overflow checks: in the exact-arithmetic code an
+# overflowing machine integer must panic, never wrap. Cargo reads this file for
+# builds started inside this repository (the root, `mcp/`, `web/`, `python/` and
+# `cargo install --path .`); `mcp/install.sh` sets the same option itself, since
+# it may run from any directory.
+[profile.release]
+overflow-checks = true

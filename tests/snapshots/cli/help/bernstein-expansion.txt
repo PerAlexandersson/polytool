@@ -12,7 +12,7 @@ ambient degree is reported as an error.
 Usage: polytool bernstein-expansion [OPTIONS]
 
 Options:
-      --degree <N>  Use ambient degree N for every row (default: degree of each row)
+      --degree <N>  Use ambient degree N for every row (default: degree of each row) [at most: 100000]
   -h, --help        Print help
 
 Input and output:

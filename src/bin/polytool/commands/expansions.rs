@@ -2,6 +2,7 @@
 
 use crate::cli::spec::{
     option, positional, CommandSpec, InputKind, OutputKind, COMMAND, EXIT_ANSWERED,
+    MAXIMUM_POLYNOMIAL_DEGREE,
 };
 
 const GROUP: &str = "Expansions and conversions";
@@ -47,7 +48,8 @@ reported as an error.",
         "degree",
         "N",
         "Use ambient degree N for every row (default: degree of each row)",
-    )],
+    )
+    .at_most(MAXIMUM_POLYNOMIAL_DEGREE)],
     examples: &[
         "echo '1, 2, 3' | polytool bernstein-expansion --degree 3",
         "echo '1, 1/2' | polytool bernstein --json",
@@ -122,7 +124,10 @@ exceeds N is reported on standard error and skipped. Coefficients are arbitrary-
 integers.",
     input: InputKind::Polynomials,
     output: OutputKind::None,
-    positionals: &[positional("N", "Degree bound (nonnegative integer)")],
+    positionals: &[positional(
+        "N",
+        "Degree bound (nonnegative integer, at most 100000)",
+    )],
     examples: &["echo '1, 4, 1' | polytool stapledon 3"],
     exit_codes: &[
         (

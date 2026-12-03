@@ -1,6 +1,8 @@
 //! Specifications of the "Check polynomials" and "Roots and algebra" commands.
 
-use crate::cli::spec::{option, switch, CommandSpec, InputKind, OutputKind, COMMAND};
+use crate::cli::spec::{
+    option, switch, CommandSpec, InputKind, OutputKind, COMMAND, MAXIMUM_POLYNOMIAL_DEGREE,
+};
 
 const GROUP_CHECK: &str = "Check polynomials";
 const GROUP_ROOTS: &str = "Roots and algebra";
@@ -172,7 +174,7 @@ each output polynomial is ASCENDING, as in all other polytool commands
         default: "text",
     },
     flags: &[
-        option("degree", "N", "Degree n >= 2 (required)"),
+        option("degree", "N", "Degree n >= 2 (required)").at_most(MAXIMUM_POLYNOMIAL_DEGREE),
         option(
             "leading-coefficients-descending",
             "LIST",

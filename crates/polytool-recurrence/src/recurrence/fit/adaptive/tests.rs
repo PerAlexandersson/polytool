@@ -126,6 +126,28 @@ fn adaptive_no_verify_uses_all_rows() {
 }
 
 #[test]
+fn adaptive_extreme_margin_and_extra_rows_do_not_overflow() {
+    let polys: Vec<Vec<i64>> = vec![vec![1], vec![2], vec![4], vec![8], vec![16], vec![32]];
+    // So many extra rows fit on every row but the held-out last one.
+    let many_extra_rows = AdaptiveSearchOptions {
+        fit_extra_rows: usize::MAX,
+        ..Default::default()
+    };
+    let result = find_recurrence_adaptive(&polys, &many_extra_rows).unwrap();
+    assert_eq!(format!("{}", result.recurrence), "P(n) = 2 P(n-1)");
+    assert_eq!(result.fit_polynomials, polys.len() - 1);
+    // A margin that no prefix can meet finds nothing, with or without held-out rows.
+    for no_verify in [false, true] {
+        let unreachable_margin = AdaptiveSearchOptions {
+            min_margin: usize::MAX,
+            no_verify,
+            ..Default::default()
+        };
+        assert!(find_recurrence_adaptive(&polys, &unreachable_margin).is_none());
+    }
+}
+
+#[test]
 fn adaptive_rejects_false_prefix_fit_on_heldout_row() {
     let polys: Vec<Vec<i64>> = vec![vec![1], vec![2], vec![4], vec![8], vec![17]];
     let search = AdaptiveSearchOptions {

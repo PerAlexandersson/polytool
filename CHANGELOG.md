@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- MCP robustness: `generate_oeis_rows` bounds the rows before `from_index` as
+  well (`from_index + count <= first index + 200`); a large `from_index` hung
+  the server. `tool_help` answers for every tool (description and input
+  schema). `bkw_certify` accepts `recurrence_json` as JSON text, like the
+  other tools, as well as an object. Messages name the fields `count`,
+  `additional_count` and `from_index`. Integer coefficient strings must be an
+  optional sign and decimal digits (`"1_0"` was read as 10).
+- CLI: a positional value that starts with `--` after `--` (`polytool
+  stability -- --t`) stays positional; it panicked or was read as an option.
+  `bernstein-expansion --degree`, `enumerate-real-rooted --degree` and the
+  `stapledon` bound accept at most 100000 (exit 2 instead of a panic); help
+  and `help --json` (`maximum`) show the bound. Huge
+  `--min-equation-margin` and `--fit-extra-rows` values no longer overflow.
+- Release builds started inside the repository keep integer overflow checks
+  (`.cargo/config.toml`; `mcp/install.sh` sets the option too).
+- Web: `find_recurrence` and `check_interlacing_pairs` report unparsable rows
+  instead of searching the remaining, shifted rows; the unused exports
+  `compute_resultant` and `compute_discriminant` are removed.
+
 - Dominance pencil queries compare the exact level `Re(A(w)/B(w))` with the
   real level interval `I_φ` (issue #122). `A` and `B` were scaled to integers
   separately, so the level was off by the ratio of their denominators:

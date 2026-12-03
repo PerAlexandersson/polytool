@@ -506,8 +506,10 @@ pub(super) fn fitting_polynomial_count_with_prefix_degrees(
     let unknowns = count_unknowns(opts);
     for fit_len in opts.rec_len + 1..=max_fit {
         let equations = count_equations_from_prefix_degrees(fit_len, opts, prefix_max_degrees);
-        if equations >= unknowns + search.min_margin {
-            return Some((fit_len + search.fit_extra_rows).min(max_fit));
+        // Saturating: a margin near `usize::MAX` is never met, and so many
+        // extra rows mean every row up to `max_fit`.
+        if equations >= unknowns.saturating_add(search.min_margin) {
+            return Some(fit_len.saturating_add(search.fit_extra_rows).min(max_fit));
         }
     }
 
@@ -830,7 +832,7 @@ fn evaluate_candidate_stages(
     let timer = timer_now();
     let equations = count_equations_from_prefix_degrees(fit_len, opts, ctx.prefix_max_degrees);
     diagnostics.equation_count_ms += elapsed_ms(timer);
-    if equations < unknowns + ctx.search.min_margin {
+    if equations < unknowns.saturating_add(ctx.search.min_margin) {
         diagnostics.equation_bound_rejections += 1;
         return None;
     }

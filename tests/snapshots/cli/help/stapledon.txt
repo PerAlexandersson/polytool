@@ -8,7 +8,7 @@ integers.
 Usage: polytool stapledon [OPTIONS] <N>
 
 Arguments:
-  <N>  Degree bound (nonnegative integer)
+  <N>  Degree bound (nonnegative integer, at most 100000)
 
 Options:
   -h, --help  Print help

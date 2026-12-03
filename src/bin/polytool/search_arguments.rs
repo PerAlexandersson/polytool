@@ -127,8 +127,7 @@ pub(crate) fn search_options_from_text(
             let value = words
                 .next()
                 .ok_or_else(|| format!("{word} expects a value"))?;
-            flag.kind
-                .check(value)
+            flag.check(value)
                 .map_err(|error| format!("{word}: {error}, got '{value}'"))?;
             tokens.push(value.to_string());
         }

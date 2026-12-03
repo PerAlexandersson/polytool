@@ -693,6 +693,19 @@ fn invalid_input_is_rejected() {
         RealRootedEnumerationError::ZeroLeadingCoefficient
     );
     assert!(e(4, &[0, 1, 1]).to_string().contains("nonzero"));
+    // The largest degree: the prefix check and its message do not overflow.
+    let largest = e(usize::MAX, &[1, 0]);
+    assert_eq!(
+        largest,
+        RealRootedEnumerationError::PrefixLength {
+            prefix_len: 2,
+            degree: usize::MAX
+        }
+    );
+    assert!(largest.to_string().contains(&format!(
+        "between 3 and {}",
+        u128::from(usize::MAX as u64) + 1
+    )));
 }
 
 #[test]

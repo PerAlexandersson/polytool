@@ -100,9 +100,17 @@ pub fn binomial_u128(n: usize, k: usize) -> Option<u128> {
 /// let row: Vec<String> = binomial_row_bigint(4).iter().map(ToString::to_string).collect();
 /// assert_eq!(row, ["1", "4", "6", "4", "1"]);
 /// ```
+///
+/// # Panics
+///
+/// When the row of `n + 1` entries cannot be allocated (always for
+/// `n == usize::MAX`).
 pub fn binomial_row_bigint(n: usize) -> Vec<BigInt> {
     let half = n / 2;
-    let mut row = Vec::with_capacity(n + 1);
+    let length = n
+        .checked_add(1)
+        .expect("binomial row length overflows usize");
+    let mut row = Vec::with_capacity(length);
     row.push(BigInt::from(1u8));
     let mut word = 1u64;
     let mut j = 1;
@@ -243,6 +251,12 @@ mod tests {
             triangle.push(row);
         }
         triangle
+    }
+
+    #[test]
+    #[should_panic(expected = "binomial row length overflows usize")]
+    fn row_length_overflow_is_checked() {
+        binomial_row_bigint(usize::MAX);
     }
 
     #[test]

@@ -130,6 +130,12 @@ impl ValueKind {
     }
 }
 
+/// The largest degree of a polynomial that the input parser accepts (one
+/// less than [`polytool::parse::MAX_POLYNOMIAL_COEFFICIENTS`]); the bound of
+/// options that set the degree of a computed polynomial.
+pub(crate) const MAXIMUM_POLYNOMIAL_DEGREE: u64 =
+    (polytool::parse::MAX_POLYNOMIAL_COEFFICIENTS - 1) as u64;
+
 /// One `--long` option or switch.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FlagSpec {
@@ -152,6 +158,9 @@ pub(crate) struct FlagSpec {
     pub hidden: bool,
     /// Type of each value (switches: `Text`).
     pub kind: ValueKind,
+    /// Largest accepted value of a numeric option (shown in help), for
+    /// values whose work or output grows with them beyond any use.
+    pub maximum: Option<u64>,
 }
 
 /// A switch without a value.
@@ -167,6 +176,7 @@ pub(crate) const fn switch(name: &'static str, help: &'static str) -> FlagSpec {
         heading: None,
         hidden: false,
         kind: ValueKind::Text,
+        maximum: None,
     }
 }
 
@@ -193,6 +203,7 @@ pub(crate) const fn option(
         } else {
             ValueKind::Text
         },
+        maximum: None,
     }
 }
 
@@ -261,6 +272,30 @@ impl FlagSpec {
     /// Take `arity` values per occurrence (`--box R0 R1 I0 I1`).
     pub(crate) const fn values(self, arity: usize) -> Self {
         Self { arity, ..self }
+    }
+
+    /// Accept numeric values up to `maximum` only.
+    pub(crate) const fn at_most(self, maximum: u64) -> Self {
+        Self {
+            maximum: Some(maximum),
+            ..self
+        }
+    }
+
+    /// Check one value against the value kind and the maximum; `Err`
+    /// describes what was expected.
+    pub(crate) fn check(&self, text: &str) -> Result<(), String> {
+        self.kind.check(text)?;
+        match self.maximum {
+            Some(maximum)
+                if text
+                    .parse::<i128>()
+                    .is_ok_and(|value| value > i128::from(maximum)) =>
+            {
+                Err(format!("expected a value at most {maximum}"))
+            }
+            _ => Ok(()),
+        }
     }
 }
 

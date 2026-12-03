@@ -205,7 +205,9 @@ fn parse_input(input: &str) -> Vec<Result<Vec<BigInt>, String>> {
         .collect()
 }
 
-fn parse_ok(input: &str) -> (Vec<Vec<BigInt>>, Vec<String>) {
+/// Every input row, or an error naming the rows that do not parse: the
+/// row searches must not run on the remaining rows, whose indices would shift.
+fn parse_all_rows(input: &str) -> Result<Vec<Vec<BigInt>>, String> {
     let mut polys = Vec::new();
     let mut errors = Vec::new();
     for r in parse_input(input) {
@@ -214,7 +216,11 @@ fn parse_ok(input: &str) -> (Vec<Vec<BigInt>>, Vec<String>) {
             Err(e) => errors.push(e),
         }
     }
-    (polys, errors)
+    if errors.is_empty() {
+        Ok(polys)
+    } else {
+        Err(format!("invalid polynomial input: {}", errors.join("; ")))
+    }
 }
 
 fn display_poly(coeffs: &[BigInt]) -> DisplayedPoly {
@@ -313,7 +319,10 @@ pub fn check_properties(input: &str) -> String {
 /// Interlacing status of each consecutive pair of input polynomials, as JSON.
 #[wasm_bindgen]
 pub fn check_interlacing_pairs(input: &str) -> String {
-    let (polys, _) = parse_ok(input);
+    let polys = match parse_all_rows(input) {
+        Ok(polys) => polys,
+        Err(message) => return serde_json::json!({ "error": message }).to_string(),
+    };
     let mut results: Vec<InterlacingResult> = Vec::new();
 
     for pair in polys.windows(2) {
@@ -340,44 +349,6 @@ pub fn check_interlacing_pairs(input: &str) -> String {
     serde_json::to_string(&results).unwrap()
 }
 
-/// Resultant of the first two input polynomials, as JSON.
-#[wasm_bindgen]
-pub fn compute_resultant(input: &str) -> String {
-    let (polys, _) = parse_ok(input);
-    if polys.len() < 2 {
-        return serde_json::json!({"error": "need exactly two polynomials"}).to_string();
-    }
-    let r = resultant_bigint_coeffs(&polys[0], &polys[1]);
-    serde_json::json!({
-        "p": format_poly_bigint_coeffs(&polys[0]),
-        "q": format_poly_bigint_coeffs(&polys[1]),
-        "resultant": r.to_string()
-    })
-    .to_string()
-}
-
-/// Discriminant of each input polynomial, as JSON.
-#[wasm_bindgen]
-pub fn compute_discriminant(input: &str) -> String {
-    let mut results: Vec<serde_json::Value> = Vec::new();
-    for r in parse_input(input) {
-        match r {
-            Ok(coeffs) => {
-                let c = strip_trailing_zeros(&coeffs);
-                let d = discriminant_bigint_coeffs(c);
-                results.push(serde_json::json!({
-                    "polynomial": format_poly_bigint_coeffs(c),
-                    "discriminant": d.to_string()
-                }));
-            }
-            Err(e) => {
-                results.push(serde_json::json!({"error": e}));
-            }
-        }
-    }
-    serde_json::to_string(&results).unwrap()
-}
-
 /// Search for a recurrence satisfied by the input polynomial rows (at least three), as JSON.
 #[wasm_bindgen]
 // The exported signature is the JavaScript API: one argument per search bound.
@@ -392,9 +363,8 @@ pub fn find_recurrence(
     try_denominator: bool,
     try_alternating_sign: bool,
 ) -> String {
-    let (polys, _) = parse_ok(input);
-    if polys.len() < 3 {
-        return serde_json::to_string(&RecurrenceResult {
+    let failure = |message: String| {
+        serde_json::to_string(&RecurrenceResult {
             found: false,
             recurrence: None,
             latex: None,
@@ -407,9 +377,16 @@ pub fn find_recurrence(
             fit_polynomials: None,
             verification_polynomials: None,
             candidates_tried: None,
-            error: Some("need at least 3 polynomials".to_string()),
+            error: Some(message),
         })
-        .unwrap();
+        .unwrap()
+    };
+    let polys = match parse_all_rows(input) {
+        Ok(polys) => polys,
+        Err(message) => return failure(message),
+    };
+    if polys.len() < 3 {
+        return failure("need at least 3 polynomials".to_string());
     }
 
     let search = AdaptiveSearchOptions {
@@ -444,22 +421,7 @@ pub fn find_recurrence(
             error: None,
         })
         .unwrap(),
-        None => serde_json::to_string(&RecurrenceResult {
-            found: false,
-            recurrence: None,
-            latex: None,
-            mathematica: None,
-            sage: None,
-            recurrence_json: None,
-            unknowns: None,
-            weighted_unknowns: None,
-            equations: None,
-            fit_polynomials: None,
-            verification_polynomials: None,
-            candidates_tried: None,
-            error: Some("no recurrence found within search bounds".to_string()),
-        })
-        .unwrap(),
+        None => failure("no recurrence found within search bounds".to_string()),
     }
 }
 
@@ -480,11 +442,11 @@ pub fn find_recurrence_representations(
     max_denom_var_deg: u32,
     max_denom_idx_deg: u32,
 ) -> String {
-    let (polys, errors) = parse_ok(input);
     let fail = |message: &str| serde_json::json!({"error": message}).to_string();
-    if !errors.is_empty() {
-        return fail(&format!("invalid polynomial input: {}", errors.join("; ")));
-    }
+    let polys = match parse_all_rows(input) {
+        Ok(polys) => polys,
+        Err(message) => return fail(&message),
+    };
     if max_rec_len == 0
         || max_rec_len > 10
         || max_var_deg > 6
@@ -768,8 +730,7 @@ mod tests {
     }
     use super::{
         analyze_decompositions, check_interlacing_pair, check_interlacing_pairs, check_properties,
-        compute_discriminant, compute_resultant, find_recurrence, generate_recurrence_rows,
-        parse_and_format,
+        find_recurrence, generate_recurrence_rows, parse_and_format,
     };
     use num_bigint::BigInt;
     use serde_json::Value;
@@ -811,6 +772,35 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("invalid polynomial input"));
+    }
+
+    #[test]
+    fn row_searches_reject_unparsable_rows_instead_of_shifting_the_rest() {
+        // Without the second row, 1, 1+t, 1+2t+t^2, ... would satisfy P(n) = (1+t) P(n-1).
+        let found: Value = serde_json::from_str(&find_recurrence(
+            "1\nx y\n1,1\n1,2,1\n1,3,3,1\n1,4,6,4,1\n1,5,10,10,5,1",
+            2,
+            1,
+            1,
+            0,
+            false,
+            false,
+            false,
+        ))
+        .unwrap();
+        assert_eq!(found["found"], false);
+        assert!(found["recurrence"].is_null());
+        assert!(found["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("invalid polynomial input: "));
+        // Rows 1 and 3 are not a consecutive pair.
+        let pairs: Value =
+            serde_json::from_str(&check_interlacing_pairs("1,1\nx y\n1,3,1")).unwrap();
+        assert!(pairs["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("invalid polynomial input: "));
     }
 
     const HUGE: &str = "1000000000000000000000000000000";
@@ -1013,19 +1003,7 @@ mod tests {
     }
 
     #[test]
-    fn resultant_discriminant_and_decomposition_stay_exact_above_i64() {
-        let resultant_input = format!("-{HUGE}, {HUGE}\n-2, 1");
-        let resultant: Value = serde_json::from_str(&compute_resultant(&resultant_input)).unwrap();
-        assert_eq!(resultant["resultant"], scaled_huge(-1));
-
-        let discriminant_input = format!("{}, {}, {HUGE}", scaled_huge(2), scaled_huge(-3));
-        let discriminant: Value =
-            serde_json::from_str(&compute_discriminant(&discriminant_input)).unwrap();
-        assert_eq!(
-            discriminant[0]["discriminant"],
-            (HUGE.parse::<BigInt>().unwrap().pow(2)).to_string()
-        );
-
+    fn decomposition_stays_exact_above_i64() {
         let decomposition_input = format!("{HUGE}, {}, {}", scaled_huge(4), scaled_huge(2));
         let decomposition: Value =
             serde_json::from_str(&analyze_decompositions(&decomposition_input)).unwrap();

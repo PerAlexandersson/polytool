@@ -1384,11 +1384,11 @@ fn oeis_tools_reject_unknown_and_experimental_requests() {
             .expect("expected an error"),
     );
     assert!(unknown.contains("unknown bundled OEIS sequence: A000000"));
-    let generate = |id: &str, rows: usize, first_row: Option<i64>, experimental: Option<bool>| {
+    let generate = |id: &str, count: usize, from_index: Option<i64>, experimental: Option<bool>| {
         server.generate_oeis_rows(Parameters(GenerateOeisRowsRequest {
             id: id.to_string(),
-            rows,
-            first_row,
+            count,
+            from_index,
             include_experimental: experimental,
         }))
     };
@@ -1397,7 +1397,28 @@ fn oeis_tools_reject_unknown_and_experimental_requests() {
             .err()
             .expect("expected an error")
     )
-    .contains("rows must be at most 200"));
+    .contains("count must be at most 200"));
+    // The rows before `from_index` are generated too, so the limit covers them:
+    // A008292 starts at index 1, so `from_index + count <= 201`.
+    let Json(last) = generate("A008292", 1, Some(200), None).unwrap();
+    assert_eq!(last.rows[0].n, 200);
+    for (count, from_index) in [(2, 200), (1, 201), (1, 3000), (200, 1200), (0, i64::MAX)] {
+        let error = message(
+            generate("A008292", count, Some(from_index), None)
+                .err()
+                .expect("expected an error"),
+        );
+        assert!(
+            error.contains("MCP generation covers the first 200 rows"),
+            "{count} {from_index}: {error}"
+        );
+    }
+    assert!(message(
+        generate("A008292", 1, Some(-1), None)
+            .err()
+            .expect("expected an error")
+    )
+    .contains("from_index -1 is before the first index 1 of A008292"));
     assert!(message(
         generate("A000000", 1, None, None)
             .err()
@@ -1624,21 +1645,21 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
         }))
         .unwrap();
     let recurrence_json = found.recurrence_json.clone().expect("recurrence json");
-    let generate = |rows: Option<usize>, additional: Option<usize>| {
+    let generate = |count: Option<usize>, additional_count: Option<usize>| {
         server.generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
             recurrence_json: recurrence_json.clone(),
-            rows,
-            additional,
+            count,
+            additional_count,
         }))
     };
-    // Row counts: exactly one of `rows` and `additional`; at most 200 rows.
+    // Row counts: exactly one of `count` and `additional_count`; at most 200 rows.
     assert!(
         message(generate(None, None).err().expect("expected an error"))
-            .contains("exactly one of rows or additional")
+            .contains("exactly one of count or additional_count")
     );
     assert!(
         message(generate(Some(3), Some(3)).err().expect("expected an error"))
-            .contains("exactly one of rows or additional")
+            .contains("exactly one of count or additional_count")
     );
     assert!(
         message(generate(Some(201), None).err().expect("expected an error"))
@@ -1657,8 +1678,8 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
         server
             .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
                 recurrence_json: "not json".to_string(),
-                rows: Some(3),
-                additional: None,
+                count: Some(3),
+                additional_count: None,
             }))
             .err()
             .expect("expected an error")
@@ -1668,8 +1689,8 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
         server
             .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
                 recurrence_json: "x".repeat(MCP_MAX_TEXT_BYTES + 1),
-                rows: Some(3),
-                additional: None,
+                count: Some(3),
+                additional_count: None,
             }))
             .err()
             .expect("expected an error")
