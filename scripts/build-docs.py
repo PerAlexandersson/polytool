@@ -252,7 +252,8 @@ def main():
         # facade, its layer crates and the exact kernels.
         run("cargo", "doc", "--locked", "--no-deps", "--lib",
             "--manifest-path", manifest, "-p", "polytool", "-p", "polytool-core",
-            "-p", "polytool-oeis", "-p", "polytool-recurrence", "-p", "polytool-proofs",
+            "-p", "polytool-oeis", "-p", "polytool-recurrence", "-p", "polytool-theorems",
+            "-p", "polytool-proofs",
             "-p", "polytool-combinatorics", "-p", "exact-real-roots",
             "-p", "ore-algebra", "-p", "exact-algebra", env=env)
         shutil.copytree(target / "doc", output / "api")

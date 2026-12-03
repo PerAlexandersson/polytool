@@ -132,7 +132,7 @@ use super::super::veronese_algebra::{
     bivariate_to_coefficients, degree_in_second_variable, degree_in_shift, divide_monic_in_shift,
     format_shift_polynomial, BivariatePolynomial, UnivariatePolynomial,
 };
-use super::super::veronese_search::{
+use super::super::veronese_algebra::{
     collect_exponent_vectors, parent_recurrence_from_characteristic, polynomial_row,
     solve_section_system, SeedSolve,
 };

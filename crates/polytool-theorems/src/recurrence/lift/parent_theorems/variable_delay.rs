@@ -43,7 +43,7 @@
 //! `P_n = (a(n) + b(n) x) P_(n-1)`, the product route's case.
 //!
 //! Related: the paper-theorem route `fixed_delay_predecessor_window` of
-//! [`crate::renewal::match_recurrence_theorems`] (`a = 1`, a polynomial
+//! `crate::renewal::match_recurrence_theorems` (`a = 1`, a polynomial
 //! weight, canonical seed rows only).
 
 use super::*;

@@ -8,12 +8,7 @@
 //! every layer at the same paths.
 
 // The layers below, re-exported at the same paths.
-pub use polytool_recurrence::*;
+pub use polytool_theorems::*;
 
-pub mod bkw;
 pub mod recurrence;
 pub mod renewal;
-pub use bkw::{
-    BkwError, BkwRootComputation, BkwRootInfo, BkwRootOptions, BkwScout, BkwScoutCandidate,
-    BkwScoutFailures, BkwScoutOptions, BkwSymbol, Complex64,
-};

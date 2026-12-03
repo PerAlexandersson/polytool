@@ -4,7 +4,7 @@
 //! its implementation, base reference and policies.
 //!
 //! The order is policy: it is the order of the theorem stages of the parent
-//! cascade (`parent_proof`), of the attempts of [`discover_recurrence_proofs`]
+//! cascade (`parent_proof`), of the attempts of `discover_recurrence_proofs`
 //! and of the residue-class and index-section menus.  Every dispatch on a
 //! theorem goes through [`route`] or iterates [`ROUTES`].  Adding a route:
 //! one module with its `ROUTE` policy, one table row, and one typed
@@ -14,6 +14,8 @@ use super::*;
 
 // One row enrolls a route in both public enums and their mappings, the
 // ordered registry, its module declaration and its public exports.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! theorem_routes {
     ($consumer:ident) => {
         $consumer! {
@@ -165,11 +167,10 @@ macro_rules! theorem_routes {
         }
     };
 }
-pub(in crate::recurrence) use theorem_routes;
 
 /// A theorem check with the induction start at the supplied seeds (module
 /// documentation of `parent_theorems`, "Moving the induction start").
-pub(super) type TheoremCheck = fn(
+pub type TheoremCheck = fn(
     &Recurrence,
     usize,
     &[Vec<Q>],
@@ -179,7 +180,7 @@ pub(super) type TheoremCheck = fn(
 /// Whether the check of a theorem may move its induction start (module
 /// documentation of `parent_theorems`, "Moving the induction start").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StartPolicy {
+pub enum StartPolicy {
     /// Unless the check at the supplied seeds gives a preferred proof or does
     /// not apply, retry with the start moved `1, ..., maximum_start_delay`
     /// rows later.
@@ -190,9 +191,9 @@ pub(super) enum StartPolicy {
     OwnStarts,
 }
 
-/// When [`discover_recurrence_proofs`] records the attempt of a theorem.
+/// When `discover_recurrence_proofs` records the attempt of a theorem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DiscoveryPolicy {
+pub enum DiscoveryPolicy {
     /// Recorded for every record.
     Always,
     /// Recorded only when the check applies (its status is not
@@ -205,7 +206,7 @@ pub(super) enum DiscoveryPolicy {
 
 impl DiscoveryPolicy {
     /// Whether the attempt is recorded.
-    pub(super) fn records(self, attempt: &RealRootednessTheoremReport) -> bool {
+    pub fn records(self, attempt: &RealRootednessTheoremReport) -> bool {
         match self {
             DiscoveryPolicy::Always => true,
             DiscoveryPolicy::WhenApplicable => {
@@ -217,7 +218,7 @@ impl DiscoveryPolicy {
 
     /// Context-aware recording, preserving an existing report when a new
     /// route adds no conclusion to it.
-    pub(super) fn records_after(
+    pub fn records_after(
         self,
         attempt: &RealRootednessTheoremReport,
         earlier: &[RealRootednessTheoremReport],
@@ -252,7 +253,7 @@ impl DiscoveryPolicy {
 /// route; within a stage the routes run in the registry order and the first
 /// proof ends the stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::recurrence) enum ParentStage {
+pub enum ParentStage {
     /// After the periodic product and before the paper-theorem and
     /// root-domain routes, while the parent is unproved.  A proof settles
     /// real-rootedness; a route of [`ParentStage::ReplacesEarly`] may still
@@ -271,7 +272,7 @@ pub(in crate::recurrence) enum ParentStage {
 /// request, the route proves the parent statement only when the certified
 /// region lies in `(-inf, 0]` (every row then has coefficients of one sign).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::recurrence) enum ParentRegion {
+pub enum ParentRegion {
     /// The open ray `(-inf, 0)`.
     OpenNonpositiveRay,
     /// No region: the theorem certifies its own (for example a closed end
@@ -284,19 +285,19 @@ pub(in crate::recurrence) enum ParentRegion {
 
 /// How the parent cascade runs a theorem route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::recurrence) struct ParentPolicy {
+pub struct ParentPolicy {
     /// When it runs.
-    pub(in crate::recurrence) stage: ParentStage,
+    pub stage: ParentStage,
     /// The requested root region.
-    pub(in crate::recurrence) region: ParentRegion,
+    pub region: ParentRegion,
     /// Whether the attempt is recorded only when the theorem applies (its
     /// status is not `not_applicable`).
-    pub(in crate::recurrence) record_only_if_applicable: bool,
+    pub record_only_if_applicable: bool,
 }
 
 /// When discovery runs a theorem check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DiscoveryPhase {
+pub enum DiscoveryPhase {
     /// On the supplied family, its tails and direct representations.
     Direct,
     /// After all direct routes, lifts and affine coordinates fail.
@@ -305,7 +306,7 @@ pub(super) enum DiscoveryPhase {
 
 /// Membership in the existing discovery replay protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DiscoveryReplayPolicy {
+pub enum DiscoveryReplayPolicy {
     /// Required in exactly the current direct-attempt membership and order.
     Direct,
     /// Replayed separately when recorded as the last attempt. The message
@@ -315,7 +316,7 @@ pub(super) enum DiscoveryReplayPolicy {
 
 impl DiscoveryReplayPolicy {
     /// The rejection message of a trailing closure, absent for direct routes.
-    pub(super) fn premature_closure_error(self) -> Option<&'static str> {
+    pub fn premature_closure_error(self) -> Option<&'static str> {
         match self {
             Self::Direct => None,
             Self::TrailingClosure { premature_error } => Some(premature_error),
@@ -325,7 +326,7 @@ impl DiscoveryReplayPolicy {
 
 /// Replay membership of the parent theorem routes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::recurrence) enum ParentReplayPolicy {
+pub enum ParentReplayPolicy {
     /// Replay the recorded route alone, even if another route now wins.
     RecordedRoute,
 }
@@ -337,60 +338,60 @@ type AfterDirectEligibility =
 /// One theorem route: its identity, how it is checked, how its induction
 /// start moves, when discovery records it, which menus offer it and how the
 /// parent cascade runs it.
-pub(in crate::recurrence) struct TheoremRoute {
+pub struct TheoremRoute {
     /// The identity generated by the shared route table.
-    pub(in crate::recurrence) theorem: RealRootednessTheorem,
+    pub theorem: RealRootednessTheorem,
     /// The route-owned implementation and policies.
-    pub(in crate::recurrence) policy: RoutePolicy,
+    pub policy: RoutePolicy,
     /// The declarations provided by the route's matched report, including
     /// branch-specific and supporting declarations of composed checks.
-    pub(super) lean_declarations: fn(&RealRootednessTheoremReport) -> &[String],
+    pub lean_declarations: fn(&RealRootednessTheoremReport) -> &[String],
 }
 
 /// The route implementation and policies, supplied by its owning module.
-pub(in crate::recurrence) struct RoutePolicy {
+pub struct RoutePolicy {
     /// The base reference used to initialize a theorem report.
-    pub(super) reference: &'static str,
+    pub reference: &'static str,
     /// The discovery stage that runs this route.
-    pub(super) phase: DiscoveryPhase,
+    pub phase: DiscoveryPhase,
     /// Optional eligibility check after direct lifts (including duplicate detection).
-    pub(super) after_direct_eligible: Option<AfterDirectEligibility>,
+    pub after_direct_eligible: Option<AfterDirectEligibility>,
     /// How a recorded parent proof is replayed.
-    pub(in crate::recurrence) replay: ParentReplayPolicy,
+    pub replay: ParentReplayPolicy,
     /// How discovery includes this route in replay membership.
-    pub(super) discovery_replay: DiscoveryReplayPolicy,
+    pub discovery_replay: DiscoveryReplayPolicy,
     /// The check at the supplied seeds.
-    pub(super) check_at_supplied_seeds: TheoremCheck,
+    pub check_at_supplied_seeds: TheoremCheck,
     /// Whether the induction start may move.
-    pub(super) start_policy: StartPolicy,
+    pub start_policy: StartPolicy,
     /// Whether a proved report is the preferred proof; a proof that is not
     /// is kept only until a later start gives a preferred one.
-    pub(super) is_preferred: fn(&RealRootednessTheoremReport) -> bool,
+    pub is_preferred: fn(&RealRootednessTheoremReport) -> bool,
     /// The name of the route certificate ([`RouteCertificate`]) that a
     /// proved report carries, as named in replay errors (for example
     /// `"fixed-delay"`); `None` for a theorem without one.
-    pub(super) certificate_name: Option<&'static str>,
-    /// When [`discover_recurrence_proofs`] records the attempt.
-    pub(super) discovery: DiscoveryPolicy,
+    pub certificate_name: Option<&'static str>,
+    /// When `discover_recurrence_proofs` records the attempt.
+    pub discovery: DiscoveryPolicy,
     /// Whether [`check_residue_class_subsequence_theorem`] tries the theorem
     /// on a residue class.
-    pub(super) in_residue_class_menu: bool,
+    pub in_residue_class_menu: bool,
     /// Whether [`check_index_section_lift_theorem`] tries the theorem on the
     /// parent family.
-    pub(super) in_index_section_menu: bool,
+    pub in_index_section_menu: bool,
     /// Whether degree-law reversal may use the theorem on its transformed family.
-    pub(super) in_degree_law_reversal_menu: bool,
+    pub in_degree_law_reversal_menu: bool,
     /// How the parent cascade runs the route.
-    pub(in crate::recurrence) parent: ParentPolicy,
+    pub parent: ParentPolicy,
 }
 
 /// [`RoutePolicy::is_preferred`] of a route without weaker proofs.
-pub(super) fn any_proof(_: &RealRootednessTheoremReport) -> bool {
+pub fn any_proof(_: &RealRootednessTheoremReport) -> bool {
     true
 }
 
 /// The route of `theorem`.
-pub(in crate::recurrence) fn route(theorem: RealRootednessTheorem) -> &'static TheoremRoute {
+pub fn route(theorem: RealRootednessTheorem) -> &'static TheoremRoute {
     ROUTES
         .iter()
         .find(|route| route.theorem == theorem)
@@ -672,12 +673,7 @@ mod tests {
     }
 
     #[test]
-    fn every_theorem_has_its_parent_route_and_the_stages_follow_the_order() {
-        for route in &ROUTES {
-            let parent_route = VeroneseParentProofRoute::of_theorem(route.theorem);
-            assert_eq!(parent_route.theorem(), Some(route.theorem));
-            assert_eq!(parent_route.as_str(), route.theorem.as_str());
-        }
+    fn the_parent_stages_follow_the_order() {
         let stages: Vec<ParentStage> = ROUTES
             .iter()
             .map(|route| route.policy.parent.stage)

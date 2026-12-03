@@ -588,3 +588,42 @@ mod registry_policy_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod theorem_route_tests {
+    use super::super::*;
+
+    #[test]
+    fn every_theorem_has_its_parent_route() {
+        for route in &ROUTES {
+            let parent_route = VeroneseParentProofRoute::of_theorem(route.theorem);
+            assert_eq!(parent_route.theorem(), Some(route.theorem));
+            assert_eq!(parent_route.as_str(), route.theorem.as_str());
+        }
+    }
+
+    /// `prove_parent_real_rootedness` settles the catalog derivative-lag parents with the new
+    /// route (the earlier routes do not apply to a rule with a derivative and
+    /// a lag term).
+    #[test]
+    fn prove_parent_uses_the_derivative_lag_route() {
+        for id in ["A144438", "A046739", "A271697"] {
+            let entry = crate::oeis::by_id(id).expect("catalog entry");
+            let (rule, seeds) = entry.recurrence_parts().expect("catalog recurrence");
+            let record = ParentRecurrenceRecord {
+                rule: &rule,
+                seeds: &seeds,
+                first_index: entry.recurrence_first_index,
+            };
+            let proof =
+                prove_parent_real_rootedness(&record, entry.recurrence_first_index, &[], false)
+                    .expect("the provers run");
+            assert_eq!(
+                proof.route,
+                Some(VeroneseParentProofRoute::LiuWangDerivativeLag),
+                "{id}: {proof:#?}"
+            );
+            assert_eq!(proof.status, VeroneseParentProofStatus::Proved);
+        }
+    }
+}

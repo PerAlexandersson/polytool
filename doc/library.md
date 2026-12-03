@@ -16,7 +16,7 @@ collects the longer library examples; the command-line interface is described in
 
 ## Crate layers
 
-`polytool` is a facade over five library crates in `crates/`; every public
+`polytool` is a facade over six library crates in `crates/`; every public
 path (`polytool::recurrence::...`, `polytool::oeis::...`, the root functions)
 is a re-export, so depending on `polytool` is all most tools need:
 
@@ -25,12 +25,14 @@ is a re-export, so depending on `polytool` is all most tools need:
 | `polytool-core` | polynomials, real-rootedness, interlacing, root counting, factorization, linear algebra, sequences, power series, exact encodings, the recurrence model | the exact kernels |
 | `polytool-oeis` | the bundled OEIS catalog, family sidecars, row documents, row checks | core |
 | `polytool-recurrence` | recurrence searches: fitting, transforms, implicit relations, closed forms, generating functions, root domains, refinements, representations | oeis |
-| `polytool-proofs` | proof discovery (parent lifts and theorem checks), BKW, renewal | recurrence |
+| `polytool-theorems` | the real-rootedness theorem checks and their registry, BKW, and the exact lift algebra they share | recurrence |
+| `polytool-proofs` | proof discovery: parent lifts, the parent cascade, catalog lifts, renewal | theorems |
 | `polytool-combinatorics` | TNN and planar networks, Brenti strip digraphs, cyclic sieving, h*-inequalities | core |
 
-The split keeps each compiler invocation small (a change to a proof route
-recompiles only `polytool-proofs` and the facade) and lets a tool that needs
-only the general methods depend on `polytool-core` alone. The `polytool`
+The split keeps each compiler invocation small (a change to a lift
+recompiles only `polytool-proofs` and the facade, a change to a theorem
+check also `polytool-theorems`) and lets a tool that needs only the
+general methods depend on `polytool-core` alone. The `polytool`
 crate's default `cli` feature builds the command-line binary (clap); library
 users can turn default features off and keep `parallel`:
 

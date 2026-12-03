@@ -5,6 +5,7 @@
 
 use super::annihilator::{find_invariant_annihilator, separated_multiplier, step_operator};
 use super::annihilator_system::find_invariant_annihilator_system;
+use super::certify::MAX_HADAMARD_FACTOR_ROWS;
 use super::certify::{
     build_certificate, check_annihilated_rows, check_system_rows, conjugate_input,
     divide_by_parent, right_pseudo_divide, ProductParent, RowAnnihilation, RowAnnihilationKind,
@@ -31,9 +32,6 @@ type Q = BigRational;
 
 /// Input rows and candidate rows (`None` where the candidate is undefined).
 type ComparedRows = (Vec<Vec<Q>>, Vec<Option<Vec<Q>>>);
-
-/// Largest number of rows used for detection or compared exactly.
-pub const MAX_HADAMARD_FACTOR_ROWS: usize = 64;
 
 /// Largest `|a|`, `|b|` of the binomial factors `binom(n + a, k + b)`.
 pub const MAX_HADAMARD_BINOMIAL_OFFSET: i64 = 4;

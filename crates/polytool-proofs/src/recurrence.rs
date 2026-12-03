@@ -80,9 +80,12 @@
 //! ([`RecurrenceEvaluationError`], [`VectorRecurrenceFitError`],
 //! [`TransformError`], ...).  Each `Display` text is the full message.
 
-pub use polytool_recurrence::recurrence::*;
+pub use polytool_theorems::recurrence::*;
 
 use num_bigint::BigInt;
 
+// Shadows the theorem layer's hidden `lift` module, whose public items the glob above
+// re-exports.
+#[allow(hidden_glob_reexports)]
 mod lift;
 pub use lift::*;

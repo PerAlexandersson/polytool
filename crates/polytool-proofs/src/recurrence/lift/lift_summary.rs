@@ -83,6 +83,7 @@ use crate::integer_range_sign::{
 };
 use num_bigint::BigInt;
 use num_traits::Zero;
+pub(super) use polytool_theorems::recurrence::lift::lift_summary::{nonpositive_ray, real_line};
 use serde::{Deserialize, Serialize};
 
 /// The lift operation `T` of `Q_n = T(P_n)` and its parameters.
@@ -415,9 +416,6 @@ pub enum LiftVerdict {
     RouteFailed,
 }
 
-/// The value of [`LiftSummary::lean_replay`] in this version.
-pub const LIFT_LEAN_REPLAY_NOT_ATTEMPTED: &str = "not_attempted";
-
 /// The uniform summary of one lift (module documentation).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -616,19 +614,6 @@ fn root_transfer_is_supported_by(
 // ---------------------------------------------------------------------------
 // Root regions and transfer theorems
 // ---------------------------------------------------------------------------
-
-/// The closed ray `(-infinity, 0]`.
-pub(super) fn nonpositive_ray() -> RootInterval {
-    RootInterval {
-        lower: None,
-        upper: Some(RootEndpoint {
-            value: "0".into(),
-            per_index: None,
-            closed: true,
-            exact: None,
-        }),
-    }
-}
 
 /// The Veronese transfer theorem ([`find_veronese_section_lifts`]).
 pub(super) fn veronese_root_transfer(conclusion: String) -> LiftRootTransfer {
@@ -1161,14 +1146,6 @@ pub(super) fn parent_proof_summary(proof: &VeroneseParentProof) -> LiftParentPro
             index: proof.failing_row_index,
             statement,
         },
-    }
-}
-
-/// The whole real line, the root region when nothing more is known.
-pub(super) fn real_line() -> RootInterval {
-    RootInterval {
-        lower: None,
-        upper: None,
     }
 }
 

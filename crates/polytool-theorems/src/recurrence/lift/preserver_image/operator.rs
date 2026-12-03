@@ -227,7 +227,7 @@ pub enum PreserverOperator {
 
 /// The internal normal form of an operator.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum OperatorForm {
+pub enum OperatorForm {
     /// `T_n = numerator / denominator(n)`, `numerator` a shift-free
     /// operator with coefficients in `(n, x)`.
     Weyl { numerator: DOp, denominator: Vec<Q> },
@@ -245,7 +245,7 @@ fn parse_value(text: &str, what: &str) -> Result<Q, RecurrenceError> {
 
 /// The coefficients with a common denominator: `(numerators, delta)` with
 /// `c_j = numerators[j] / delta` and `delta = prod_j q_j`.
-pub(super) fn common_denominator(
+pub fn common_denominator(
     coefficients: &[IndexRationalFunction],
 ) -> Result<(Vec<Vec<Q>>, Vec<Q>), RecurrenceError> {
     if coefficients.is_empty() || coefficients.len() > MAX_PRESERVER_OPERATOR_DEGREE + 1 {
@@ -394,7 +394,7 @@ impl PreserverOperator {
     }
 
     /// The internal normal form, after validating the parameters.
-    pub(super) fn form(&self) -> Result<OperatorForm, RecurrenceError> {
+    pub fn form(&self) -> Result<OperatorForm, RecurrenceError> {
         match self {
             Self::EulerPolynomial { coefficients } => {
                 let (numerators, delta) = common_denominator(coefficients)?;
@@ -575,7 +575,7 @@ impl PreserverOperator {
     /// numerator, for the operators of the Weyl algebra (every shape except
     /// the substitutions and the Hadamard multipliers); `None` for those or
     /// for invalid parameters.
-    pub(in crate::recurrence) fn weyl_parts(&self) -> Option<(DOp, Vec<Q>)> {
+    pub fn weyl_parts(&self) -> Option<(DOp, Vec<Q>)> {
         match self.form().ok()? {
             OperatorForm::Weyl {
                 numerator,
@@ -586,7 +586,7 @@ impl PreserverOperator {
     }
 
     /// The schedule of a reversal or Möbius operator.
-    pub(super) fn schedule(&self) -> Option<&DegreeSchedule> {
+    pub fn schedule(&self) -> Option<&DegreeSchedule> {
         match self {
             Self::Reversal { schedule } | Self::Mobius { schedule, .. } => Some(schedule),
             _ => None,
@@ -713,7 +713,7 @@ impl TryFrom<&PreserverOperator> for ImageRowMap {
 impl OperatorForm {
     /// The polynomials in `n` that must not vanish at any `n >= n0` for the
     /// operator to be defined there: the denominator of a Weyl form.
-    pub(super) fn index_denominator(&self) -> Option<&[Q]> {
+    pub fn index_denominator(&self) -> Option<&[Q]> {
         match self {
             Self::Weyl { denominator, .. } => Some(denominator),
             _ => None,
@@ -722,7 +722,7 @@ impl OperatorForm {
 
     /// `T_n(row)`; `None` where it is undefined (a vanishing denominator, a
     /// reversal of a row of too high degree, an undefined factor value).
-    pub(super) fn apply_row(&self, row: &[Q], n: usize) -> Option<Vec<Q>> {
+    pub fn apply_row(&self, row: &[Q], n: usize) -> Option<Vec<Q>> {
         let index = Q::from_integer(n.into());
         match self {
             Self::Weyl {
@@ -775,7 +775,7 @@ impl OperatorForm {
 /// `(M H)_n = 0` exactly when `(E P')_n = 0`.  Dividing by `x^v` keeps
 /// that equivalence, since `Q[x]` (and the Laurent polynomials) have no
 /// zero divisors.  `None` for a Hadamard form or an invalid step.
-pub(super) fn dividend(
+pub fn dividend(
     input: &DOp,
     leader_shift: usize,
     alpha: &[Q],

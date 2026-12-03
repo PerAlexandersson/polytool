@@ -155,7 +155,8 @@ by task; `polytool help --json` provides a machine-readable command index.
   `polytool` crate re-exports at the same paths: `polytool-core` (polynomials,
   real-rootedness, interlacing, linear algebra, sequences and the recurrence
   model), `polytool-oeis` (the bundled catalog), `polytool-recurrence` (the
-  recurrence searches), `polytool-proofs` (proof discovery, BKW, renewal) and
+  recurrence searches), `polytool-theorems` (the real-rootedness theorem
+  checks and BKW), `polytool-proofs` (lifts, proof discovery, renewal) and
   `polytool-combinatorics` (network, sieving and h* certificates). See
   [doc/library.md](doc/library.md#crate-layers).
 - `crates/exact-real-roots` is the standalone exact root-counting crate that

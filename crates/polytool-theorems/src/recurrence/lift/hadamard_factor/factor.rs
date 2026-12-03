@@ -64,7 +64,7 @@ pub struct HadamardFactor {
 
 /// The argument kind of a Gamma atom.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum GammaArgument {
+pub enum GammaArgument {
     /// `Gamma(n + c)`.
     Index(i64),
     /// `Gamma(k + c)`, `c` rational.
@@ -270,8 +270,7 @@ impl HadamardFactorTerm {
 }
 
 /// The transfer theorem of every factor with one.
-pub(in crate::recurrence::lift) const POLYA_SCHUR_THEOREM: &str =
-    "Polya--Schur characterization of multiplier \
+pub const POLYA_SCHUR_THEOREM: &str = "Polya--Schur characterization of multiplier \
      sequences (G. Polya and I. Schur, J. Reine Angew. Math. 144 (1914) 89--113; stated as \
      Theorem 40 of P. Branden, Unimodality, log-concavity, real-rootedness and beyond, \
      arXiv:1410.6601): a real sequence (lambda_k) is a multiplier sequence (x^k -> lambda_k x^k \
@@ -319,7 +318,7 @@ impl HadamardFactor {
 
     /// The Gamma atoms after cancelling equal arguments with opposite
     /// exponents; zero net exponents are dropped.
-    pub(super) fn atoms(&self) -> Result<BTreeMap<GammaArgument, i32>, RecurrenceError> {
+    pub fn atoms(&self) -> Result<BTreeMap<GammaArgument, i32>, RecurrenceError> {
         let mut atoms = BTreeMap::new();
         for term in &self.terms {
             for (argument, exponent) in term.atoms()? {
@@ -332,7 +331,7 @@ impl HadamardFactor {
 
     /// The justification that `k -> u(n, k)` is a nonnegative multiplier
     /// sequence for every `n` of the domain, or `None` (no transfer theorem).
-    pub(in crate::recurrence::lift) fn multiplier_justification(&self) -> Option<String> {
+    pub fn multiplier_justification(&self) -> Option<String> {
         if let [first, second] = self.terms.as_slice() {
             // k! binom(n + a, k - c) with c >= 0: sum_k u x^k / k! = x^c (1 + x)^(n + a).
             for (a, b) in [(first, second), (second, first)] {
@@ -365,15 +364,15 @@ impl HadamardFactor {
 
 /// The term set of an operator in Laurent--Euler form: shift `i` and power
 /// `x^s` (`s` may be negative), with `R` the leader shift.
-pub(super) struct TermShape<'a> {
-    pub(super) terms: &'a [(usize, i64)],
-    pub(super) leader_shift: usize,
+pub struct TermShape<'a> {
+    pub terms: &'a [(usize, i64)],
+    pub leader_shift: usize,
 }
 
 /// Check the conditions under which the conjugation identity of
 /// `certify` holds at every `n >= first_index`, `k >= 0` (module
 /// documentation of `hadamard_factor`).  Returns the reason when one fails.
-pub(super) fn conjugation_conditions(
+pub fn conjugation_conditions(
     atoms: &BTreeMap<GammaArgument, i32>,
     first_index: usize,
     shape: &TermShape<'_>,
@@ -431,26 +430,26 @@ pub(super) fn conjugation_conditions(
 /// A product of polynomial factors in `(n, k)` (keyed by their monic form)
 /// times a rational constant.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct FactorProduct {
-    pub(super) constant: Q,
-    pub(super) factors: BTreeMap<Biv, usize>,
+pub struct FactorProduct {
+    pub constant: Q,
+    pub factors: BTreeMap<Biv, usize>,
 }
 
 impl FactorProduct {
-    pub(super) fn one() -> Self {
+    pub fn one() -> Self {
         Self {
             constant: Q::one(),
             factors: BTreeMap::new(),
         }
     }
 
-    pub(super) fn push(&mut self, factor: &Biv) {
+    pub fn push(&mut self, factor: &Biv) {
         let (lead, monic) = factor.monic();
         self.constant *= lead;
         *self.factors.entry(monic).or_insert(0) += 1;
     }
 
-    pub(super) fn expand(&self) -> Biv {
+    pub fn expand(&self) -> Biv {
         let mut product = Biv::constant(self.constant.clone());
         for (factor, multiplicity) in &self.factors {
             product = product.multiply(&factor.power(*multiplicity));
@@ -460,13 +459,13 @@ impl FactorProduct {
 }
 
 /// `alpha n + beta k + gamma` as a [`Biv`] in `(n, k)`.
-pub(super) fn linear(alpha: i64, beta: i64, gamma: &Q) -> Biv {
+pub fn linear(alpha: i64, beta: i64, gamma: &Q) -> Biv {
     Biv::new(vec![vec![gamma.clone(), q(beta)], vec![q(alpha)]])
 }
 
 /// The ratio `u(n + i, k - s) / u(n + R, k)` of the atoms as numerator and
 /// denominator products (module documentation of `hadamard_factor`).
-pub(super) fn atom_ratio(
+pub fn atom_ratio(
     atoms: &BTreeMap<GammaArgument, i32>,
     (i, s): (usize, i64),
     leader_shift: usize,

@@ -59,7 +59,7 @@ use crate::factorization::irreducible_factorization_rational_coeffs;
 use crate::recurrence::{ExactQuadraticEndpoint, RootEndpoint};
 
 /// Bounds of the affine-coordinate stage of
-/// [`discover_recurrence_proofs_with_stage_options`].
+/// `discover_recurrence_proofs_with_stage_options`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AffineCoordinateOptions {
@@ -478,7 +478,7 @@ pub(super) fn mapped_root_region(
 // The search
 // ---------------------------------------------------------------------------
 
-/// The proved attempt that [`proved_rows`] reads its rows from: the first
+/// The proved attempt that `proved_rows` reads its rows from: the first
 /// with the smallest first index without zero classes, else the first with
 /// the smallest first index.
 fn deciding_attempt(
@@ -648,7 +648,7 @@ fn try_coordinate(
 
 /// Run the stage on the plain record `record` (and its tail record `tail`
 /// when discovery has one).
-pub(super) fn affine_coordinate_search(
+pub fn affine_coordinate_search(
     record: &RecurrenceJson,
     tail: Option<&RecurrenceJson>,
     options: &RealRootednessTheoremOptions,

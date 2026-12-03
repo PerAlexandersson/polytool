@@ -63,7 +63,7 @@ const MAX_SYSTEM_ROWS: usize = 48;
 /// `L = g(n) S^k + sum_(i < k) C_i(n) S^i` (leader free of `x` and `D`).  It
 /// has shifts below `k` again, and `(N(A) P)_n = g(n) (A P)_(n+1)` at every
 /// base `n` where `(L P)_n = 0`.
-pub(super) fn step_image(a: &DOp, parent: &DOp) -> Result<DOp, RecurrenceError> {
+pub fn step_image(a: &DOp, parent: &DOp) -> Result<DOp, RecurrenceError> {
     let (k, leader) = x_free_leader(parent)?;
     if !a.is_zero() && a.max_shift() >= k {
         return Err(RecurrenceError::VerificationFailed(
@@ -86,19 +86,19 @@ pub(super) fn step_image(a: &DOp, parent: &DOp) -> Result<DOp, RecurrenceError> 
 /// An invariant system: generators `A^(l)` with
 /// `nu_l(n, x) N(A^(l)) = sum_j B_(l,j)(n) o A^(j)` exactly.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::recurrence::lift) struct InvariantAnnihilatorSystem {
+pub struct InvariantAnnihilatorSystem {
     /// `A^(l)`, shifts below the parent order.
-    pub(in crate::recurrence::lift) generators: Vec<DOp>,
+    pub generators: Vec<DOp>,
     /// `nu_l(n, x)`, nonzero.
-    pub(super) step_multipliers: Vec<Biv>,
+    pub step_multipliers: Vec<Biv>,
     /// `B_(l,j)`, shift-free; `step_quotients[l][j]`.
-    pub(super) step_quotients: Vec<Vec<DOp>>,
+    pub step_quotients: Vec<Vec<DOp>>,
 }
 
 impl InvariantAnnihilatorSystem {
     /// The integer bases `m >= from` where some `nu_l(m, .)` is the zero
     /// polynomial, ascending and without repetition.
-    pub(in crate::recurrence::lift) fn restart_bases(&self, from: usize) -> Vec<usize> {
+    pub fn restart_bases(&self, from: usize) -> Vec<usize> {
         let mut bases: Vec<usize> = self
             .step_multipliers
             .iter()
@@ -113,7 +113,7 @@ impl InvariantAnnihilatorSystem {
 /// Every invariance identity `nu_l N(A^(l)) = sum_j B_(l,j) o A^(j)` holds
 /// exactly, with every `nu_l` nonzero, every `B_(l,j)` shift-free and every
 /// generator nonzero with shifts below the parent order.
-pub(super) fn system_invariance_holds(
+pub fn system_invariance_holds(
     system: &InvariantAnnihilatorSystem,
     parent: &DOp,
 ) -> Result<bool, RecurrenceError> {
@@ -217,12 +217,12 @@ impl EchelonBasis {
 
 /// `mu r = sum_l Z_l o A^(l)`: an invariant system with the decomposition of
 /// the remainder.
-pub(in crate::recurrence::lift) struct RemainderDecomposition {
-    pub(in crate::recurrence::lift) system: InvariantAnnihilatorSystem,
+pub struct RemainderDecomposition {
+    pub system: InvariantAnnihilatorSystem,
     /// `mu(n, x)`.
-    pub(in crate::recurrence::lift) multiplier: Biv,
+    pub multiplier: Biv,
     /// `Z_l`, shift-free, one per generator.
-    pub(in crate::recurrence::lift) quotients: Vec<DOp>,
+    pub quotients: Vec<DOp>,
 }
 
 /// The integer conditions `(A P)_n = 0` of [`guess_pivots`] on the rows
@@ -365,7 +365,7 @@ fn guess_pivots(
         return Ok(None);
     }
     let first = parent.first_index;
-    let available = MAX_SYSTEM_ROWS.min(super::search::MAX_HADAMARD_FACTOR_ROWS);
+    let available = MAX_SYSTEM_ROWS.min(super::certify::MAX_HADAMARD_FACTOR_ROWS);
     let rows = parent.rows(available)?;
     let Some(integral) = pivot_equations(
         &rows,
@@ -407,7 +407,7 @@ fn guess_pivots(
 /// Search an invariant annihilator system whose module contains `remainder`
 /// (module documentation), with parent rows checked from the base `from`
 /// on: `None` when no ansatz size gives one.
-pub(in crate::recurrence::lift) fn find_invariant_annihilator_system(
+pub fn find_invariant_annihilator_system(
     remainder: &DOp,
     parent: &PreparedLiftRule,
     from: usize,

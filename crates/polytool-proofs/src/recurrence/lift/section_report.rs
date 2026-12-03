@@ -30,19 +30,6 @@ type Q = BigRational;
 /// JSON schema tag of a serialized [`VeroneseSectionCertification`].
 pub const VERONESE_SECTION_CERTIFICATE_SCHEMA: &str = "polytool.recurrence-veronese-certificate.v1";
 
-/// Largest modulus `r` accepted by [`certify_veronese_section_lift`].
-pub const MAX_VERONESE_CERTIFY_MODULUS: usize = 4;
-
-/// Largest `|s|` of the index shift of a candidate.
-pub const MAX_VERONESE_CERTIFY_INDEX_SHIFT: usize = 4;
-
-/// Largest derivative order of the input and the parent rules.
-pub const MAX_VERONESE_CERTIFY_DERIVATIVE_ORDER: usize = 6;
-
-/// Largest number of operator terms in a transported system, a remainder or
-/// the quotients of a pseudo-division.
-pub const MAX_VERONESE_OPERATOR_TERMS: usize = 10_000;
-
 /// Largest number of rows compared exactly (also the bound on the rows that
 /// the exceptional bases of a certificate may require).
 pub const MAX_VERONESE_CHECKED_ROWS: usize = 64;

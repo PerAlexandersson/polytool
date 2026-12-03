@@ -338,7 +338,7 @@ mod tests {
             None,
         );
         let template = discover_recurrence_proofs(&record, &Default::default()).unwrap();
-        let corpus = include_str!("../../../../../../../tests/fixtures/theorem-report-wire.jsonl");
+        let corpus = include_str!("../../../../../../tests/fixtures/theorem-report-wire.jsonl");
         let mut checked = 0;
         for line in corpus.lines() {
             let case: serde_json::Value = serde_json::from_str(line).unwrap();

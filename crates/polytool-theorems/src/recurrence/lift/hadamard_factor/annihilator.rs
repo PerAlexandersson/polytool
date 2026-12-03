@@ -25,25 +25,25 @@ type Q = BigRational;
 /// `A(n)` with its invariance certificate
 /// `nu(n, x) A(n + 1) o T(n) = B(n) o A(n)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::recurrence::lift) struct InvariantAnnihilator {
+pub struct InvariantAnnihilator {
     /// `A(n)`, shift-free, of positive order.
-    pub(in crate::recurrence::lift) annihilator: DOp,
+    pub annihilator: DOp,
     /// `nu(n, x)`.
-    pub(in crate::recurrence::lift) step_multiplier: Biv,
+    pub step_multiplier: Biv,
     /// `B(n)`, shift-free.
-    pub(in crate::recurrence::lift) step_quotient: DOp,
+    pub step_quotient: DOp,
 }
 
 /// `T(n)` of a first-order parent relation `g(n) S + C_0(n)` (leader free of
 /// `x` and `D`): `T = -C_0`, so `g(n) P_(n+1) = T(n) P_n` wherever the
 /// relation holds.  `None` for parents of other orders.
-pub(in crate::recurrence::lift) fn step_operator(parent: &DOp) -> Option<DOp> {
+pub fn step_operator(parent: &DOp) -> Option<DOp> {
     let (k, _) = x_free_leader(parent).ok()?;
     (k == 1).then(|| parent.column(0).scale(&-Q::one()))
 }
 
 /// `A(n + by)`: every coefficient shifted in `n`.
-pub(super) fn shift_coefficients(op: &DOp, by: i64) -> DOp {
+pub fn shift_coefficients(op: &DOp, by: i64) -> DOp {
     let mut out = DOp::default();
     for (key, coefficient) in &op.0 {
         out.add_term(*key, coefficient.shift_index(by));
@@ -52,10 +52,7 @@ pub(super) fn shift_coefficients(op: &DOp, by: i64) -> DOp {
 }
 
 /// `nu A(n + 1) o T(n) - B o A(n)` vanishes.
-pub(in crate::recurrence::lift) fn invariance_holds(
-    invariant: &InvariantAnnihilator,
-    step: &DOp,
-) -> bool {
+pub fn invariance_holds(invariant: &InvariantAnnihilator, step: &DOp) -> bool {
     let left = shift_coefficients(&invariant.annihilator, 1)
         .compose(step)
         .left_multiply(&invariant.step_multiplier);
@@ -65,7 +62,7 @@ pub(in crate::recurrence::lift) fn invariance_holds(
 
 /// The integer bases `n >= from` where `p(n, .)` vanishes identically (the
 /// integer roots of the gcd of its `x`-columns); empty for `p` free of `n`.
-pub(in crate::recurrence::lift) fn vanishing_bases(p: &Biv, from: usize) -> Vec<usize> {
+pub fn vanishing_bases(p: &Biv, from: usize) -> Vec<usize> {
     let (content, _) = content_and_primitive(p);
     if vec_poly::degree(&content).unwrap_or(0) == 0 {
         return Vec::new();
@@ -155,7 +152,7 @@ fn bivariate_gcd(a: &Biv, b: &Biv) -> Biv {
 
 /// `p / divisor` when the division is exact (lexicographic division, `n`
 /// before `x`), `None` otherwise.
-pub(in crate::recurrence::lift) fn bivariate_exact_quotient(p: &Biv, divisor: &Biv) -> Option<Biv> {
+pub fn bivariate_exact_quotient(p: &Biv, divisor: &Biv) -> Option<Biv> {
     let divisor_degree = n_degree(divisor)?;
     let divisor_row = &divisor.rows()[divisor_degree];
     let divisor_x_degree = vec_poly::degree(divisor_row)?;
@@ -183,7 +180,7 @@ pub(in crate::recurrence::lift) fn bivariate_exact_quotient(p: &Biv, divisor: &B
 /// polynomials in `n` and `x`) and made monic in its leading rational
 /// coefficient.  Only shortens the coefficients; the proof does not depend
 /// on it.
-pub(in crate::recurrence::lift) fn primitive_operator(op: &DOp) -> DOp {
+pub fn primitive_operator(op: &DOp) -> DOp {
     let common = op.0.values().fold(Biv::zero(), |gcd, coefficient| {
         bivariate_gcd(&gcd, coefficient)
     });
@@ -226,7 +223,7 @@ fn right_gcd(f: &DOp, g: &DOp, max_terms: usize) -> Result<DOp, RecurrenceError>
 /// Search an invariant annihilator dividing `remainder` (module
 /// documentation): `None` when the gcd loop reaches order zero or an
 /// operator without a derivative.
-pub(in crate::recurrence::lift) fn find_invariant_annihilator(
+pub fn find_invariant_annihilator(
     remainder: &DOp,
     step: &DOp,
     max_terms: usize,
@@ -253,7 +250,7 @@ pub(in crate::recurrence::lift) fn find_invariant_annihilator(
 
 /// `mu(n, x)` as `c(n) p(x)` when its primitive part (over `Q[n]`) is free
 /// of `n`: `(c, p)`.
-pub(super) fn separated_multiplier(mu: &Biv) -> Option<(Vec<Q>, Vec<Q>)> {
+pub fn separated_multiplier(mu: &Biv) -> Option<(Vec<Q>, Vec<Q>)> {
     let (content, primitive) = content_and_primitive(mu);
     if mu.is_zero() || !primitive.is_index_free() {
         return None;

@@ -12,12 +12,12 @@ use crate::polynomial::Polynomial;
 use num_traits::{One, Signed, Zero};
 
 /// Exact univariate polynomial with rational coefficients.
-pub(super) type UnivariatePolynomial = Polynomial<BigRational>;
+pub type UnivariatePolynomial = Polynomial<BigRational>;
 /// Polynomial in `L` with coefficients in `Q[x]` (or `Q[y]`).
-pub(super) type BivariatePolynomial = Polynomial<UnivariatePolynomial>;
+pub type BivariatePolynomial = Polynomial<UnivariatePolynomial>;
 
 /// Build a bivariate polynomial from `[i][j]` = coefficient of `L^i v^j`.
-pub(super) fn bivariate_from_coefficients(rows: &[Vec<BigRational>]) -> BivariatePolynomial {
+pub fn bivariate_from_coefficients(rows: &[Vec<BigRational>]) -> BivariatePolynomial {
     Polynomial::new(
         rows.iter()
             .map(|row| Polynomial::new(row.clone()))
@@ -27,7 +27,7 @@ pub(super) fn bivariate_from_coefficients(rows: &[Vec<BigRational>]) -> Bivariat
 
 /// The `[i][j]` coefficient layout, each row trimmed of trailing zeros (a
 /// zero row is empty).
-pub(super) fn bivariate_to_coefficients(polynomial: &BivariatePolynomial) -> Vec<Vec<BigRational>> {
+pub fn bivariate_to_coefficients(polynomial: &BivariatePolynomial) -> Vec<Vec<BigRational>> {
     polynomial
         .coeffs()
         .iter()
@@ -36,12 +36,12 @@ pub(super) fn bivariate_to_coefficients(polynomial: &BivariatePolynomial) -> Vec
 }
 
 /// Degree in `L` (0 for the zero polynomial).
-pub(super) fn degree_in_shift(polynomial: &BivariatePolynomial) -> usize {
+pub fn degree_in_shift(polynomial: &BivariatePolynomial) -> usize {
     polynomial.degree().unwrap_or(0)
 }
 
 /// Largest degree in the second variable over all coefficients of `L^i`.
-pub(super) fn degree_in_second_variable(polynomial: &BivariatePolynomial) -> usize {
+pub fn degree_in_second_variable(polynomial: &BivariatePolynomial) -> usize {
     polynomial
         .coeffs()
         .iter()
@@ -51,14 +51,14 @@ pub(super) fn degree_in_second_variable(polynomial: &BivariatePolynomial) -> usi
 }
 
 /// Whether the leading coefficient in `L` is the constant 1.
-pub(super) fn is_monic_in_shift(polynomial: &BivariatePolynomial) -> bool {
+pub fn is_monic_in_shift(polynomial: &BivariatePolynomial) -> bool {
     polynomial
         .leading_coefficient()
         .is_some_and(|leading| leading == Polynomial::one())
 }
 
 /// `p(v^power)` for a univariate `p(v)`.
-pub(super) fn substitute_power_univariate(
+pub fn substitute_power_univariate(
     polynomial: &UnivariatePolynomial,
     power: usize,
 ) -> UnivariatePolynomial {
@@ -74,7 +74,7 @@ pub(super) fn substitute_power_univariate(
 }
 
 /// Substitute `v^power` for the second variable in every coefficient of `L^i`.
-pub(super) fn substitute_power_bivariate(
+pub fn substitute_power_bivariate(
     polynomial: &BivariatePolynomial,
     power: usize,
 ) -> BivariatePolynomial {
@@ -88,7 +88,7 @@ pub(super) fn substitute_power_bivariate(
 }
 
 /// The coefficient section `V_{r,j}(p)(y) = sum_k [x^(r k + j)] p(x) y^k`.
-pub(super) fn coefficient_section(
+pub fn coefficient_section(
     coefficients: &[BigRational],
     modulus: usize,
     residue: usize,
@@ -104,7 +104,7 @@ pub(super) fn coefficient_section(
 }
 
 /// `sum_a x^a s_a(x^r)` from the sections `s_0, ..., s_(r-1)`.
-pub(super) fn assemble_from_sections(sections: &[UnivariatePolynomial]) -> UnivariatePolynomial {
+pub fn assemble_from_sections(sections: &[UnivariatePolynomial]) -> UnivariatePolynomial {
     let modulus = sections.len();
     let length = sections
         .iter()
@@ -131,7 +131,7 @@ pub(super) fn assemble_from_sections(sections: &[UnivariatePolynomial]) -> Univa
 /// `L`).  Since `y` is transcendental, `x^r - y` is irreducible, and the
 /// determinant of multiplication is the field norm, which is the product
 /// over the `r` conjugates `x -> w x`.
-pub(super) fn veronese_norm(parent: &BivariatePolynomial, modulus: usize) -> BivariatePolynomial {
+pub fn veronese_norm(parent: &BivariatePolynomial, modulus: usize) -> BivariatePolynomial {
     let sections: Vec<BivariatePolynomial> = (0..modulus)
         .map(|residue| {
             Polynomial::new(
@@ -196,7 +196,7 @@ fn laplace_determinant(
 /// Division in `Q[v][L]` by a divisor monic in `L`: `(quotient, remainder)`.
 ///
 /// Returns `None` when the divisor is not monic in `L`.
-pub(super) fn divide_monic_in_shift(
+pub fn divide_monic_in_shift(
     dividend: &BivariatePolynomial,
     divisor: &BivariatePolynomial,
 ) -> Option<(BivariatePolynomial, BivariatePolynomial)> {
@@ -226,7 +226,7 @@ pub(super) fn divide_monic_in_shift(
 
 /// Exact quotient `dividend / divisor` in `Q[v]`, or `None` when the division
 /// leaves a remainder (or the divisor is zero).
-pub(super) fn exact_quotient(
+pub fn exact_quotient(
     dividend: &UnivariatePolynomial,
     divisor: &UnivariatePolynomial,
 ) -> Option<UnivariatePolynomial> {
@@ -239,25 +239,25 @@ pub(super) fn exact_quotient(
 
 /// Exact sign-and-roots summary of one polynomial row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct RowShape {
+pub struct RowShape {
     /// The row is the zero polynomial.
-    pub(super) is_zero: bool,
+    pub is_zero: bool,
     /// All nonzero coefficients have the same sign.
-    pub(super) has_one_sign: bool,
+    pub has_one_sign: bool,
     /// The row is nonzero and has only real roots.
-    pub(super) is_real_rooted: bool,
+    pub is_real_rooted: bool,
 }
 
 impl RowShape {
     /// Nonzero, coefficients of one sign and real-rooted: all roots in `(-inf, 0]`.
-    pub(super) fn has_nonpositive_real_roots(self) -> bool {
+    pub fn has_nonpositive_real_roots(self) -> bool {
         !self.is_zero && self.has_one_sign && self.is_real_rooted
     }
 }
 
 /// Classify a row exactly: zero, one coefficient sign, real-rootedness (after
 /// clearing denominators, through [`crate::is_real_rooted_bigint_coeffs`]).
-pub(super) fn classify_row(coefficients: &[BigRational]) -> RowShape {
+pub fn classify_row(coefficients: &[BigRational]) -> RowShape {
     if coefficients.iter().all(Zero::is_zero) {
         return RowShape {
             is_zero: true,
@@ -277,7 +277,7 @@ pub(super) fn classify_row(coefficients: &[BigRational]) -> RowShape {
 
 /// Plain-text form of a bivariate polynomial with `[i][j]` = coefficient of
 /// `L^i v^j`, highest power of `L` first, for example `L^2 - L - x`.
-pub(super) fn format_shift_polynomial(coefficients: &[Vec<BigRational>], variable: &str) -> String {
+pub fn format_shift_polynomial(coefficients: &[Vec<BigRational>], variable: &str) -> String {
     let mut terms: Vec<String> = Vec::new();
     for (shift_power, row) in coefficients.iter().enumerate().rev() {
         for (variable_power, coefficient) in row.iter().enumerate() {
@@ -323,9 +323,140 @@ pub(super) fn format_shift_polynomial(coefficients: &[Vec<BigRational>], variabl
     result
 }
 
+/// All exponent vectors `a` with `a_i <= multiplicity_i` and
+/// `sum a_i deg_L(f_i) == target`, in lexicographic order.
+pub fn collect_exponent_vectors(
+    shift_degrees: &[usize],
+    multiplicities: &[usize],
+    target: usize,
+    current: &mut Vec<usize>,
+    position: usize,
+    output: &mut Vec<Vec<usize>>,
+) {
+    if position == shift_degrees.len() {
+        if target == 0 {
+            output.push(current.clone());
+        }
+        return;
+    }
+    let degree = shift_degrees[position];
+    let mut exponent = 0;
+    while exponent <= multiplicities[position] && exponent * degree <= target {
+        current[position] = exponent;
+        collect_exponent_vectors(
+            shift_degrees,
+            multiplicities,
+            target - exponent * degree,
+            current,
+            position + 1,
+            output,
+        );
+        exponent += 1;
+    }
+    current[position] = 0;
+}
+
+/// Outcome of the exact seed solve.
+pub enum SeedSolve {
+    Solved(Vec<UnivariatePolynomial>),
+    NotDetermined,
+    NotPolynomial,
+}
+
+/// Parent recurrence `P_n = sum_k -g_(e-k)(x) P_(n-k)` of a monic `G`.
+pub fn parent_recurrence_from_characteristic(parent: &BivariatePolynomial) -> Recurrence {
+    let order = degree_in_shift(parent);
+    let mut terms = Vec::new();
+    for offset in 1..=order {
+        let coefficient = -parent.coeff(order - offset);
+        if coefficient.is_zero() && offset < order {
+            continue;
+        }
+        let row = if coefficient.is_zero() {
+            vec![BigRational::zero()]
+        } else {
+            coefficient.coeffs().to_vec()
+        };
+        terms.push(RecurrenceTerm::new(
+            offset,
+            0,
+            BivarPoly::from_coefficients_normalized(vec![row]),
+        ));
+    }
+    Recurrence {
+        terms,
+        denominator: None,
+        inhomogeneous: None,
+    }
+}
+
+pub fn polynomial_row(polynomial: &UnivariatePolynomial) -> Vec<BigRational> {
+    if polynomial.is_zero() {
+        vec![BigRational::zero()]
+    } else {
+        polynomial.coeffs().to_vec()
+    }
+}
+
+/// Solve `matrix * s = rhs` over `Q(y)` exactly by fraction-free (Bareiss)
+/// elimination with row pivoting on the first `columns` independent rows,
+/// and require a polynomial solution.
+pub fn solve_section_system(
+    matrix: &[Vec<UnivariatePolynomial>],
+    rhs: &[UnivariatePolynomial],
+    columns: usize,
+) -> Result<SeedSolve, RecurrenceError> {
+    let row_count = matrix.len();
+    let mut augmented: Vec<Vec<UnivariatePolynomial>> = matrix
+        .iter()
+        .zip(rhs)
+        .map(|(row, value)| {
+            let mut row = row.clone();
+            row.push(value.clone());
+            row
+        })
+        .collect();
+    let mut previous_pivot = UnivariatePolynomial::one();
+    for column in 0..columns {
+        let Some(pivot_row) = (column..row_count).find(|&row| !augmented[row][column].is_zero())
+        else {
+            return Ok(SeedSolve::NotDetermined);
+        };
+        augmented.swap(column, pivot_row);
+        let (upper, lower) = augmented.split_at_mut(column + 1);
+        let pivot_row = &upper[column];
+        let pivot = pivot_row[column].clone();
+        for row in lower.iter_mut() {
+            let factor = std::mem::replace(&mut row[column], UnivariatePolynomial::zero());
+            for (entry, pivot_entry) in row.iter_mut().zip(pivot_row).skip(column + 1) {
+                let value = pivot.clone() * entry.clone() - factor.clone() * pivot_entry.clone();
+                *entry = exact_quotient(&value, &previous_pivot).ok_or_else(|| {
+                    RecurrenceError::VerificationFailed(
+                        "fraction-free elimination produced an inexact division".into(),
+                    )
+                })?;
+            }
+        }
+        previous_pivot = pivot;
+    }
+    let mut solution = vec![UnivariatePolynomial::zero(); columns];
+    for column in (0..columns).rev() {
+        let mut numerator = augmented[column][columns].clone();
+        for later in column + 1..columns {
+            numerator = numerator - augmented[column][later].clone() * solution[later].clone();
+        }
+        match exact_quotient(&numerator, &augmented[column][column]) {
+            Some(quotient) => solution[column] = quotient,
+            None => return Ok(SeedSolve::NotPolynomial),
+        }
+    }
+    Ok(SeedSolve::Solved(solution))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use num_bigint::BigInt;
 
     fn q(value: i64) -> BigRational {
         BigRational::from_integer(BigInt::from(value))

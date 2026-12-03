@@ -26,21 +26,21 @@ type Q = BigRational;
 
 /// What the menu theorem of one operator gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::recurrence) struct OperatorTransfer {
+pub struct OperatorTransfer {
     /// The theorem with its reference.
-    pub(in crate::recurrence) theorem: String,
+    pub theorem: String,
     /// The side conditions of the theorem for every `n >= n0`.
-    pub(in crate::recurrence) hypotheses: Vec<LiftHypothesis>,
+    pub hypotheses: Vec<LiftHypothesis>,
     /// The input region when every used parent row is zero or real-rooted
     /// with every root in `(-inf, 0]`; `None` when no theorem applies.
-    pub(in crate::recurrence) from_nonpositive: Option<RootInterval>,
+    pub from_nonpositive: Option<RootInterval>,
     /// Whether the theorem also gives real-rootedness of the input rows
     /// from parent rows that are real-rooted anywhere on the line.
-    pub(in crate::recurrence) from_real_line: bool,
+    pub from_real_line: bool,
     /// The row route of the Lean library RealRooted, when one matches.
-    pub(in crate::recurrence) lean_route: Option<String>,
+    pub lean_route: Option<String>,
     /// RealRooted (or Mathlib) declarations behind the theorem.
-    pub(in crate::recurrence) lean_declarations: Vec<String>,
+    pub lean_declarations: Vec<String>,
 }
 
 fn strings(values: &[&str]) -> Vec<String> {
@@ -204,7 +204,7 @@ fn discriminant_hypothesis(
 /// The side conditions of `f(n, theta)` (`require_nonpositive`: real roots,
 /// all `<= 0`) or `phi(n, D)` (real roots); returns the hypotheses and
 /// whether the coefficients are proved to have one sign for every `n`.
-pub(in crate::recurrence) fn polynomial_hypotheses(
+pub fn polynomial_hypotheses(
     prefix: &str,
     variable: &str,
     coefficients: &[IndexRationalFunction],
@@ -423,7 +423,7 @@ const HERMITE_CRITERION: &str = "Hermite's criterion: the Hermite form (s_(i+j))
 
 /// `operator_coefficients_defined`: the common denominator `delta(n)` of
 /// the operator coefficients is nonzero for every `n >= n0`.
-pub(super) fn denominator_hypothesis(delta: &[Q], n0: usize) -> LiftHypothesis {
+pub fn denominator_hypothesis(delta: &[Q], n0: usize) -> LiftHypothesis {
     sign_hypothesis(
         "operator_coefficients_defined",
         "the operator coefficients are finite at every n >= n0 (their denominators do not \
@@ -692,10 +692,7 @@ fn euler_step_hypotheses(
 
 /// The transfer theorem, side conditions, regions and Lean names of
 /// `operator` on the index domain `n >= n0`.
-pub(in crate::recurrence) fn operator_transfer(
-    operator: &PreserverOperator,
-    n0: usize,
-) -> OperatorTransfer {
+pub fn operator_transfer(operator: &PreserverOperator, n0: usize) -> OperatorTransfer {
     match operator {
         PreserverOperator::EulerPolynomial { coefficients } => {
             let (hypotheses, _) =

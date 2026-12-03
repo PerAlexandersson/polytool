@@ -20,6 +20,21 @@
   re-exported from `cyclic_sieving` and the crate root). Search modules that
   the proof routes use (`recurrence::implicit`, `recurrence::transform`, ...)
   are hidden public modules. No computed result changes.
+- The theorem routes are a layer of their own (issue #120): the new crate
+  `polytool-theorems`, between `polytool-recurrence` and `polytool-proofs`,
+  holds the real-rootedness theorem checks (`recurrence::check_*_theorem`,
+  `RealRootednessTheorem` and its registry, route certificates), `bkw`, the
+  affine-coordinate stage, and the exact lift algebra the theorems share
+  with the lifts (Veronese sections and section certificates, the
+  Hadamard-factor annihilators and certificates, the preserver menu and its
+  transfer theorems). `polytool-proofs` keeps the lifts, the parent
+  cascade, proof discovery and `renewal`. In a release build at `-j 2` the
+  proof layer took 1.72 GB in one compiler call; the two crates now take
+  about 1.1 GB each, and the largest call is the binary's (1.3 GB). Every public
+  path of the facade stays valid; `MAX_HADAMARD_FACTOR_ROWS` is now defined
+  with the Hadamard-factor certificates (still `recurrence::MAX_HADAMARD_FACTOR_ROWS`),
+  and items that `polytool-proofs` needs from the theorem layer are hidden
+  public items. No computed result changes.
 - The `polytool` binary needs the new default `cli` feature, which owns the
   `clap` dependency. The MCP server, the Python bindings and the fuzz targets
   depend on the library without default features and no longer compile clap.

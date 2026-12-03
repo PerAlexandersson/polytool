@@ -26,10 +26,10 @@ use crate::BigRational;
 type Q = BigRational;
 
 /// Largest derivative order of a rule accepted by the two lifts.
-pub(in crate::recurrence::lift) const MAX_LIFT_DERIVATIVE_ORDER: usize = 6;
+pub const MAX_LIFT_DERIVATIVE_ORDER: usize = 6;
 
 /// Largest number of identifying rows of a rule.
-pub(in crate::recurrence::lift) const MAX_LIFT_IDENTIFYING_ROWS: usize = 64;
+pub const MAX_LIFT_IDENTIFYING_ROWS: usize = 64;
 
 /// A scalar rule validated for the lifts ([`prepare_lift_rule`]), with its
 /// identifying seeds: the rows `first_index, ..., first_index + K - 1` that
@@ -49,7 +49,7 @@ pub struct PreparedLiftRule {
     /// trimmed; `seeds[0]` is row `first_index`.
     pub seeds: Vec<Vec<Q>>,
     /// The rule at base index `n` (`ImplicitRelation::from_recurrence`).
-    pub(crate) relation: DOp,
+    pub relation: DOp,
     /// The leader shift `R` (the order of the rule).
     pub leader_shift: usize,
 }
@@ -77,7 +77,7 @@ impl PreparedLiftRule {
 
     /// The first base index at which the relation holds for the generated
     /// rows: `first_index + K - R`.
-    pub(in crate::recurrence::lift) fn valid_from_base(&self) -> usize {
+    pub fn valid_from_base(&self) -> usize {
         self.first_index + self.seeds.len() - self.leader_shift
     }
 }
@@ -91,7 +91,7 @@ impl PreparedLiftRule {
 /// [`RecurrenceError::Unsupported`] naming the `name` recurrence when the
 /// left-hand factor is `x^e f(n)` but `x^e` does not divide the right-hand
 /// side.
-pub(in crate::recurrence::lift) fn x_free_left_hand_factor_rule(
+pub fn x_free_left_hand_factor_rule(
     rule: &Recurrence,
     name: &str,
 ) -> Result<(Recurrence, Option<LeftHandFactorNormalization>), RecurrenceError> {
@@ -216,7 +216,7 @@ pub fn prepare_lift_rule(
 }
 
 /// JSON form of a shift-free operator.
-pub(in crate::recurrence::lift) fn shift_free_json(op: &DOp) -> Vec<OperatorTermJson> {
+pub fn shift_free_json(op: &DOp) -> Vec<OperatorTermJson> {
     op.0.iter()
         .map(|((_, d), c)| OperatorTermJson {
             deriv_order: *d,
@@ -226,9 +226,7 @@ pub(in crate::recurrence::lift) fn shift_free_json(op: &DOp) -> Vec<OperatorTerm
 }
 
 /// The shift-free operator of its JSON form.
-pub(in crate::recurrence::lift) fn shift_free_from_json(
-    terms: &[OperatorTermJson],
-) -> Result<DOp, RecurrenceError> {
+pub fn shift_free_from_json(terms: &[OperatorTermJson]) -> Result<DOp, RecurrenceError> {
     let mut op = DOp::default();
     for term in terms {
         if term.deriv_order > MAX_LIFT_DERIVATIVE_ORDER * 4 {

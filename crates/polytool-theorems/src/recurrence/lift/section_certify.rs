@@ -62,6 +62,19 @@ use ore_algebra::{push_forward, right_pseudo_division, right_pseudo_division_of_
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Largest modulus `r` accepted by `certify_veronese_section_lift`.
+pub const MAX_VERONESE_CERTIFY_MODULUS: usize = 4;
+
+/// Largest `|s|` of the index shift of a candidate.
+pub const MAX_VERONESE_CERTIFY_INDEX_SHIFT: usize = 4;
+
+/// Largest derivative order of the input and the parent rules.
+pub const MAX_VERONESE_CERTIFY_DERIVATIVE_ORDER: usize = 6;
+
+/// Largest number of operator terms in a transported system, a remainder or
+/// the quotients of a pseudo-division.
+pub const MAX_VERONESE_OPERATOR_TERMS: usize = 10_000;
+
 type Q = BigRational;
 
 /// The normalisation `lambda(n)` of a candidate `Q_n = lambda(n) V_(r, j)(P_(n+s))`.
@@ -101,10 +114,10 @@ pub enum VeroneseSectionGauge {
 /// A gauge in ratio form: `lambda(n0) = initial` and
 /// `lambda(n)/lambda(n-1) = numerator(n)/denominator(n)` for `n > n0`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct RatioGauge {
-    pub(super) numerator: Vec<Q>,
-    pub(super) denominator: Vec<Q>,
-    pub(super) initial: Q,
+pub struct RatioGauge {
+    pub numerator: Vec<Q>,
+    pub denominator: Vec<Q>,
+    pub initial: Q,
 }
 
 fn parse_polynomial(values: &[String], name: &str) -> Result<Vec<Q>, RecurrenceError> {
@@ -145,7 +158,7 @@ fn require_no_roots_from(p: &[Q], from: usize, what: &str) -> Result<(), Recurre
 impl VeroneseSectionGauge {
     /// The ratio form for first index `first_index`, after checking that
     /// `lambda` is finite and nonzero at every `n >= first_index`.
-    pub(super) fn ratio_form(&self, first_index: usize) -> Result<RatioGauge, RecurrenceError> {
+    pub fn ratio_form(&self, first_index: usize) -> Result<RatioGauge, RecurrenceError> {
         match self {
             Self::None => Ok(RatioGauge {
                 numerator: vec![Q::one()],
@@ -200,7 +213,7 @@ impl VeroneseSectionGauge {
 
 impl RatioGauge {
     /// `lambda(first_index), ..., lambda(first_index + count - 1)`.
-    pub(super) fn values(&self, first_index: usize, count: usize) -> Vec<Q> {
+    pub fn values(&self, first_index: usize, count: usize) -> Vec<Q> {
         let mut values = Vec::with_capacity(count);
         let mut current = self.initial.clone();
         for offset in 0..count {
@@ -216,12 +229,12 @@ impl RatioGauge {
 }
 
 /// A polynomial in `n` as a [`Biv`] without `y`.
-pub(super) fn n_polynomial(p: &[Q]) -> Biv {
+pub fn n_polynomial(p: &[Q]) -> Biv {
     Biv::new(p.iter().map(|c| vec![c.clone()]).collect())
 }
 
 /// The coefficients of a [`Biv`] free of `y` as a polynomial in `n`.
-pub(super) fn n_coefficients(p: &Biv) -> Vec<Q> {
+pub fn n_coefficients(p: &Biv) -> Vec<Q> {
     vec_poly::trim(
         &p.rows()
             .iter()
@@ -235,7 +248,7 @@ pub(super) fn n_coefficients(p: &Biv) -> Vec<Q> {
 /// `x^e g(n)` reaches this check already normalized to `g(n)` by the lift
 /// preparation when `x^e` divides its right-hand side
 /// ([`crate::recurrence::LeftHandFactorNormalization`]).
-pub(super) fn x_free_leader(relation: &DOp) -> Result<(usize, Biv), RecurrenceError> {
+pub fn x_free_leader(relation: &DOp) -> Result<(usize, Biv), RecurrenceError> {
     let k = relation.max_shift();
     if k == 0 {
         return Err(RecurrenceError::Unsupported(
@@ -257,7 +270,7 @@ pub(super) fn x_free_leader(relation: &DOp) -> Result<(usize, Biv), RecurrenceEr
 /// pushforward (`ore_algebra::push_forward`) of the shifted relation
 /// through the gauge `a(n)/b(n)`, whose term factors
 /// `prod_(t=i+1..k) a(n+t) prod_(t=1..i) b(n+t)` are those displayed above.
-pub(super) fn gauge_parent_relation(
+pub fn gauge_parent_relation(
     parent: &DOp,
     index_shift: i64,
     gauge: &RatioGauge,
@@ -274,17 +287,17 @@ pub(super) fn gauge_parent_relation(
 
 /// `w rho = sum_nu H_nu o S^nu o Phi + R`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ForwardDivision {
+pub struct ForwardDivision {
     /// `w(n)`, free of `y`.
-    pub(super) multiplier: Biv,
+    pub multiplier: Biv,
     /// `nu -> H_nu`, rows of shift-free operators.
-    pub(super) quotients: BTreeMap<usize, Vec<DOp>>,
+    pub quotients: BTreeMap<usize, Vec<DOp>>,
     /// `R`, every entry of shift `< k`.
-    pub(super) remainder: Vec<DOp>,
+    pub remainder: Vec<DOp>,
 }
 
 impl ForwardDivision {
-    pub(super) fn remainder_is_zero(&self) -> bool {
+    pub fn remainder_is_zero(&self) -> bool {
         self.remainder.iter().all(DOp::is_zero)
     }
 }
@@ -338,7 +351,7 @@ fn check_system_leader(
 /// `ore_algebra::right_pseudo_division_of_row`, every level from the
 /// largest shift of `row` down to `k` (so `w = prod_(m=k..top) g(n + m -
 /// k)`); a `1 x 1` system is a scalar relation ([`pseudo_divide_scalar`]).
-pub(super) fn pseudo_divide_row(
+pub fn pseudo_divide_row(
     row: &[DOp],
     system: &OperatorMatrix,
     k: usize,
@@ -384,7 +397,7 @@ pub(super) fn pseudo_divide_row(
 /// leader `g(n) S^k` is free of `x` and of derivatives, by
 /// `ore_algebra::right_pseudo_division` with every level from the largest
 /// shift of `op` down to `k` (so `w = prod_(m=k..top) g(n + m - k)`).
-pub(super) fn pseudo_divide_scalar(
+pub fn pseudo_divide_scalar(
     op: &DOp,
     relation: &DOp,
     max_terms: usize,
@@ -411,7 +424,7 @@ pub(super) fn pseudo_divide_scalar(
 }
 
 /// Whether `w rho - sum_nu H_nu o S^nu o Phi - R` vanishes exactly.
-pub(super) fn division_identity_holds(
+pub fn division_identity_holds(
     row: &[DOp],
     system: &OperatorMatrix,
     division: &ForwardDivision,
@@ -433,7 +446,7 @@ pub(super) fn division_identity_holds(
 }
 
 /// `e_j^T M`: the row with `M` in column `residue`.
-pub(super) fn residue_row(relation: &DOp, modulus: usize, residue: usize) -> Vec<DOp> {
+pub fn residue_row(relation: &DOp, modulus: usize, residue: usize) -> Vec<DOp> {
     let mut row = vec![DOp::default(); modulus];
     row[residue] = relation.clone();
     row
@@ -523,7 +536,7 @@ fn shift_free_from_json(terms: &[OperatorTermJson]) -> Result<DOp, RecurrenceErr
 }
 
 impl VeroneseForwardDivisionCertificate {
-    pub(super) fn quotient_entries(division: &ForwardDivision) -> Vec<VeroneseDivisionQuotient> {
+    pub fn quotient_entries(division: &ForwardDivision) -> Vec<VeroneseDivisionQuotient> {
         let mut out = Vec::new();
         for (nu, row) in &division.quotients {
             for (component, op) in row.iter().enumerate() {

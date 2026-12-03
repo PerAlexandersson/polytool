@@ -368,7 +368,7 @@ pub use even_derivative::{
     EvenDerivativeCertificate, EvenDerivativeCoefficients, EvenDerivativeSectionCertificate,
 };
 mod map;
-use polytool_recurrence::recurrence::quadratic;
+use polytool_theorems::recurrence::quadratic;
 mod theorems;
 
 pub use map::{

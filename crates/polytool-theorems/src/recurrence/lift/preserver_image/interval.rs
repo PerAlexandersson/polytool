@@ -178,7 +178,7 @@ pub fn find_bounded_root_region_report(
 /// operators whose theorem gives a region from an interval (substitutions
 /// and Rolle operators), and for the others (not a general Weyl operator)
 /// when the parent statement with roots in `(-inf, 0]` is not proved.
-pub(super) fn wants_interval_parent(operator: &PreserverOperator, parent_proved: bool) -> bool {
+pub fn wants_interval_parent(operator: &PreserverOperator, parent_proved: bool) -> bool {
     match operator {
         PreserverOperator::Affine { .. }
         | PreserverOperator::Reversal { .. }
@@ -194,7 +194,7 @@ pub(super) fn wants_interval_parent(operator: &PreserverOperator, parent_proved:
 }
 
 /// The route label of an interval parent report.
-pub(super) fn interval_route_label(report: &RealRootednessTheoremReport) -> &'static str {
+pub fn interval_route_label(report: &RealRootednessTheoremReport) -> &'static str {
     match report.theorem {
         crate::recurrence::RealRootednessTheorem::MaWangInterval => "ma_wang_interval",
         _ => "three_term_interval",
@@ -250,7 +250,7 @@ fn affine_image(lower: &(Q, bool), upper: &(Q, bool), slope: &Q, intercept: &Q) 
 /// documentation, "Interval images"); `None` when the operator's theorem
 /// gives no region from an interval.  `from_nonpositive` is the region the
 /// operator's ray theorem gives from `(-inf, 0]`.
-pub(super) fn interval_image(
+pub fn interval_image(
     operator: &PreserverOperator,
     parent: &RealInterval,
     from_nonpositive: Option<&RootInterval>,
@@ -321,7 +321,7 @@ fn concrete(region: &RootInterval) -> Option<RealInterval> {
 
 /// Whether `inner` is contained in `outer` (both index-independent; `false`
 /// otherwise).
-pub(in crate::recurrence) fn region_contains(outer: &RootInterval, inner: &RootInterval) -> bool {
+pub fn region_contains(outer: &RootInterval, inner: &RootInterval) -> bool {
     let (Some(outer), Some(inner)) = (concrete(outer), concrete(inner)) else {
         return false;
     };

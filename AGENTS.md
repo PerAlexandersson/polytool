@@ -46,9 +46,17 @@
     `refinement`, `representation`, `leading_coefficient`, modular
     prefiltering, and the small types the proof routes share with them
     (`LiftHypothesis`, `QuadraticNumber`, the affine pencil checks).
-  - `polytool-proofs`: the proof routes `recurrence/lift` (parent lifts,
-    theorem checks, proof discovery), `bkw` and `renewal`; its `recurrence`
-    module is the complete namespace the facade exports.
+  - `polytool-theorems`: the real-rootedness theorem routes
+    `recurrence/lift/parent_theorems` (the checks, their registry and
+    certificates, and the parts of proof discovery they use), `bkw`, and the
+    exact lift algebra the theorems share with the lifts (Veronese sections,
+    section operators and certificates, the Hadamard-factor annihilators,
+    the preserver menu and its transfer theorems).
+  - `polytool-proofs`: the lifts in `recurrence/lift` (Veronese, symmetric
+    companion, Hadamard and row factors, gamma, preserver images, basis
+    maps, catalog lifts, structural closure), the parent cascade
+    `parent_proof`, the proof-discovery driver `discovery` and `renewal`;
+    its `recurrence` module is the complete namespace the facade exports.
   - `polytool-combinatorics`: leaf certificates built on core only:
     `tnn_network`, `pf_network`, `left_production`, `interlacing_matrix`,
     `brenti_sequence`, `brenti_recognition`, `cyclic_sieving`,
@@ -91,11 +99,12 @@
 - `recurrence.rs`, `real_rootedness.rs` and `linalg.rs` are facades: their
   private submodules are split by concern and re-exported, so public paths stay
   `polytool::recurrence::*` etc. Add new code to the matching submodule and
-  re-export it from the facade. The `recurrence` namespace spans three crates:
+  re-export it from the facade. The `recurrence` namespace spans four crates:
   `polytool-core` (`base`, the model), `polytool-recurrence` (`closed_form`,
   `fit`, public `generating_function`, `transform`, `implicit`, `root_domain`,
-  `refinement`, `representation`, `leading_coefficient`) and `polytool-proofs`
-  (`lift`); each crate's `recurrence` module glob re-exports the one below.
+  `refinement`, `representation`, `leading_coefficient`), `polytool-theorems`
+  (the theorem part of `lift`) and `polytool-proofs` (the lifts); each crate's
+  `recurrence` module glob re-exports the one below.
   Each group has a `<group>.rs` or `<group>/mod.rs` facade that re-exports its
   members; a cross-group helper inside one crate is `pub(in crate::recurrence)`,
   and one used by a higher crate is `#[doc(hidden)] pub`. The MCP crate
@@ -182,7 +191,8 @@
 ## Verification
 
 - Everyday loop: `cargo test -p polytool -p polytool-core -p polytool-oeis
-  -p polytool-recurrence -p polytool-proofs -p polytool-combinatorics` runs
+  -p polytool-recurrence -p polytool-theorems -p polytool-proofs
+  -p polytool-combinatorics` runs
   focused unit and integration tests on small inputs (the unit tests live in
   the layer crates; `-p polytool` alone runs the integration and CLI tests;
   `-p polytool-<layer>` tests one layer). In the standalone repository the
@@ -213,10 +223,11 @@
 - Before finishing a change run `cargo fmt --all -- --check` (in the standalone
   repository also `cargo fmt --manifest-path crates/polytool-<layer>/Cargo.toml
   -- --check` for each layer),
-  `rustfmt --edition 2021 --check crates/polytool-proofs/src/recurrence/lift/parent_theorems/*.rs crates/polytool-proofs/src/recurrence/lift/parent_theorems/*/mod.rs`
+  `rustfmt --edition 2021 --check crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs`
   from this directory (route modules are declared by a macro),
   and, with `P="-p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
-  -p polytool-proofs -p polytool-combinatorics -p exact-real-roots -p exact-algebra
+  -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p exact-real-roots
+  -p exact-algebra
   -p ore-algebra"`, `cargo clippy --locked $P --all-targets -- -D warnings`,
   `cargo test --locked $P --doc`,
   `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps $P`

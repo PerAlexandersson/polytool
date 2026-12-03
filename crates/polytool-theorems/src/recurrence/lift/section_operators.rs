@@ -42,18 +42,18 @@ use num_traits::Zero;
 /// A square matrix of operators in `(n, y, D_y, S)`; `entries[b][a]` is the
 /// entry in row `b` and column `a`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct OperatorMatrix {
-    pub(super) entries: Vec<Vec<DOp>>,
+pub struct OperatorMatrix {
+    pub entries: Vec<Vec<DOp>>,
 }
 
 impl OperatorMatrix {
-    pub(super) fn zero(size: usize) -> Self {
+    pub fn zero(size: usize) -> Self {
         Self {
             entries: vec![vec![DOp::default(); size]; size],
         }
     }
 
-    pub(super) fn identity(size: usize) -> Self {
+    pub fn identity(size: usize) -> Self {
         let mut matrix = Self::zero(size);
         for (b, row) in matrix.entries.iter_mut().enumerate() {
             row[b] = DOp::single(0, 0, Biv::one());
@@ -61,11 +61,11 @@ impl OperatorMatrix {
         matrix
     }
 
-    pub(super) fn size(&self) -> usize {
+    pub fn size(&self) -> usize {
         self.entries.len()
     }
 
-    pub(super) fn add(&self, other: &Self) -> Self {
+    pub fn add(&self, other: &Self) -> Self {
         Self {
             entries: self
                 .entries
@@ -77,7 +77,7 @@ impl OperatorMatrix {
     }
 
     #[cfg(test)]
-    pub(super) fn sub(&self, other: &Self) -> Self {
+    pub fn sub(&self, other: &Self) -> Self {
         Self {
             entries: self
                 .entries
@@ -89,7 +89,7 @@ impl OperatorMatrix {
     }
 
     /// The product `self o other` (entries composed in the Ore algebra).
-    pub(super) fn compose(&self, other: &Self) -> Self {
+    pub fn compose(&self, other: &Self) -> Self {
         let size = self.size();
         let mut out = Self::zero(size);
         for b in 0..size {
@@ -108,7 +108,7 @@ impl OperatorMatrix {
     }
 
     /// `self o S^shift`: every entry is multiplied by `S^shift` on the right.
-    pub(super) fn times_shift(&self, shift: usize) -> Self {
+    pub fn times_shift(&self, shift: usize) -> Self {
         Self {
             entries: self
                 .entries
@@ -119,7 +119,7 @@ impl OperatorMatrix {
     }
 
     /// Total number of stored operator terms.
-    pub(super) fn term_count(&self) -> usize {
+    pub fn term_count(&self) -> usize {
         self.entries.iter().flatten().map(|op| op.0.len()).sum()
     }
 
@@ -127,7 +127,7 @@ impl OperatorMatrix {
     /// `a` of the row with index `origin + i`; `None` when a referenced row
     /// is missing.
     #[cfg(test)]
-    pub(super) fn apply(
+    pub fn apply(
         &self,
         sections: &[Vec<Vec<BigRational>>],
         origin: usize,
@@ -142,7 +142,7 @@ impl OperatorMatrix {
 
 /// `op o S^shift`: the shift key of every term grows by `shift` (the
 /// coefficient stands on the left, so nothing is substituted).
-pub(super) fn right_shift(op: &DOp, shift: usize) -> DOp {
+pub fn right_shift(op: &DOp, shift: usize) -> DOp {
     let mut out = DOp::default();
     for ((i, d), c) in &op.0 {
         out.add_term((i + shift, *d), c.clone());
@@ -152,7 +152,7 @@ pub(super) fn right_shift(op: &DOp, shift: usize) -> DOp {
 
 /// `sum_a row[a] F_a` at base index `n` (see [`OperatorMatrix::apply`]).
 #[cfg(test)]
-pub(super) fn apply_row_operator(
+pub fn apply_row_operator(
     row: &[DOp],
     sections: &[Vec<Vec<BigRational>>],
     origin: usize,
@@ -170,7 +170,7 @@ pub(super) fn apply_row_operator(
 
 /// The multiplication matrix `X^e` (a matrix of multiplication operators).
 #[cfg(test)]
-pub(super) fn power_of_multiplication_matrix(modulus: usize, exponent: usize) -> OperatorMatrix {
+pub fn power_of_multiplication_matrix(modulus: usize, exponent: usize) -> OperatorMatrix {
     let mut matrix = OperatorMatrix::zero(modulus);
     for b in 0..modulus {
         for a in 0..modulus {
@@ -184,7 +184,7 @@ pub(super) fn power_of_multiplication_matrix(modulus: usize, exponent: usize) ->
 }
 
 /// The derivative matrix `DD` of the module documentation.
-pub(super) fn derivative_matrix(modulus: usize) -> OperatorMatrix {
+pub fn derivative_matrix(modulus: usize) -> OperatorMatrix {
     let r = q_usize(modulus);
     let mut matrix = OperatorMatrix::zero(modulus);
     for b in 0..modulus - 1 {
@@ -230,7 +230,7 @@ fn transport_coefficient(coefficient: &Biv, modulus: usize) -> OperatorMatrix {
 ///
 /// `max_terms` bounds the number of stored terms of every intermediate
 /// matrix; exceeding it is a [`RecurrenceError::LimitExceeded`].
-pub(super) fn transport_to_sections(
+pub fn transport_to_sections(
     op: &DOp,
     modulus: usize,
     max_terms: usize,
@@ -256,7 +256,7 @@ pub(super) fn transport_to_sections(
     Ok(out)
 }
 
-pub(super) fn check_term_budget(count: usize, max_terms: usize) -> Result<(), RecurrenceError> {
+pub fn check_term_budget(count: usize, max_terms: usize) -> Result<(), RecurrenceError> {
     if count > max_terms {
         return Err(RecurrenceError::BudgetExhausted(format!(
             "an operator in the Veronese section transport has {count} terms, more than the \
@@ -268,7 +268,7 @@ pub(super) fn check_term_budget(count: usize, max_terms: usize) -> Result<(), Re
 
 /// Component `residue` of the modulus-`modulus` sections of a coefficient
 /// row: `V_(r, j)(P)(y) = sum_k [x^(r k + j)] P y^k`, trimmed (`[0]` for zero).
-pub(super) fn section_row(row: &[BigRational], modulus: usize, residue: usize) -> Vec<BigRational> {
+pub fn section_row(row: &[BigRational], modulus: usize, residue: usize) -> Vec<BigRational> {
     vec_poly::trim(
         &row.iter()
             .skip(residue)

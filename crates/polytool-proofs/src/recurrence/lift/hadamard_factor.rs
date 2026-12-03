@@ -228,20 +228,14 @@
 //! [`crate::recurrence::LiftSummary`] mapping) and `prepare` (input
 //! validation shared with the row-factor lifts).
 
-pub(super) mod annihilator;
-pub(super) mod annihilator_system;
-pub(super) mod certify;
-pub(super) mod factor;
+// The exact algebra, shared with the theorem routes.
+pub(super) use polytool_theorems::recurrence::lift::hadamard_factor::{
+    annihilator, annihilator_system, certify, factor, prepare,
+};
 pub(in crate::recurrence::lift) mod interlacing;
-pub(super) mod prepare;
 mod report;
 pub(super) mod search;
 
-pub use certify::{
-    HadamardAnnihilatorGenerator, HadamardAnnihilatorSystem, HadamardDivisionQuotient,
-    HadamardFactorCertificate, MAX_HADAMARD_OPERATOR_TERMS,
-};
-pub use factor::{HadamardFactor, HadamardFactorTerm};
 pub use report::{
     HadamardFactorIdentityStatus, HadamardFactorLift, HadamardFactorLiftReport,
     HadamardFactorRejection, HadamardFactorRejectionKind, HadamardHiddenCoefficients,
@@ -249,5 +243,4 @@ pub use report::{
 };
 pub use search::{
     find_hadamard_factor_lifts, HadamardFactorLiftOptions, MAX_HADAMARD_BINOMIAL_OFFSET,
-    MAX_HADAMARD_FACTOR_ROWS,
 };

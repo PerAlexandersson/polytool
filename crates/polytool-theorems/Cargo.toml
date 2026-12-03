@@ -1,0 +1,40 @@
+[package]
+name = "polytool-theorems"
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+description = "Polytool real-rootedness theorem routes: the theorem checks and their registry, BKW, and the exact lift algebra they share"
+repository = "https://github.com/PerAlexandersson/polytool"
+keywords = ["polynomials", "recurrences", "real-rootedness", "combinatorics"]
+categories = ["mathematics", "science"]
+
+[lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+[lints.clippy]
+needless_range_loop = "allow"
+
+[features]
+default = ["parallel"]
+parallel = ["polytool-recurrence/parallel"]
+full-tests = ["polytool-recurrence/full-tests"]
+test-hooks = ["polytool-recurrence/test-hooks"]
+
+[dependencies]
+polytool-recurrence = { version = "0.9.0", path = "../polytool-recurrence", default-features = false }
+ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+num-integer = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The doctests show the public paths of the `polytool` facade.
+polytool = { path = "../..", default-features = false }

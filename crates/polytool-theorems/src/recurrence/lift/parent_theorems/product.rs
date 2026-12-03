@@ -110,8 +110,8 @@ pub fn classify_product_recurrence(
     if classes.is_proved() {
         return Ok(classes.conclusion);
     }
-    if let Some((from, _)) = discovery::tail_start(rule, first_index, seeds, &options) {
-        let tail = discovery::tail_record(rule, first_index, seeds, from)?;
+    if let Some((from, _)) = discovery_support::tail_start(rule, first_index, seeds, &options) {
+        let tail = discovery_support::tail_record(rule, first_index, seeds, from)?;
         let (rule, first, seeds) = tail.to_recurrence_parts()?;
         let tail = check_product_recurrence_theorem(&rule, first, &seeds, &options)?;
         if tail.is_proved() {

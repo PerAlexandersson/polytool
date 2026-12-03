@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.82"
 license = "MIT"
 authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
-description = "Polytool proof routes: parent-sequence lifts, real-rootedness theorem checks, BKW and renewal theorems"
+description = "Polytool proof discovery: parent-sequence lifts (Veronese sections, symmetric companions, Hadamard and row factors, gamma lifts, preserver images, basis maps, catalog lifts), the parent cascade and the renewal theorems"
 repository = "https://github.com/PerAlexandersson/polytool"
 keywords = ["polynomials", "recurrences", "real-rootedness", "combinatorics"]
 categories = ["mathematics", "science"]
@@ -20,12 +20,12 @@ needless_range_loop = "allow"
 
 [features]
 default = ["parallel"]
-parallel = ["polytool-recurrence/parallel"]
-full-tests = ["polytool-recurrence/full-tests"]
-test-hooks = ["polytool-recurrence/test-hooks"]
+parallel = ["polytool-theorems/parallel"]
+full-tests = ["polytool-theorems/full-tests"]
+test-hooks = ["polytool-theorems/test-hooks"]
 
 [dependencies]
-polytool-recurrence = { version = "0.9.0", path = "../polytool-recurrence", default-features = false }
+polytool-theorems = { version = "0.9.0", path = "../polytool-theorems", default-features = false }
 ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
 exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
 num-bigint = "0.4"

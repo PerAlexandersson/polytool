@@ -43,7 +43,8 @@ jobs:
                       api/ore_algebra/index.html api/exact_real_roots/index.html \
                       api/exact_algebra/index.html api/polytool_core/index.html \
                       api/polytool_oeis/index.html api/polytool_recurrence/index.html \
-                      api/polytool_proofs/index.html api/polytool_combinatorics/index.html; do
+                      api/polytool_theorems/index.html api/polytool_proofs/index.html \
+                      api/polytool_combinatorics/index.html; do
             test -f "$RUNNER_TEMP/polytool-docs/$page" || { echo "missing $page"; exit 1; }
           done
       - uses: actions/upload-pages-artifact@v4

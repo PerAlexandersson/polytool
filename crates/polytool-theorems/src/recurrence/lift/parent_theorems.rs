@@ -1,7 +1,7 @@
 //! Paper theorems that prove a recurrence-defined family real-rooted, with
 //! every hypothesis checked exactly for all indices.
 //!
-//! - [`discover_recurrence_proofs`]: try every general criterion below (in
+//! - `discover_recurrence_proofs`: try every general criterion below (in
 //!   the order of the parent cascade), then the tail after rows that are not
 //!   real-rooted and certified alternative representations
 //!   ([`certify_recurrence_equality`]), and retain every attempt in a
@@ -180,7 +180,7 @@
 //! Each theorem's module declares its registry entry (a `ROUTE` constant):
 //! the theorem and its check at the supplied seeds, whether the check may
 //! move its induction start and which proof it prefers, the name of its
-//! [`RouteCertificate`], when [`discover_recurrence_proofs`] records its
+//! [`RouteCertificate`], when `discover_recurrence_proofs` records its
 //! attempt, whether the residue-class and index-section checks offer it on
 //! their sub-families, and how the parent cascade runs it.  The private
 //! `registry::ROUTES` lists the entries in the order of
@@ -191,7 +191,7 @@
 //! [`RealRootednessTheoremReport::verify`].
 //!
 //! Related: `parent_proof` uses these provers as parent routes of the
-//! Veronese-section lifts; [`match_recurrence_theorems`] (renewal windows) and
+//! Veronese-section lifts; `match_recurrence_theorems` (renewal windows) and
 //! the Rolle routes of [`transform_recurrence`] cover other families.
 
 use super::*;
@@ -207,26 +207,20 @@ use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-mod discovery;
-use discovery::rational_roots_of_index_free_factor;
-pub use discovery::{
-    discover_recurrence_proofs, ProofNearMiss, RecurrenceProofDiscoveryReport,
-    RecurrenceProofSummary, RECURRENCE_PROOF_DISCOVERY_SCHEMA, RECURRENCE_PROOF_SUMMARY_SCHEMA,
-};
-pub use discovery::{
-    discover_recurrence_proofs_with_options, discover_recurrence_proofs_with_stage_options,
-    discover_recurrence_proofs_with_stages, AffineCoordinate, AffineCoordinateAttempt,
-    AffineCoordinateConclusion, AffineCoordinateOptions, AffineCoordinateSearch,
-    AffineCoordinateTail, AffineInterlacingOrientation, AlternativeRepresentationOptions,
-    AlternativeRepresentationProof, AlternativeRepresentationSearch,
-    RealRootedOutsideZeroResidueClasses, RecurrenceProofStageOptions, RecurrenceProofTail,
+#[doc(hidden)]
+pub mod discovery_support;
+use discovery_support::rational_roots_of_index_free_factor;
+pub use discovery_support::{
+    AffineCoordinate, AffineCoordinateAttempt, AffineCoordinateConclusion, AffineCoordinateOptions,
+    AffineCoordinateSearch, AffineCoordinateTail, AffineInterlacingOrientation,
 };
 mod recurrence_equality;
 pub use recurrence_equality::{
     certify_recurrence_equality, RecurrenceEqualityCertificate, RECURRENCE_EQUALITY_SCHEMA,
 };
 // The registry of the theorem routes.
-mod registry;
+#[doc(hidden)]
+pub mod registry;
 use registry::{
     any_proof, route, DiscoveryPhase, DiscoveryPolicy, DiscoveryReplayPolicy, ParentPolicy,
     RoutePolicy, StartPolicy,
@@ -239,7 +233,8 @@ mod certificate;
 mod wire;
 pub use certificate::RouteCertificate;
 // Root-region helpers shared by the checks.
-mod region;
+#[doc(hidden)]
+pub mod region;
 use region::{
     has_real_roots_below, has_real_roots_in, has_real_roots_in_closed_region,
     has_real_roots_in_region, open_root_interval, proved_region, requested_region_contains,
@@ -295,15 +290,15 @@ macro_rules! define_theorem_routes {
             }
         }
 
-        pub(in crate::recurrence) static ROUTES: [TheoremRoute; [$($name),*].len()] = [
+        #[doc(hidden)]
+        pub static ROUTES: [TheoremRoute; [$($name),*].len()] = [
             $(TheoremRoute { theorem: RealRootednessTheorem::$variant,
                 policy: $module::ROUTE,
                 lean_declarations: |report| &report.lean_declarations },)*
         ];
     };
 }
-registry::theorem_routes!(define_theorem_routes);
-pub(super) use registry::theorem_routes;
+crate::theorem_routes!(define_theorem_routes);
 
 /// Outcome of a theorem check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

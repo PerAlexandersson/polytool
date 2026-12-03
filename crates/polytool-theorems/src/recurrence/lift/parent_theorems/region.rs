@@ -20,7 +20,7 @@ pub(super) use crate::real_rootedness::{
 };
 
 /// The interval with the same finite ends, both open.
-pub(super) fn open_root_interval(interval: &RealInterval) -> RootInterval {
+pub fn open_root_interval(interval: &RealInterval) -> RootInterval {
     RootInterval::from_real(&RealInterval {
         lower: interval.lower.clone(),
         lower_closed: false,
@@ -30,7 +30,7 @@ pub(super) fn open_root_interval(interval: &RealInterval) -> RootInterval {
 }
 
 /// The index-independent root region of a proved report, if any.
-pub(super) fn proved_region(report: &RealRootednessTheoremReport) -> Option<RealInterval> {
+pub fn proved_region(report: &RealRootednessTheoremReport) -> Option<RealInterval> {
     let region = report.conclusion.as_ref()?.root_region.as_ref()?;
     if !region.is_index_independent() {
         return None;
@@ -39,10 +39,7 @@ pub(super) fn proved_region(report: &RealRootednessTheoremReport) -> Option<Real
 }
 
 /// Whether the requested (open) region contains `certified`.
-pub(super) fn requested_region_contains(
-    requested: &RealInterval,
-    certified: &RealInterval,
-) -> bool {
+pub fn requested_region_contains(requested: &RealInterval, certified: &RealInterval) -> bool {
     let open = RealInterval {
         lower_closed: false,
         upper_closed: false,

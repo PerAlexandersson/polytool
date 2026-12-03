@@ -136,6 +136,8 @@ pub(in crate::recurrence::lift) fn independent_preserver(
         PreserverOperator::WeylOperator { .. } => {
             Some("a general Weyl operator has no preservation theorem".to_string())
         }
+        // `PreserverOperator` is non-exhaustive outside `polytool-theorems`.
+        _ => Some("no interlacing-preservation theorem for this operator".to_string()),
     };
     if shape_reason.is_some() {
         return shape_reason;

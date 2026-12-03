@@ -26,6 +26,9 @@ use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Largest number of rows used for detection or compared exactly.
+pub const MAX_HADAMARD_FACTOR_ROWS: usize = 64;
+
 type Q = BigRational;
 
 /// Largest number of operator terms in a conjugated relation, a division or
@@ -34,11 +37,11 @@ pub const MAX_HADAMARD_OPERATOR_TERMS: usize = 20_000;
 
 /// An operator in Laurent--Euler form `sum x^s m_(i,s)(n, theta) S^i`,
 /// keyed by `(i, s)` with `s` possibly negative.
-pub(super) type LaurentOp = BTreeMap<(usize, i64), Biv>;
+pub type LaurentOp = BTreeMap<(usize, i64), Biv>;
 
 /// The Laurent--Euler form of a normal-ordered operator, using
 /// `D^d = x^(-d) theta (theta - 1) ... (theta - d + 1)`.
-pub(super) fn laurent_euler(op: &DOp) -> LaurentOp {
+pub fn laurent_euler(op: &DOp) -> LaurentOp {
     let (j, theta) = to_theta(op);
     theta
         .into_iter()
@@ -49,12 +52,12 @@ pub(super) fn laurent_euler(op: &DOp) -> LaurentOp {
 /// `M''`: the input relation conjugated by the factor (module documentation
 /// of `hadamard_factor`), multiplied by `x^J''` and normal ordered.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct ConjugatedRelation {
-    pub(super) op: DOp,
+pub struct ConjugatedRelation {
+    pub op: DOp,
     /// `J''`, the power of `x` that makes every term polynomial.
-    pub(super) x_shift: usize,
+    pub x_shift: usize,
     /// `D(n, k)`, the least common multiple of the ratio denominators.
-    pub(super) denominator: Biv,
+    pub denominator: Biv,
 }
 
 /// Conjugate `input` (leader shift `R = input.max_shift()`) by the factor
@@ -62,7 +65,7 @@ pub(super) struct ConjugatedRelation {
 /// `x^(s + J'') e(n, theta + s) m(n, theta) S^i` with
 /// `e = D(n, k) u(n + i, k - s) / u(n + R, k)` and `D` the least common
 /// multiple of the denominators of these ratios.
-pub(super) fn conjugate_input(
+pub fn conjugate_input(
     input: &DOp,
     factor: &HadamardFactor,
     gauge: &RatioGauge,
@@ -135,7 +138,7 @@ pub(super) fn conjugate_input(
 /// A parent `g(n) P_(n+1) = a(n) c(x) P_n` with one seed `f = P_(p0)`: then
 /// `P_n = Lambda(n) c^(n - p0) f`, and every row is annihilated by
 /// `A(n) = c f D - ((n - p0) c' f + c f')`.
-pub(in crate::recurrence::lift) struct ProductParent {
+pub struct ProductParent {
     c: Vec<Q>,
     seed: Vec<Q>,
     first_index: usize,
@@ -143,7 +146,7 @@ pub(in crate::recurrence::lift) struct ProductParent {
 
 impl ProductParent {
     /// Recognise the shape; `None` otherwise.
-    pub(in crate::recurrence::lift) fn recognise(parent: &PreparedLiftRule) -> Option<Self> {
+    pub fn recognise(parent: &PreparedLiftRule) -> Option<Self> {
         if parent.leader_shift != 1 || parent.seeds.len() != 1 {
             return None;
         }
@@ -170,7 +173,7 @@ impl ProductParent {
     }
 
     /// `A(n)`.
-    pub(in crate::recurrence::lift) fn annihilator(&self) -> DOp {
+    pub fn annihilator(&self) -> DOp {
         let c = &self.c;
         let f = &self.seed;
         let leading = vec_poly::mul(c, f);
@@ -187,7 +190,7 @@ impl ProductParent {
     }
 
     /// Check `A(n + 1) o c = c o A(n)` and `A(p0) P_(p0) = 0` exactly.
-    pub(in crate::recurrence::lift) fn annihilator_is_invariant(&self, annihilator: &DOp) -> bool {
+    pub fn annihilator_is_invariant(&self, annihilator: &DOp) -> bool {
         let mut next = DOp::default();
         for (key, coefficient) in &annihilator.0 {
             next.add_term(*key, coefficient.shift_index(1));
@@ -203,7 +206,7 @@ impl ProductParent {
 
 /// `mu f = Z o g + rem` in the Weyl algebra (shift-free operators), with
 /// `mu` a power of the leading coefficient of `g` and `ord rem < ord g`.
-pub(in crate::recurrence::lift) fn right_pseudo_divide(
+pub fn right_pseudo_divide(
     f: &DOp,
     g: &DOp,
     max_terms: usize,
@@ -236,7 +239,7 @@ pub(in crate::recurrence::lift) fn right_pseudo_divide(
 }
 
 /// `w(n) M'' = sum_nu H_nu S^nu L + R` for a scalar parent relation `L`.
-pub(super) fn divide_by_parent(
+pub fn divide_by_parent(
     op: &DOp,
     parent: &DOp,
     max_terms: usize,
@@ -259,15 +262,15 @@ pub struct HadamardDivisionQuotient {
 /// documentation of `hadamard_factor`, section "Row annihilators"), kept
 /// in the certificate's `row_annihilator_*` fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::recurrence::lift) struct RowAnnihilatorInvariance {
+pub struct RowAnnihilatorInvariance {
     /// `nu(n, x)`.
-    pub(in crate::recurrence::lift) step_multiplier: Biv,
+    pub step_multiplier: Biv,
     /// `B(n)`.
-    pub(in crate::recurrence::lift) step_quotient: DOp,
+    pub step_quotient: DOp,
     /// `s`.
-    pub(in crate::recurrence::lift) start_base: usize,
+    pub start_base: usize,
     /// The bases `m >= s` where `nu(m, .)` is the zero polynomial.
-    pub(in crate::recurrence::lift) restart_bases: Vec<usize>,
+    pub restart_bases: Vec<usize>,
 }
 
 /// One generator `A^(l)` of a `HadamardAnnihilatorSystem`, with its
@@ -420,7 +423,7 @@ fn relation_op(json: &ImplicitRelationJson) -> Result<DOp, RecurrenceError> {
 
 /// The left-hand and right-hand sides of the certificate identity agree;
 /// `annihilators` lists the pairs `(A, Z)` of the terms `Z o A`.
-pub(in crate::recurrence::lift) fn identity_holds(
+pub fn identity_holds(
     conjugated: &DOp,
     parent: &DOp,
     multiplier: &Biv,
@@ -588,7 +591,7 @@ impl HadamardFactorCertificate {
 /// holds exactly, the start base is `from`, the restart bases are the
 /// integer bases `m >= from` with `nu(m, .) = 0`, and `A` kills the parent
 /// rows at the start base and after every restart base (exact).
-pub(in crate::recurrence::lift) fn verify_invariance(
+pub fn verify_invariance(
     a: &DOp,
     invariance: &RowAnnihilatorInvariance,
     parent: &super::prepare::PreparedLiftRule,
@@ -617,7 +620,7 @@ pub(in crate::recurrence::lift) fn verify_invariance(
 
 /// `A(m) P_m = 0` exactly at `m = from` and at `m = r + 1` for every restart
 /// base `r`.
-pub(super) fn check_annihilated_rows(
+pub fn check_annihilated_rows(
     a: &DOp,
     parent: &super::prepare::PreparedLiftRule,
     from: usize,
@@ -628,7 +631,7 @@ pub(super) fn check_annihilated_rows(
         .collect();
     let last = indices.iter().copied().max().unwrap_or(from);
     let count = last + 1 - parent.first_index.min(last);
-    if count > super::search::MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
+    if count > MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
         return Err(RecurrenceError::LimitExceeded(format!(
             "the annihilator check needs {count} parent rows"
         )));
@@ -646,7 +649,7 @@ pub(super) fn check_annihilated_rows(
 }
 
 /// The system of its JSON form, with the terms `(A^(l), Z_l)`.
-pub(in crate::recurrence::lift) fn system_from_json(
+pub fn system_from_json(
     system: &HadamardAnnihilatorSystem,
 ) -> Result<(InvariantAnnihilatorSystem, Vec<(DOp, DOp)>), RecurrenceError> {
     let mut decoded = InvariantAnnihilatorSystem {
@@ -678,7 +681,7 @@ pub(in crate::recurrence::lift) fn system_from_json(
 /// restart bases are the integer bases `m >= from` where some `nu_l(m, .)`
 /// vanishes, and every generator kills the parent rows at the start base
 /// and after every restart base (exact).
-pub(in crate::recurrence::lift) fn verify_system(
+pub fn verify_system(
     system: &InvariantAnnihilatorSystem,
     start_base: usize,
     restart_bases: &[usize],
@@ -700,7 +703,7 @@ pub(in crate::recurrence::lift) fn verify_system(
 
 /// `(A^(l) P)_m = 0` exactly for every generator at `m = from` and at
 /// `m = r + 1` for every restart base `r`.
-pub(in crate::recurrence::lift) fn check_system_rows(
+pub fn check_system_rows(
     generators: &[DOp],
     parent: &super::prepare::PreparedLiftRule,
     from: usize,
@@ -712,7 +715,7 @@ pub(in crate::recurrence::lift) fn check_system_rows(
     let width = generators.iter().map(DOp::max_shift).max().unwrap_or(0);
     let last = indices.iter().copied().max().unwrap_or(from) + width;
     let count = last + 1 - parent.first_index.min(last);
-    if count > super::search::MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
+    if count > MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
         return Err(RecurrenceError::LimitExceeded(format!(
             "the annihilator check needs {count} parent rows"
         )));
@@ -736,17 +739,17 @@ pub(in crate::recurrence::lift) fn check_system_rows(
 /// How the division remainder is removed: `mu r = Z o A` (or
 /// `sum_l Z_l o A^(l)`) with `mu(n, x) = c(n) p(x)`; `c` is folded into the
 /// multiplier `w(n)`.
-pub(in crate::recurrence::lift) struct RowAnnihilation {
+pub struct RowAnnihilation {
     /// `p(x)`.
-    pub(in crate::recurrence::lift) row_multiplier: Vec<Q>,
+    pub row_multiplier: Vec<Q>,
     /// `c(n)`.
-    pub(in crate::recurrence::lift) index_multiplier: Vec<Q>,
+    pub index_multiplier: Vec<Q>,
     /// The annihilators.
-    pub(in crate::recurrence::lift) kind: RowAnnihilationKind,
+    pub kind: RowAnnihilationKind,
 }
 
 /// One annihilator, or an invariant system.
-pub(in crate::recurrence::lift) enum RowAnnihilationKind {
+pub enum RowAnnihilationKind {
     /// `Z o A`.
     Single {
         /// `A(n)`.
@@ -773,7 +776,7 @@ pub(in crate::recurrence::lift) enum RowAnnihilationKind {
 
 impl RowAnnihilation {
     /// The invariance certificate of `invariant` starting at `start_base`.
-    pub(super) fn invariance_record(
+    pub fn invariance_record(
         invariant: &InvariantAnnihilator,
         start_base: usize,
     ) -> RowAnnihilatorInvariance {
@@ -787,7 +790,7 @@ impl RowAnnihilation {
 }
 
 /// The JSON form of an invariant system with its quotients `Z_l`.
-pub(in crate::recurrence::lift) fn system_json(
+pub fn system_json(
     system: &InvariantAnnihilatorSystem,
     quotients: &[DOp],
     start_base: usize,
@@ -816,7 +819,7 @@ pub(in crate::recurrence::lift) fn system_json(
 /// Assemble the certificate fields from a successful division; `multiplier`
 /// is `w(n)` with the index part of the row multiplier folded in.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn build_certificate(
+pub fn build_certificate(
     factor: &HadamardFactor,
     gauge: &VeroneseSectionGauge,
     input: &PreparedLiftRule,

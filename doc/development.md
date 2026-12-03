@@ -129,7 +129,7 @@ tests and the facade doctests:
 
 ```sh
 cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence \
-    -p polytool-proofs -p polytool-combinatorics
+    -p polytool-theorems -p polytool-proofs -p polytool-combinatorics
 ```
 
 A change inside one layer can be tested with that crate alone, for example
@@ -312,11 +312,11 @@ dependency of the repository).
 The theorem routes of `recurrence::check_real_rootedness_theorem`, of the
 proof discovery (`recurrence::discover_recurrence_proofs`) and of the parent
 cascade (`recurrence::prove_parent_real_rootedness`) are listed once, in the
-private registry `crates/polytool-proofs/src/recurrence/lift/parent_theorems/registry.rs`.
+private registry `crates/polytool-theorems/src/recurrence/lift/parent_theorems/registry.rs`.
 Its `theorem_routes!` table generates `ROUTES`, in the order of
 `RealRootednessTheorem::ALL`. A new route has these implementation touch points:
 
-1. one module under `crates/polytool-proofs/src/recurrence/lift/parent_theorems/` with the check at
+1. one module under `crates/polytool-theorems/src/recurrence/lift/parent_theorems/` with the check at
    the supplied seeds, its public wrapper `check_..._theorem` (a call of
    `check_real_rootedness_theorem`) and its registry entry `ROUTE`: the
    base reference, the check, the start policy (`MovesStart` or `OwnStarts`),
@@ -337,7 +337,7 @@ Its `theorem_routes!` table generates `ROUTES`, in the order of
    the route's base reference; `lean_declarations_in` provides the declarations
    of its matched report, including supporting declarations of composed checks;
 3. when the route carries a certificate, one row in `route_certificates!` in
-   `crates/polytool-proofs/src/recurrence/lift/parent_theorems/certificate.rs`: typed variant, replay module, existing-style
+   `crates/polytool-theorems/src/recurrence/lift/parent_theorems/certificate.rs`: typed variant, replay module, existing-style
    public accessor, and sub-check delay-bound validation. The enum and every
    dispatch are generated from that row; the replay implementation stays in
    the route module;
@@ -365,11 +365,11 @@ does not enroll a route in those menus automatically.
 
 The table generates module declarations, so rustfmt does not discover those
 modules through `cargo fmt`. Format the file and directory modules explicitly with
-`rustfmt --edition 2021 crates/polytool-proofs/src/recurrence/lift/parent_theorems/*.rs crates/polytool-proofs/src/recurrence/lift/parent_theorems/*/mod.rs` from the
+`rustfmt --edition 2021 crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs` from the
 Polytool directory. The workspace check runs the matching formatting check.
 
 The theorem report's Serde contract lives in the private
-`crates/polytool-proofs/src/recurrence/lift/parent_theorems/wire.rs`: `ReportWire` owns the typed
+`crates/polytool-theorems/src/recurrence/lift/parent_theorems/wire.rs`: `ReportWire` owns the typed
 input fields, and `ReportWireRef` borrows the public report for serialization.
 Keep their field order, defaults, skip rules and diagnostic name synchronized.
 Parsing checks the structure; replay checks the theorem/certificate agreement.

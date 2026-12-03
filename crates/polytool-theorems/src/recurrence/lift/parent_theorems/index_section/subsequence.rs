@@ -101,7 +101,7 @@ pub fn certify_constant_coefficient_index_subsequence(
         .collect();
     let characteristic =
         power_characteristic_polynomial(&characteristic_polynomial(&multipliers), stride);
-    let section_rule = super::super::super::veronese_search::parent_recurrence_from_characteristic(
+    let section_rule = super::super::super::veronese_algebra::parent_recurrence_from_characteristic(
         &characteristic,
     );
     let subsequence =

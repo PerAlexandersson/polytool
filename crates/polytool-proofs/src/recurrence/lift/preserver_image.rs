@@ -202,17 +202,14 @@
 //! certificates, certification), `summary` (the [`LiftSummary`] mapping),
 //! `library` (the parents) and `search` (detection).
 
+// The menu and the transfer theorems, shared with the theorem routes.
+use polytool_theorems::recurrence::lift::preserver_image::{interval, operator, transfer};
 mod certify;
 mod interlacing;
-mod interval;
-pub use interval::find_bounded_root_region_report;
 mod library;
-mod operator;
 mod search;
 mod summary;
-mod transfer;
 pub(in crate::recurrence) use interval::region_contains;
-pub(in crate::recurrence) use transfer::{operator_transfer, polynomial_hypotheses};
 
 pub use certify::{
     certify_preserver_image_lift, PreserverDivisionCertificate, PreserverDivisionQuotient,
@@ -225,7 +222,6 @@ pub use interlacing::PreserverInterlacingClaim;
 pub use library::{
     PreserverParent, PreserverParentLibrary, PreserverParentLibraryOptions, PreserverParentRegion,
 };
-pub use operator::{IndexRationalFunction, PreserverOperator, MAX_PRESERVER_OPERATOR_DEGREE};
 pub use search::{
     find_preserver_image_lifts, PreserverImageReport, PreserverImageSearchOptions,
     PreserverOperatorShape, PRESERVER_IMAGE_LIFTS_SCHEMA,

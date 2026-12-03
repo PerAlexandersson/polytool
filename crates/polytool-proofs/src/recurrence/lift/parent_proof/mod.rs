@@ -371,12 +371,15 @@ macro_rules! define_parent_routes {
                 match theorem {
                     RealRootednessTheorem::$first => Self::$first,
                     $(RealRootednessTheorem::$variant => Self::$variant,)*
+                    // Both enums come from the one `theorem_routes!` table;
+                    // `RealRootednessTheorem` is non-exhaustive outside its crate.
+                    _ => unreachable!(),
                 }
             }
         }
     };
 }
-parent_theorems::theorem_routes!(define_parent_routes);
+polytool_theorems::theorem_routes!(define_parent_routes);
 
 /// One tried route.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

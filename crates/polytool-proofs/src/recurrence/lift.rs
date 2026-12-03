@@ -66,7 +66,11 @@
 //! For the Veronese lifts, [`find_veronese_section_lifts`]'s documentation
 //! states the transfer theorem, the supported input class, the algorithm and
 //! the argument that the finitely many identifying rows prove the identity
-//! for all indices.  The group is split into
+//! for all indices.  The group is split into the modules below;
+//! `veronese_algebra`, `section_operators`, `section_certify` and
+//! `parent_theorems` (with the shared parts of `hadamard_factor`,
+//! `preserver_image` and `lift_summary`) are in `polytool-theorems`, the
+//! layer below, since the theorem routes use them too:
 //!
 //! - `veronese_algebra`: coefficient sections, bivariate polynomials in the
 //!   shift variable `L`, the Veronese norm (a determinant) and monic division;
@@ -131,14 +135,11 @@ pub use gamma_lift::{
 mod family_product;
 mod hadamard_factor;
 pub use family_product::*;
-pub use hadamard_factor::prepare::{prepare_lift_rule, PreparedLiftRule};
 pub use hadamard_factor::{
-    find_hadamard_factor_lifts, HadamardAnnihilatorGenerator, HadamardAnnihilatorSystem,
-    HadamardDivisionQuotient, HadamardFactor, HadamardFactorCertificate,
-    HadamardFactorIdentityStatus, HadamardFactorLift, HadamardFactorLiftOptions,
-    HadamardFactorLiftReport, HadamardFactorRejection, HadamardFactorRejectionKind,
-    HadamardFactorTerm, HadamardHiddenCoefficients, HADAMARD_FACTOR_LIFTS_SCHEMA,
-    MAX_HADAMARD_BINOMIAL_OFFSET, MAX_HADAMARD_FACTOR_ROWS, MAX_HADAMARD_OPERATOR_TERMS,
+    find_hadamard_factor_lifts, HadamardFactorIdentityStatus, HadamardFactorLift,
+    HadamardFactorLiftOptions, HadamardFactorLiftReport, HadamardFactorRejection,
+    HadamardFactorRejectionKind, HadamardHiddenCoefficients, HADAMARD_FACTOR_LIFTS_SCHEMA,
+    MAX_HADAMARD_BINOMIAL_OFFSET,
 };
 mod preserver_image;
 pub use preserver_image::*;
@@ -148,7 +149,6 @@ pub use lift_summary::{
     lift_verdict, InterlacingOrientation, LiftIdentityStatus, LiftInterlacing,
     LiftInterlacingClaim, LiftInterlacingJustification, LiftInterlacingTransfer, LiftOperation,
     LiftParent, LiftParentProof, LiftRootTransfer, LiftSummary, LiftVerdict,
-    LIFT_LEAN_REPLAY_NOT_ATTEMPTED,
 };
 mod parent_proof;
 pub use parent_proof::{
@@ -158,9 +158,19 @@ pub use parent_proof::{
     VeroneseParentAttestation, VeroneseParentProof, VeroneseParentProofAttempt,
     VeroneseParentProofRoute, VeroneseParentProofStatus,
 };
-mod parent_theorems;
-pub use parent_theorems::*;
-use parent_theorems::{ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute, ROUTES};
+use polytool_theorems::recurrence::lift::parent_theorems::registry::{
+    ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute,
+};
+use polytool_theorems::recurrence::lift::parent_theorems::ROUTES;
+mod discovery;
+pub use discovery::{
+    discover_recurrence_proofs, discover_recurrence_proofs_with_options,
+    discover_recurrence_proofs_with_stage_options, discover_recurrence_proofs_with_stages,
+    AlternativeRepresentationOptions, AlternativeRepresentationProof,
+    AlternativeRepresentationSearch, ProofNearMiss, RealRootedOutsideZeroResidueClasses,
+    RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions, RecurrenceProofSummary,
+    RecurrenceProofTail, RECURRENCE_PROOF_DISCOVERY_SCHEMA, RECURRENCE_PROOF_SUMMARY_SCHEMA,
+};
 mod normalized_equality;
 pub use normalized_equality::{
     certify_normalized_recurrence_equality, certify_recurrence_normalization,
@@ -182,14 +192,8 @@ pub use row_factor::{
     RowFactorLiftOptions, RowFactorLiftReport, RowFactorRejection, MAX_ROW_FACTOR_ROWS,
     ROW_FACTOR_LIFTS_SCHEMA,
 };
-mod section_certify;
-pub use section_certify::{
-    VeroneseDivisionQuotient, VeroneseForwardDivisionCertificate, VeroneseSectionGauge,
-};
-mod section_operators;
 mod section_report;
 pub use section_report::*;
-mod veronese_algebra;
 mod veronese_report;
 pub use veronese_report::*;
 mod veronese_search;
