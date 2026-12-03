@@ -58,7 +58,16 @@ fn check_with_solver(p: &CharacteristicPolynomial, formula: &DominanceFormula, e
     match (&result.run.verdict, expected) {
         (SmtVerdict::Unsatisfiable, false) => {}
         (SmtVerdict::Satisfiable(_), true) => {
-            assert_ne!(result.replay, solving::ModelReplay::FormulaFails, "{p}");
+            assert!(
+                !matches!(
+                    &result.replay,
+                    solving::ModelReplay::FormulaFails
+                        | solving::ModelReplay::ParameterContradicts { .. }
+                        | solving::ModelReplay::LevelContradicts { .. }
+                ),
+                "{p}: contradictory replay {:?}",
+                result.replay
+            );
         }
         (other, _) => panic!("{p}: expected failure = {expected}, solver said {other:?}"),
     }
@@ -285,18 +294,19 @@ fn multiplicity_marker_keeps_repeated_dominant_roots() {
 #[test]
 fn structural_decisions() {
     use DominanceOutcome::*;
-    // t^3 - x^3: gap 3, composition degree 3 (existential certificate).
+    // t^3 + t^2 + t - x^3: gap 3, composition degree 3, without
+    // rotational symmetry (existential certificate).
     let analysis = analyze(
-        &polynomial(&[&[0, 0, 0, -1], &[0], &[0], &[1]]),
+        &polynomial(&[&[0, 0, 0, -1], &[1], &[1], &[1]]),
         DominanceCompiler::Automatic,
     );
     assert!(matches!(
         analysis.outcome,
         NonrealDominanceFailure(DominanceFailureEvidence::DegreeGap(_))
     ));
-    // t^4 - x^3: even gap with an explicit witness.
+    // t^4 + t^2 + t - x^3: even gap with an explicit witness.
     let analysis = analyze(
-        &polynomial(&[&[0, 0, 0, -1], &[0], &[0], &[0], &[1]]),
+        &polynomial(&[&[0, 0, 0, -1], &[1], &[1], &[0], &[1]]),
         DominanceCompiler::Automatic,
     );
     let NonrealDominanceFailure(DominanceFailureEvidence::EvenDegreeGap(witness)) =
@@ -305,7 +315,7 @@ fn structural_decisions() {
         panic!("even-gap witness expected");
     };
     assert!(witness.verify(
-        &[Q::zero(), Q::zero(), Q::zero(), Q::zero(), Q::one()],
+        &[Q::zero(), Q::one(), Q::one(), Q::zero(), Q::one()],
         &[Q::one()],
         &[Q::zero(), Q::zero(), Q::zero(), Q::one()],
     ));

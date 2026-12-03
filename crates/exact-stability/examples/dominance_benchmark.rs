@@ -5,14 +5,13 @@
 //! answer and time:
 //!
 //! ```text
-//! cargo run --release --example dominance_benchmark -- [z3-path] [seconds] [smt2-directory] [compilers]
+//! cargo run --release --example dominance_benchmark -- [z3-path] [seconds] [smt2-directory] [compilers] [input-filter]
 //! ```
 //!
 //! `compilers` is a comma-separated subset of `automatic,first-order,radial`
 //! (default: all three); use `-` to skip writing SMT-LIB files.
-//!
-//! ```text
-//! ```
+//! The optional `input-filter` selects names containing that substring, so
+//! one difficult construction can be benchmarked without running the sweep.
 
 use exact_stability::dominance::solving::solve_dominance_formula;
 use exact_stability::dominance::{
@@ -118,8 +117,12 @@ fn main() {
         .get(3)
         .cloned()
         .unwrap_or_else(|| "automatic,first-order,radial".into());
+    let input_filter = arguments.get(4);
     println!("input\tcompiler\troute\tbuild_ms\tpolys\tterms\tmax_deg\tatoms\tsmt_bytes\tanswer\tsolve_ms");
     for (name, p) in cases() {
+        if input_filter.is_some_and(|filter| !name.contains(filter.as_str())) {
+            continue;
+        }
         for (label, compiler) in [
             ("automatic", DominanceCompiler::Automatic),
             ("first-order", DominanceCompiler::FirstOrder),

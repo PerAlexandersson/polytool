@@ -183,7 +183,10 @@ pub fn first_order_query(
     let discriminant = bv::discriminant_in_x(support);
     let fallback_needed = u::has_nonreal_root(&discriminant);
     let formula = if fallback_needed {
-        let minors = parameter_radial_minors(support, limits, expired)?;
+        // The constant perturbation coefficient is already the radial minor:
+        // E_{k,0} = det G_k / R^{k(k-1)/2} = D_k. Reuse it instead of a
+        // second polynomial Bareiss elimination on the same input.
+        let minors: Vec<P> = rows.iter().map(|row| row[0].clone()).collect();
         let radial = radial_formula(&mut builder, &minors, marker_polynomial.as_ref());
         let scale = common_denominator(&discriminant);
         let value = parameter_point()
@@ -252,7 +255,9 @@ pub fn bezoutian_table(a: &[Q], b: &[Q]) -> Vec<Vec<Q>> {
     table
 }
 
-/// Coefficients (in `z`) of `q_w(z) = K(w, wz)`, each a polynomial in `w`.
+/// Coefficients (in `z`) of `K(w, wz)`, with their common power of `w`
+/// removed. The pencil predicates already require `w != 0`, so this does
+/// not change the roots and avoids irrelevant factors in every Schur minor.
 fn quotient_coefficients(table: &[Vec<Q>]) -> Vec<Vec<Q>> {
     let n = table.len();
     let mut result = vec![Vec::new(); n];
@@ -265,6 +270,16 @@ fn quotient_coefficients(table: &[Vec<Q>]) -> Vec<Vec<Q>> {
     }
     while result.last().is_some_and(Vec::is_empty) {
         result.pop();
+    }
+    let order = result
+        .iter()
+        .filter_map(|coefficient| coefficient.iter().position(|c| !c.is_zero()))
+        .min()
+        .unwrap_or(0);
+    if order > 0 {
+        for coefficient in result.iter_mut().filter(|c| !c.is_empty()) {
+            coefficient.drain(..order);
+        }
     }
     result
 }
@@ -433,15 +448,8 @@ fn pencil_parts(
     let (dominant, tie) = match quotient.len() {
         // Degree one: w is the only root.
         0 | 1 => (RealFormula::True, RealFormula::False),
-        3 => {
-            let tie = cubic_pencil_boundary(builder, &quotient);
-            let minors: Vec<P> = radial_leading_minors(&quotient, SCHUR, limits, expired)?
-                .iter()
-                .map(even_in_imaginary)
-                .collect();
-            let closed = closed_disk_formula_at(builder, &minors, SQUARED_RADIUS, &BigInt::one());
-            (closed, tie)
-        }
+        2 => linear_unit_disk_formulas(builder, &quotient),
+        3 => quadratic_unit_disk_formulas(builder, &quotient),
         _ => {
             let minors: Vec<P> = radial_leading_minors(&quotient, SCHUR, limits, expired)?
                 .iter()
@@ -609,10 +617,37 @@ pub fn fixed_factor_radial_query(
     Ok(builder.finish(PARAMETER_NAMES, formula))
 }
 
-/// For `q(z) = αz² + βz + γ`, `α ≠ 0`: all roots in the closed unit disk and
-/// one on the circle iff `δ ≥ 0 ∧ δ² = |ℓ|² ∧ (δ > 0 ∨ |β|² ≤ 4|α|²)`, with
-/// `δ = |α|² − |γ|²` and `ℓ = conj(α)β − γ conj(β)`.
-fn cubic_pencil_boundary(builder: &mut FormulaBuilder, quotient: &[Gp]) -> RealFormula {
+/// Closed-disk and boundary-root predicates for `αz + γ`, `α != 0`.
+fn linear_unit_disk_formulas(
+    builder: &mut FormulaBuilder,
+    quotient: &[Gp],
+) -> (RealFormula, RealFormula) {
+    let delta = even_in_imaginary(
+        &quotient[1]
+            .norm_squared()
+            .subtract(&quotient[0].norm_squared()),
+    );
+    let closed = builder.atom(&delta, SignCondition::NonNegative);
+    let boundary = builder.atom(&delta, SignCondition::Zero);
+    (closed, boundary)
+}
+
+/// Closed-disk and boundary-root predicates for `q(z) = αz² + βz + γ`,
+/// `α != 0`. Write `δ = |α|² - |γ|²` and `ℓ = conj(α)β - γ conj(β)`.
+/// Containment is equivalent to
+/// `δ >= 0 ∧ δ² >= |ℓ|² ∧ (δ > 0 ∨ |β|² <= 4|α|²)`; replacing the middle
+/// inequality by equality also requires a boundary root.
+///
+/// When `δ > 0`, one Schur reduction gives the linear polynomial `δz + ℓ`.
+/// When `δ = 0`, `ℓ = 0` makes the quadratic self-inversive; rotating its
+/// variable reduces both roots being on the circle to `|β| <= 2|α|`.
+/// This includes repeated boundary roots and rejects reciprocal pairs with
+/// one root outside the disk. No radial matrix is needed even when the
+/// fixed-factor route also asks for containment without a boundary root.
+fn quadratic_unit_disk_formulas(
+    builder: &mut FormulaBuilder,
+    quotient: &[Gp],
+) -> (RealFormula, RealFormula) {
     let (gamma, beta, alpha) = (&quotient[0], &quotient[1], &quotient[2]);
     let delta = alpha.norm_squared().subtract(&gamma.norm_squared());
     let ell = alpha
@@ -621,10 +656,9 @@ fn cubic_pencil_boundary(builder: &mut FormulaBuilder, quotient: &[Gp]) -> RealF
         .subtract(&gamma.multiply(&beta.conjugate()));
     let delta_even = even_in_imaginary(&delta);
     let nonnegative = builder.atom(&delta_even, SignCondition::NonNegative);
-    let boundary = builder.atom(
-        &even_in_imaginary(&delta.multiply(&delta).subtract(&ell.norm_squared())),
-        SignCondition::Zero,
-    );
+    let gap = even_in_imaginary(&delta.multiply(&delta).subtract(&ell.norm_squared()));
+    let contains = builder.atom(&gap, SignCondition::NonNegative);
+    let boundary = builder.atom(&gap, SignCondition::Zero);
     let strict = builder.atom(&delta_even, SignCondition::Positive);
     let unit_pair = builder.atom(
         &even_in_imaginary(
@@ -635,5 +669,256 @@ fn cubic_pencil_boundary(builder: &mut FormulaBuilder, quotient: &[Gp]) -> RealF
         SignCondition::NonPositive,
     );
     let degenerate = builder.or([strict, unit_pair]);
-    builder.and([nonnegative, boundary, degenerate])
+    let closed = builder.and([nonnegative.clone(), contains, degenerate.clone()]);
+    let tie = builder.and([nonnegative, boundary, degenerate]);
+    (closed, tie)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dominance::{
+        analyze_dominance, CharacteristicPolynomial, DominanceOptions, DominanceOutcome,
+        DominanceRoute,
+    };
+    use crate::parametric::solver::{solve_real_query, SmtSolverCommand, SmtVerdict};
+    use crate::GaussianRational as G;
+    use std::time::Duration;
+
+    fn q(numerator: i64, denominator: i64) -> Q {
+        Q::new(numerator.into(), denominator.into())
+    }
+
+    fn constant_coefficients(values: &[G]) -> Vec<Gp> {
+        let scale = common_denominator(
+            values
+                .iter()
+                .flat_map(|value| [&value.real, &value.imaginary]),
+        );
+        let part = |value: &Q| P::constant((value * Q::from_integer(scale.clone())).to_integer());
+        values
+            .iter()
+            .map(|value| Gp::new(part(&value.real), part(&value.imaginary)))
+            .collect()
+    }
+
+    #[test]
+    fn matrix_free_unit_disk_predicates_match_roots_and_radial_reference() {
+        // Includes repeated boundary roots, strict interior roots, zero roots,
+        // and reciprocal pairs (2, 1/2), whose unit-radius Schur matrix is zero.
+        let roots = [
+            G::zero(),
+            G::from(q(1, 2)),
+            G::one(),
+            G::from(-1),
+            G::imaginary_unit(),
+            G::from(2),
+            G::new(Q::one(), Q::one()),
+        ];
+        let point = std::array::from_fn(|_| Q::zero());
+        for leading in [G::one(), G::new(q(1, 2), q(-2, 3))] {
+            for first in &roots {
+                let linear = constant_coefficients(&[
+                    first.multiply(&leading).scale(&q(-1, 1)),
+                    leading.clone(),
+                ]);
+                let mut builder = FormulaBuilder::new();
+                let (closed, boundary) = linear_unit_disk_formulas(&mut builder, &linear);
+                assert_eq!(
+                    builder
+                        .clone()
+                        .finish(PENCIL_NAMES, closed)
+                        .evaluate(&point),
+                    first.norm_squared() <= Q::one()
+                );
+                assert_eq!(
+                    builder.finish(PENCIL_NAMES, boundary).evaluate(&point),
+                    first.norm_squared() == Q::one()
+                );
+                for second in &roots {
+                    let coefficients = constant_coefficients(&[
+                        first.multiply(second).multiply(&leading),
+                        first.add(second).scale(&q(-1, 1)).multiply(&leading),
+                        leading.clone(),
+                    ]);
+                    let mut builder = FormulaBuilder::new();
+                    let (closed, boundary) =
+                        quadratic_unit_disk_formulas(&mut builder, &coefficients);
+                    let closed = builder.clone().finish(PENCIL_NAMES, closed);
+                    let boundary = builder.finish(PENCIL_NAMES, boundary);
+                    let expected_closed =
+                        first.norm_squared() <= Q::one() && second.norm_squared() <= Q::one();
+                    let expected_boundary = expected_closed
+                        && (first.norm_squared() == Q::one() || second.norm_squared() == Q::one());
+                    assert_eq!(closed.evaluate(&point), expected_closed);
+                    assert_eq!(boundary.evaluate(&point), expected_boundary);
+
+                    let minors = radial_leading_minors(
+                        &coefficients,
+                        SCHUR,
+                        &ConstructionLimits::default(),
+                        &|| false,
+                    )
+                    .unwrap();
+                    let mut reference = FormulaBuilder::new();
+                    let radial_closed = closed_disk_formula_at(
+                        &mut reference,
+                        &minors,
+                        SQUARED_RADIUS,
+                        &BigInt::one(),
+                    );
+                    assert_eq!(
+                        reference
+                            .finish(PENCIL_NAMES, radial_closed)
+                            .evaluate(&point),
+                        expected_closed
+                    );
+                    let determinant = minors
+                        .last()
+                        .unwrap()
+                        .substitute_integer(SQUARED_RADIUS, &BigInt::one());
+                    assert_eq!(
+                        expected_closed && determinant.evaluate(&point).is_zero(),
+                        expected_boundary
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn composed_pencil_level_scaling_preserves_both_outcomes() {
+        let cubic = vec![Q::zero(), q(-3, 1), Q::zero(), Q::one()];
+        let cases = [
+            // A alone has a denominator. The level is 1, inside [-2, 2].
+            (
+                Pencil {
+                    a: vec![q(1, 4), Q::zero(), Q::one()],
+                    b: vec![Q::zero(), Q::one()],
+                    phi: cubic.clone(),
+                },
+                [q(1, 2), Q::zero(), Q::zero(), Q::zero()],
+                false,
+            ),
+            // B alone has a denominator. The level is -3, outside [-2, 2].
+            (
+                Pencil {
+                    a: vec![Q::one(), Q::zero(), Q::one()],
+                    b: vec![q(1, 2), Q::one()],
+                    phi: cubic,
+                },
+                [q(-3, 2), q(1, 4), Q::zero(), Q::zero()],
+                true,
+            ),
+            // Rational endpoints: I_phi = [-1/4, 1/4], with level 1/4.
+            (
+                Pencil {
+                    a: vec![q(1, 64), Q::zero(), Q::one()],
+                    b: vec![Q::zero(), Q::one()],
+                    phi: vec![Q::zero(), q(-3, 4), Q::zero(), Q::one()],
+                },
+                [q(1, 8), Q::zero(), Q::zero(), Q::zero()],
+                false,
+            ),
+        ];
+        for (pencil, point, expected) in cases {
+            let coefficients = pencil
+                .a
+                .iter()
+                .enumerate()
+                .map(|(index, a)| {
+                    u::subtract(
+                        std::slice::from_ref(a),
+                        &u::scale(
+                            &pencil.phi,
+                            &pencil.b.get(index).cloned().unwrap_or_else(Q::zero),
+                        ),
+                    )
+                })
+                .collect();
+            let polynomial = CharacteristicPolynomial::new(coefficients).unwrap();
+            let analysis =
+                analyze_dominance(&polynomial, &DominanceOptions::default(), &|| false).unwrap();
+            let DominanceOutcome::RequiresSolver(formula) = analysis.outcome else {
+                panic!("the composed quadratic must reach the pencil compiler");
+            };
+            assert_eq!(formula.route, DominanceRoute::Pencil);
+            assert_eq!(formula.query.evaluate(&point), expected);
+
+            let interval = super::super::level_interval::real_rooted_level_interval(&pencil.phi);
+            let fixed = FixedFactorData {
+                dominant_modulus_squared: RealAlgebraicNumber::Rational(q(1, 256)),
+                fails_alone: false,
+            };
+            let fixed_query = fixed_factor_pencil_query(
+                &pencil,
+                &interval,
+                &fixed,
+                &ConstructionLimits::default(),
+                &|| false,
+            )
+            .unwrap();
+            assert_eq!(fixed_query.evaluate(&point), expected);
+
+            if let Some(program) = std::env::var_os("EXACT_STABILITY_Z3") {
+                let solver = SmtSolverCommand::z3(program, Duration::from_secs(120));
+                let result = solve_real_query(&formula.query, &solver);
+                assert!(matches!(
+                    (&result.verdict, expected),
+                    (SmtVerdict::Satisfiable(_), true) | (SmtVerdict::Unsatisfiable, false)
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn pencil_quotient_removes_common_root_powers_before_expansion() {
+        // A = t^d - 1, B = t^{d-1}. After removing w^{d-2},
+        // q_w(z) = 1 + z + ... + z^{d-2} + w^d z^{d-1}.
+        for degree in [3usize, 5, 8] {
+            let mut a = vec![Q::zero(); degree + 1];
+            a[0] = -Q::one();
+            a[degree] = Q::one();
+            let mut b = vec![Q::zero(); degree];
+            b[degree - 1] = Q::one();
+            let coefficients = quotient_coefficients(&bezoutian_table(&a, &b));
+            assert_eq!(coefficients.len(), degree);
+            assert!(coefficients[..degree - 1]
+                .iter()
+                .all(|coefficient| coefficient == &[Q::one()]));
+            let mut highest = vec![Q::zero(); degree + 1];
+            highest[degree] = Q::one();
+            assert_eq!(coefficients[degree - 1], highest);
+        }
+    }
+
+    #[test]
+    fn reused_first_order_minors_keep_repeated_boundary_fallback() {
+        // At x = i, t^2 - 2t + x^2 + 2 = (t - 1)^2. The affine
+        // perturbation rejects its repeated boundary; the fallback must keep it.
+        let support = vec![
+            vec![q(2, 1), Q::zero(), Q::one()],
+            vec![q(-2, 1)],
+            vec![Q::one()],
+        ];
+        let limits = ConstructionLimits::default();
+        let (first_order, fallback) =
+            first_order_query(&support, &[vec![Q::one()]], &limits, &|| false).unwrap();
+        assert!(fallback);
+        assert!(first_order.evaluate(&[Q::zero(), Q::one(), Q::one(), Q::zero()]));
+        let radial = radial_query(&support, &limits, &|| false).unwrap();
+        for real in [-1, 0, 1] {
+            for imaginary_squared in [q(1, 4), Q::one(), q(2, 1)] {
+                for radius_squared in [q(1, 4), Q::one(), q(2, 1), q(4, 1)] {
+                    let point = [
+                        q(real, 1),
+                        imaginary_squared.clone(),
+                        radius_squared,
+                        Q::zero(),
+                    ];
+                    assert_eq!(first_order.evaluate(&point), radial.evaluate(&point));
+                }
+            }
+        }
+    }
 }

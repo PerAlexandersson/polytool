@@ -1,7 +1,7 @@
 //! Running a [`DominanceFormula`] through an external solver, with exact
 //! replay of rational models.
 
-use super::analysis::DominanceFormula;
+use super::analysis::{DominanceFormula, DominanceRoute};
 use super::bivariate::Pencil;
 use super::fixed::fixed_polynomial_dominance;
 use super::univariate as u;
@@ -38,6 +38,22 @@ pub enum ModelReplay {
         /// The level `y = φ(x)`.
         level: G,
     },
+    /// The reconstructed parameter is real, or the original specialized
+    /// polynomial has a unique simple dominant root. This contradicts the
+    /// emitted formula; never treated as a mathematical verdict.
+    ParameterContradicts {
+        /// The parameter checked independently of the formula.
+        parameter: G,
+    },
+    /// The recovered pencil level has no nonreal preimage, or the original
+    /// coefficients reduced at that level have a unique simple dominant root.
+    /// This contradicts the emitted formula; never treated as a verdict.
+    LevelContradicts {
+        /// The chosen root `w` used to recover the level.
+        dominant_root: G,
+        /// The level `y = A(w)/B(w)` checked independently of the formula.
+        level: G,
+    },
     /// The formula is false at the model: the solver answer is wrong or the
     /// model was misread. Never treated as a verdict.
     FormulaFails,
@@ -59,7 +75,7 @@ impl DominanceSolverResult {
         match (&self.run.verdict, &self.replay) {
             (SmtVerdict::Unsatisfiable, _) => Some(false),
             (
-                _,
+                SmtVerdict::Satisfiable(_),
                 ModelReplay::FormulaHolds
                 | ModelReplay::ParameterConfirmed { .. }
                 | ModelReplay::LevelConfirmed { .. },
@@ -118,14 +134,20 @@ fn confirm_pencil_level(
     polynomial: &CharacteristicPolynomial,
     pencil: &Pencil,
     point: &[Q],
-) -> Option<(G, G)> {
-    let w = G::new(point[0].clone(), rational_square_root(&point[1])?);
-    let level =
-        evaluate_gaussian(&pencil.a, &w).checked_divide(&evaluate_gaussian(&pencil.b, &w))?;
+) -> Option<ModelReplay> {
+    if u::degree(&pencil.phi).unwrap_or(0) == 0 {
+        return None;
+    }
+    let dominant_root = G::new(point[0].clone(), rational_square_root(&point[1])?);
+    let level = evaluate_gaussian(&pencil.a, &dominant_root)
+        .checked_divide(&evaluate_gaussian(&pencil.b, &dominant_root))?;
     let nonreal_preimage = !level.imaginary.is_zero()
         || u::has_nonreal_root(&u::subtract(&pencil.phi, &u::constant(level.real.clone())));
     if !nonreal_preimage {
-        return None;
+        return Some(ModelReplay::LevelContradicts {
+            dominant_root,
+            level,
+        });
     }
     let coefficients = polynomial
         .t_coefficients()
@@ -133,19 +155,36 @@ fn confirm_pencil_level(
         .map(|c| constant_remainder(c, &pencil.phi, &level))
         .collect::<Option<Vec<G>>>()?;
     let dominance = fixed_polynomial_dominance(&coefficients)?;
-    (!dominance.has_unique_simple_dominant_root()).then_some((w, level))
+    Some(if dominance.has_unique_simple_dominant_root() {
+        ModelReplay::LevelContradicts {
+            dominant_root,
+            level,
+        }
+    } else {
+        ModelReplay::LevelConfirmed {
+            dominant_root,
+            level,
+        }
+    })
 }
 
 /// The independent check behind [`ModelReplay::ParameterConfirmed`].
-fn confirm_parameter(polynomial: &CharacteristicPolynomial, point: &[Q]) -> Option<G> {
-    let x = G::new(point[0].clone(), rational_square_root(&point[1])?);
+fn confirm_parameter(polynomial: &CharacteristicPolynomial, point: &[Q]) -> Option<ModelReplay> {
+    let parameter = G::new(point[0].clone(), rational_square_root(&point[1])?);
+    if parameter.imaginary.is_zero() {
+        return Some(ModelReplay::ParameterContradicts { parameter });
+    }
     let coefficients: Vec<G> = polynomial
         .t_coefficients()
         .iter()
-        .map(|c| evaluate_gaussian(c, &x))
+        .map(|c| evaluate_gaussian(c, &parameter))
         .collect();
     let dominance = fixed_polynomial_dominance(&coefficients)?;
-    (!dominance.has_unique_simple_dominant_root()).then_some(x)
+    Some(if dominance.has_unique_simple_dominant_root() {
+        ModelReplay::ParameterContradicts { parameter }
+    } else {
+        ModelReplay::ParameterConfirmed { parameter }
+    })
 }
 
 /// Solve the formula and replay the model exactly.
@@ -175,17 +214,206 @@ pub fn replay_rational_model(
     if !formula.query.evaluate(point) {
         return ModelReplay::FormulaFails;
     }
-    let confirmed = match &formula.pencil {
-        Some(pencil) => {
-            confirm_pencil_level(polynomial, pencil, point).map(|(dominant_root, level)| {
-                ModelReplay::LevelConfirmed {
-                    dominant_root,
-                    level,
-                }
-            })
-        }
-        None => confirm_parameter(polynomial, point)
-            .map(|parameter| ModelReplay::ParameterConfirmed { parameter }),
+    let confirmed = match (&formula.route, &formula.pencil) {
+        (DominanceRoute::Pencil, Some(pencil)) => confirm_pencil_level(polynomial, pencil, point),
+        // A missing reconstruction map cannot turn the root coordinates of
+        // a pencil into parameter coordinates.
+        (DominanceRoute::Pencil, None) => None,
+        (_, None) => confirm_parameter(polynomial, point),
+        (_, Some(_)) => None,
     };
     confirmed.unwrap_or(ModelReplay::FormulaHolds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dominance::{analyze_dominance, DominanceOptions, DominanceOutcome};
+    use crate::parametric::{FormulaBuilder, RealFormula};
+    use num_traits::One;
+    use std::time::Duration;
+
+    fn polynomial(rows: &[&[i64]]) -> CharacteristicPolynomial {
+        CharacteristicPolynomial::from_integer_coefficients(
+            &rows.iter().map(|r| r.to_vec()).collect::<Vec<_>>(),
+        )
+        .unwrap()
+    }
+
+    fn fake_formula(route: DominanceRoute) -> DominanceFormula {
+        DominanceFormula {
+            route,
+            query: FormulaBuilder::new().finish(["a", "y", "R", "eps"], RealFormula::True),
+            pencil: None,
+        }
+    }
+
+    fn formula_for(polynomial: &CharacteristicPolynomial) -> DominanceFormula {
+        let analysis =
+            analyze_dominance(polynomial, &DominanceOptions::default(), &|| false).unwrap();
+        let DominanceOutcome::RequiresSolver(formula) = analysis.outcome else {
+            panic!("expected a pencil formula");
+        };
+        formula
+    }
+
+    fn result(replay: ModelReplay) -> DominanceSolverResult {
+        DominanceSolverResult {
+            run: SmtRun {
+                verdict: SmtVerdict::Satisfiable(Vec::new()),
+                elapsed: Duration::ZERO,
+            },
+            replay,
+        }
+    }
+
+    #[test]
+    fn independent_parameter_contradiction_is_inconclusive() {
+        // A bad encoder accepts x=i for (t-x)(t-2x), but the original
+        // polynomial has a unique simple dominant root there.
+        let p = polynomial(&[&[0, 0, 2], &[0, -3], &[1]]);
+        let point = [Q::zero(), Q::one(), Q::zero(), Q::zero()];
+        let replay = replay_rational_model(&p, &fake_formula(DominanceRoute::Quadratic), &point);
+        assert_eq!(
+            replay,
+            ModelReplay::ParameterContradicts {
+                parameter: G::imaginary_unit()
+            }
+        );
+        assert_eq!(result(replay).failure_exists(), None);
+
+        // A genuine tie at real x also does not answer the nonreal query.
+        let p = polynomial(&[&[1], &[0, -1], &[1]]);
+        assert_eq!(
+            replay_rational_model(
+                &p,
+                &fake_formula(DominanceRoute::Quadratic),
+                &[Q::one(), Q::zero(), Q::zero(), Q::zero()]
+            ),
+            ModelReplay::ParameterContradicts {
+                parameter: G::one()
+            }
+        );
+    }
+
+    #[test]
+    fn pencil_models_check_original_polynomial_at_the_recovered_level() {
+        let p = CharacteristicPolynomial::new(vec![
+            vec![Q::zero(), Q::one()],
+            vec![Q::from_integer((-3).into())],
+            vec![Q::zero(), Q::new((-5).into(), 2.into())],
+            vec![Q::one()],
+        ])
+        .unwrap();
+        let formula = formula_for(&p);
+        assert_eq!(
+            replay_rational_model(&p, &formula, &[Q::one(), Q::one(), Q::zero(), Q::zero()]),
+            ModelReplay::LevelConfirmed {
+                dominant_root: G::new(Q::one(), Q::one()),
+                // Recognition normalizes B to t^2-2/5, so phi(x)=5x/2.
+                level: G::new(Q::zero(), Q::new(5.into(), 2.into()))
+            }
+        );
+
+        // Structural zero and fixed factors must survive the independent
+        // check: P=t(t^2+1)(t+x), w=i/2, phi(x)=-x=i/2.
+        let p = polynomial(&[&[0], &[0, 1], &[1], &[0, 1], &[1]]);
+        let formula = formula_for(&p);
+        assert_eq!(
+            replay_rational_model(
+                &p,
+                &formula,
+                &[Q::zero(), Q::new(1.into(), 4.into()), Q::zero(), Q::zero()]
+            ),
+            ModelReplay::LevelConfirmed {
+                dominant_root: G::new(Q::zero(), Q::new(1.into(), 2.into())),
+                level: G::new(Q::zero(), Q::new(1.into(), 2.into()))
+            }
+        );
+    }
+
+    #[test]
+    fn independent_level_contradictions_are_inconclusive() {
+        for p in [
+            polynomial(&[&[1], &[0, -1], &[1]]),
+            polynomial(&[&[1], &[0, 3, 0, -1], &[1]]),
+        ] {
+            let mut formula = formula_for(&p);
+            // Model a faulty encoder while preserving its reconstruction map.
+            formula.query = FormulaBuilder::new().finish(["u", "Y", "R", "eps"], RealFormula::True);
+
+            // w=2i gives level 3i/2, which has nonreal preimages, but the
+            // roots 2i and -i/2 have unequal moduli at every such preimage.
+            let replay = replay_rational_model(
+                &p,
+                &formula,
+                &[Q::zero(), Q::from_integer(4.into()), Q::zero(), Q::zero()],
+            );
+            assert_eq!(
+                replay,
+                ModelReplay::LevelContradicts {
+                    dominant_root: G::new(Q::zero(), Q::from_integer(2.into())),
+                    level: G::new(Q::zero(), Q::new(3.into(), 2.into()))
+                }
+            );
+            assert_eq!(result(replay).failure_exists(), None);
+
+            // w=1 gives a repeated characteristic root, but level 2 has
+            // only real preimages for both phi=x and phi=x^3-3x.
+            let replay =
+                replay_rational_model(&p, &formula, &[Q::one(), Q::zero(), Q::zero(), Q::zero()]);
+            assert_eq!(
+                replay,
+                ModelReplay::LevelContradicts {
+                    dominant_root: G::one(),
+                    level: G::from(2)
+                }
+            );
+            assert_eq!(result(replay).failure_exists(), None);
+        }
+    }
+
+    #[test]
+    fn unavailable_replay_remains_distinct_from_contradiction() {
+        let p = polynomial(&[&[1], &[0, -1], &[1]]);
+        for route in [DominanceRoute::Quadratic, DominanceRoute::Pencil] {
+            assert_eq!(
+                replay_rational_model(
+                    &p,
+                    &fake_formula(route),
+                    &[Q::zero(), Q::from_integer(2.into()), Q::zero(), Q::zero()]
+                ),
+                ModelReplay::FormulaHolds
+            );
+        }
+        // Root coordinates must not be interpreted as parameter coordinates
+        // when a pencil reconstruction map is unavailable.
+        assert_eq!(
+            replay_rational_model(
+                &p,
+                &fake_formula(DominanceRoute::Pencil),
+                &[Q::zero(), Q::one(), Q::zero(), Q::zero()]
+            ),
+            ModelReplay::FormulaHolds
+        );
+    }
+
+    #[test]
+    fn positive_verdict_requires_a_satisfiable_solver_answer() {
+        for replay in [
+            ModelReplay::FormulaHolds,
+            ModelReplay::ParameterConfirmed {
+                parameter: G::imaginary_unit(),
+            },
+            ModelReplay::LevelConfirmed {
+                dominant_root: G::imaginary_unit(),
+                level: G::imaginary_unit(),
+            },
+        ] {
+            let mut checked = result(replay);
+            assert_eq!(checked.failure_exists(), Some(true));
+            checked.run.verdict = SmtVerdict::Unknown("unknown".into());
+            assert_eq!(checked.failure_exists(), None);
+        }
+    }
 }
