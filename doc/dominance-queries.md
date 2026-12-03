@@ -263,7 +263,7 @@ Measured on one core with Z3 5.4.1 (`pip install z3-solver`) and a 60 s limit.
 | `t⁵ − xt⁴ − 1` | pencil | 42 / 3642 / 64 | 289020 | timeout (build 25 ms) |
 | `t⁸ − xt⁷ − 1` | pencil | 186 / 93263 / 196 | 20.5 MB | timeout (build 49 s) |
 | `t³ − x²t − x` | first-order | 25 / 275 / 13 | 7313 | timeout |
-| `t³ − x³`, `t⁴ − x³` | degree gap | — | — | exact (certificate / witness) |
+| `t³ + t² + t − x³`, `t⁴ + t² + t − x³` | degree gap | — | — | exact (certificate / witness) |
 | `t³ + t² + t − x` | constant-term cubic | — | — | exact witness |
 
 The general three-variable formulas are the reference. With `--compiler

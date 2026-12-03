@@ -3309,7 +3309,8 @@ fn bkw_dominance_decides_or_compiles() {
         .as_str()
         .unwrap()
         .contains("QF_NRA"));
-    let gap = call(serde_json::json!({"characteristic": "-x^3; 0; 0; 0; 1"})).unwrap();
+    // t^4 + t^2 + t - x^3: an even degree gap without rotational symmetry.
+    let gap = call(serde_json::json!({"characteristic": "-x^3; 1; 1; 0; 1"})).unwrap();
     assert_eq!(gap["status"], "nonreal_dominance_failure");
     assert_eq!(gap["evidence"]["kind"], "even_degree_gap");
     let limited = call(
