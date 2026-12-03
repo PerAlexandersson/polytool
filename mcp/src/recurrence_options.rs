@@ -14,6 +14,7 @@ use polytool::recurrence::{
     AdaptiveSearchSummary, BigRational, BivarPoly, Recurrence, RecurrenceJson,
     RecurrenceJsonSearch, RecurrenceOptions, RecurrenceOptionsJson,
 };
+use polytool_json::ToJson;
 use rmcp::ErrorData as McpError;
 
 pub(crate) fn recurrence_json_record(
@@ -56,13 +57,9 @@ pub(crate) fn recurrence_json_string(
     search: &AdaptiveSearchOptions,
     source_rows: usize,
 ) -> String {
-    serde_json::to_string_pretty(&recurrence_json_record(
-        result,
-        polynomials,
-        search,
-        source_rows,
-    ))
-    .expect("serialize recurrence JSON")
+    recurrence_json_record(result, polynomials, search, source_rows)
+        .to_json_string_pretty()
+        .expect("serialize recurrence JSON")
 }
 
 pub(crate) fn recurrence_failure_response(

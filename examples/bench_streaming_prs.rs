@@ -3,7 +3,7 @@
 //! Run through degree 100 with:
 //!
 //! ```text
-//! cargo run --release -p polytool --example bench_streaming_prs -- 100
+//! cargo run --release -p polytool --features examples --example bench_streaming_prs -- 100
 //! ```
 //!
 //! To compare implementations, run this command at each commit under the same

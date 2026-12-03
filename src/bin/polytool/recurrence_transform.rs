@@ -8,6 +8,7 @@ use polytool::recurrence::{
     transform_recurrence, verify_recurrence_transform, RecurrenceTransformReport,
     RecurrenceTransformRequest,
 };
+use polytool_json::{FromJson, ToJson};
 use serde_json::json;
 
 pub(crate) fn cmd_recurrence_transform(args: &[String]) {
@@ -16,7 +17,7 @@ pub(crate) fn cmd_recurrence_transform(args: &[String]) {
     let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
     let outcome = if verify {
-        serde_json::from_str::<RecurrenceTransformReport>(&input)
+        RecurrenceTransformReport::from_json_str(&input)
             .map_err(error_text)
             .and_then(|report| {
                 verify_recurrence_transform(&report).map_err(error_text)?;
@@ -27,10 +28,10 @@ pub(crate) fn cmd_recurrence_transform(args: &[String]) {
                 }))
             })
     } else {
-        serde_json::from_str::<RecurrenceTransformRequest>(&input)
+        RecurrenceTransformRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| transform_recurrence(&request).map_err(error_text))
-            .and_then(|report| serde_json::to_value(report).map_err(error_text))
+            .and_then(|report| report.to_json_value().map_err(error_text))
     };
     print_json_result(outcome, compact);
 }

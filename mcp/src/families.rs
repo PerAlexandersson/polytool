@@ -1,6 +1,7 @@
 //! Bounded family catalog adapters; no filesystem or network writes.
 use crate::parsing::invalid_params;
 use polytool::families::*;
+use polytool_json::{FromJson, ToJson};
 use rmcp::ErrorData;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -66,7 +67,7 @@ pub(crate) fn list(input: ListFamiliesRequest) -> Result<Value, ErrorData> {
         return Err(invalid_params("query exceeds 256 bytes"));
     }
     if let Some(status) = &input.status {
-        serde_json::from_value::<FamilyProofStatus>(json!(status))
+        FamilyProofStatus::from_json_value(json!(status))
             .map_err(|_| invalid_params("unknown family proof status"))?;
     }
     let limit = input.limit.unwrap_or(50);
@@ -108,10 +109,10 @@ pub(crate) fn generate(input: GenerateFamilyRowsRequest) -> Result<Value, ErrorD
 pub(crate) fn export(input: GenerateFamilyRowsRequest) -> Result<Value, ErrorData> {
     let n = count(&input, 12)?;
     bounded(
-        serde_json::to_value(
-            export_oeis(&find(&input.id)?, n).map_err(|e| invalid_params(e.to_string()))?,
-        )
-        .unwrap(),
+        export_oeis(&find(&input.id)?, n)
+            .map_err(|e| invalid_params(e.to_string()))?
+            .to_json_value()
+            .unwrap(),
     )
 }
 

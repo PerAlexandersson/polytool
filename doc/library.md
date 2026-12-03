@@ -29,6 +29,12 @@ is a re-export, so depending on `polytool` is all most tools need:
 | `polytool-proofs` | proof discovery: parent lifts, the parent cascade, catalog lifts, renewal | theorems |
 | `polytool-combinatorics` | TNN and planar networks, Brenti strip digraphs, cyclic sieving, h*-inequalities | core |
 
+The command-line program, the MCP server and the web application also depend on
+`polytool-json`, which is not re-exported: it implements `ToJson` and `FromJson`
+for the reports and requests they read and write, so that the serde code of
+each report is compiled once instead of in every front end. The facade enables
+it with the `cli` feature.
+
 The split keeps each compiler invocation small (a change to a lift
 recompiles only `polytool-proofs` and the facade, a change to a theorem
 check also `polytool-theorems`) and lets a tool that needs only the

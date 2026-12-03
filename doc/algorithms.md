@@ -79,7 +79,7 @@ comparisons, the explicit entry points are `is_positive_definite_bareiss`,
 Run the local comparison example with:
 
 ```bash
-cargo run --release -p polytool --example bench_bareiss_vs_modular_linalg
+cargo run --release -p polytool --features examples --example bench_bareiss_vs_modular_linalg
 ```
 
 For **same-degree** polynomials, `check_weak_interlacing` reduces to the
@@ -129,7 +129,7 @@ family. Repeated roots are allowed; no numerical root finding is used.
 An example accepts the existing recurrence JSON format on stdin:
 
 ```sh
-cargo run -p polytool --example recognize_renewal < recurrence.json
+cargo run -p polytool --features examples --example recognize_renewal < recurrence.json
 ```
 
 Its JSON distinguishes structural recognition from matching initial data.

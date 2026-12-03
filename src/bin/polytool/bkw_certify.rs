@@ -4,6 +4,7 @@ use crate::cli::arguments::Arguments;
 use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
 use polytool::bkw::certified::{certify_recurrence, CertificationOptions, CertificationReport};
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_bkw(args: &[String]) {
     if args.first().map(String::as_str) == Some("effective") {
@@ -44,7 +45,7 @@ fn run(args: &[String]) -> Result<(), String> {
             return Err("--verify takes only a certificate on stdin".into());
         }
         let report: CertificationReport =
-            serde_json::from_str(&read_stdin_or_exit()).map_err(error_text)?;
+            CertificationReport::from_json_str(&read_stdin_or_exit()).map_err(error_text)?;
         report.verify().map_err(error_text)?;
         if json {
             println!(
@@ -59,10 +60,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let record = read_recurrence_json(path.unwrap_or("-"), candidate)?;
     let report = certify_recurrence(&record, &options).map_err(error_text)?;
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&report).map_err(error_text)?
-        );
+        println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {
         println!(
             "{}; limit set: {:?}\n{}",

@@ -203,7 +203,7 @@ classified, and the row generator reports them if encountered.
 For a checked example using the canonical OEIS generator:
 
 ```sh
-cargo run -p polytool --example recurrence_representations
+cargo run -p polytool --features examples --example recurrence_representations
 ```
 
 For A171608 with the displayed affine index bounds and index-only denominator,
@@ -233,7 +233,7 @@ semantics. The new mode reads a structured request rather than polynomial text:
 ```sh
 polytool recurrence spaces < request.json > spaces.json
 polytool recurrence verify-spaces < spaces.json
-cargo run -p polytool --example recurrence_spaces > a171608-spaces.json
+cargo run -p polytool --features examples --example recurrence_spaces > a171608-spaces.json
 ```
 
 A small request for `P[n] = X^n` is:
@@ -442,8 +442,8 @@ against exact Hermite and factorial-times-monomial rows, and returned Hermite
 lifts replay in the older independent row evaluator. Checked examples:
 
 ```sh
-cargo run -p polytool --example recurrence_spaces -- hermite > hermite-space.json
-cargo run -p polytool --example recurrence_spaces -- automatic > automatic-space.json
+cargo run -p polytool --features examples --example recurrence_spaces -- hermite > hermite-space.json
+cargo run -p polytool --features examples --example recurrence_spaces -- automatic > automatic-space.json
 polytool recurrence verify-spaces < hermite-space.json
 ```
 
@@ -538,7 +538,7 @@ Rust callers can apply the exact row map and its inverse with
 `RecurrenceCoefficientRescaling::{rescale_coefficients, unscale_coefficients}`.
 
 ```sh
-cargo run -p polytool --example recurrence_spaces -- rescaled > rescaled-space.json
+cargo run -p polytool --features examples --example recurrence_spaces -- rescaled > rescaled-space.json
 polytool recurrence verify-spaces < rescaled-space.json
 ```
 

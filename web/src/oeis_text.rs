@@ -22,6 +22,7 @@ use polytool::oeis::{
     BFileZeroPolicy, OeisRecurrencePresentation, OeisTriangleReading,
 };
 use polytool::recurrence::RecurrenceJson;
+use polytool_json::ToJson;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -129,7 +130,7 @@ pub fn oeis_text_for_recurrence(request_json: &str) -> String {
         let text = presentation
             .oeis_text(rows)
             .map_err(|error| error.to_string())?;
-        serde_json::to_string(&text).map_err(|error| error.to_string())
+        text.to_json_string().map_err(|error| error.to_string())
     };
     run().unwrap_or_else(error_json)
 }

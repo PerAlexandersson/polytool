@@ -3,7 +3,7 @@
 //! Run with:
 //!
 //! ```text
-//! cargo run --release -p polytool --example bench_bareiss_vs_modular_linalg
+//! cargo run --release -p polytool --features examples --example bench_bareiss_vs_modular_linalg
 //! ```
 
 use num_bigint::BigInt;

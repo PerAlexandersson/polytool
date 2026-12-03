@@ -3,7 +3,7 @@
 //! Run from the repository root:
 //!
 //! ```text
-//! cargo run --release -p polytool --example benchmark_recurrence_fixtures
+//! cargo run --release -p polytool --features examples --example benchmark_recurrence_fixtures
 //! ```
 
 use polytool::recurrence::{
@@ -77,7 +77,7 @@ fn parse_bench_options() -> BenchOptions {
 fn print_help_and_exit() -> ! {
     println!("Usage:");
     println!(
-        "  cargo run --release -p polytool --example benchmark_recurrence_fixtures -- [options]"
+        "  cargo run --release -p polytool --features examples --example benchmark_recurrence_fixtures -- [options]"
     );
     println!();
     println!("Options:");

@@ -8,6 +8,7 @@ use polytool::recurrence::{
     root_enclosures, verify_root_enclosures, RootEnclosureReport, RootEnclosureRequest,
     ROOT_ENCLOSURES_SCHEMA,
 };
+use polytool_json::FromJson;
 
 pub(crate) fn cmd_root_enclosures(args: &[String]) {
     let arguments = crate::cli::arguments::Arguments::parse("root-enclosures", args);
@@ -24,7 +25,7 @@ pub(crate) fn cmd_root_enclosures(args: &[String]) {
         }
     };
     if verify {
-        let outcome = serde_json::from_str::<RootEnclosureReport>(&input)
+        let outcome = RootEnclosureReport::from_json_str(&input)
             .map_err(error_text)
             .and_then(|report| {
                 verify_root_enclosures(&report).map_err(error_text)?;
@@ -37,7 +38,7 @@ pub(crate) fn cmd_root_enclosures(args: &[String]) {
         print_json_result(outcome, compact);
         return;
     }
-    let outcome = serde_json::from_str::<RootEnclosureRequest>(&input)
+    let outcome = RootEnclosureRequest::from_json_str(&input)
         .map_err(error_text)
         .and_then(|request| root_enclosures(&request).map_err(error_text));
     print_json_result(outcome, compact);

@@ -4,6 +4,7 @@ use crate::input::{error_text, read_stdin_or_exit};
 use polytool::recurrence::{
     check_matrix_orbit, verify_matrix_orbit, MatrixOrbitReport, MatrixOrbitRequest,
 };
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_matrix_orbit(args: &[String]) {
     let arguments = crate::cli::arguments::Arguments::parse("matrix-orbit", args);
@@ -11,17 +12,17 @@ pub(crate) fn cmd_matrix_orbit(args: &[String]) {
     let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
     let outcome: Result<(serde_json::Value, bool), String> = if verify {
-        serde_json::from_str::<MatrixOrbitReport>(&input).map_err(error_text).and_then(|report| {
+        MatrixOrbitReport::from_json_str(&input).map_err(error_text).and_then(|report| {
             verify_matrix_orbit(&report).map_err(error_text)?;
             Ok((serde_json::json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay}),true))
         })
     } else {
-        serde_json::from_str::<MatrixOrbitRequest>(&input)
+        MatrixOrbitRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| {
                 let report = check_matrix_orbit(&request).map_err(error_text)?;
                 let proved = report.status == "proved";
-                Ok((serde_json::to_value(report).map_err(error_text)?, proved))
+                Ok((report.to_json_value().map_err(error_text)?, proved))
             })
     };
     match outcome {

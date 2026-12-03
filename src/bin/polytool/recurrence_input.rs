@@ -4,6 +4,7 @@
 
 use crate::input::read_limited_text;
 use polytool::recurrence::RecurrenceJson;
+use polytool_json::FromJson;
 use serde_json::Value;
 use std::fs;
 
@@ -53,5 +54,6 @@ pub(crate) fn read_recurrence_json(
     if record.get("schema").and_then(Value::as_str) != Some("polytool.recurrence.v1") {
         return Err("selected record must have schema polytool.recurrence.v1".into());
     }
-    serde_json::from_value(record).map_err(|e| format!("failed to parse recurrence JSON: {e}"))
+    RecurrenceJson::from_json_value(record)
+        .map_err(|e| format!("failed to parse recurrence JSON: {e}"))
 }

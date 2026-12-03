@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Build cost: the new crate `polytool-json` holds the serde code of the
+  reports and requests that the CLI, MCP and web read and write (traits
+  `ToJson` and `FromJson`, non-generic methods with exactly the output of the
+  `serde_json` functions they name). The front ends call it instead of
+  generic `serde_json` conversions, which had made serde code about four
+  fifths of each front end's compile time and memory. The programs in
+  `examples/` now build only with the new `examples` feature
+  (`cargo run --features examples --example NAME`), so `cargo test` no longer
+  links 24 programs after every change. The MCP argument parser moved to the
+  library (`polytool_mcp::command_line`); the server binary has no unit-test
+  build.
 - BKW dominance performance and correctness: automatic rotational-symmetry
   and trinomial certificates avoid multivariate formulas for several former
   timeout cases. Parameter inversion with uniform root scaling exposes

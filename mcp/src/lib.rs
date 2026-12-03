@@ -4,6 +4,7 @@
 //! response types below are their JSON schemas.  Exact integers and rationals
 //! are serialized as strings.
 
+pub mod command_line;
 mod enumeration;
 mod exponential_rows;
 pub use exponential_rows::ExponentialRowsToolRequest;

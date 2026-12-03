@@ -7,6 +7,7 @@ use polytool::bkw::effective::{
     certify_effective_bkw, certify_effective_bkw_recurrence, EffectiveBkwReport,
     EffectiveBkwRequest,
 };
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_bkw_effective(args: &[String]) {
     if let Err(error) = run(args) {
@@ -26,7 +27,7 @@ fn run(args: &[String]) -> Result<(), String> {
             return Err("--verify accepts only a report on stdin".into());
         }
         let report: EffectiveBkwReport =
-            serde_json::from_str(&read_stdin_or_exit()).map_err(error_text)?;
+            EffectiveBkwReport::from_json_str(&read_stdin_or_exit()).map_err(error_text)?;
         report.verify().map_err(error_text)?;
         if json {
             println!(
@@ -52,14 +53,12 @@ fn run(args: &[String]) -> Result<(), String> {
             "-" => read_stdin_or_exit(),
             path => std::fs::read_to_string(path).map_err(error_text)?,
         };
-        let request: EffectiveBkwRequest = serde_json::from_str(&text).map_err(error_text)?;
+        let request: EffectiveBkwRequest =
+            EffectiveBkwRequest::from_json_str(&text).map_err(error_text)?;
         certify_effective_bkw(&request).map_err(error_text)?
     };
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&report).map_err(error_text)?
-        );
+        println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {
         println!("{}: {}", report.status, report.reason);
         if let Some(c) = report.certificate {

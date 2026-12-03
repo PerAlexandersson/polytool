@@ -12,6 +12,7 @@ use crate::search_arguments::apply_search_arguments;
 use num_bigint::BigInt;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
+use polytool_json::{FromJson, ToJson};
 use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -213,7 +214,7 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
                         .to_latex();
                 }
                 if matches!(format, RecurrenceOutputFormat::Json) {
-                    println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    println!("{}", report.to_json_string_pretty().unwrap());
                 } else if matches!(format, RecurrenceOutputFormat::Latex) {
                     println!(
                         "% {:?}; {} configurations inspected.",
@@ -296,13 +297,10 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
             theorem_report.recurrence_json = recurrence_json.clone();
             match format {
                 RecurrenceOutputFormat::Json if theorem_matches => {
-                    println!("{}", serde_json::to_string_pretty(&theorem_report).unwrap());
+                    println!("{}", theorem_report.to_json_string_pretty().unwrap());
                 }
                 RecurrenceOutputFormat::Json => {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&recurrence_json).unwrap()
-                    );
+                    println!("{}", recurrence_json.to_json_string_pretty().unwrap());
                 }
                 RecurrenceOutputFormat::Latex => {
                     println!(
@@ -426,7 +424,7 @@ fn cmd_recurrence_spaces(path: &str, args: &[String]) {
     let verify = path.ends_with("verify-spaces");
     let input = read_stdin_or_exit();
     let outcome: Result<(Value, bool), String> = if verify {
-        serde_json::from_str::<RecurrenceSpaces>(&input)
+        RecurrenceSpaces::from_json_str(&input)
             .map_err(error_text)
             .and_then(|report| {
                 verify_recurrence_spaces(&report.request, &report).map_err(error_text)?;
@@ -441,15 +439,12 @@ fn cmd_recurrence_spaces(path: &str, args: &[String]) {
                 ))
             })
     } else {
-        serde_json::from_str::<RecurrenceSpaceRequest>(&input)
+        RecurrenceSpaceRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| {
                 let report = find_recurrence_spaces(&request).map_err(error_text)?;
                 let incomplete = report.results.iter().any(|r| r.certificate.is_none());
-                Ok((
-                    serde_json::to_value(report).map_err(error_text)?,
-                    incomplete,
-                ))
+                Ok((report.to_json_value().map_err(error_text)?, incomplete))
             })
     };
     match outcome {
@@ -631,7 +626,7 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
             "oeis-formula" => println!("{}", text.recurrence_sentence),
             "mathematica" => println!("{}", text.mathematica),
             "pari" => println!("{}", text.pari),
-            _ => println!("{}", serde_json::to_string_pretty(&text).unwrap()),
+            _ => println!("{}", text.to_json_string_pretty().unwrap()),
         }
         return;
     }

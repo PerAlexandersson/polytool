@@ -4,6 +4,7 @@ use num_bigint::BigInt;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
 use polytool::*;
+use polytool_json::{FromJson, ToJson};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -195,7 +196,9 @@ fn recurrence_json_output(
             options: RecurrenceOptionsJson::from(&result.opts),
         }),
     );
-    serde_json::to_string_pretty(&recurrence_json).expect("serialize recurrence JSON")
+    recurrence_json
+        .to_json_string_pretty()
+        .expect("serialize recurrence JSON")
 }
 
 fn parse_input(input: &str) -> Vec<Result<Vec<BigInt>, String>> {
@@ -478,7 +481,7 @@ pub fn find_recurrence_representations(
         &search,
         AdaptiveSearchBudget::limited(max_candidates as usize),
     ) {
-        Ok(report) => serde_json::to_string(&report).expect("serialize recurrence menu"),
+        Ok(report) => report.to_json_string().expect("serialize recurrence menu"),
         Err(message) => fail(&message.to_string()),
     }
 }
@@ -491,15 +494,16 @@ pub fn find_recurrence_spaces(request_json: &str) -> String {
             return Err("recurrence-space request exceeds 1 MiB".into());
         }
         let request: polytool::recurrence::RecurrenceSpaceRequest =
-            serde_json::from_str(request_json).map_err(error_text)?;
+            polytool::recurrence::RecurrenceSpaceRequest::from_json_str(request_json)
+                .map_err(error_text)?;
         request
             .limits
             .check_ceiling(&Default::default())
             .map_err(error_text)?;
-        serde_json::to_value(
-            polytool::recurrence::find_recurrence_spaces(&request).map_err(error_text)?,
-        )
-        .map_err(error_text)
+        polytool::recurrence::find_recurrence_spaces(&request)
+            .map_err(error_text)?
+            .to_json_value()
+            .map_err(error_text)
     };
     match run() {
         Ok(value) => value.to_string(),
@@ -515,7 +519,8 @@ pub fn verify_recurrence_spaces(report_json: &str) -> String {
             return Err("recurrence-space report exceeds 1 MiB".into());
         }
         let report: polytool::recurrence::RecurrenceSpaces =
-            serde_json::from_str(report_json).map_err(error_text)?;
+            polytool::recurrence::RecurrenceSpaces::from_json_str(report_json)
+                .map_err(error_text)?;
         report
             .request
             .limits
@@ -543,7 +548,7 @@ pub fn generate_recurrence_rows(recurrence_json: &str, total_rows: usize) -> Str
         .to_string();
     }
 
-    let parsed: RecurrenceJson = match serde_json::from_str(recurrence_json) {
+    let parsed = match RecurrenceJson::from_json_str(recurrence_json) {
         Ok(parsed) => parsed,
         Err(error) => {
             return serde_json::json!({

@@ -1,6 +1,6 @@
 //! Benchmark: Bézout matrix vs Sturm chain for real-rootedness and interlacing.
 //!
-//! Run with: cargo run --release --example bench_bezout_vs_sturm
+//! Run with: cargo run --release --features examples --example bench_bezout_vs_sturm
 
 use polytool::real_rootedness::*;
 use std::time::Instant;

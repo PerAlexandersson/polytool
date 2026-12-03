@@ -9,6 +9,7 @@ use polytool::recurrence::{
     RealRootednessTheoremOptions, RealRootednessTheoremReport, RecurrenceProofDiscoveryReport,
     RecurrenceProofStageOptions,
 };
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_recurrence_prove(args: &[String]) {
     match run(args) {
@@ -45,7 +46,8 @@ fn run(args: &[String]) -> Result<bool, String> {
             return Err("--verify cannot be combined with search flags".into());
         }
         let report: RecurrenceProofDiscoveryReport =
-            serde_json::from_str(&read_stdin_or_exit()).map_err(error_text)?;
+            RecurrenceProofDiscoveryReport::from_json_str(&read_stdin_or_exit())
+                .map_err(error_text)?;
         if report.maximum_start_delay > 16 {
             return Err("maximum_start_delay exceeds 16".into());
         }
@@ -106,10 +108,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     .map_err(error_text)?;
     report.refute_if_possible().map_err(error_text)?;
     if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&report).map_err(error_text)?
-        );
+        println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {
         print_report_text(&report);
     }

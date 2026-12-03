@@ -25,6 +25,7 @@ use polytool::recurrence::{
     RootEnclosureReport, RootEnclosureRequest, TransformLimits,
 };
 use polytool::renewal::RecurrenceTheoremReport;
+use polytool_json::{FromJson, ToJson};
 use wasm_bindgen::prelude::*;
 
 /// Largest JSON request or report accepted by these exports.
@@ -54,8 +55,8 @@ fn bounded(json: &str, what: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn to_value(value: impl serde::Serialize) -> Result<serde_json::Value, String> {
-    serde_json::to_value(value).map_err(error_text)
+fn to_value(value: impl ToJson) -> Result<serde_json::Value, String> {
+    value.to_json_value().map_err(error_text)
 }
 
 fn check_schema(found: &str, expected: &str) -> Result<(), String> {
@@ -116,7 +117,7 @@ pub fn transform_recurrence(request_json: &str) -> String {
     respond(|| {
         bounded(request_json, "recurrence-transform request")?;
         let request: RecurrenceTransformRequest =
-            serde_json::from_str(request_json).map_err(error_text)?;
+            RecurrenceTransformRequest::from_json_str(request_json).map_err(error_text)?;
         check_limits(&request.limits)?;
         to_value(polytool::recurrence::transform_recurrence(&request).map_err(error_text)?)
     })
@@ -125,7 +126,7 @@ pub fn transform_recurrence(request_json: &str) -> String {
 fn verify_transform_value(report_json: &str) -> Result<serde_json::Value, String> {
     bounded(report_json, "recurrence-transform report")?;
     let report: RecurrenceTransformReport =
-        serde_json::from_str(report_json).map_err(error_text)?;
+        RecurrenceTransformReport::from_json_str(report_json).map_err(error_text)?;
     check_schema(&report.schema, TRANSFORM_SCHEMA)?;
     check_limits(&report.request.limits)?;
     polytool::recurrence::verify_recurrence_transform(&report).map_err(error_text)?;
@@ -170,7 +171,8 @@ pub fn transform_recurrence_implicit(request_json: &str) -> String {
 
 fn verify_implicit_value(report_json: &str) -> Result<serde_json::Value, String> {
     bounded(report_json, "recurrence-implicit report")?;
-    let report: ImplicitTransformReport = serde_json::from_str(report_json).map_err(error_text)?;
+    let report: ImplicitTransformReport =
+        ImplicitTransformReport::from_json_str(report_json).map_err(error_text)?;
     check_schema(&report.schema, IMPLICIT_SCHEMA)?;
     check_limits(&report.request.limits)?;
     polytool::recurrence::verify_recurrence_implicit(&report).map_err(error_text)?;
@@ -197,7 +199,7 @@ pub fn root_enclosures(request_json: &str) -> String {
     respond(|| {
         bounded(request_json, "root-enclosures request")?;
         let request: RootEnclosureRequest =
-            serde_json::from_str(request_json).map_err(error_text)?;
+            RootEnclosureRequest::from_json_str(request_json).map_err(error_text)?;
         check_enclosure_request(&request)?;
         to_value(polytool::recurrence::root_enclosures(&request).map_err(error_text)?)
     })
@@ -205,7 +207,8 @@ pub fn root_enclosures(request_json: &str) -> String {
 
 fn verify_enclosures_value(report_json: &str) -> Result<serde_json::Value, String> {
     bounded(report_json, "root-enclosures report")?;
-    let report: RootEnclosureReport = serde_json::from_str(report_json).map_err(error_text)?;
+    let report: RootEnclosureReport =
+        RootEnclosureReport::from_json_str(report_json).map_err(error_text)?;
     check_schema(&report.schema, ROOT_ENCLOSURES_SCHEMA)?;
     check_enclosure_request(&report.request)?;
     polytool::recurrence::verify_root_enclosures(&report).map_err(error_text)?;
@@ -225,7 +228,8 @@ pub fn verify_root_enclosures(report_json: &str) -> String {
 
 fn parse_record(recurrence_json: &str) -> Result<RecurrenceJson, String> {
     bounded(recurrence_json, "recurrence JSON")?;
-    serde_json::from_str(recurrence_json).map_err(|e| format!("invalid recurrence JSON: {e}"))
+    RecurrenceJson::from_json_str(recurrence_json)
+        .map_err(|e| format!("invalid recurrence JSON: {e}"))
 }
 
 /// Same `polytool.recurrence-theorems.v1` contract as the CLI
@@ -244,7 +248,8 @@ pub fn recurrence_theorems(recurrence_json: &str) -> String {
 
 fn verify_theorems_value(report_json: &str) -> Result<serde_json::Value, String> {
     bounded(report_json, "recurrence-theorems report")?;
-    let report: RecurrenceTheoremReport = serde_json::from_str(report_json).map_err(error_text)?;
+    let report: RecurrenceTheoremReport =
+        RecurrenceTheoremReport::from_json_str(report_json).map_err(error_text)?;
     check_schema(&report.schema, THEOREMS_SCHEMA)?;
     if report.finite_evidence.source != "supplied_recurrence" {
         return Err(format!(
@@ -295,7 +300,7 @@ pub fn search_recurrence_representations(request_json: &str) -> String {
     respond(|| {
         bounded(request_json, "representation-search request")?;
         let request: RepresentationSearchRequest =
-            serde_json::from_str(request_json).map_err(error_text)?;
+            RepresentationSearchRequest::from_json_str(request_json).map_err(error_text)?;
         check_search_limits(&request.limits)?;
         let report =
             to_value(polytool::recurrence::search_representations(&request).map_err(error_text)?)?;
@@ -314,7 +319,7 @@ pub fn search_recurrence_representations(request_json: &str) -> String {
 fn verify_representation_search_value(report_json: &str) -> Result<serde_json::Value, String> {
     bounded(report_json, "representation-search report")?;
     let report: RepresentationSearchReport =
-        serde_json::from_str(report_json).map_err(error_text)?;
+        RepresentationSearchReport::from_json_str(report_json).map_err(error_text)?;
     check_schema(&report.schema, REPRESENTATION_SEARCH_SCHEMA)?;
     check_search_limits(&report.request.limits)?;
     polytool::recurrence::verify_representation_search(&report).map_err(error_text)?;

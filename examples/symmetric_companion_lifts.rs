@@ -4,7 +4,7 @@
 //! `P_(n+1) = (1 + 2n x) P_n + 2x (1 - x) P_n'`, `P_2 = 1 + 2x`, and prove
 //! real-rootedness of every `A_n` through the preservation theorem.
 //!
-//! Run with `cargo run --example symmetric_companion_lifts`.
+//! Run with `cargo run --features examples --example symmetric_companion_lifts`.
 
 use num_bigint::BigInt;
 use polytool::recurrence::{

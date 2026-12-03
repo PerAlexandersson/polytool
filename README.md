@@ -157,7 +157,8 @@ by task; `polytool help --json` provides a machine-readable command index.
   model), `polytool-oeis` (the bundled catalog), `polytool-recurrence` (the
   recurrence searches), `polytool-theorems` (the real-rootedness theorem
   checks and BKW), `polytool-proofs` (lifts, proof discovery, renewal) and
-  `polytool-combinatorics` (network, sieving and h* certificates). See
+  `polytool-combinatorics` (network, sieving and h* certificates). The front
+  ends share the JSON conversions of the reports through `polytool-json`. See
   [doc/library.md](doc/library.md#crate-layers).
 - `crates/exact-real-roots` is the standalone exact root-counting crate that
   polytool depends on; see

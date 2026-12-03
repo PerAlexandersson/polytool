@@ -2,7 +2,7 @@
 //! recurrence search into an output directory:
 //!
 //! ```text
-//! cargo run -p polytool --example generate_recurrence_benchmarks -- OUT_DIR
+//! cargo run -p polytool --features examples --example generate_recurrence_benchmarks -- OUT_DIR
 //! ```
 //!
 //! The checked-in suite in `fixtures/recurrence-benchmarks/` also holds the
@@ -479,7 +479,9 @@ fn write_readme(base: &Path, fixtures: &[Fixture], row_count: usize) -> std::io:
     md.push_str("can regenerate or extend the raw row files with `recurrence-generate`.\n\n");
     md.push_str("Regenerate from the repository root with:\n\n");
     md.push_str("```sh\n");
-    md.push_str("cargo run -p polytool --example generate_recurrence_benchmarks\n");
+    md.push_str(
+        "cargo run -p polytool --features examples --example generate_recurrence_benchmarks\n",
+    );
     md.push_str("bash fixtures/recurrence-benchmarks/regenerate-json.sh\n");
     md.push_str("```\n\n");
     md.push_str("Example timing command:\n\n");

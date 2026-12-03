@@ -2,6 +2,7 @@
 use crate::cli::arguments::Arguments;
 use crate::input::usage_error;
 use polytool::families::*;
+use polytool_json::{FromJson, ToJson};
 use serde_json::json;
 use std::io::Write;
 
@@ -30,7 +31,7 @@ pub(crate) fn cmd_families(args: &[String]) {
     let bfile = arguments.text("bfile");
     let lean_export = arguments.text("lean-export");
     if let Some(status) = status {
-        serde_json::from_value::<FamilyProofStatus>(json!(status))
+        FamilyProofStatus::from_json_value(json!(status))
             .unwrap_or_else(|_| fail("unknown proof status"));
     }
     let records = catalog().unwrap_or_else(|e| fail(&e.to_string()));
@@ -108,7 +109,7 @@ pub(crate) fn cmd_families(args: &[String]) {
                         );
                         return;
                     }
-                    serde_json::to_value(export).unwrap()
+                    export.to_json_value().unwrap()
                 }
             }
         }

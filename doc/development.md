@@ -508,7 +508,10 @@ verification; integral input does not require integral solution coefficients.
 ## Examples
 
 The tracked programs in `examples/` are run with
-`cargo run [--release] --example NAME`:
+`cargo run [--release] --features examples --example NAME`. They are built only
+with the `examples` feature, so an everyday `cargo test` does not link and
+relink 24 programs after every library change; CI (`clippy` and the tests of
+the `core` job) enables it.
 
 - `bench_bareiss_vs_modular_linalg`: compares BigInt Bareiss and modular/CRT
   leading principal minors.

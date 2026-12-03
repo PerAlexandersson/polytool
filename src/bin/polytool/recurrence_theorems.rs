@@ -9,6 +9,7 @@ use polytool::recurrence::{
     RecurrenceOptionsJson,
 };
 use polytool::renewal::RecurrenceTheoremReport;
+use polytool_json::ToJson;
 
 /// Theorem report for an adaptive-search result; `polys` are all input rows.
 /// Its `recurrence_json` is the record that `recurrence --json` prints.
@@ -134,7 +135,7 @@ pub(crate) fn cmd_recurrence_theorems(args: &[String]) {
         }
     };
     if json {
-        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+        println!("{}", report.to_json_string_pretty().unwrap());
     } else {
         print_theorem_report_text(&report);
     }

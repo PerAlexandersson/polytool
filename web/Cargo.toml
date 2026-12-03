@@ -23,6 +23,7 @@ needless_range_loop = "allow"
 [dependencies]
 # No `parallel` feature: the WebAssembly build stays single-threaded (no rayon).
 polytool = { path = "..", default-features = false }
+polytool-json = { path = "../crates/polytool-json" }
 num-bigint = "0.4"
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
