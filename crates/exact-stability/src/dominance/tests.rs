@@ -6,6 +6,7 @@
 use super::*;
 use crate::parametric::solver::{SmtSolverCommand, SmtVerdict};
 use crate::parametric::ConstructionError;
+use crate::GaussianRational as G;
 use std::time::Duration;
 
 fn q(n: i64, d: i64) -> Q {
@@ -366,4 +367,100 @@ fn budget_exhaustion_is_an_error_not_a_verdict() {
         &|| true,
     );
     assert_eq!(result, Err(ConstructionError::TimeLimitExceeded));
+}
+
+/// Rows of rationals `(numerator, denominator)`, ascending in `x`, one per
+/// power of `t`.
+fn rational_polynomial(rows: &[&[(i64, i64)]]) -> CharacteristicPolynomial {
+    CharacteristicPolynomial::new(
+        rows.iter()
+            .map(|row| row.iter().map(|&(n, d)| q(n, d)).collect())
+            .collect(),
+    )
+    .unwrap()
+}
+
+/// `(t − 1/4)·P`: a fixed factor whose roots never dominate.
+fn with_small_fixed_factor(p: &CharacteristicPolynomial) -> CharacteristicPolynomial {
+    let rows = p.t_coefficients();
+    let mut product = vec![Vec::new(); rows.len() + 1];
+    for (j, row) in rows.iter().enumerate() {
+        product[j + 1] = univariate::add(&product[j + 1], row);
+        product[j] = univariate::subtract(&product[j], &univariate::scale(row, &q(1, 4)));
+    }
+    CharacteristicPolynomial::new(product).unwrap()
+}
+
+fn pencil_witness(u: Q, y: Q) -> [Q; 4] {
+    [u, y, Q::zero(), Q::zero()]
+}
+
+/// polytool#122, false SAT: `t² − (x³ − 3x)t + 1/4` ties only at real levels
+/// in `[−1, 1] ⊂ I_φ = [−2, 2]`. At `w = 1/2` the level is `A/B = 1`; scaling
+/// `A` alone by 4 used to report the level 4.
+#[test]
+fn pencil_level_keeps_numerator_scale() {
+    let p = rational_polynomial(&[&[(1, 4)], &[(0, 1), (3, 1), (0, 1), (-1, 1)], &[(1, 1)]]);
+    for p in [p.clone(), with_small_fixed_factor(&p)] {
+        let analysis = analyze(&p, DominanceCompiler::Automatic);
+        let formula = formula_in(&analysis);
+        assert_eq!(formula.route, DominanceRoute::Pencil, "{p}");
+        assert!(formula.pencil.is_some());
+        assert!(
+            !formula.query.evaluate(&pencil_witness(q(1, 2), Q::zero())),
+            "{p}"
+        );
+        check_with_solver(&p, formula, false);
+    }
+}
+
+/// polytool#122, false UNSAT: `t² − (x³ − 3x)(t + 1/2) + 1` has the dominant
+/// pair `(−3 ± i)/2` at the level `y = −3 ∉ I_φ`, reached by nonreal `x`.
+/// Scaling `B` alone by 2 used to halve the level. With `φ/3` the interval
+/// `I_φ = [−2/3, 2/3]` has rational endpoints and the witness stands.
+#[test]
+fn pencil_level_keeps_denominator_scale() {
+    let original = rational_polynomial(&[
+        &[(1, 1), (3, 2), (0, 1), (-1, 2)],
+        &[(0, 1), (3, 1), (0, 1), (-1, 1)],
+        &[(1, 1)],
+    ]);
+    let scaled_phi = rational_polynomial(&[
+        &[(1, 1), (1, 2), (0, 1), (-1, 6)],
+        &[(0, 1), (1, 1), (0, 1), (-1, 3)],
+        &[(1, 1)],
+    ]);
+    let witness = pencil_witness(q(-3, 2), q(1, 4));
+    for p in [
+        original.clone(),
+        with_small_fixed_factor(&original),
+        scaled_phi,
+    ] {
+        let analysis = analyze(&p, DominanceCompiler::Automatic);
+        let formula = formula_in(&analysis);
+        assert_eq!(formula.route, DominanceRoute::Pencil, "{p}");
+        let replay = solving::replay_rational_model(&p, formula, &witness);
+        assert_eq!(
+            replay,
+            solving::ModelReplay::LevelConfirmed {
+                dominant_root: G::new(q(-3, 2), q(1, 2)),
+                level: G::from(q(-3, 1)),
+            },
+            "{p}"
+        );
+        check_with_solver(&p, formula, true);
+    }
+}
+
+/// A dominant tie at a level with only real preimages is not a failure.
+#[test]
+fn pencil_formula_rejects_levels_with_real_preimages() {
+    // t² − x t + 1: w = 1 gives the real level 2, whose preimage x = 2 is real.
+    let p = polynomial(&[&[1], &[0, -1], &[1]]);
+    let analysis = analyze(&p, DominanceCompiler::Automatic);
+    let formula = formula_in(&analysis);
+    assert_eq!(
+        solving::replay_rational_model(&p, formula, &pencil_witness(q(1, 1), Q::zero())),
+        solving::ModelReplay::FormulaFails
+    );
 }

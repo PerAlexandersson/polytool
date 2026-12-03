@@ -26,10 +26,16 @@ cancel common factors with the numerator first.
 A term limit or an expired checkpoint returns `ConstructionError`, never a
 verdict. `dominance::solving::solve_dominance_formula` runs an external SMT
 solver (`SmtSolverCommand::z3`) on the formula. A `sat` answer with a rational
-model is replayed exactly: the formula is evaluated at the model, and when
-`x = a + i√y` is Gaussian rational the specialized polynomial is checked
-independently by `fixed_polynomial_dominance`. Algebraic models are reported
-but not replayed. `unsat` is solver-backed and is not a proof object.
+model is replayed exactly (`replay_rational_model`): the formula is
+evaluated at the model, and an independent check follows when the point is
+Gaussian rational. For parameter routes, `x = a + i√y` is substituted and the
+specialized polynomial is checked by `fixed_polynomial_dominance`. For pencil
+routes, `w = u + i√Y` gives the level `y = A(w)/B(w)`; the check confirms
+that `φ(x) = y` has a nonreal solution and reduces the coefficients of the
+original `P(x, t)` modulo `φ(x) − y` before the same dominance test
+(`ModelReplay::LevelConfirmed`, JSON replay `level_confirmed_exactly`).
+Algebraic models are reported but not replayed. `unsat` is solver-backed
+and is not a proof object.
 
 ## Decision order
 
@@ -79,6 +85,34 @@ pieces: sparse integer polynomials in up to four variables, Schur matrices,
 `closed_disk_formula`, `simple_boundary_closed_disk_formula`, and
 `RealQuery`. A `RealQuery` supports exact evaluation, SMT-LIB export and
 statistics.
+
+## Formal background
+
+The mathematics is being formalized in
+[RealRooted](https://github.com/PerAlexandersson/RealRooted) under
+`RealRooted/ConjugateProduct/`; the
+[coverage map](https://github.com/PerAlexandersson/RealRooted/issues/2708#issuecomment-7372592277)
+lists each step of this module with its Lean status. Proved:
+
+- the multiplicity of the largest root of the conjugate product
+  (`Multiplicity`);
+- the universal polynomial in `(a, y = b², R)` (`Universal`,
+  `UniversalSpectral`);
+- real level intervals and nonreal preimages (`UniversalLevels`);
+- the quadratic boundary criterion (`Quadratic`);
+- the support marker under specialization (`Support`);
+- the constant-term cubic classification (`CubicClassification`).
+
+Not yet formalized:
+
+- the Schur determinant identity and the closed-disk sign chains;
+- the first-order boundary rows;
+- the Bézoutian quotient of a pencil;
+- the fixed-factor combination;
+- the degree-gap theorem.
+
+A Lean theorem covers the mathematics, not this code. The exact replay of
+rational models is the independent check on the implementation.
 
 ## CLI
 

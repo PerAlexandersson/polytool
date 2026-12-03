@@ -141,6 +141,10 @@ pub struct DominanceFormula {
     pub route: DominanceRoute,
     /// The query.
     pub query: RealQuery,
+    /// The recognized pencil `A − φ(x)B` (of the moving factor), present
+    /// exactly for [`DominanceRoute::Pencil`]. Model replay uses it to
+    /// reconstruct the level `φ(x) = A(w)/B(w)`.
+    pub pencil: Option<Pencil>,
 }
 
 impl DominanceFormula {
@@ -259,6 +263,7 @@ pub fn analyze_dominance(
             RequiresSolver(DominanceFormula {
                 route: DominanceRoute::Radial,
                 query,
+                pencil: None,
             }),
         );
     }
@@ -308,6 +313,7 @@ pub fn analyze_dominance(
                     RequiresSolver(DominanceFormula {
                         route: DominanceRoute::Pencil,
                         query,
+                        pencil: Some(pencil),
                     }),
                 );
             }
@@ -343,30 +349,34 @@ pub fn analyze_dominance(
             };
             let pencil =
                 bv::recognize_pencil(&moving).filter(|p| u::degree(&u::gcd(&p.a, &p.b)) == Some(0));
-            let (route, query) = match pencil {
+            let formula = match pencil {
                 Some(pencil) => {
                     let interval = real_rooted_level_interval(&pencil.phi);
                     reductions.push(DominanceReduction::RecognizedPencil(pencil.clone()));
-                    (
-                        DominanceRoute::Pencil,
-                        compile::fixed_factor_pencil_query(
+                    DominanceFormula {
+                        route: DominanceRoute::Pencil,
+                        query: compile::fixed_factor_pencil_query(
                             &pencil,
                             &interval,
                             &fixed,
                             &options.limits,
                             expired,
                         )?,
-                    )
+                        pencil: Some(pencil),
+                    }
                 }
-                None => (
-                    DominanceRoute::Radial,
-                    compile::fixed_factor_radial_query(&moving, &fixed, &options.limits, expired)?,
-                ),
+                None => DominanceFormula {
+                    route: DominanceRoute::Radial,
+                    query: compile::fixed_factor_radial_query(
+                        &moving,
+                        &fixed,
+                        &options.limits,
+                        expired,
+                    )?,
+                    pencil: None,
+                },
             };
-            return finish(
-                reductions,
-                RequiresSolver(DominanceFormula { route, query }),
-            );
+            return finish(reductions, RequiresSolver(formula));
         }
         if e == 2 {
             return finish(
@@ -374,6 +384,7 @@ pub fn analyze_dominance(
                 RequiresSolver(DominanceFormula {
                     route: DominanceRoute::Quadratic,
                     query: compile::quadratic_query(&q),
+                    pencil: None,
                 }),
             );
         }
@@ -390,6 +401,7 @@ pub fn analyze_dominance(
         RequiresSolver(DominanceFormula {
             route: DominanceRoute::FirstOrder,
             query,
+            pencil: None,
         }),
     )
 }

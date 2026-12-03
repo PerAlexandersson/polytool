@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Dominance pencil queries compare the exact level `Re(A(w)/B(w))` with the
+  real level interval `I_φ` (issue #122). `A` and `B` were scaled to integers
+  separately, so the level was off by the ratio of their denominators:
+  `t² − (x³ − 3x)t + 1/4` was reported satisfiable and
+  `t² − (x³ − 3x)(t + 1/2) + 1` unsatisfiable. Rational pencil models are now
+  confirmed independently at their level (`ModelReplay::LevelConfirmed`), and
+  the solver JSON has a `confirmation` field with the confirmed parameter or
+  dominant root and level.
 - Nonreal dominance queries (issue #121): `exact_stability::dominance`
   (also `polytool::stability::dominance`) decides whether some nonreal `x`
   gives `P(x, t)` two or more dominant roots, the spectral half of a BKW

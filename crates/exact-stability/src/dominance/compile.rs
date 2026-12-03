@@ -274,11 +274,19 @@ fn root_point() -> Gp {
     parameter_point()
 }
 
-/// Real polynomial in `(u, Y)` with the sign of `|value|`-scaled real part of
-/// a complex polynomial that is even in `v`.
-fn evaluate_at_root(polynomial: &[Q]) -> Gp {
-    let scale = common_denominator(polynomial);
-    root_point().evaluate_integer_polynomial(&integer_polynomial(polynomial, &scale))
+/// `(L·A(w), L·B(w))` at `w = u + iv` for one common positive integer `L`.
+///
+/// The shared scale keeps quotients exact: `Re(A(w)·conj B(w)) / |B(w)|²` is
+/// the level `Re(A(w)/B(w))` itself, which is compared with the endpoints of
+/// `I_φ`. Clearing the denominators of `A` and `B` separately would only
+/// preserve signs (polytool#122).
+fn evaluate_pair_at_root(a: &[Q], b: &[Q]) -> (Gp, Gp) {
+    let scale = common_denominator(a.iter().chain(b));
+    let w = root_point();
+    (
+        w.evaluate_integer_polynomial(&integer_polynomial(a, &scale)),
+        w.evaluate_integer_polynomial(&integer_polynomial(b, &scale)),
+    )
 }
 
 /// Comparison of a real expression with an algebraic constant.
@@ -458,8 +466,7 @@ fn pencil_parts(
         &P::variable(SQUARED_IMAGINARY_PART),
         SignCondition::NonNegative,
     );
-    let b_value = evaluate_at_root(&pencil.b);
-    let a_value = evaluate_at_root(&pencil.a);
+    let (a_value, b_value) = evaluate_pair_at_root(&pencil.a, &pencil.b);
     let b_norm = even_in_imaginary(&b_value.norm_squared());
     let b_nonzero = builder.atom(&b_norm, SignCondition::Positive);
     // K(w, w̄) = Σ k[p][s] w^p w̄^s, real and even in v.

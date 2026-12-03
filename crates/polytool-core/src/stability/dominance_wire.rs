@@ -8,7 +8,7 @@ use super::dominance::{
 };
 use super::parametric::solver::{SmtValue, SmtVerdict};
 use super::parse::{parse_univariate, ParseLimits};
-use super::BigRational;
+use super::{BigRational, GaussianRational};
 use serde_json::{json, Value};
 
 /// Schema identifier of the report.
@@ -209,12 +209,23 @@ pub fn solver_json(result: &DominanceSolverResult) -> Value {
         SmtVerdict::TimedOut => ("timeout", None),
         SmtVerdict::Error(_) => ("error", None),
     };
-    let replay = match &result.replay {
-        ModelReplay::NoModel => "none",
-        ModelReplay::AlgebraicModel => "algebraic_model_not_replayed",
-        ModelReplay::FormulaHolds => "formula_holds_exactly",
-        ModelReplay::ParameterConfirmed { .. } => "parameter_confirmed_exactly",
-        ModelReplay::FormulaFails => "formula_fails_at_model",
+    let gaussian = |z: &GaussianRational| json!({"real": z.real.to_string(), "imaginary": z.imaginary.to_string()});
+    let (replay, confirmation) = match &result.replay {
+        ModelReplay::NoModel => ("none", Value::Null),
+        ModelReplay::AlgebraicModel => ("algebraic_model_not_replayed", Value::Null),
+        ModelReplay::FormulaHolds => ("formula_holds_exactly", Value::Null),
+        ModelReplay::ParameterConfirmed { parameter } => (
+            "parameter_confirmed_exactly",
+            json!({"parameter": gaussian(parameter)}),
+        ),
+        ModelReplay::LevelConfirmed {
+            dominant_root,
+            level,
+        } => (
+            "level_confirmed_exactly",
+            json!({"dominant_root": gaussian(dominant_root), "level": gaussian(level)}),
+        ),
+        ModelReplay::FormulaFails => ("formula_fails_at_model", Value::Null),
     };
     let model: Vec<Value> = model
         .into_iter()
@@ -227,6 +238,7 @@ pub fn solver_json(result: &DominanceSolverResult) -> Value {
     json!({
         "verdict": verdict,
         "replay": replay,
+        "confirmation": confirmation,
         "model": model,
         "elapsed_milliseconds": result.run.elapsed.as_millis() as u64,
         "note": "unsat is solver-backed, not a proof object",
