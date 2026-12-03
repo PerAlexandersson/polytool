@@ -15,7 +15,9 @@ pub mod constant_term_cubic;
 pub mod degree_gap;
 pub mod fixed;
 pub mod level_interval;
+pub mod reciprocal;
 pub mod solving;
+pub mod trinomial;
 pub mod univariate;
 
 pub use analysis::{

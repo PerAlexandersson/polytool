@@ -81,6 +81,45 @@ pub fn evidence_json(evidence: &DominanceFailureEvidence) -> Value {
         DominanceFailureEvidence::EveryRootRepeated => {
             json!({"kind": "every_root_repeated", "parameter": "i"})
         }
+        DominanceFailureEvidence::RotationalSymmetry { exponent_gcd } => json!({
+            "kind": "rotational_symmetry",
+            "exponent_gcd": exponent_gcd,
+            "parameter": "i",
+            "note": "spectral failure; fixed root-of-unity ratios require a separate BKW check",
+        }),
+        DominanceFailureEvidence::Trinomial(c) => json!({
+            "kind": "trinomial",
+            "degree": c.degree,
+            "middle_degree": c.middle_degree,
+            "equation": c.equation.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "parameter_factor": c.parameter_factor.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "bezout_degree": c.bezout_degree.to_string(),
+            "bezout_gap": c.bezout_gap.to_string(),
+            "parameter": c.parameter.as_ref().map(|x| [x.real.to_string(), x.imaginary.to_string()]),
+            "existential": c.parameter.is_none(),
+        }),
+        DominanceFailureEvidence::ReciprocalParameter(c) => json!({
+            "kind": "reciprocal_parameter",
+            "parameter_map": "x = 1/z",
+            "root_scaling": c.root_scaling,
+            "transformed_coefficients": c.transformed_polynomial.t_coefficients().iter()
+                .map(|row| row.iter().map(ToString::to_string).collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+            "pencil": {
+                "a": c.pencil.a.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "b": c.pencil.b.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "phi": c.pencil.phi.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            },
+            "degree_gap_certificate": {
+                "gap": c.certificate.gap,
+                "outer_radius": c.certificate.outer_radius.to_string(),
+                "circle_quotient_bound": c.certificate.circle_quotient_bound.to_string(),
+                "critical_point_bound": c.certificate.critical_point_bound.to_string(),
+                "critical_value_bound": c.certificate.critical_value_bound.to_string(),
+                "level_magnitude": c.certificate.level_magnitude.to_string(),
+            },
+            "existential": true,
+        }),
         DominanceFailureEvidence::FixedPolynomial(d) => json!({
             "kind": "fixed_polynomial",
             "dominant_multiplicity": d.dominant_multiplicity,
@@ -225,6 +264,8 @@ pub fn solver_json(result: &DominanceSolverResult) -> Value {
             "level_confirmed_exactly",
             json!({"dominant_root": gaussian(dominant_root), "level": gaussian(level)}),
         ),
+        ModelReplay::ParameterContradicts { .. } => ("parameter_contradicts_formula", Value::Null),
+        ModelReplay::LevelContradicts { .. } => ("level_contradicts_formula", Value::Null),
         ModelReplay::FormulaFails => ("formula_fails_at_model", Value::Null),
     };
     let model: Vec<Value> = model

@@ -37,12 +37,21 @@ original `P(x, t)` modulo `φ(x) − y` before the same dominance test
 Algebraic models are reported but not replayed. `unsat` is solver-backed
 and is not a proof object.
 
+An independent contradiction is recorded as `ParameterContradicts` for a
+direct parameter or `LevelContradicts` for a pencil level, and
+`failure_exists()` returns `None`. These outcomes are distinct from an
+unavailable independent check, for which the result remains `FormulaHolds`.
+The original polynomial is checked, including its fixed and zero factors.
+Algebraic solver coordinates still need a more general replay backend.
+
 ## Decision order
 
 1. Degree one: no failure.
 2. Zero radius: if `P = t^d` (`d ≥ 2`), or the gcd of the lower coefficients
    has a nonreal root, all roots vanish at a nonreal `x`.
 3. Structural zero roots `P = t^q Q` are removed for positive radii.
+   In automatic mode, rotational symmetry and the sufficient trinomial
+   certificate below run before the bivariate squarefree computation.
 4. Parameter-free input: decided by the conjugate-product polynomial
    `M(R) = Π (R − λ_i conj λ_j)`. Its largest real root is `ρ²`, with
    multiplicity `Σ m_ν²` over the dominant roots.
@@ -66,6 +75,9 @@ and is not a proof object.
      nonreal-preimage condition uses the real level interval
      `I_φ = {r : φ − r real-rooted}`, whose endpoints are isolated algebraic
      numbers.
+   When the original coprime-pencil route does not apply, a bounded
+   reciprocal-parameter transformation tries to expose a degree-gap
+   certificate before falling back to fixed-factor or general formulas.
 7. Degree two: `B²/C ∈ [0, 4]` in `(a, y)`.
 8. First-order Schur–Cohn chains in `(a, y, R)` on `Q`, with the marker. The
    first nonzero coefficient of each row of `det(G_k + εL_k)` must be
@@ -85,6 +97,58 @@ pieces: sparse integer polynomials in up to four variables, Schur matrices,
 `closed_disk_formula`, `simple_boundary_closed_disk_formula`, and
 `RealQuery`. A `RealQuery` supports exact evaluation, SMT-LIB export and
 statistics.
+
+### Structural prepasses and normalization
+
+After structural zeros have been removed, let `g` be the gcd of the nonzero
+characteristic exponents. If `g > 1`, every nonzero root belongs to a full
+rotational orbit of `g` equal-modulus roots. The parameter `x=i` is a spectral
+witness; fixed root-of-unity ratios must still be handled separately in a BKW
+application.
+
+For a trinomial
+
+\[
+P(x,t)=t^d+B(x)t^m+C(x),\quad d\ge3,\quad 0<m<d,\quad\gcd(d,m)=1,
+\]
+
+put `F=B^d-(-1)^(d(m+1)) C^(d-m)`. A nonreal zero of `F` where `C != 0`
+is a sufficient witness. The prepass squarefree-normalizes `F`, removes its
+common factors with `C`, and counts real roots of the remaining univariate
+polynomial. The stored `TrinomialCertificate` can be replayed against the
+original input. If `F` is identically zero, it chooses a Gaussian-rational
+parameter avoiding `C=0`. If the sufficient test fails, analysis continues.
+The general proof is in the `dominance::trinomial` module documentation.
+
+For reciprocal parameters, choose the least integer `k` satisfying
+`deg c_j <= k(d-j)` and form
+
+\[
+\widetilde P(z,t)=z^{kd}P(1/z,t/z^k).
+\]
+
+It is monic with polynomial coefficients. The map `x=1/z` bijects nonreal
+parameters, and uniform root scaling preserves all modulus comparisons and
+multiplicities. Automatic mode only tries the existing degree-gap theorem on
+the transformed pencil: it neither recurses into analysis nor emits a solver
+formula with a changed interpretation. The certificate records and verifies
+the transformation. For example, `t^3-x t^2+x^2 t-1` becomes
+`t^3-t^2+t-z^3`. See [the proof note](quadratic-dominance.md#8-parameter-inversion-can-expose-existing-structural-decisions).
+
+Pencil quotient construction removes a common power of the chosen nonzero
+root before expanding its real and imaginary parts. For
+`t^d-x t^(d-1)-1`, the quotient becomes
+`1+z+...+z^(d-2)+w^d z^(d-1)`, removing an irrelevant factor `w^(d-2)`.
+Linear and quadratic quotients use complete direct unit-disk predicates,
+including repeated boundary roots and the reciprocal inside/outside trap.
+First-order discriminant fallback reuses `E[k][0]=D[k]` instead of computing
+the radial minors again.
+
+The sparse product kernel reserves space proportional to the operand term
+counts and grows with the actual product support. It no longer reserves one
+bucket for every pair of input terms before monomial collisions are known.
+This removes a source of multi-gigabyte allocations; it does not remove the
+intrinsic size or time limits of arbitrary symbolic elimination.
 
 ## Formal background
 
@@ -111,8 +175,10 @@ Not yet formalized:
 - the fixed-factor combination;
 - the degree-gap theorem.
 
-A Lean theorem covers the mathematics, not this code. The exact replay of
-rational models is the independent check on the implementation.
+The new rotational, trinomial and reciprocal-parameter certificates are not
+linked to formal Lean statements by this change. A Lean theorem covers the
+mathematics, not this code. The exact replay of rational models is the
+independent check on the implementation.
 
 ## CLI
 
@@ -140,6 +206,45 @@ the term limit is reached. The JSON schema is `polytool.bkw-dominance.v1`.
 prints, for each input and compiler, the construction time, the formula size
 and the solver answer and time.
 
+The example also accepts an optional final input-name substring after the
+compiler list. For instance, `... -- z3 60 - automatic 't^3-(x+1)'` benchmarks
+only that cubic. Times below are individual runs, not statistically averaged.
+
+### Optimization comparison, December 3, 2026
+
+The unchanged algorithms at `aee68cecc472bd106175fef6642f02f794be8d7e` were
+compared with this branch using Rust 1.82.0 and Z3 5.4.1 on the same host.
+The sweep used a two-second solver limit; the first cubic was also rerun with
+a sixty-second limit to obtain its completed baseline time.
+
+| Input | Baseline | Updated automatic route |
+| --- | --- | --- |
+| `t^3-(x+1)t^2+x t-x` | SAT in 6,598 ms; 125 terms, degree 16 | SAT in 15 ms; 93 terms, degree 12 |
+| `t^4-x t^2-1` | Solver timeout at 2 s | Rotational certificate, build under 1 ms; no solver |
+| `t^5-x t^4-1` | Build 21 ms, solver timeout at 2 s | Trinomial certificate, build under 1 ms; no solver |
+| `t^6-x t^5-1` | Build 412 ms, solver timeout at 2 s | Trinomial certificate, build under 1 ms; no solver |
+| `t^8-x t^7-1` | Aborted while attempting an 11,005,853,712-byte allocation | Trinomial certificate, build under 1 ms; no solver |
+| `t^3-x^2 t-x` | Solver timeout at 2 s | Trinomial certificate using `x^4+1`, build under 1 ms; no solver |
+| `t^3-x t^2+x^2 t-1` | First-order query, solver timeout at 2 s | Reciprocal-parameter degree-gap certificate, build under 1 ms; no solver |
+
+The allocation failure occurred in symbolic construction, before Z3. The
+new prepass avoids that construction, and the sparse-product reservation fix
+also applies to inputs that still require symbolic elimination. The timings
+do not establish a uniform speedup for arbitrary inputs.
+
+In the initial optimized sweep, all 21 benchmark inputs completed: nine
+returned exact structural certificates without a solver, and the remaining
+twelve received Z3 `sat`/`unsat` answers in 10--32 ms. A subsequent run with
+the independent pencil-level replay from `aac299d` confirmed the same nine
+structural decisions and twelve solver answers in 10--91 ms, with no
+contradictory replay; the first cubic took 20 ms in that run. Algebraic
+solver models retain their `AlgebraicModel` status; a solver answer is not
+promoted to an independently replayed certificate. The last baseline cubic
+above was measured with the other initial changes already present but before
+the new reciprocal prepass.
+
+### Earlier baseline measurements
+
 Measured on one core with Z3 5.4.1 (`pip install z3-solver`) and a 60 s limit.
 "Automatic" is the default dispatch. Build times are under 3 ms unless stated.
 
@@ -164,10 +269,17 @@ Measured on one core with Z3 5.4.1 (`pip install z3-solver`) and a 60 s limit.
 The general three-variable formulas are the reference. With `--compiler
 radial` or `first-order`, the cubic pencils above all exceed 60 s. One
 exception is `t³ − xt − 1`, where radial takes 35 ms and first-order 51 s.
-The reduced routes therefore matter. Pencils of degree 3 and sparse pencils of
-degree 4 are decided in milliseconds. Dense pencils from degree 4 on, and
-non-pencil cubics, give formulas that Z3 5.4.1 does not decide within a
-minute. Their SMT-LIB export is still exact and can go to other solvers.
+These baseline timeouts motivated the structural prepasses and quotient
+normalization above. Unrecognized dense pencils and non-pencil inputs can
+still require large formulas and long solver runs. Their SMT-LIB export
+remains available to other solvers.
+
+The next general algorithm is documented in
+[Complete quadratic dominance decisions](quadratic-dominance.md). It reduces
+every quadratic-characteristic query to finitely many exact univariate
+real-rootedness checks, with an additional common-interlacer shortcut under
+degree and leading-sign guards. That algorithm is derived and reviewed, but
+is not implemented by this change.
 
 Sources: polytool issue #121 and its follow-up comment; Plaumann–Putinar,
 *A Relative Grace Theorem for Complex Polynomials* (Schur kernel);

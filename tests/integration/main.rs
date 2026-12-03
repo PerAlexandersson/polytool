@@ -6,6 +6,7 @@ mod basis_map_lifts;
 mod basis_map_published;
 mod binomial_perturbed_euler_orbit;
 mod bkw_certification;
+mod bkw_dominance;
 mod bkw_effective;
 mod bkw_regions;
 mod brenti_recognition;

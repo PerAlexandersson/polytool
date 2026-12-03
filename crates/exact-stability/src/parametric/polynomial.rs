@@ -230,8 +230,16 @@ impl SparseIntegerPolynomial {
                 "exponent overflow"
             );
         }
-        let mut map: HashMap<Monomial, BigInt> =
-            HashMap::with_capacity(self.terms.len() * other.terms.len());
+        // Many term pairs have the same product monomial. Reserving one
+        // bucket per pair can allocate gigabytes for a modest final support
+        // (for example, two dense univariate polynomials). Start linearly in
+        // the input sizes and let the map grow with the actual support.
+        let left = self.terms.len();
+        let right = other.terms.len();
+        let capacity = left
+            .saturating_mul(right)
+            .min(left.saturating_add(right).saturating_mul(2));
+        let mut map: HashMap<Monomial, BigInt> = HashMap::with_capacity(capacity);
         for (m1, c1) in &self.terms {
             for (m2, c2) in &other.terms {
                 let entry = map
@@ -581,6 +589,33 @@ mod tests {
 
     fn p(terms: &[([u32; 4], i64)]) -> SparseIntegerPolynomial {
         SparseIntegerPolynomial::from_terms(terms.iter().map(|&(e, c)| (e, BigInt::from(c))))
+    }
+
+    #[test]
+    fn overlapping_product_support_and_cancellations_remain_exact() {
+        // For even n, homogenizing the geometric-series identity gives
+        // (sum x^i y^(n-i)) (sum (-x)^i y^(n-i))
+        //   = sum x^(2i) y^(2n-2i).
+        // Here 16,641 term pairs yield only 257 intermediate monomials,
+        // with every odd x-exponent cancelling out of the final result.
+        let n = 128;
+        let left =
+            SparseIntegerPolynomial::from_terms((0..=n).map(|i| ([i, n - i, 0, 0], BigInt::one())));
+        let right = SparseIntegerPolynomial::from_terms((0..=n).map(|i| {
+            (
+                [i, n - i, 0, 0],
+                if i % 2 == 0 {
+                    BigInt::one()
+                } else {
+                    -BigInt::one()
+                },
+            )
+        }));
+        let expected = SparseIntegerPolynomial::from_terms(
+            (0..=n).map(|i| ([2 * i, 2 * (n - i), 0, 0], BigInt::one())),
+        );
+        assert_eq!(left.multiply(&right), expected);
+        assert_eq!(right.multiply(&left), expected);
     }
 
     #[test]

@@ -11,6 +11,8 @@ use super::degree_gap::{
 };
 use super::fixed::{fixed_polynomial_dominance, largest_real_root, FixedPolynomialDominance};
 use super::level_interval::real_rooted_level_interval;
+use super::reciprocal::{reciprocal_parameter_certificate, ReciprocalParameterCertificate};
+use super::trinomial::{rotational_order, trinomial_certificate, TrinomialCertificate};
 use super::univariate as u;
 use super::CharacteristicPolynomial;
 use crate::parametric::{ConstructionError, ConstructionLimits, RealQuery};
@@ -86,6 +88,19 @@ pub enum DominanceFailureEvidence {
     /// Every root of `P` is generically repeated (`V = Q`), so every
     /// parameter, e.g. `x = i`, has a repeated dominant root.
     EveryRootRepeated,
+    /// The nonzero characteristic exponents have a common divisor greater
+    /// than one. At every parameter, including `x = i`, the roots contain
+    /// equal-modulus rotational orbits (or all roots vanish).
+    RotationalSymmetry {
+        /// Gcd of the exponents after structural zero roots are removed.
+        exponent_gcd: usize,
+    },
+    /// A trinomial is a nonzero root scaling of a real reference polynomial
+    /// with a distinct conjugate dominant pair at the recorded parameters.
+    Trinomial(Box<TrinomialCertificate>),
+    /// Reciprocal parameter and uniform characteristic-root scaling reveal
+    /// a composed pencil covered by the degree-gap theorem.
+    ReciprocalParameter(Box<ReciprocalParameterCertificate>),
     /// `P` does not depend on `x` and itself fails unique simple dominance.
     FixedPolynomial(FixedPolynomialDominance),
     /// Degree-gap theorem: ties at unbounded nonreal parameters (existential).
@@ -186,9 +201,11 @@ pub struct DominanceAnalysis {
 ///
 /// Order: degree one; `P = t^d`; zero-radius prepass (all roots vanish at a
 /// nonreal parameter); removal of structural zero roots; parameter-free
-/// input; squarefree support and marker; pencil recognition with the
+/// input; rotational and trinomial prepasses; squarefree support and marker;
+/// pencil recognition with the
 /// degree-gap theorem, the constant-term cubic classification and the
-/// coprime pencil compiler; the quadratic criterion; the first-order
+/// coprime pencil compiler; reciprocal parameter with a transformed
+/// degree-gap certificate; the quadratic criterion; the first-order
 /// compiler. [`DominanceCompiler::Radial`] and
 /// [`DominanceCompiler::FirstOrder`] skip the structural and pencil steps.
 pub fn analyze_dominance(
@@ -267,6 +284,26 @@ pub fn analyze_dominance(
             }),
         );
     }
+    if options.compiler == DominanceCompiler::Automatic {
+        if expired() {
+            return Err(ConstructionError::TimeLimitExceeded);
+        }
+        let exponent_gcd = rotational_order(&reduced);
+        if exponent_gcd > 1 {
+            return finish(
+                reductions,
+                NonrealDominanceFailure(DominanceFailureEvidence::RotationalSymmetry {
+                    exponent_gcd,
+                }),
+            );
+        }
+        if let Some(certificate) = trinomial_certificate(&reduced, &options.limits, expired)? {
+            return finish(
+                reductions,
+                NonrealDominanceFailure(DominanceFailureEvidence::Trinomial(Box::new(certificate))),
+            );
+        }
+    }
     let (support, marker) = bv::squarefree_support_and_marker(&q);
     let support_degree = bv::t_degree(&support).unwrap_or(0);
     let marker_degree = bv::t_degree(&marker).unwrap_or(0);
@@ -317,6 +354,16 @@ pub fn analyze_dominance(
                     }),
                 );
             }
+        }
+        if let Some(certificate) =
+            reciprocal_parameter_certificate(&reduced, &options.limits, expired)?
+        {
+            return finish(
+                reductions,
+                NonrealDominanceFailure(DominanceFailureEvidence::ReciprocalParameter(Box::new(
+                    certificate,
+                ))),
+            );
         }
         let factor = bv::fixed_factor(&q);
         if u::degree(&factor).unwrap_or(0) > 0 {

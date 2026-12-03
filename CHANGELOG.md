@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- BKW dominance performance and correctness: automatic rotational-symmetry
+  and trinomial certificates avoid multivariate formulas for several former
+  timeout cases. Parameter inversion with uniform root scaling exposes
+  degree-gap certificates in additional non-pencil families. Pencil
+  quotients lose redundant powers before expansion;
+  linear and quadratic quotient disk predicates use direct inequalities;
+  first-order fallbacks reuse their existing radial minors. Sparse products
+  reserve space from operand sizes instead of their Cartesian product.
+  Independent parameter and pencil-level replay now distinguish a
+  contradiction from an unavailable check; contradictory replay is inconclusive.
+  See `doc/dominance-queries.md` for measured results and
+  `doc/quadratic-dominance.md` for a proposed complete univariate quadratic route.
 - MCP robustness: `generate_oeis_rows` bounds the rows before `from_index` as
   well (`from_index + count <= first index + 200`); a large `from_index` hung
   the server. `tool_help` answers for every tool (description and input
