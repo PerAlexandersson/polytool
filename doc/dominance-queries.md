@@ -163,20 +163,27 @@ lists each step of this module with its Lean status. Proved:
 - the universal polynomial in `(a, y = b², R)` (`Universal`,
   `UniversalSpectral`);
 - real level intervals and nonreal preimages (`UniversalLevels`);
-- the quadratic boundary criterion (`Quadratic`);
+- the quadratic boundary criterion (`Quadratic`) and closed-disk
+  containment for linear and quadratic quotients (`Containment`);
 - the support marker under specialization (`Support`);
-- the constant-term cubic classification (`CubicClassification`).
+- the constant-term cubic classification (`CubicClassification`);
+- the Bézoutian quotient of a pencil and the nonreal-level lemma (`Pencil`);
+- the fixed-factor combination and the structural prepasses (`FixedFactor`,
+  `FixedFactorPrepasses`);
+- the rotational and trinomial certificates (`Rotational`,
+  `TrinomialCertificate`) and the reciprocal-parameter transform
+  (`ReciprocalTransform`).
 
 Not yet formalized:
 
-- the Schur determinant identity and the closed-disk sign chains;
+- the closed-disk sign chains, which the radial route and the pencil route
+  for quotients of degree three or more use. The Schur determinant identity
+  is proved, but not yet merged;
 - the first-order boundary rows;
-- the Bézoutian quotient of a pencil;
-- the fixed-factor combination;
+- the discriminant fallback;
 - the degree-gap theorem.
 
-The new rotational, trinomial and reciprocal-parameter certificates are not
-linked to formal Lean statements by this change. A Lean theorem covers the
+A Lean theorem covers the
 mathematics, not this code. The exact replay of rational models is the
 independent check on the implementation.
 
