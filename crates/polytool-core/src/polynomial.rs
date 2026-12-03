@@ -585,8 +585,8 @@ impl<C: CoeffRing> Polynomial<C> {
         for i in (0..n - 1).rev() {
             // result[j] += a * result[j+1] for j = i..n-1
             for j in i..n - 1 {
-                let upper = result[j + 1].clone();
-                result[j] = result[j].clone() + a.clone() * upper;
+                let step = a.mul_ref(&result[j + 1]);
+                result[j] = result[j].add_ref(&step);
             }
         }
         Self::new(result)
@@ -623,13 +623,19 @@ impl<C: CoeffRing> Polynomial<C> {
         if self.is_zero() {
             return Self::zero();
         }
-        let mut power = C::one();
+        // `c^i` is formed only for indices that occur, so a power one past
+        // the degree cannot overflow on its own.
+        let mut power: Option<C> = None;
         let coeffs: Vec<C> = self
             .coeffs
             .iter()
             .map(|a| {
-                let result = a.clone() * power.clone();
-                power = power.clone() * c.clone();
+                let next = match &power {
+                    None => C::one(),
+                    Some(previous) => previous.mul_ref(c),
+                };
+                let result = a.mul_ref(&next);
+                power = Some(next);
                 result
             })
             .collect();
@@ -724,14 +730,14 @@ impl<C: CoeffRing> Polynomial<C> {
         let mut a_numerator = vec![C::zero(); n + 2];
         a_numerator[0] = self.coeff(0);
         for (i, coeff) in a_numerator.iter_mut().enumerate().take(n + 1).skip(1) {
-            *coeff = self.coeff(i) - reciprocal.coeff(i - 1);
+            *coeff = self.coeff(i).sub_ref(&reciprocal.coeff(i - 1));
         }
-        a_numerator[n + 1] = -self.coeff(0);
+        a_numerator[n + 1] = self.coeff(0).neg_ref();
 
         let a = Self::exact_divide_by_one_minus_x(&a_numerator);
         let b = Self::exact_divide_by_one_minus_x(
             &(0..=n)
-                .map(|i| reciprocal.coeff(i) - self.coeff(i))
+                .map(|i| reciprocal.coeff(i).sub_ref(&self.coeff(i)))
                 .collect::<Vec<_>>(),
         );
 
@@ -752,12 +758,12 @@ impl<C: CoeffRing> Polynomial<C> {
             .skip(1)
             .take(numerator.len().saturating_sub(2))
         {
-            running = running + coeff.clone();
+            running = running.add_ref(coeff);
             quotient.push(running.clone());
         }
 
         debug_assert_eq!(
-            numerator.last().unwrap().clone() + running,
+            numerator.last().unwrap().add_ref(&running),
             C::zero(),
             "numerator should be divisible by 1 - t",
         );
@@ -874,7 +880,7 @@ impl<C: FieldRing> Polynomial<C> {
             let q = lc_rem.field_div(lc_d.clone());
             quot[shift] = q.clone();
             for (j, c) in divisor.coeffs.iter().enumerate() {
-                rem[shift + j] = rem[shift + j].clone() - q.clone() * c.clone();
+                rem[shift + j] = rem[shift + j].sub_ref(&q.mul_ref(c));
             }
             rem.pop(); // leading term is now zero
         }
@@ -1080,6 +1086,40 @@ impl<C: CoeffRing> fmt::Display for Polynomial<C> {
 mod tests {
     use super::*;
     use num_rational::BigRational;
+
+    #[test]
+    #[should_panic(expected = "i64 overflow")]
+    fn shift_panics_on_i64_overflow() {
+        let _ = Polynomial::<i64>::from_i64_coeffs(&[0, 0, 0, 0, 1]).shift(&(1 << 16));
+    }
+
+    #[test]
+    #[should_panic(expected = "i64 overflow")]
+    fn dilate_panics_on_i64_overflow() {
+        let _ = Polynomial::<i64>::from_i64_coeffs(&[0, 0, 1]).dilate(&(1 << 32));
+    }
+
+    #[test]
+    fn dilate_does_not_overflow_past_the_degree() {
+        let p = Polynomial::<i64>::from_i64_coeffs(&[1, 1]).dilate(&(1 << 32));
+        assert_eq!(p, Polynomial::<i64>::from_i64_coeffs(&[1, 1 << 32]));
+    }
+
+    #[test]
+    #[should_panic(expected = "i64 overflow")]
+    fn stapledon_decomposition_panics_on_i64_overflow() {
+        let _ = Polynomial::<i64>::from_i64_coeffs(&[i64::MIN, 1]).stapledon_decomposition(1);
+    }
+
+    #[test]
+    #[should_panic(expected = "Ratio<i64> overflow")]
+    fn long_division_panics_on_i64_overflow() {
+        use num_rational::Ratio;
+        let r = |n: i64| Ratio::from_integer(n);
+        let dividend = Polynomial::new(vec![r(0), r(0), r(1 << 40)]);
+        let divisor = Polynomial::new(vec![r(1 << 40), r(1)]);
+        let _ = dividend.long_division(&divisor);
+    }
 
     #[test]
     fn inline_rational_coefficients_match_big_rational_coefficients() {

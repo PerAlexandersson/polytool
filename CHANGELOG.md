@@ -20,7 +20,19 @@
 - Web: `find_recurrence` and `check_interlacing_pairs` report unparsable rows
   instead of searching the remaining, shifted rows; the unused exports
   `compute_resultant` and `compute_discriminant` are removed.
-
+- `certify_hessenberg_limit_screens` trims trailing zero tails (it panicked
+  with an index error, and `HessenbergLimitSetScreenReport::verify` panicked
+  on a report carrying one); decimal inputs with an exponent but no decimal
+  point (`1e-3`) are now accepted.
+- `Polynomial<C>::{shift, dilate, stapledon_decomposition, long_division}` use
+  the checked coefficient hooks, so `i64`, `i128` and `Ratio<i64>` overflow
+  panics with the documented message instead of wrapping in builds without
+  overflow checks.
+- `RecurrenceDegreeLaw::{degree_at, sign_at, affine_step}` return `None` for a
+  malformed law instead of panicking.
+- Breaking: `check_interlacing_sturm` follows the `check_interlacing`
+  convention: `None` when the degrees do not admit the directed test,
+  `Some(false)` for non-real-rooted input (previously the reverse).
 - Dominance pencil queries compare the exact level `Re(A(w)/B(w))` with the
   real level interval `I_φ` (issue #122). `A` and `B` were scaled to integers
   separately, so the level was off by the ratio of their denominators:

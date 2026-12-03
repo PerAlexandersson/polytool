@@ -730,18 +730,13 @@ fn probe_interlacing_against_root_oracle() {
                 "strict p={p:?} q={q:?}: got {strict:?} expected {exp_strict:?}"
             ));
         }
-        // Sturm strict fallback (None if not real-rooted, Some(false) on wrong degree).
+        // Sturm strict fallback: the same `Option<bool>` convention as the
+        // Bezout check.
         if let (Some(pi), Some(qi)) = (fits_i64(&p), fits_i64(&q)) {
-            let both_rr = is_real_rooted(&pi) && is_real_rooted(&qi);
             let sturm = check_interlacing_sturm(&pi, &qi);
-            let exp = if !both_rr {
-                None
-            } else {
-                Some(exp_strict.unwrap_or(false) && vec_poly::degree(&pi).is_some())
-            };
-            if sturm != exp && vec_poly::degree(&pi).is_some() {
+            if sturm != strict {
                 failures.push(format!(
-                    "sturm strict p={pi:?} q={qi:?}: got {sturm:?} expected {exp:?}"
+                    "sturm strict p={pi:?} q={qi:?}: got {sturm:?} expected {strict:?}"
                 ));
             }
         }

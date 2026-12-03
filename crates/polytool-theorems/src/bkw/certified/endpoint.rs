@@ -262,9 +262,7 @@ fn parse_screen_rational(value: &str) -> Result<Q, RecurrenceError> {
     }
     let negative = mantissa.starts_with('-');
     let digits = mantissa.trim_start_matches(['+', '-']);
-    let Some((whole, fraction)) = digits.split_once('.') else {
-        return Err(parse_rational_coeff(value).unwrap_err().into());
-    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
     if whole.is_empty() && fraction.is_empty()
         || !whole.chars().all(|c| c.is_ascii_digit())
         || !fraction.chars().all(|c| c.is_ascii_digit())
@@ -316,8 +314,7 @@ pub(super) fn certify_from_denominator(
     let Some(last_nonzero) = last_nonzero else {
         return Ok(None);
     };
-    let tails = tails[..=last_nonzero].to_vec();
-    certify_symbol(&denominator[1].coeff(0), &tails, &[])
+    certify_symbol(&denominator[1].coeff(0), &tails[..=last_nonzero], &[])
 }
 
 fn certify_symbol(
@@ -325,14 +322,14 @@ fn certify_symbol(
     tails: &[Q],
     centers: &[(Q, Q)],
 ) -> Result<Option<HessenbergLimitSetScreenReport>, RecurrenceError> {
-    if tails.is_empty() || tails.iter().all(Zero::is_zero) {
+    // Cut the tails at the last nonzero entry; `critical` and the threshold
+    // bound below assume the last tail is the leading coefficient.
+    let Some(last_nonzero) = tails.iter().rposition(|tail| !tail.is_zero()) else {
         return Ok(None);
-    }
+    };
+    let tails = &tails[..=last_nonzero];
     let mut f = vec![Q::one(), b0.clone()];
     f.extend(tails.iter().cloned());
-    while f.last().is_some_and(Zero::is_zero) {
-        f.pop();
-    }
     let degree = f.len().saturating_sub(1);
     if degree < 2 {
         return Ok(None);
@@ -430,6 +427,10 @@ fn certify_symbol(
 
 fn threshold_bound(leading_tail: &Q, degree: usize) -> Q {
     let absolute = leading_tail.abs();
+    if absolute.is_zero() {
+        // Callers pass a nonzero leading tail; avoid an endless doubling loop.
+        return Q::one();
+    }
     let mut low = Q::zero();
     let mut high = Q::one();
     while high.pow(degree as i32) * &absolute < Q::one() {
@@ -778,8 +779,54 @@ mod tests {
         }
     }
 
+    #[test]
+    fn screen_rationals_accept_an_exponent_without_a_decimal_point() {
+        let int = |n: i64| Q::from_integer(BigInt::from(n));
+        let table: [(&str, Option<Q>); 8] = [
+            ("1e-3", Some(Q::new(1.into(), 1000.into()))),
+            ("1E3", Some(int(1000))),
+            ("-2e0", Some(int(-2))),
+            ("1e", None),
+            ("e3", None),
+            ("1e+3", Some(int(1000))),
+            ("1.e3", Some(int(1000))),
+            (".5e1", Some(int(5))),
+        ];
+        for (text, expected) in table {
+            assert_eq!(parse_screen_rational(text).ok(), expected, "{text}");
+        }
+    }
+
     fn q(n: i64) -> String {
         n.to_string()
+    }
+
+    #[test]
+    fn trailing_zero_tails_match_the_trimmed_symbol() {
+        let trimmed = certify_hessenberg_limit_screens("1", &[q(1)]).unwrap();
+        assert_eq!(
+            certify_hessenberg_limit_screens("1", &[q(1), q(0)]).unwrap(),
+            trimmed
+        );
+        let trimmed = certify_hessenberg_limit_screens("0", &[q(0), q(1)]).unwrap();
+        assert_eq!(
+            certify_hessenberg_limit_screens("0", &[q(0), q(1), q(0), q(0)]).unwrap(),
+            trimmed
+        );
+        assert!(certify_hessenberg_limit_screens("1", &[q(0), q(0)])
+            .unwrap()
+            .is_none());
+        assert_eq!(threshold_bound(&Q::zero(), 3), Q::one());
+    }
+
+    #[test]
+    fn verify_does_not_panic_on_a_report_with_a_trailing_zero_tail() {
+        let mut report =
+            certify_hessenberg_limit_screens("1", &[q(5) + "/9", q(1) + "/3", q(2) + "/27"])
+                .unwrap()
+                .unwrap();
+        report.tails.push("0".into());
+        assert!(report.verify().is_err());
     }
 
     #[test]
