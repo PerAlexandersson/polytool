@@ -174,14 +174,17 @@ lists each step of this module with its Lean status. Proved:
   `TrinomialCertificate`) and the reciprocal-parameter transform
   (`ReciprocalTransform`).
 
-Not yet formalized:
+Also proved: the Schur determinant identity and the closed-disk sign chains
+(`SchurDeterminant`, `ClosedDisk`), discriminant coverage, the degree-gap
+theorem for every gap of size at least two (`DegreeGapGeneral`), and the
+first-order guards (`FirstOrderGuard`). For the first-order rows, the
+direction that the first-order route relies on for its failure verdicts is
+proved: if every full row `E_{k,0..k}` has a positive first nonzero
+coefficient, all roots lie in the closed disk (`FirstOrderFullContainment`).
 
-- the closed-disk sign chains, which the radial route and the pencil route
-  for quotients of degree three or more use. The Schur determinant identity
-  is proved, but not yet merged;
-- the first-order boundary rows;
-- the discriminant fallback;
-- the degree-gap theorem.
+Not yet formalized: the converse, that simple boundary roots make every row
+pass. Until it is proved, an `unsat` from the first-order route also rests
+on this unproved statement, besides being solver-backed.
 
 A Lean theorem covers the
 mathematics, not this code. The exact replay of rational models is the
