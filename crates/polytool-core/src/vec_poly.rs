@@ -77,6 +77,11 @@ pub fn trim<C: CoeffRing>(p: &[C]) -> Vec<C> {
     }
 }
 
+/// Borrow the coefficients through the last nonzero term (empty for zero).
+pub fn stripped_coefficients<C: CoeffRing>(p: &[C]) -> &[C] {
+    &p[..degree(p).map_or(0, |d| d + 1)]
+}
+
 /// Remove all trailing zeros in place, so the zero polynomial becomes the
 /// **empty** vector.
 ///
@@ -85,7 +90,7 @@ pub fn trim<C: CoeffRing>(p: &[C]) -> Vec<C> {
 /// that tests `p.is_empty()` for zero.  Use [`trim`] for the canonical `[0]`
 /// form returned by the arithmetic in this module.
 pub fn strip_trailing_zeros<C: CoeffRing>(p: &mut Vec<C>) {
-    let len = degree(p).map_or(0, |d| d + 1);
+    let len = stripped_coefficients(p).len();
     p.truncate(len);
 }
 

@@ -769,7 +769,7 @@ fn reference_transport_scalar(
     rule: &Recurrence,
     gauge: &Gauge,
 ) -> Result<Recurrence, TransformError> {
-    let mut pieces: Vec<(PieceKey, Bp, i64)> = Vec::new();
+    let mut pieces: Vec<(PieceKey, BivarPoly, i64)> = Vec::new();
     let tau = gauge.tau;
     let degree_exponent = |degree: usize| -> Result<i64, TransformError> {
         checked(i64::try_from(degree).ok().and_then(|d| d.checked_mul(tau)))
@@ -803,9 +803,9 @@ fn reference_transport_scalar(
                 .and_then(|value| value.checked_sub(gauge.weight_constant)),
         )?;
         let mut alpha = bp_affine_index(q(alpha_constant), q(-gauge.step));
-        let mut operator: Vec<Bp> = vec![bp_constant(Q::one())];
+        let mut operator: Vec<BivarPoly> = vec![bp_constant(Q::one())];
         for _ in 0..term.deriv_order {
-            let mut next: Vec<Bp> = vec![Vec::new(); operator.len() + 1];
+            let mut next: Vec<BivarPoly> = vec![BivarPoly::default(); operator.len() + 1];
             for (i, t) in operator.iter().enumerate() {
                 let from_derivative = bp_mul_x(&bp_dx(t), &lambda_poly);
                 let from_order = bp_mul_x(t, &lambda_poly);
@@ -816,7 +816,7 @@ fn reference_transport_scalar(
             operator = next;
             alpha = bp_add(&alpha, &bp_constant(q(gauge.sigma)));
         }
-        let scale = rational_power(&gauge.kappa, derivative);
+        let scale = rational_power(&gauge.kappa, derivative)?;
         // ell^(w(m) - w(m - r)) times the chain-rule exponent sigma k.
         let exponent = checked(
             gauge
@@ -847,7 +847,7 @@ fn reference_transport_scalar(
         if !bp_is_zero(&g) {
             let index_independent = gauge.step == 0
                 || (gauge.lambda_is_constant()
-                    && rational_power(&gauge.lambda[0], gauge.step).is_one());
+                    && rational_power(&gauge.lambda[0], gauge.step)?.is_one());
             if !index_independent {
                 return Err(TransformError::InhomogeneousNotTransportable);
             }
@@ -858,10 +858,10 @@ fn reference_transport_scalar(
     }
 
     // Combine: constant lambda gives scalar factors; otherwise clear denominators.
-    let mut combined: BTreeMap<PieceKey, Bp> = BTreeMap::new();
+    let mut combined: BTreeMap<PieceKey, BivarPoly> = BTreeMap::new();
     if gauge.lambda_is_constant() {
         for (key, poly, exponent) in pieces {
-            let scaled = bp_scale(&poly, &rational_power(&gauge.lambda[0], exponent));
+            let scaled = bp_scale(&poly, &rational_power(&gauge.lambda[0], exponent)?);
             let entry = combined.entry(key).or_default();
             *entry = bp_add(entry, &scaled);
         }

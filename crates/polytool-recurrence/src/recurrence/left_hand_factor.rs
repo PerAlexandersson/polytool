@@ -31,7 +31,6 @@
 //! normalization from the original rule.
 
 use super::*;
-use crate::vec_poly;
 use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 
@@ -281,29 +280,24 @@ pub type Bivariate = Vec<Vec<Q>>;
 
 #[doc(hidden)]
 pub fn add_bivariate(a: &Bivariate, b: &Bivariate) -> Bivariate {
-    let rows = a.len().max(b.len());
-    let width = x_width(a).max(x_width(b));
-    (0..rows)
-        .map(|i| {
-            (0..width)
-                .map(|j| entry(a, i, j) + entry(b, i, j))
-                .collect()
-        })
-        .collect()
+    let mut sum = polytool_core::recurrence::add_bivariate_rows(a, b);
+    let width = x_width(&sum);
+    for row in &mut sum {
+        row.resize(width, Q::zero());
+    }
+    sum
 }
 
 #[doc(hidden)]
 pub fn x_width(b: &Bivariate) -> usize {
-    b.iter().map(Vec::len).max().unwrap_or(0)
+    polytool_core::recurrence::bivariate_variable_width(b)
 }
 
 /// The coefficient of `x^j` as a polynomial in `n`, without trailing zeros
 /// (empty for zero).
 #[doc(hidden)]
 pub fn x_column(b: &Bivariate, j: usize) -> Vec<Q> {
-    let mut column: Vec<Q> = (0..b.len()).map(|i| entry(b, i, j)).collect();
-    vec_poly::strip_trailing_zeros(&mut column);
-    column
+    polytool_core::recurrence::bivariate_variable_coefficient(b, j)
 }
 
 #[doc(hidden)]

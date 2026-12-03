@@ -189,18 +189,15 @@ fn checked_exponent(value: Option<i128>) -> Result<i128, RecurrenceError> {
 }
 
 fn power(base: &Q, exponent: i128) -> Result<Q, RecurrenceError> {
-    if exponent == 0 {
-        return Ok(Q::one());
-    }
-    if base.is_zero() {
+    if exponent != 0 && base.is_zero() {
         return Err(RecurrenceError::InvalidInput(
             "zero base with a nonzero exponent in a map normal form".into(),
         ));
     }
-    let e = u32::try_from(exponent.unsigned_abs())
-        .map_err(|_| RecurrenceError::LimitExceeded("exponent overflow".into()))?;
-    let value = Q::new(base.numer().pow(e), base.denom().pow(e));
-    Ok(if exponent > 0 { value } else { value.recip() })
+    i64::try_from(exponent)
+        .ok()
+        .and_then(|e| exact_algebra::rational::checked_power(base, e))
+        .ok_or_else(|| RecurrenceError::LimitExceeded("exponent overflow".into()))
 }
 
 impl MobiusSegment {

@@ -272,7 +272,7 @@ fn grouped_sum(text: String) -> String {
 
 fn coefficient_products(coefficient: &BivarPoly, leader: &[BigRational]) -> Vec<SignedProduct> {
     let mut terms = Vec::new();
-    for j in 0..coefficient.coefficient_width() {
+    for j in 0..coefficient.variable_width() {
         let column: Vec<_> = coefficient
             .coeffs
             .iter()

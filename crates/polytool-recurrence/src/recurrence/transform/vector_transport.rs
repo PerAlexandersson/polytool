@@ -280,7 +280,7 @@ pub fn transport_vector_componentwise(
     let lambda_derivative = gauge.lambda[1].clone();
     let step = gauge.step;
 
-    let mut rows: Vec<Vec<(VectorPiece, Bp, i64)>> = Vec::with_capacity(dimension);
+    let mut rows: Vec<Vec<(VectorPiece, BivarPoly, i64)>> = Vec::with_capacity(dimension);
     let (lhs_hom, lhs_degree) = bp_homogenize(
         &bp_from(&system.denominator),
         &gauge.numerator,
@@ -307,9 +307,9 @@ pub fn transport_vector_componentwise(
                 let k_i64 = i64::try_from(k).map_err(|_| TransformError::Limit("order".into()))?;
                 // alpha_0(n) = -(w_j + h n).
                 let mut alpha = bp_affine_index(q(-w_j), q(-step));
-                let mut t_operator: Vec<Bp> = vec![bp_constant(Q::one())];
+                let mut t_operator: Vec<BivarPoly> = vec![bp_constant(Q::one())];
                 for _ in 0..k {
-                    let mut next: Vec<Bp> = vec![Vec::new(); t_operator.len() + 1];
+                    let mut next: Vec<BivarPoly> = vec![BivarPoly::default(); t_operator.len() + 1];
                     for (order, t) in t_operator.iter().enumerate() {
                         let from_derivative = bp_mul_x(&bp_dx(t), &lambda_poly);
                         let from_order = bp_mul_x(t, &lambda_poly);
@@ -320,7 +320,7 @@ pub fn transport_vector_componentwise(
                     t_operator = next;
                     alpha = bp_add(&alpha, &bp_constant(q(gauge.sigma)));
                 }
-                let scale = rational_power(&gauge.kappa, k_i64);
+                let scale = rational_power(&gauge.kappa, k_i64)?;
                 let exponent = checked(
                     w_i.checked_sub(w_j)
                         .and_then(|v| v.checked_add(step))
@@ -346,7 +346,7 @@ pub fn transport_vector_componentwise(
             if !bp_is_zero(&g) {
                 let index_independent = step == 0
                     || (gauge.lambda_is_constant()
-                        && rational_power(&gauge.lambda[0], step).is_one());
+                        && rational_power(&gauge.lambda[0], step)?.is_one());
                 if !index_independent {
                     return Err(TransformError::InhomogeneousNotTransportable);
                 }
@@ -363,11 +363,11 @@ pub fn transport_vector_componentwise(
 
     // Combine: constant lambda gives scalar factors; otherwise one common
     // power of lambda clears every row, keeping the left factor shared.
-    let mut combined: Vec<BTreeMap<VectorPiece, Bp>> = vec![BTreeMap::new(); dimension];
+    let mut combined: Vec<BTreeMap<VectorPiece, BivarPoly>> = vec![BTreeMap::new(); dimension];
     if gauge.lambda_is_constant() {
         for (target, pieces) in combined.iter_mut().zip(rows) {
             for (key, poly, exponent) in pieces {
-                let scaled = bp_scale(&poly, &rational_power(&gauge.lambda[0], exponent));
+                let scaled = bp_scale(&poly, &rational_power(&gauge.lambda[0], exponent)?);
                 let entry = target.entry(key).or_default();
                 *entry = bp_add(entry, &scaled);
             }
@@ -413,7 +413,7 @@ pub fn transport_vector_componentwise(
         .get(&VectorPiece::Lhs)
         .cloned()
         .unwrap_or_default();
-    if let Some(lead) = lhs.iter().flatten().find(|c| !c.is_zero()).cloned() {
+    if let Some(lead) = lhs.coeffs.iter().flatten().find(|c| !c.is_zero()).cloned() {
         let inverse = lead.recip();
         for row in &mut combined {
             for poly in row.values_mut() {
@@ -434,7 +434,7 @@ pub fn transport_vector_componentwise(
         })
         .max()
         .unwrap_or(0);
-    let zero = || bp_to_bivar(Vec::new());
+    let zero = || bp_to_bivar(BivarPoly::default());
     let matrix = combined
         .iter()
         .map(|row| {

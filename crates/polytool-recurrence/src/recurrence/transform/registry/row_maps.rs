@@ -273,13 +273,12 @@ impl RecurrenceTransformation {
                 if let Self::Reversal { .. } = self {
                     return Ok(vec_poly::reverse(&image, d).expect("degree checked"));
                 }
-                let delta = m.delta();
+                let degree = i64::try_from(d)
+                    .map_err(|_| TransformError::Limit("exponent overflow".into()))?;
+                let factor = rational_power(&m.delta(), -degree)?;
                 let unscaled =
                     mobius_substitute(&image, &m.e, &-m.b.clone(), &-m.c.clone(), &m.a, d);
-                Ok(vec_poly::scale(
-                    &unscaled,
-                    &rational_power(&delta, -(d as i64)),
-                ))
+                Ok(vec_poly::scale(&unscaled, &factor))
             }
             Self::Gamma { schedule } => {
                 let d = schedule.degree_at(index)?;

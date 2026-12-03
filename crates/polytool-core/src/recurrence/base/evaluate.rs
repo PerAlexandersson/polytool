@@ -651,7 +651,7 @@ mod tests {
 
     fn bivariate_product(lhs: &BivarPoly, rhs: &BivarPoly) -> BivarPoly {
         let n_len = lhs.coeffs.len() + rhs.coeffs.len() - 1;
-        let width = lhs.coefficient_width() + rhs.coefficient_width() - 1;
+        let width = lhs.variable_width() + rhs.variable_width() - 1;
         let mut coeffs = vec![vec![BigRational::zero(); width]; n_len];
         for (i, lhs_row) in lhs.coeffs.iter().enumerate() {
             for (j, a) in lhs_row.iter().enumerate() {

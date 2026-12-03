@@ -10,18 +10,18 @@ use crate::numeric::binomial_bigint;
 use crate::{vec_poly, Polynomial};
 use exact_algebra::integer_polynomial::rational_gcd;
 
-type Bivariate = Vec<Vec<Q>>;
+use crate::recurrence::BivarPoly;
 type Series = Vec<Vec<Q>>;
 
 pub(super) fn factor(
     coefficients: &[Vec<Q>],
     budget: usize,
 ) -> Result<Vec<MonicBivariateFactor>, PolynomialFactorizationError> {
-    let input = normalize_input(coefficients)?;
+    let input = normalize_input(coefficients)?.coeffs;
     if input.len() == 1 {
         return Ok(Vec::new());
     }
-    let radical = squarefree_part_in_first_variable(&input)?;
+    let radical = squarefree_part_in_first_variable(&input)?.coeffs;
     if radical.len() == input.len() {
         return factor_squarefree(&input, budget);
     }
@@ -31,10 +31,10 @@ pub(super) fn factor(
         let mut multiplicity = 0;
         loop {
             let (quotient, remainder) = bivariate_div_rem(&remaining, &factor.coefficients);
-            if !remainder.is_empty() {
+            if !remainder.coeffs.is_empty() {
                 break;
             }
-            remaining = quotient;
+            remaining = quotient.coeffs;
             multiplicity += 1;
         }
         factors.push(MonicBivariateFactor {
@@ -61,7 +61,7 @@ pub(super) fn factor(
 /// radical is interpolated from such points and checked to divide `input`.
 fn squarefree_part_in_first_variable(
     input: &[Vec<Q>],
-) -> Result<Bivariate, PolynomialFactorizationError> {
+) -> Result<BivarPoly, PolynomialFactorizationError> {
     let x_degree = input
         .iter()
         .map(|row| row.len().saturating_sub(1))
@@ -104,10 +104,10 @@ fn squarefree_part_in_first_variable(
             )
         })
         .collect::<Vec<_>>();
-    if !bivariate_div_rem(input, &radical).1.is_empty() {
+    if !bivariate_div_rem(input, &radical).1.coeffs.is_empty() {
         return Err(PolynomialFactorizationError::NoGoodSpecialization);
     }
-    Ok(radical)
+    Ok(BivarPoly { coeffs: radical })
 }
 
 /// Factor a monic, squarefree-in-`s` bivariate polynomial.
@@ -156,18 +156,15 @@ fn factor_squarefree(
     recombine(&input, &lifted, &x0, x_degree, budget)
 }
 
-fn normalize_input(coefficients: &[Vec<Q>]) -> Result<Bivariate, PolynomialFactorizationError> {
-    let mut result = coefficients
-        .iter()
-        .map(|row| trim_q(row.clone()))
-        .collect::<Vec<_>>();
-    while result.last().is_some_and(Vec::is_empty) {
-        result.pop();
+fn normalize_input(coefficients: &[Vec<Q>]) -> Result<BivarPoly, PolynomialFactorizationError> {
+    let result = BivarPoly {
+        coeffs: coefficients.to_vec(),
     }
-    if result.is_empty() {
+    .normalized();
+    if result.coeffs.is_empty() {
         return Err(PolynomialFactorizationError::ZeroPolynomial);
     }
-    if result.last() != Some(&vec![Q::one()]) {
+    if result.coeffs.last() != Some(&vec![Q::one()]) {
         return Err(PolynomialFactorizationError::NotMonicInFirstVariable);
     }
     Ok(result)
@@ -290,7 +287,7 @@ fn series_product(factors: &[Series], degree: usize) -> Series {
         .collect()
 }
 
-fn series_to_bivariate(series: &[Vec<Q>], x0: &BigInt) -> Bivariate {
+fn series_to_bivariate(series: &[Vec<Q>], x0: &BigInt) -> BivarPoly {
     let x0 = Q::from_integer(x0.clone());
     let s_degree = series.iter().map(|row| row.len()).max().unwrap_or(0);
     let mut result = vec![Vec::new(); s_degree];
@@ -313,10 +310,12 @@ fn series_to_bivariate(series: &[Vec<Q>], x0: &BigInt) -> Bivariate {
             }
         }
     }
-    result.into_iter().map(trim_q).collect()
+    BivarPoly {
+        coeffs: result.into_iter().map(trim_q).collect(),
+    }
 }
 
-fn bivariate_div_rem(dividend: &[Vec<Q>], divisor: &[Vec<Q>]) -> (Bivariate, Bivariate) {
+fn bivariate_div_rem(dividend: &[Vec<Q>], divisor: &[Vec<Q>]) -> (BivarPoly, BivarPoly) {
     let divisor_degree = divisor.len() - 1;
     let mut remainder = dividend.to_vec();
     let mut quotient = vec![Vec::new(); dividend.len().saturating_sub(divisor_degree)];
@@ -335,7 +334,12 @@ fn bivariate_div_rem(dividend: &[Vec<Q>], divisor: &[Vec<Q>]) -> (Bivariate, Biv
             remainder.pop();
         }
     }
-    (quotient.into_iter().map(trim_q).collect(), remainder)
+    (
+        BivarPoly {
+            coeffs: quotient.into_iter().map(trim_q).collect(),
+        },
+        BivarPoly { coeffs: remainder },
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -349,7 +353,7 @@ fn find_bivariate_divisor_subset(
     x0: &BigInt,
     budget: usize,
     trials: &mut usize,
-) -> Result<Option<(Series, Bivariate, Vec<usize>)>, PolynomialFactorizationError> {
+) -> Result<Option<(Series, BivarPoly, Vec<usize>)>, PolynomialFactorizationError> {
     if selected.len() == subset_size {
         if *trials >= budget {
             return Err(PolynomialFactorizationError::RecombinationBudgetExceeded {
@@ -363,8 +367,8 @@ fn find_bivariate_divisor_subset(
             .collect::<Vec<_>>();
         let candidate_series = series_product(&chosen, degree);
         let candidate = series_to_bivariate(&candidate_series, x0);
-        let (quotient, remainder_of_division) = bivariate_div_rem(remainder, &candidate);
-        if remainder_of_division.is_empty() {
+        let (quotient, remainder_of_division) = bivariate_div_rem(remainder, &candidate.coeffs);
+        if remainder_of_division.coeffs.is_empty() {
             return Ok(Some((candidate_series, quotient, selected.clone())));
         }
         return Ok(None);
@@ -425,13 +429,13 @@ fn recombine(
         if let Some((candidate_series, quotient, selected_indices)) = found {
             let candidate = series_to_bivariate(&candidate_series, x0);
             factors.push(MonicBivariateFactor {
-                coefficients: candidate,
+                coefficients: candidate.coeffs,
                 multiplicity: 1,
             });
             for index in selected_indices.into_iter().rev() {
                 active.remove(index);
             }
-            remainder = quotient;
+            remainder = quotient.coeffs;
         } else {
             factors.push(MonicBivariateFactor {
                 coefficients: remainder.clone(),

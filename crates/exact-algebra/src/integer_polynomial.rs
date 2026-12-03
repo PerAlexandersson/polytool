@@ -415,6 +415,11 @@ fn primitive_integer_part(p: &[BigRational]) -> Vec<BigInt> {
     primitive_part(&scaled)
 }
 
+/// Clear denominators and remove content with a positive leading coefficient.
+pub fn positive_primitive_integer_part(p: &[BigRational]) -> Vec<BigInt> {
+    with_positive_leading_coefficient(primitive_integer_part(p))
+}
+
 /// The monic greatest common divisor in `Q[x]`, stripped.
 ///
 /// Both inputs may carry trailing zeros.  The zero polynomial is the empty

@@ -88,6 +88,18 @@ enum Representation {
 
 use Representation::{Boxed, Inline};
 
+/// Raise a rational to a signed power by exponentiation by squaring.
+/// Returns one for exponent zero, and `None` if the magnitude exceeds
+/// `u32::MAX` or a negative power would divide by zero.
+pub fn checked_power(base: &BigRational, exponent: i64) -> Option<BigRational> {
+    let magnitude = u32::try_from(exponent.unsigned_abs()).ok()?;
+    if exponent < 0 && base.is_zero() {
+        return None;
+    }
+    let power = num_traits::pow::Pow::pow(base, magnitude);
+    Some(if exponent < 0 { power.recip() } else { power })
+}
+
 const fn inline(numerator: i64, denominator: u64) -> Rational {
     Rational(Inline {
         numerator,
@@ -1315,5 +1327,34 @@ impl fmt::Debug for Rational {
                 .finish(),
             Boxed(value) => fmt::Debug::fmt(value, f),
         }
+    }
+}
+
+#[cfg(test)]
+mod checked_power_tests {
+    use super::*;
+    #[test]
+    fn powers_at_domain_boundaries() {
+        let q = BigRational::new((-2).into(), 3.into());
+        assert_eq!(
+            checked_power(&q, -3),
+            Some(BigRational::new((-27).into(), 8.into()))
+        );
+        assert_eq!(
+            checked_power(&BigRational::zero(), 0),
+            Some(BigRational::one())
+        );
+        assert_eq!(
+            checked_power(&BigRational::zero(), 1),
+            Some(BigRational::zero())
+        );
+        assert_eq!(checked_power(&BigRational::zero(), -1), None);
+        let unit = -BigRational::one();
+        assert_eq!(
+            checked_power(&unit, i64::from(u32::MAX)),
+            Some(unit.clone())
+        );
+        assert_eq!(checked_power(&unit, i64::from(u32::MAX) + 1), None);
+        assert_eq!(checked_power(&unit, i64::MIN), None);
     }
 }

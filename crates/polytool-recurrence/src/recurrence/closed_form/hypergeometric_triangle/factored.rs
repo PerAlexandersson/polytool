@@ -305,10 +305,8 @@ fn power(value: &Q, exponent: i64) -> Result<Q, RecurrenceError> {
             "division by zero in a ratio".into(),
         ));
     }
-    let magnitude = u32::try_from(exponent.unsigned_abs())
-        .map_err(|_| RecurrenceError::LimitExceeded("exponent too large".into()))?;
-    let p = num_traits::pow::Pow::pow(value, magnitude);
-    Ok(if exponent < 0 { Q::one() / p } else { p })
+    exact_algebra::rational::checked_power(value, exponent)
+        .ok_or_else(|| RecurrenceError::LimitExceeded("exponent too large".into()))
 }
 
 // ---------------------------------------------------------------------------

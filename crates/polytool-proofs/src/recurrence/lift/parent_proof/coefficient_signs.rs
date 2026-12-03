@@ -2,32 +2,14 @@
 
 use super::*;
 
-/// A bivariate polynomial `sum a[i][j] v^i w^j` (dense, exact).
-type Bivariate = Vec<Vec<Q>>;
-
-fn bivariate_add(left: &Bivariate, right: &Bivariate) -> Bivariate {
-    let rows = left.len().max(right.len());
-    (0..rows)
-        .map(|i| {
-            let a = left.get(i).map_or(&[][..], Vec::as_slice);
-            let b = right.get(i).map_or(&[][..], Vec::as_slice);
-            (0..a.len().max(b.len()))
-                .map(|j| {
-                    a.get(j).cloned().unwrap_or_default() + b.get(j).cloned().unwrap_or_default()
-                })
-                .collect()
-        })
-        .collect()
-}
-
-fn bivariate_mul(left: &Bivariate, right: &Bivariate) -> Bivariate {
-    let mut out: Bivariate = Vec::new();
-    for (i, row) in left.iter().enumerate() {
+fn bivariate_mul(left: &BivarPoly, right: &BivarPoly) -> BivarPoly {
+    let mut out: Vec<Vec<Q>> = Vec::new();
+    for (i, row) in left.coeffs.iter().enumerate() {
         for (j, a) in row.iter().enumerate() {
             if a.is_zero() {
                 continue;
             }
-            for (k, other) in right.iter().enumerate() {
+            for (k, other) in right.coeffs.iter().enumerate() {
                 for (l, b) in other.iter().enumerate() {
                     if b.is_zero() {
                         continue;
@@ -43,13 +25,17 @@ fn bivariate_mul(left: &Bivariate, right: &Bivariate) -> Bivariate {
             }
         }
     }
-    out
+    BivarPoly { coeffs: out }
 }
 
 /// `p(a + b v + c w)` for a univariate `p`, as a bivariate polynomial in `(v, w)`.
-fn bivariate_affine_powers(a: &Q, b: &Q, c: &Q, degree: usize) -> Vec<Bivariate> {
-    let affine: Bivariate = vec![vec![a.clone(), c.clone()], vec![b.clone()]];
-    let mut powers = vec![vec![vec![Q::one()]]];
+fn bivariate_affine_powers(a: &Q, b: &Q, c: &Q, degree: usize) -> Vec<BivarPoly> {
+    let affine = BivarPoly {
+        coeffs: vec![vec![a.clone(), c.clone()], vec![b.clone()]],
+    };
+    let mut powers = vec![BivarPoly {
+        coeffs: vec![vec![Q::one()]],
+    }];
     for _ in 0..degree {
         let next = bivariate_mul(powers.last().expect("nonempty"), &affine);
         powers.push(next);
@@ -72,14 +58,11 @@ fn stirling_second_kind_table(max: usize) -> Vec<Vec<Q>> {
 /// Whether every coefficient of `p` in the basis `v^(falling i) w^(falling j)`
 /// is `>= 0`; then `p(v, w) >= 0` at all integers `v, w >= 0`
 /// (`x^m = sum_i S(m, i) x^(falling i)`).
-fn has_nonnegative_falling_factorial_coefficients(p: &Bivariate) -> bool {
-    let max = p
-        .len()
-        .max(p.iter().map(Vec::len).max().unwrap_or(0))
-        .max(1);
+fn has_nonnegative_falling_factorial_coefficients(p: &BivarPoly) -> bool {
+    let max = p.coeffs.len().max(p.variable_width()).max(1);
     let stirling = stirling_second_kind_table(max);
     let mut falling = vec![vec![Q::zero(); max]; max];
-    for (m, row) in p.iter().enumerate() {
+    for (m, row) in p.coeffs.iter().enumerate() {
         for (l, a) in row.iter().enumerate() {
             if a.is_zero() {
                 continue;
@@ -112,17 +95,7 @@ fn x_degree(poly: &BivarPoly) -> Option<usize> {
         .max()
 }
 
-/// The coefficient of `x^j` of `c(n, x)` as a polynomial in `n`.
-fn x_coefficient(poly: &BivarPoly, j: usize) -> Vec<Q> {
-    poly.coeffs
-        .iter()
-        .map(|row| row.get(j).cloned().unwrap_or_default())
-        .collect()
-}
-
-fn integer_q(value: i64) -> Q {
-    Q::from_integer(value.into())
-}
+use crate::recurrence::algebra::q as integer_q;
 
 /// Route 10: an exact proof that every row from `first_index` on has
 /// coefficients of one sign (module documentation, "One-signed rows").
@@ -169,7 +142,10 @@ pub(super) fn one_signed_rows_for_all_indices(
         if x_degree(leader).is_some_and(|degree| degree > 0) {
             return Err("the leader depends on x".into());
         }
-        if !positive_from_start(&x_coefficient(leader, 0), IndexSignCondition::Positive) {
+        if !positive_from_start(
+            &leader.variable_coefficient(0),
+            IndexSignCondition::Positive,
+        ) {
             return Err(format!("the leader is not positive for every n >= {start}"));
         }
     }
@@ -182,7 +158,7 @@ pub(super) fn one_signed_rows_for_all_indices(
     }
     if let Some(g) = inhomogeneous {
         for j in 0..=x_degree(g).unwrap_or(0) {
-            if !positive_from_start(&x_coefficient(g, j), IndexSignCondition::Nonnegative) {
+            if !positive_from_start(&g.variable_coefficient(j), IndexSignCondition::Nonnegative) {
                 return Err(format!(
                     "the coefficient of x^{j} of the inhomogeneous term is not >= 0 for every \
                      n >= {start}"
@@ -221,50 +197,46 @@ pub(super) fn one_signed_rows_for_all_indices(
     };
 
     // Combined weights W_(r,e)(n, s).
-    let mut weights: std::collections::BTreeMap<(usize, i64), Bivariate> =
+    let mut weights: std::collections::BTreeMap<(usize, i64), BivarPoly> =
         std::collections::BTreeMap::new();
     for term in &rule.terms {
         let falling = falling_factorial_polynomial(term.deriv_order);
         for j in 0..=x_degree(&term.coeff).unwrap_or(0) {
-            let c = x_coefficient(&term.coeff, j);
+            let c = term.coeff.variable_coefficient(j);
             if c.iter().all(Zero::is_zero) {
                 continue;
             }
             let shift = as_i64(j) - as_i64(term.deriv_order);
-            let product: Bivariate = c
+            let product = c
                 .iter()
                 .map(|cn| falling.iter().map(|value| cn * value).collect())
                 .collect();
             let entry = weights.entry((term.offset, shift)).or_default();
-            *entry = bivariate_add(entry, &product);
+            *entry = entry.add(&BivarPoly { coeffs: product });
         }
     }
     let start_q = integer_q(as_i64(start));
     for ((offset, shift), weight) in &weights {
-        if weight.iter().flatten().all(Zero::is_zero) {
+        if weight.is_zero() {
             continue;
         }
-        let n_degree = weight.len().saturating_sub(1);
-        let s_degree = weight
-            .iter()
-            .map(Vec::len)
-            .max()
-            .unwrap_or(1)
-            .saturating_sub(1);
+        let n_degree = weight.coeffs.len().saturating_sub(1);
+        let s_degree = weight.variable_width().saturating_sub(1);
         let n_powers = bivariate_affine_powers(&start_q, &Q::one(), &Q::zero(), n_degree);
-        let substitute = |s_powers: &[Bivariate]| {
-            let mut total: Bivariate = Vec::new();
-            for (a, row) in weight.iter().enumerate() {
+        let substitute = |s_powers: &[BivarPoly]| {
+            let mut total = BivarPoly::default();
+            for (a, row) in weight.coeffs.iter().enumerate() {
                 for (b, value) in row.iter().enumerate() {
                     if value.is_zero() {
                         continue;
                     }
                     let monomial = bivariate_mul(&n_powers[a], &s_powers[b]);
-                    let scaled: Bivariate = monomial
+                    let scaled = monomial
+                        .coeffs
                         .iter()
                         .map(|row| row.iter().map(|x| x * value).collect())
                         .collect();
-                    total = bivariate_add(&total, &scaled);
+                    total = total.add(&BivarPoly { coeffs: scaled });
                 }
             }
             total

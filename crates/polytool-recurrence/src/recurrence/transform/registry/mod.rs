@@ -419,9 +419,7 @@ fn parse_q(text: &str, name: &str) -> Result<Q, TransformError> {
     parse_rational_coeff(text).map_err(|e| TransformError::InvalidParameter(format!("{name}: {e}")))
 }
 
-pub(super) fn q(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+pub(super) use polytool_core::recurrence::algebra::q;
 
 /// Möbius parameters `(a, b, c, e)` and schedule of a Möbius-type map.
 pub(super) struct MobiusParameters<'a> {
@@ -516,16 +514,9 @@ fn mobius_substitute(row: &[Q], a: &Q, b: &Q, c: &Q, e: &Q, d: usize) -> Vec<Q> 
     homogeneous_substitute(row, &[b.clone(), a.clone()], &[e.clone(), c.clone()], d)
 }
 
-pub(super) fn rational_power(base: &Q, exponent: i64) -> Q {
-    let mut result = Q::one();
-    for _ in 0..exponent.unsigned_abs() {
-        result *= base;
-    }
-    if exponent < 0 {
-        result.recip()
-    } else {
-        result
-    }
+pub(super) fn rational_power(base: &Q, exponent: i64) -> Result<Q, TransformError> {
+    exact_algebra::rational::checked_power(base, exponent)
+        .ok_or_else(|| TransformError::Limit("invalid rational exponent".into()))
 }
 
 /// Whether `p` is symmetric at `index` (`None` means index `-1`: only zero).
@@ -589,7 +580,7 @@ mod row_maps;
 use polynomial::*;
 pub(super) use polynomial::{
     bp_add, bp_affine_index, bp_constant, bp_div_linear, bp_dx, bp_from, bp_homogenize, bp_is_zero,
-    bp_mul, bp_mul_x, bp_scale, bp_to_bivar, bp_trim, bp_x_degree, checked, Bp, Gauge, PieceKey,
+    bp_mul, bp_mul_x, bp_scale, bp_to_bivar, bp_trim, bp_x_degree, checked, Gauge, PieceKey,
 };
 mod transport;
 use transport::*;

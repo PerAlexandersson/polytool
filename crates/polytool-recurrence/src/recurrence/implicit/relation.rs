@@ -152,29 +152,17 @@ pub fn biv_json(p: &Biv) -> BivarPolyJson {
 pub fn biv_from_json(p: &BivarPolyJson) -> Result<Biv, RecurrenceError> {
     p.coeffs
         .iter()
-        .map(|row| {
-            row.iter()
-                .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-                .collect()
-        })
+        .map(|row| polytool_core::recurrence::decode_rational_polynomial(row))
         .collect::<Result<Vec<Vec<Q>>, RecurrenceError>>()
         .map(Biv::new)
 }
 
 #[doc(hidden)]
-pub fn encode_poly(p: &[Q]) -> Vec<String> {
-    vec_poly::trim(p)
-        .iter()
-        .map(format_rational_coeff)
-        .collect()
-}
+pub use polytool_core::recurrence::encode_rational_polynomial_explicit_zero as encode_poly;
 
 #[doc(hidden)]
 pub fn decode_poly(p: &[String]) -> Result<Vec<Q>, RecurrenceError> {
-    p.iter()
-        .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-        .collect::<Result<Vec<_>, _>>()
-        .map(|r| vec_poly::trim(&r))
+    polytool_core::recurrence::decode_rational_polynomial(p).map(|row| vec_poly::trim(&row))
 }
 
 // ---------------------------------------------------------------------------

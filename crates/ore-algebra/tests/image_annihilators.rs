@@ -184,3 +184,22 @@ fn budget_exhaustion_is_reported() {
         matches!(search, ImageAnnihilatorSearch::NotFoundWithinBudget { shapes_tried, .. } if shapes_tried > 0)
     );
 }
+
+#[test]
+fn overflowing_ansatz_counts_saturate() {
+    let shape = ore_algebra::AnsatzShape {
+        order: 1,
+        derivative_order: 0,
+        index_degree: usize::MAX,
+        variable_degree: 0,
+    };
+    assert_eq!(shape.unknowns(), usize::MAX);
+    let shifted = ore_algebra::DifferenceAnsatzShape {
+        order: 1,
+        derivative_order: 1,
+        index_degree: 0,
+        variable_degree: 0,
+        variable_shift_order: usize::MAX / 2,
+    };
+    assert_eq!(shifted.unknowns(), usize::MAX);
+}

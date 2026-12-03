@@ -121,9 +121,7 @@ fn parse(values: &[String]) -> Result<Vec<Q>, RecurrenceError> {
 fn text(values: &[Q]) -> Vec<String> {
     values.iter().map(format_rational_coeff).collect()
 }
-fn q(value: usize) -> Q {
-    Q::from_integer(value.into())
-}
+use crate::recurrence::algebra::q_usize as q;
 
 impl EvenDerivativeCoefficients {
     fn values(&self, count: usize) -> Result<Vec<Q>, RecurrenceError> {

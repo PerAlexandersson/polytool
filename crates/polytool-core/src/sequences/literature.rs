@@ -779,9 +779,7 @@ fn symmetric_parts_rule(
     }
 }
 
-fn rational_integer(value: i64) -> BigRational {
-    BigRational::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q as rational_integer;
 
 /// `sum c n^i x^j` from the monomials `(i, j, c)` (repeated monomials add).
 fn rational_bivariate(monomials: &[(usize, usize, BigRational)]) -> BivarPoly {

@@ -10,7 +10,7 @@ use crate::recurrence::implicit::algebra::{Biv, BivarConversion, DOp};
 use crate::recurrence::lift::hadamard_factor::prepare::PreparedLiftRule;
 use crate::recurrence::RecurrenceError;
 use crate::vec_poly;
-use crate::BigRational;
+use crate::{BigRational, Polynomial};
 use num_traits::{One, Zero};
 use std::collections::BTreeMap;
 
@@ -27,23 +27,6 @@ fn unsupported(reason: &str) -> RecurrenceError {
 // ---------------------------------------------------------------------------
 // Univariate polynomials and rational functions in z
 // ---------------------------------------------------------------------------
-
-/// Quotient and remainder of `a` by the nonzero `b`.
-fn div_rem(a: &[Q], b: &[Q]) -> (Vec<Q>, Vec<Q>) {
-    let b = vec_poly::trim(b);
-    let db = vec_poly::degree(&b).unwrap_or(0);
-    let lead = b[db].clone();
-    let mut r = vec_poly::trim(a);
-    let mut quotient = vec![Q::zero()];
-    while !vec_poly::is_zero(&r) && vec_poly::degree(&r).unwrap_or(0) >= db {
-        let dr = vec_poly::degree(&r).unwrap_or(0);
-        let c = &r[dr] / &lead;
-        let term = vec_poly::shift_by(&[c], dr - db);
-        quotient = vec_poly::add(&quotient, &term);
-        r = vec_poly::trim(&vec_poly::sub(&r, &vec_poly::mul(&term, &b)));
-    }
-    (vec_poly::trim(&quotient), r)
-}
 
 #[cfg(test)]
 fn monic(p: &[Q]) -> Vec<Q> {
@@ -70,17 +53,17 @@ fn gcd_euclid(a: &[Q], b: &[Q]) -> Vec<Q> {
     let mut x = monic(a);
     let mut y = monic(b);
     while !vec_poly::is_zero(&y) {
-        let (_, r) = div_rem(&x, &y);
+        let (_, remainder) = Polynomial::new(x).div_rem(&Polynomial::new(y.clone()));
         x = y;
-        y = monic(&r);
+        y = monic(remainder.coeffs());
     }
     monic(&x)
 }
 
 fn exact_div(a: &[Q], b: &[Q]) -> Vec<Q> {
-    let (q, r) = div_rem(a, b);
-    debug_assert!(vec_poly::is_zero(&r));
-    q
+    let (quotient, remainder) = Polynomial::new(a.to_vec()).div_rem(&Polynomial::new(b.to_vec()));
+    debug_assert!(remainder.is_zero());
+    vec_poly::trim(quotient.coeffs())
 }
 
 /// `num / den` in lowest terms with a monic denominator.

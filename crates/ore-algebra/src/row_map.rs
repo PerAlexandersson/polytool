@@ -314,7 +314,7 @@ fn index_polynomial(p: &[Rational]) -> BivariatePolynomial {
 }
 
 /// `prod_(t = from..=to) p(n + t)` (one when `from > to`), for `t` signed.
-fn shifted_product(p: &[Rational], from: i64, to: i64) -> BivariatePolynomial {
+pub(crate) fn shifted_product(p: &[Rational], from: i64, to: i64) -> BivariatePolynomial {
     let p = index_polynomial(p);
     (from..=to).fold(BivariatePolynomial::one(), |acc, t| {
         acc.multiply(&p.shift_index(t))

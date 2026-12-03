@@ -882,19 +882,7 @@ pub struct RootDomainReport {
 
 /// Trimmed rows of a bivariate polynomial (`[n power][x power]`, zero is empty).
 pub(super) fn bivar_rows(p: &BivarPoly) -> Vec<Vec<Q>> {
-    let mut rows: Vec<Vec<Q>> = p
-        .coeffs
-        .iter()
-        .map(|row| {
-            let mut row = row.clone();
-            vec_poly::strip_trailing_zeros(&mut row);
-            row
-        })
-        .collect();
-    while rows.last().is_some_and(Vec::is_empty) {
-        rows.pop();
-    }
-    rows
+    p.clone().normalized().coeffs
 }
 
 pub(super) fn binomial(n: usize, k: usize) -> Q {
@@ -994,12 +982,7 @@ pub(super) fn poly_text(p: &[Q], variable: &str) -> String {
     }
 }
 
-pub(super) fn encode(row: &[Q]) -> Vec<String> {
-    vec_poly::trim(row)
-        .iter()
-        .map(format_rational_coeff)
-        .collect()
-}
+pub(super) use polytool_core::recurrence::encode_rational_polynomial_explicit_zero as encode;
 
 // ---------------------------------------------------------------------------
 // Report assembly

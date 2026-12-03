@@ -6,113 +6,111 @@ use super::*;
 // Bivariate helpers: `[n power][x power]`, zero is the empty vector
 // ---------------------------------------------------------------------------
 
-pub(in crate::recurrence::transform) type Bp = Vec<Vec<Q>>;
-
-pub(in crate::recurrence::transform) fn bp_trim(mut p: Bp) -> Bp {
-    for row in &mut p {
-        vec_poly::strip_trailing_zeros(row);
-    }
-    while p.last().is_some_and(Vec::is_empty) {
-        p.pop();
-    }
-    p
+pub(in crate::recurrence::transform) fn bp_trim(coeffs: Vec<Vec<Q>>) -> BivarPoly {
+    BivarPoly { coeffs }.normalized()
 }
 
-pub(in crate::recurrence::transform) fn bp_from(b: &BivarPoly) -> Bp {
-    bp_trim(b.coeffs.clone())
+pub(in crate::recurrence::transform) fn bp_from(b: &BivarPoly) -> BivarPoly {
+    b.clone().normalized()
 }
 
-pub(in crate::recurrence::transform) fn bp_to_bivar(p: Bp) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(bp_trim(p))
+pub(in crate::recurrence::transform) fn bp_to_bivar(p: BivarPoly) -> BivarPoly {
+    BivarPoly::from_coefficients_normalized(p.coeffs)
 }
 
-pub(in crate::recurrence::transform) fn bp_is_zero(p: &Bp) -> bool {
-    p.iter().all(|row| vec_poly::is_zero(row))
+pub(in crate::recurrence::transform) fn bp_is_zero(p: &BivarPoly) -> bool {
+    p.is_zero()
 }
 
-pub(in crate::recurrence::transform) fn bp_constant(c: Q) -> Bp {
+pub(in crate::recurrence::transform) fn bp_constant(c: Q) -> BivarPoly {
     bp_trim(vec![vec![c]])
 }
 
-fn bp_add_assign(acc: &mut Bp, p: &Bp) {
-    if acc.len() < p.len() {
-        acc.resize(p.len(), Vec::new());
-    }
-    for (target, row) in acc.iter_mut().zip(p) {
-        *target = vec_poly::add(target, row);
-    }
+pub(in crate::recurrence::transform) fn bp_add(a: &BivarPoly, b: &BivarPoly) -> BivarPoly {
+    a.add(b).normalized()
 }
 
-pub(in crate::recurrence::transform) fn bp_add(a: &Bp, b: &Bp) -> Bp {
-    let mut sum = a.clone();
-    bp_add_assign(&mut sum, b);
-    bp_trim(sum)
+pub(in crate::recurrence::transform) fn bp_scale(p: &BivarPoly, s: &Q) -> BivarPoly {
+    bp_trim(p.coeffs.iter().map(|row| vec_poly::scale(row, s)).collect())
 }
 
-pub(in crate::recurrence::transform) fn bp_scale(p: &Bp, s: &Q) -> Bp {
-    bp_trim(p.iter().map(|row| vec_poly::scale(row, s)).collect())
-}
-
-pub(in crate::recurrence::transform) fn bp_mul(a: &Bp, b: &Bp) -> Bp {
+pub(in crate::recurrence::transform) fn bp_mul(a: &BivarPoly, b: &BivarPoly) -> BivarPoly {
     if bp_is_zero(a) || bp_is_zero(b) {
-        return Vec::new();
+        return BivarPoly::default();
     }
-    let mut result: Bp = vec![Vec::new(); a.len() + b.len() - 1];
-    for (i, left) in a.iter().enumerate() {
-        for (j, right) in b.iter().enumerate() {
+    let mut result: Vec<Vec<Q>> = vec![Vec::new(); a.coeffs.len() + b.coeffs.len() - 1];
+    for (i, left) in a.coeffs.iter().enumerate() {
+        for (j, right) in b.coeffs.iter().enumerate() {
             result[i + j] = vec_poly::add(&result[i + j], &vec_poly::mul(left, right));
         }
     }
     bp_trim(result)
 }
 
-pub(in crate::recurrence::transform) fn bp_mul_x(p: &Bp, poly: &[Q]) -> Bp {
-    bp_trim(p.iter().map(|row| vec_poly::mul(row, poly)).collect())
+pub(in crate::recurrence::transform) fn bp_mul_x(p: &BivarPoly, poly: &[Q]) -> BivarPoly {
+    bp_trim(
+        p.coeffs
+            .iter()
+            .map(|row| vec_poly::mul(row, poly))
+            .collect(),
+    )
 }
 
-pub(in crate::recurrence::transform) fn bp_dx(p: &Bp) -> Bp {
-    bp_trim(p.iter().map(|row| vec_poly::derivative(row)).collect())
+pub(in crate::recurrence::transform) fn bp_dx(p: &BivarPoly) -> BivarPoly {
+    bp_trim(
+        p.coeffs
+            .iter()
+            .map(|row| vec_poly::derivative(row))
+            .collect(),
+    )
 }
 
 /// `c0 + c1 n`.
-pub(in crate::recurrence::transform) fn bp_affine_index(c0: Q, c1: Q) -> Bp {
+pub(in crate::recurrence::transform) fn bp_affine_index(c0: Q, c1: Q) -> BivarPoly {
     bp_trim(vec![vec![c0], vec![c1]])
 }
 
-pub(in crate::recurrence::transform) fn bp_x_degree(p: &Bp) -> Option<usize> {
-    p.iter().filter_map(|row| vec_poly::degree(row)).max()
+pub(in crate::recurrence::transform) fn bp_x_degree(p: &BivarPoly) -> Option<usize> {
+    p.coeffs
+        .iter()
+        .filter_map(|row| vec_poly::degree(row))
+        .max()
 }
 
-pub(in crate::recurrence::transform) fn bp_div_linear(p: &Bp, lambda: &[Q]) -> Option<Bp> {
+pub(in crate::recurrence::transform) fn bp_div_linear(
+    p: &BivarPoly,
+    lambda: &[Q],
+) -> Option<BivarPoly> {
     let root = -(&lambda[0] / &lambda[1]);
     let inverse_lead = lambda[1].recip();
-    p.iter()
+    p.coeffs
+        .iter()
         .map(|row| {
             vec_poly::exact_div_by_t_minus(row, &root)
                 .map(|quotient| vec_poly::scale(&quotient, &inverse_lead))
         })
-        .collect::<Option<Bp>>()
+        .collect::<Option<Vec<_>>>()
         .map(bp_trim)
 }
 
-pub(super) fn bp_is_constant(p: &Bp) -> Option<Q> {
+pub(super) fn bp_is_constant(p: &BivarPoly) -> Option<Q> {
     if bp_is_zero(p) {
         return None;
     }
-    let tail_zero = p.iter().enumerate().all(|(i, row)| {
+    let tail_zero = p.coeffs.iter().enumerate().all(|(i, row)| {
         row.iter()
             .enumerate()
             .all(|(j, c)| (i == 0 && j == 0) || c.is_zero())
     });
-    tail_zero.then(|| p[0][0].clone())
+    tail_zero.then(|| p.coeffs[0][0].clone())
 }
 
 /// `sum c_(i,j) n^i num^j den^(D - j)` with `D` the `x`-degree of `c`.
 pub(in crate::recurrence::transform) fn bp_homogenize(
-    p: &Bp,
+    p: &BivarPoly,
     numerator: &[Q],
     denominator: &[Q],
-) -> (Bp, usize) {
+) -> (BivarPoly, usize) {
     let degree = bp_x_degree(p).unwrap_or(0);
     let numerator_powers = (0..=degree)
         .map(|j| vec_poly::pow(numerator, j))
@@ -121,6 +119,7 @@ pub(in crate::recurrence::transform) fn bp_homogenize(
         .map(|j| vec_poly::pow(denominator, j))
         .collect::<Vec<_>>();
     let result = p
+        .coeffs
         .iter()
         .map(|row| {
             let mut sum = vec![Q::zero()];
