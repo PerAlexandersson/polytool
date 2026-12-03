@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Rational powers in recurrence transforms and Ore substitutions use exponentiation
+  by squaring and reject exponent magnitudes above `u32::MAX`.
+- Ore image-annihilator searches skip ansatz sizes that overflow `usize`.
+
 - BKW dominance performance and correctness: automatic rotational-symmetry
   and trinomial certificates avoid multivariate formulas for several former
   timeout cases. Parameter inversion with uniform root scaling exposes

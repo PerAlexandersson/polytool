@@ -256,16 +256,8 @@ impl<'a> Arithmetic<'a> {
         Ok(q)
     }
 }
-fn trim(mut rows: Vec<Vec<Q>>) -> BivarPoly {
-    for row in &mut rows {
-        while row.last().is_some_and(Zero::is_zero) {
-            row.pop();
-        }
-    }
-    while rows.last().is_some_and(Vec::is_empty) {
-        rows.pop();
-    }
-    BivarPoly { coeffs: rows }
+fn trim(rows: Vec<Vec<Q>>) -> BivarPoly {
+    BivarPoly { coeffs: rows }.normalized()
 }
 fn zero() -> BivarPoly {
     BivarPoly { coeffs: vec![] }

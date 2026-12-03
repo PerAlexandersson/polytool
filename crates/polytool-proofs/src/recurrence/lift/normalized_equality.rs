@@ -328,15 +328,9 @@ impl NormalizedRecurrenceEqualityCertificate {
 }
 
 /// `p` without trailing zeros (the zero polynomial is empty).
-fn strip(p: &[Q]) -> Vec<Q> {
-    let mut out = p.to_vec();
-    vec_poly::strip_trailing_zeros(&mut out);
-    out
-}
+use exact_algebra::rational_polynomial::trimmed as strip;
 
-fn q_int(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q as q_int;
 
 fn parse_coefficients(values: &[String]) -> Result<Vec<Q>, RecurrenceError> {
     values

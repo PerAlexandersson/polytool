@@ -116,11 +116,7 @@ fn index_free_weight(weight: &DiagonalWeight) -> Result<Option<IndexFreeWeight>,
                     .coeffs
                     .coeffs
                     .iter()
-                    .map(|row| {
-                        row.iter()
-                            .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-                            .collect::<Result<Vec<Q>, RecurrenceError>>()
-                    })
+                    .map(|row| polytool_core::recurrence::decode_rational_polynomial(row))
                     .collect::<Result<Vec<_>, RecurrenceError>>()?;
                 if rows.iter().skip(1).any(|row| !vec_poly::is_zero(row)) {
                     return Ok(None);
@@ -298,11 +294,7 @@ fn index_dependent_factors(
             .coeffs
             .coeffs
             .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-                    .collect::<Result<Vec<Q>, RecurrenceError>>()
-            })
+            .map(|row| polytool_core::recurrence::decode_rational_polynomial(row))
             .collect::<Result<Vec<_>, RecurrenceError>>()?;
         let width = rows.iter().map(Vec::len).max().unwrap_or(0);
         let in_k: Vec<Vec<Q>> = (0..width)
@@ -489,10 +481,7 @@ fn antecedent_interval(
 fn decode_rows(rows: &[Vec<String>]) -> Result<Vec<Vec<Q>>, RecurrenceError> {
     rows.iter()
         .map(|row| {
-            row.iter()
-                .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-                .collect::<Result<Vec<Q>, RecurrenceError>>()
-                .map(|r| vec_poly::trim(&r))
+            polytool_core::recurrence::decode_rational_polynomial(row).map(|r| vec_poly::trim(&r))
         })
         .collect()
 }

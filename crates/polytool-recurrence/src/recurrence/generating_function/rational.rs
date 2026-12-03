@@ -1,6 +1,6 @@
 //! Construction, exact cancellation and Riordan recognition.
 
-use super::super::{parse_rational_coeff, Recurrence, RecurrenceError};
+use super::super::{Recurrence, RecurrenceError};
 use crate::{vec_poly, BigRational as Q, Polynomial};
 use num_traits::{One, Zero};
 use ore_algebra::BivariatePolynomial as B;
@@ -91,19 +91,9 @@ pub struct RiordanDecomposition {
     pub k: RationalGeneratingSeries,
 }
 
-fn encode(p: &[Q]) -> Vec<String> {
-    Polynomial::new(p.to_vec())
-        .coeffs()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
-}
+use polytool_core::recurrence::encode_rational_polynomial_empty_zero as encode;
 
-fn decode(p: &[String]) -> Result<Vec<Q>, RecurrenceError> {
-    p.iter()
-        .map(|s| parse_rational_coeff(s).map_err(Into::into))
-        .collect()
-}
+use polytool_core::recurrence::decode_rational_polynomial as decode;
 
 pub(in crate::recurrence) fn encode_bivariate(p: &B) -> Vec<Vec<String>> {
     p.rows().iter().map(|r| encode(r)).collect()

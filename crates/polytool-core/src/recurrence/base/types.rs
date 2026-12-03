@@ -82,18 +82,53 @@ impl RecurrenceOptions {
 /// A polynomial in two variables (n, t).
 ///
 /// Stored as `coeffs[i][j]` = coefficient of n^i t^j.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BivarPoly {
     /// Coefficient array: `coeffs[i][j]` is the coefficient of `n^i t^j`. Rows may have
     /// different lengths; missing entries are zero.
     pub coeffs: Vec<Vec<BigRational>>,
 }
 
+// The row-slice entry points also serve callers with borrowed coefficient matrices.
+#[doc(hidden)]
+pub fn bivariate_variable_width(rows: &[Vec<BigRational>]) -> usize {
+    rows.iter().map(Vec::len).max().unwrap_or(0)
+}
+
+#[doc(hidden)]
+pub fn bivariate_variable_coefficient(rows: &[Vec<BigRational>], power: usize) -> Vec<BigRational> {
+    let mut column = rows
+        .iter()
+        .map(|row| row.get(power).cloned().unwrap_or_default())
+        .collect();
+    crate::vec_poly::strip_trailing_zeros(&mut column);
+    column
+}
+
+#[doc(hidden)]
+pub fn add_bivariate_rows(
+    left: &[Vec<BigRational>],
+    right: &[Vec<BigRational>],
+) -> Vec<Vec<BigRational>> {
+    let height = left.len().max(right.len());
+    let mut rows = left.to_vec();
+    rows.resize_with(height, Vec::new);
+    for (sum, rhs) in rows.iter_mut().zip(right) {
+        if sum.len() < rhs.len() {
+            sum.resize(rhs.len(), BigRational::zero());
+        }
+        for (target, value) in sum.iter_mut().zip(rhs) {
+            *target = exact_algebra::rational::add_big_rationals(target, value);
+        }
+    }
+    rows
+}
+
 impl BivarPoly {
     /// Construct a rectangular coefficient matrix, padding ragged rows with
     /// exact zeros. Empty input is normalized to the zero polynomial.
     pub fn from_coefficients_normalized(mut coeffs: Vec<Vec<BigRational>>) -> Self {
-        let width = coeffs.iter().map(Vec::len).max().unwrap_or(0).max(1);
+        let width = bivariate_variable_width(&coeffs).max(1);
         if coeffs.is_empty() {
             coeffs.push(Vec::new());
         }
@@ -107,8 +142,32 @@ impl BivarPoly {
         self.coeffs.get(i).and_then(|row| row.get(j))
     }
 
-    pub(super) fn coefficient_width(&self) -> usize {
-        self.coeffs.iter().map(Vec::len).max().unwrap_or(0)
+    /// Remove trailing zero coefficients and high zero rows. Zero has no rows.
+    pub fn normalized(mut self) -> Self {
+        for row in &mut self.coeffs {
+            crate::vec_poly::strip_trailing_zeros(row);
+        }
+        while self.coeffs.last().is_some_and(Vec::is_empty) {
+            self.coeffs.pop();
+        }
+        self
+    }
+
+    /// Coefficientwise sum, retaining the stored extent of each row.
+    pub fn add(&self, other: &Self) -> Self {
+        Self {
+            coeffs: add_bivariate_rows(&self.coeffs, &other.coeffs),
+        }
+    }
+
+    /// Coefficient of the given variable power as a stripped polynomial in the index.
+    pub fn variable_coefficient(&self, power: usize) -> Vec<BigRational> {
+        bivariate_variable_coefficient(&self.coeffs, power)
+    }
+
+    /// Stored width in the polynomial variable, including explicitly padded zeros.
+    pub fn variable_width(&self) -> usize {
+        bivariate_variable_width(&self.coeffs)
     }
 
     #[doc(hidden)]
@@ -121,7 +180,7 @@ impl BivarPoly {
     /// The coefficients are brought to a common denominator once, shifted
     /// with integer arithmetic and reduced once per coefficient.
     pub fn shift_index(&self, shift: i64) -> Self {
-        let width = self.coefficient_width().max(1);
+        let width = self.variable_width().max(1);
         let mut shifted = vec![vec![BigInt::zero(); width]; self.coeffs.len().max(1)];
         let (scale, integers) =
             crate::vec_poly::clear_denominators_with_scale_iter(self.coeffs.iter().flatten());
@@ -170,7 +229,7 @@ impl BivarPoly {
     /// The former rational [`Self::shift_index`], kept as the test oracle.
     #[cfg(test)]
     fn shift_index_oracle(&self, shift: i64) -> Self {
-        let width = self.coefficient_width().max(1);
+        let width = self.variable_width().max(1);
         let mut shifted = vec![vec![BigRational::zero(); width]; self.coeffs.len().max(1)];
         let shift = BigRational::from_integer(BigInt::from(shift));
         let mut power = vec![BigRational::one()];
@@ -432,5 +491,27 @@ mod tests {
             ],
         };
         assert!(!WeylOperator::new(vec![hidden]).is_zero());
+    }
+}
+
+#[cfg(test)]
+mod bivariate_shape_tests {
+    use super::*;
+    #[test]
+    fn ragged_rows_and_zero_shapes() {
+        let q = crate::recurrence::algebra::q;
+        let p = BivarPoly {
+            coeffs: vec![vec![], vec![q(1), q(0)], vec![]],
+        };
+        assert_eq!(p.variable_width(), 2);
+        assert_eq!(p.variable_coefficient(0), [q(0), q(1)]);
+        assert!(p.variable_coefficient(1).is_empty());
+        assert_eq!(p.clone().normalized().coeffs, [vec![], vec![q(1)]]);
+        let negative = BivarPoly {
+            coeffs: vec![vec![], vec![q(-1)]],
+        };
+        let sum = p.add(&negative);
+        assert_eq!(sum.coeffs, [vec![], vec![q(0); 2], vec![]]);
+        assert!(sum.normalized().coeffs.is_empty());
     }
 }

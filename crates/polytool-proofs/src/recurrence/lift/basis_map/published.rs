@@ -34,9 +34,7 @@ pub(super) enum PublishedFamily {
     DerangementTransformation,
 }
 
-fn q(value: i64) -> Q {
-    Q::from_integer(value.into())
-}
+use crate::recurrence::algebra::q;
 
 fn bivariate(rows: Vec<Vec<Q>>) -> BivarPoly {
     BivarPoly::from_coefficients_normalized(rows)

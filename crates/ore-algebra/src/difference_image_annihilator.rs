@@ -65,6 +65,7 @@ use crate::difference_row_map::{
     DifferenceRowMapStep,
 };
 use crate::differential_difference::DifferentialDifferenceOperator;
+use crate::image_annihilator::{ansatz_degrees, checked_ansatz_size};
 use crate::kernel::{exact_kernel_vectors_by_group, integer_equation_row};
 use crate::univariate as poly;
 use crate::Rational;
@@ -91,11 +92,19 @@ pub struct DifferenceAnsatzShape {
 }
 
 impl DifferenceAnsatzShape {
-    /// The number of unknown rational coefficients.
+    /// Number of unknown rational coefficients, saturated at `usize::MAX`.
     pub fn unknowns(&self) -> usize {
-        let monomials = (self.index_degree + 1) * (self.variable_degree + 1);
-        let lower = (self.derivative_order + 1) * (self.variable_shift_order + 1);
-        monomials * (self.order * lower + 1)
+        self.checked_unknowns().unwrap_or(usize::MAX)
+    }
+
+    fn checked_unknowns(&self) -> Option<usize> {
+        checked_ansatz_size(
+            self.order,
+            self.derivative_order,
+            self.variable_shift_order,
+            self.index_degree,
+            self.variable_degree,
+        )
     }
 
     fn dominated_by(&self, other: &Self) -> bool {
@@ -413,15 +422,16 @@ fn certify_normalized(
 /// `0, 1, 2, 4, ...`.
 fn shapes(order: usize, budget: &DifferenceImageAnnihilatorBudget) -> Vec<DifferenceAnsatzShape> {
     let max_degree = budget.max_index_degree.max(budget.max_variable_degree);
-    let mut degrees = vec![0, 1];
-    while *degrees.last().expect("nonempty") < max_degree {
-        let next = (degrees.last().expect("nonempty") * 2).min(max_degree);
-        degrees.push(next);
-    }
+    let degrees = ansatz_degrees(max_degree);
     let mut triples = Vec::new();
-    for r in order.max(1)..=order + budget.max_order_increase {
-        for d in 0..=budget.max_derivative_order {
-            for k in 0..=budget.max_variable_shift_order {
+    for r in order.max(1)
+        ..=order
+            .saturating_add(budget.max_order_increase)
+            .min(budget.max_unknowns.saturating_sub(1))
+    {
+        let max_lower = budget.max_unknowns.saturating_sub(1) / r;
+        for d in 0..=budget.max_derivative_order.min(max_lower - 1) {
+            for k in 0..=budget.max_variable_shift_order.min(max_lower / (d + 1) - 1) {
                 triples.push((r, d, k));
             }
         }
@@ -437,7 +447,11 @@ fn shapes(order: usize, budget: &DifferenceImageAnnihilatorBudget) -> Vec<Differ
                 index_degree: (*g).min(budget.max_index_degree),
                 variable_degree: (*g).min(budget.max_variable_degree),
             };
-            if shape.unknowns() <= budget.max_unknowns && !out.contains(&shape) {
+            if shape
+                .checked_unknowns()
+                .is_some_and(|count| count <= budget.max_unknowns)
+                && !out.contains(&shape)
+            {
                 out.push(shape);
             }
         }

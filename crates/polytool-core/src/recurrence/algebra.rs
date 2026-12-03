@@ -47,11 +47,7 @@ pub fn binomial(a: usize, t: usize) -> Q {
 
 /// `t!` as an exact rational.
 pub fn factorial(t: usize) -> Q {
-    let mut value = BigInt::one();
-    for i in 2..=t {
-        value *= BigInt::from(i);
-    }
-    Q::from_integer(value)
+    Q::from_integer(crate::numeric::factorial_bigint(t))
 }
 
 /// The conversions of [`Biv`] to and from the public coefficient type

@@ -161,8 +161,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod tests;
 
 type Q = BigRational;
-/// Coefficient matrix `[i][j]` = coefficient of `n^i x^j`.
-type Bivariate = Vec<Vec<Q>>;
+use super::BivarPoly;
 
 /// JSON schema tag of [`LeadingCoefficientCertificate`].
 pub const LEADING_COEFFICIENT_SCHEMA: &str = "polytool.recurrence-leading-coefficient.v1";
@@ -841,26 +840,6 @@ fn rounded_down(value: &Q) -> Vec<Q> {
         }
     }
     candidates
-}
-
-fn add_bivariate(a: &Bivariate, b: &Bivariate) -> Bivariate {
-    let rows = a.len().max(b.len());
-    let width = x_width(a).max(x_width(b));
-    (0..rows)
-        .map(|i| {
-            (0..width)
-                .map(|j| {
-                    let get = |m: &Bivariate| {
-                        m.get(i)
-                            .and_then(|row| row.get(j))
-                            .cloned()
-                            .unwrap_or_else(Q::zero)
-                    };
-                    exact_algebra::rational::add_big_rationals(&get(a), &get(b))
-                })
-                .collect()
-        })
-        .collect()
 }
 
 /// A sign hypothesis on the class `n = c + period m`, decided for `m >= 0`;

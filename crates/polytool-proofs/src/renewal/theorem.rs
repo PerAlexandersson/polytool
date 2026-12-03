@@ -254,13 +254,7 @@ pub struct RecurrenceTheoremReport {
         Option<crate::recurrence::RealRootedOutsideZeroResidueClasses>,
 }
 
-fn strip(row: &[BigRational]) -> &[BigRational] {
-    let mut end = row.len();
-    while end > 0 && row[end - 1].is_zero() {
-        end -= 1;
-    }
-    &row[..end]
-}
+use crate::vec_poly::stripped_coefficients as strip;
 
 /// First `k` with `rows[k] != expected[k]` (trailing zeros ignored).
 fn first_mismatch(expected: &[Vec<BigRational>], rows: &[Vec<BigRational>]) -> Option<usize> {

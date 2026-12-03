@@ -259,14 +259,14 @@ impl Context {
 
     /// The summand coefficients on a class, with the factor `(-1)^n`
     /// resolved (the period is even when a term alternates).
-    pub(super) fn class_terms(&self, class: &Class) -> Vec<(usize, usize, Bivariate)> {
+    pub(super) fn class_terms(&self, class: &Class) -> Vec<(usize, usize, BivarPoly)> {
         self.shape
             .terms
             .iter()
             .map(|t| {
                 let mut coefficients = t.coefficients.clone();
                 if t.alternating && class.c % 2 == 1 {
-                    for row in &mut coefficients {
+                    for row in &mut coefficients.coeffs {
                         for value in row {
                             *value = -value.clone();
                         }

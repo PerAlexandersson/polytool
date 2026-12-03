@@ -10,7 +10,7 @@ pub(super) struct ShapeTerm {
     pub(super) lag: usize,
     pub(super) derivative_order: usize,
     pub(super) alternating: bool,
-    pub(super) coefficients: Bivariate,
+    pub(super) coefficients: BivarPoly,
 }
 
 pub(super) struct Shape {
@@ -28,11 +28,13 @@ pub(super) fn rule_shape(rule: &Recurrence) -> Result<Shape, String> {
     let left_factor = match &rule.denominator {
         None => vec![Q::one()],
         Some(denominator) => {
-            let coefficients = denominator.normalized_coefficients();
-            if (1..x_width(&coefficients)).any(|j| !column(&coefficients, j).is_empty()) {
+            let coefficients = denominator;
+            if (1..coefficients.variable_width())
+                .any(|j| !coefficients.variable_coefficient(j).is_empty())
+            {
                 return Err("the left-hand factor f(n, x) depends on x".into());
             }
-            let f = column(&coefficients, 0);
+            let f = coefficients.variable_coefficient(0);
             if f.is_empty() {
                 return Err("the left-hand factor is zero".into());
             }
@@ -41,7 +43,7 @@ pub(super) fn rule_shape(rule: &Recurrence) -> Result<Shape, String> {
     };
     let mut terms = Vec::new();
     for term in &rule.terms {
-        let coefficients = term.coeff.normalized_coefficients();
+        let coefficients = term.coeff.clone();
         if x_degree(&coefficients).is_none() {
             continue;
         }
@@ -68,22 +70,10 @@ pub(super) fn rule_shape(rule: &Recurrence) -> Result<Shape, String> {
     })
 }
 
-pub(super) fn x_width(b: &Bivariate) -> usize {
-    b.iter().map(Vec::len).max().unwrap_or(0)
-}
-
-/// `[x^j] b(n, x)` as a polynomial in `n`, without trailing zeros.
-pub(super) fn column(b: &Bivariate, j: usize) -> Vec<Q> {
-    let mut column: Vec<Q> = b
-        .iter()
-        .map(|row| row.get(j).cloned().unwrap_or_else(Q::zero))
-        .collect();
-    vec_poly::strip_trailing_zeros(&mut column);
-    column
-}
-
-pub(super) fn x_degree(b: &Bivariate) -> Option<usize> {
-    (0..x_width(b)).rev().find(|&j| !column(b, j).is_empty())
+pub(super) fn x_degree(b: &BivarPoly) -> Option<usize> {
+    (0..b.variable_width())
+        .rev()
+        .find(|&j| !b.variable_coefficient(j).is_empty())
 }
 
 /// `p(c + period m)` as a polynomial in `m`.
@@ -106,9 +96,7 @@ impl StripTrailingZeros for Vec<Q> {
     }
 }
 
-pub(super) fn integer(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+pub(super) use polytool_core::recurrence::algebra::q as integer;
 
 /// `(base + growth m)_d = prod_(i < d) (base - i + growth m)` in `m`.
 pub(super) fn falling_factorial_on_class(base: usize, growth: usize, order: usize) -> Vec<Q> {

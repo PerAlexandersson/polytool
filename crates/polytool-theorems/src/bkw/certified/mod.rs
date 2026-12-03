@@ -47,18 +47,12 @@ use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 type P = Polynomial<Q>;
 
-fn q(n: i64) -> Q {
-    Q::from_integer(n.into())
-}
+use crate::recurrence::algebra::q;
 fn encode(p: &P) -> Vec<String> {
-    p.coeffs().iter().map(ToString::to_string).collect()
+    crate::recurrence::encode_rational_polynomial_empty_zero(p.coeffs())
 }
 fn decode(p: &[String]) -> Result<P, RecurrenceError> {
-    Ok(P::new(
-        p.iter()
-            .map(|s| parse_rational_coeff(s).map_err(Into::into))
-            .collect::<Result<_, RecurrenceError>>()?,
-    ))
+    crate::recurrence::decode_rational_polynomial(p).map(P::new)
 }
 
 /// Exact classification of the finite BKW zero-limit set.

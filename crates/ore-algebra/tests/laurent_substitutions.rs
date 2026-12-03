@@ -534,3 +534,14 @@ fn reversal_with_a_decreasing_degree() {
     .validate()
     .is_err());
 }
+
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn mobius_gauge_rejects_an_unrepresentable_shift_power() {
+    let op = OreOperator::single(usize::MAX, 0, BivariatePolynomial::one());
+    let substitution = mobius(1, 0, 0, 1, r(2), vec![r(0), r(1)]);
+    assert_eq!(
+        pull_back_substitution(&op, &substitution, PullbackBounds::of(&op)),
+        Err(ore_algebra::SubstitutionError::InvalidExponent)
+    );
+}

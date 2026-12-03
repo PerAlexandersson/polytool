@@ -6,17 +6,37 @@ use num_traits::One;
 use num_traits::Zero;
 use std::fmt;
 
-fn fmt_rational(r: &BigRational) -> String {
-    if r.denom() == &BigInt::one() {
-        format!("{}", r.numer())
+/// Format an exact rational coefficient as an integer or `num/den` string.
+pub fn format_rational_coeff(r: &BigRational) -> String {
+    if r.denom().is_one() {
+        r.numer().to_string()
     } else {
         format!("{}/{}", r.numer(), r.denom())
     }
 }
 
-/// Format an exact rational coefficient as an integer or `num/den` string.
-pub fn format_rational_coeff(r: &BigRational) -> String {
-    fmt_rational(r)
+/// Encode ascending coefficients without trailing zeros. Zero is `[]`.
+pub fn encode_rational_polynomial_empty_zero(p: &[BigRational]) -> Vec<String> {
+    crate::vec_poly::stripped_coefficients(p)
+        .iter()
+        .map(format_rational_coeff)
+        .collect()
+}
+
+/// Encode ascending coefficients without trailing zeros. Zero is `["0"]`.
+pub fn encode_rational_polynomial_explicit_zero(p: &[BigRational]) -> Vec<String> {
+    let mut encoded = encode_rational_polynomial_empty_zero(p);
+    if encoded.is_empty() {
+        encoded.push("0".into());
+    }
+    encoded
+}
+
+/// Decode rational coefficients, preserving the input length, including empty rows.
+pub fn decode_rational_polynomial(p: &[String]) -> Result<Vec<BigRational>, RecurrenceError> {
+    p.iter()
+        .map(|value| parse_rational_coeff(value).map_err(Into::into))
+        .collect()
 }
 
 /// Parse an exact rational coefficient from an integer or `num/den` string.
@@ -59,7 +79,7 @@ pub fn parse_rational_coeff(input: &str) -> Result<BigRational, ParseRationalErr
 
 fn fmt_monomial(c: &BigRational, n_pow: usize, t_pow: usize) -> String {
     let var = match (n_pow, t_pow) {
-        (0, 0) => return fmt_rational(c),
+        (0, 0) => return format_rational_coeff(c),
         (1, 0) => "n".into(),
         (i, 0) => format!("n^{i}"),
         (0, 1) => "t".into(),
@@ -75,7 +95,7 @@ fn fmt_monomial(c: &BigRational, n_pow: usize, t_pow: usize) -> String {
     } else if *c == BigRational::from(BigInt::from(-1)) {
         format!("-{var}")
     } else {
-        format!("{}{var}", fmt_rational(c))
+        format!("{}{var}", format_rational_coeff(c))
     }
 }
 
@@ -83,7 +103,7 @@ impl fmt::Display for BivarPoly {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut terms: Vec<String> = Vec::new();
         // Iterate j (t-power) first, then i (n-power), for natural ordering.
-        let width = self.coefficient_width();
+        let width = self.variable_width();
         if width == 0 {
             return write!(f, "0");
         }
@@ -156,7 +176,7 @@ impl BivarPoly {
     /// and descending powers of `n` within each coefficient.
     pub fn to_latex(&self) -> String {
         let mut terms: Vec<String> = Vec::new();
-        let width = self.coefficient_width();
+        let width = self.variable_width();
         if width == 0 {
             return "0".into();
         }
@@ -325,5 +345,37 @@ mod tests {
         assert!(!empty.is_one());
         assert_eq!(empty.to_string(), "0");
         assert_eq!(empty.to_mathematica_code(), "0");
+    }
+}
+
+#[cfg(test)]
+mod polynomial_codec_tests {
+    use super::*;
+
+    #[test]
+    fn coefficient_text_and_zero_encodings() {
+        let large = BigInt::from(1u8) << 100;
+        let values = [
+            BigRational::zero(),
+            BigRational::from_integer((-1).into()),
+            BigRational::new((-7).into(), 3.into()),
+            BigRational::new(large, 3.into()),
+        ];
+        for value in &values {
+            assert_eq!(format_rational_coeff(value), value.to_string());
+        }
+        let mut padded = values.to_vec();
+        padded.push(BigRational::zero());
+        let encoded = encode_rational_polynomial_empty_zero(&padded);
+        assert_eq!(encoded, encode_rational_polynomial_explicit_zero(&values));
+        assert_eq!(decode_rational_polynomial(&encoded).unwrap(), values);
+        assert!(encode_rational_polynomial_empty_zero(&[BigRational::zero()]).is_empty());
+        assert_eq!(encode_rational_polynomial_explicit_zero(&[]), ["0"]);
+        assert_eq!(
+            decode_rational_polynomial(&["0".into(), "0".into()])
+                .unwrap()
+                .len(),
+            2
+        );
     }
 }

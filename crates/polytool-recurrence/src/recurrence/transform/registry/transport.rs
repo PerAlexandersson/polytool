@@ -54,7 +54,7 @@ pub(super) fn transport_scalar(
     let inverse = substitution.inverse();
     let push = |op: &DOp| pull_back_substitution(op, &inverse, bounds).map_err(substitution_error);
     let from_base = |c: &Biv| bp_trim(c.shift_index(-index_shift).rows().to_vec());
-    let mut combined: BTreeMap<PieceKey, Bp> = BTreeMap::new();
+    let mut combined: BTreeMap<PieceKey, BivarPoly> = BTreeMap::new();
     for (key, piece) in &pieces {
         for ((shift, derivative), c) in &push(piece)?.0 {
             let image_key = match key {
@@ -82,13 +82,13 @@ pub(super) fn transport_scalar(
 
     // The additive term: (P Q)_n = q C_n(g(n + R)), with
     // C_n(g) = lambda^(w + h n - tau deg g) hom(g) (index free by the check).
-    let mut inhomogeneous: Option<(Bp, i64)> = None;
+    let mut inhomogeneous: Option<(BivarPoly, i64)> = None;
     if let Some(g) = &rule.inhomogeneous {
         let g = bp_from(g);
         if !bp_is_zero(&g) {
             let index_independent = gauge.step == 0
                 || (gauge.lambda_is_constant()
-                    && rational_power(&gauge.lambda[0], gauge.step).is_one());
+                    && rational_power(&gauge.lambda[0], gauge.step)?.is_one());
             if !index_independent {
                 return Err(TransformError::InhomogeneousNotTransportable);
             }
@@ -109,7 +109,7 @@ pub(super) fn transport_scalar(
     let lambda_poly = vec_poly::trim(&gauge.lambda);
     if gauge.lambda_is_constant() {
         if let Some((g, exponent)) = inhomogeneous {
-            let g = bp_scale(&g, &rational_power(&gauge.lambda[0], exponent));
+            let g = bp_scale(&g, &rational_power(&gauge.lambda[0], exponent)?);
             combined.insert(PieceKey::Inhomogeneous, g);
         }
     } else {
@@ -143,7 +143,7 @@ pub(super) fn transport_scalar(
             }
         }
     }
-    normalize_left_factor(&mut combined, rule, gauge);
+    normalize_left_factor(&mut combined, rule, gauge)?;
     Ok(assemble_rule(combined))
 }
 
@@ -153,7 +153,11 @@ pub(super) fn transport_scalar(
 /// chain-rule transport: the forward rule of a substitution fixes the left
 /// factor only up to a nonzero constant.  Unchanged when the left factor is
 /// not of that form (it always is).
-fn normalize_left_factor(combined: &mut BTreeMap<PieceKey, Bp>, rule: &Recurrence, gauge: &Gauge) {
+fn normalize_left_factor(
+    combined: &mut BTreeMap<PieceKey, BivarPoly>,
+    rule: &Recurrence,
+    gauge: &Gauge,
+) -> Result<(), TransformError> {
     let f = rule
         .denominator
         .as_ref()
@@ -161,12 +165,12 @@ fn normalize_left_factor(combined: &mut BTreeMap<PieceKey, Bp>, rule: &Recurrenc
         .unwrap_or_else(|| bp_constant(Q::one()));
     let (hom, degree) = bp_homogenize(&f, &gauge.numerator, &gauge.denominator);
     let Some(lhs) = combined.get(&PieceKey::Lhs).cloned() else {
-        return;
+        return Ok(());
     };
     let (expected, candidate) = if gauge.lambda_is_constant() {
         let exponent = -(degree as i64) * gauge.tau;
         (
-            bp_scale(&hom, &rational_power(&gauge.lambda[0], exponent)),
+            bp_scale(&hom, &rational_power(&gauge.lambda[0], exponent)?),
             lhs,
         )
     } else {
@@ -180,31 +184,34 @@ fn normalize_left_factor(combined: &mut BTreeMap<PieceKey, Bp>, rule: &Recurrenc
         )
     };
     let position = expected
+        .coeffs
         .iter()
         .enumerate()
         .find_map(|(i, row)| row.iter().position(|c| !c.is_zero()).map(|j| (i, j)));
     let Some((i, j)) = position else {
-        return;
+        return Ok(());
     };
     let Some(scale) = candidate
+        .coeffs
         .get(i)
         .and_then(|row| row.get(j))
         .filter(|c| !c.is_zero())
-        .map(|c| c / &expected[i][j])
+        .map(|c| c / &expected.coeffs[i][j])
     else {
-        return;
+        return Ok(());
     };
     if bp_scale(&expected, &scale) != candidate {
-        return;
+        return Ok(());
     }
     let inverse = scale.recip();
     for poly in combined.values_mut() {
         *poly = bp_scale(poly, &inverse);
     }
+    Ok(())
 }
 
 pub(in crate::recurrence::transform) fn assemble_rule(
-    mut combined: BTreeMap<PieceKey, Bp>,
+    mut combined: BTreeMap<PieceKey, BivarPoly>,
 ) -> Recurrence {
     let mut lhs = combined.remove(&PieceKey::Lhs).unwrap_or_default();
     if let Some(constant) = bp_is_constant(&lhs) {
@@ -245,8 +252,8 @@ pub(in crate::recurrence::transform) fn assemble_rule(
 
 pub(in crate::recurrence::transform) fn canonical_pieces(
     rule: &Recurrence,
-) -> BTreeMap<PieceKey, Bp> {
-    let mut combined: BTreeMap<PieceKey, Bp> = BTreeMap::new();
+) -> BTreeMap<PieceKey, BivarPoly> {
+    let mut combined: BTreeMap<PieceKey, BivarPoly> = BTreeMap::new();
     combined.insert(
         PieceKey::Lhs,
         rule.denominator
@@ -332,9 +339,9 @@ pub(super) fn transport_symmetric_decomposition(
     } else {
         (bp_mul_x(&bp_mul(&f, &f_bar), &one_minus_x), f_bar, f)
     };
-    let coefficients = |r: &Recurrence| -> Vec<Bp> {
+    let coefficients = |r: &Recurrence| -> Vec<BivarPoly> {
         let order = r.terms.iter().map(|t| t.deriv_order).max().unwrap_or(0);
-        let mut c = vec![Vec::new(); order + 2];
+        let mut c = vec![BivarPoly::default(); order + 2];
         for term in &r.terms {
             c[term.deriv_order] = bp_add(&c[term.deriv_order], &bp_from(&term.coeff));
         }
@@ -343,10 +350,10 @@ pub(super) fn transport_symmetric_decomposition(
     let mut c = coefficients(&source);
     let mut c_bar = coefficients(&reversed);
     let width = c.len().max(c_bar.len());
-    c.resize(width, Vec::new());
-    c_bar.resize(width, Vec::new());
+    c.resize(width, BivarPoly::default());
+    c_bar.resize(width, BivarPoly::default());
     let order_count = width - 1;
-    let mut matrix = vec![vec![vec![Vec::new(); order_count]; 2]; 2];
+    let mut matrix = vec![vec![vec![BivarPoly::default(); order_count]; 2]; 2];
     for k in 0..order_count {
         let uc = bp_mul(&u, &c[k]);
         let ubc = bp_mul(&u_bar, &c_bar[k]);
@@ -380,7 +387,7 @@ pub(super) fn transport_symmetric_decomposition(
         ]
     });
     // Coefficients are in the target index m = n + 1; the vector convention uses n.
-    let to_source_index = |p: Bp| bp_to_bivar(p).shift_index(1);
+    let to_source_index = |p: BivarPoly| bp_to_bivar(p).shift_index(1);
     Ok(SharedDenominatorVectorRecurrence {
         denominator: to_source_index(denominator),
         matrix: matrix

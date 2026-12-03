@@ -127,9 +127,7 @@ fn sum_range(hstar: &[BigInt], start: usize, end: usize) -> BigInt {
     (start..=end).fold(BigInt::zero(), |acc, i| acc + coeff(hstar, i))
 }
 
-fn q(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+use polytool_core::recurrence::algebra::q;
 
 fn format_q(value: &Q) -> String {
     if value.denom() == &BigInt::one() {

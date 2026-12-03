@@ -168,9 +168,7 @@ impl PreserverImageReport {
 // Exact fitting
 // ---------------------------------------------------------------------------
 
-fn q_usize(value: usize) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q_usize;
 
 /// A rational function `p(n)/q(n)` of total degree at most `max_total`
 /// through every sample `(n, v)` (with at least one sample to spare), the
