@@ -265,25 +265,42 @@ impl RecurrenceDegreeLaw {
             && self.leading_coefficient_signs.len() == self.period
     }
 
-    /// `D(n)`, or `None` before the start.
+    /// `D(n)`, or `None` before the start or when the law is malformed
+    /// (zero period, or a table whose length differs from the period) or the
+    /// degree does not fit in `usize`.
     pub fn degree_at(&self, n: usize) -> Option<usize> {
+        if !self.is_well_formed() {
+            return None;
+        }
         let offset = n.checked_sub(self.start)?;
         let (q, r) = (offset / self.period, offset % self.period);
-        Some(self.base_degrees[r] + self.growth_per_period * q)
+        self.base_degrees
+            .get(r)?
+            .checked_add(self.growth_per_period.checked_mul(q)?)
     }
 
-    /// The sign of `lead P_n`, or `None` before the start.
+    /// The sign of `lead P_n`, or `None` before the start or when the law is
+    /// malformed.
     pub fn sign_at(&self, n: usize) -> Option<LeadingCoefficientSign> {
+        if !self.is_well_formed() {
+            return None;
+        }
         let offset = n.checked_sub(self.start)?;
-        Some(self.leading_coefficient_signs[offset % self.period])
+        self.leading_coefficient_signs
+            .get(offset % self.period)
+            .copied()
     }
 
     /// Whether `D(n + 1) - D(n)` is the same for every `n >= start` (an
-    /// affine law), and that step.
+    /// affine law), and that step.  `None` for a malformed law.
     pub fn affine_step(&self) -> Option<usize> {
-        let steps: BTreeSet<i64> = (self.start + 1..=self.start + self.period)
-            .map(|n| self.degree_at(n).unwrap() as i64 - self.degree_at(n - 1).unwrap() as i64)
-            .collect();
+        if !self.is_well_formed() {
+            return None;
+        }
+        let last = self.start.checked_add(self.period)?;
+        let steps = (self.start + 1..=last)
+            .map(|n| Some(self.degree_at(n)? as i64 - self.degree_at(n - 1)? as i64))
+            .collect::<Option<BTreeSet<i64>>>()?;
         match steps.into_iter().collect::<Vec<_>>().as_slice() {
             [step] if *step >= 0 => Some(*step as usize),
             _ => None,

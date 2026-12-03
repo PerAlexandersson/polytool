@@ -455,3 +455,25 @@ fn cancellation_with_a_coefficient_ratio_invariant() {
     )
     .is_err());
 }
+
+#[test]
+fn malformed_degree_laws_return_none_instead_of_panicking() {
+    let zero_period = RecurrenceDegreeLaw {
+        start: 0,
+        period: 0,
+        base_degrees: vec![],
+        growth_per_period: 0,
+        leading_coefficient_signs: vec![],
+    };
+    assert_eq!(zero_period.degree_at(3), None);
+    assert_eq!(zero_period.sign_at(3), None);
+    assert_eq!(zero_period.affine_step(), None);
+    let short_signs: RecurrenceDegreeLaw = serde_json::from_str(
+        r#"{"start":0,"period":2,"base_degrees":[1],"growth_per_period":1,
+            "leading_coefficient_signs":[]}"#,
+    )
+    .unwrap();
+    assert_eq!(short_signs.degree_at(3), None);
+    assert_eq!(short_signs.sign_at(3), None);
+    assert_eq!(short_signs.affine_step(), None);
+}

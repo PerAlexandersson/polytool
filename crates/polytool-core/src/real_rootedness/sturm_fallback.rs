@@ -179,25 +179,23 @@ pub fn real_roots(coeffs: &[i64]) -> Option<Vec<BigRational>> {
 ///
 /// Convention: `check_interlacing_sturm(f, g)` checks f ≪ g (f has smaller degree).
 ///
-/// Returns `None` if either polynomial is not real-rooted.
-/// Returns `Some(false)` if deg(g) ≠ deg(f) + 1 for nonzero `f`; `f = 0`
-/// gives `Some(true)` for real-rooted `g`, the convention of
-/// [`check_interlacing`].
+/// Returns the same `Option<bool>` as [`check_interlacing`]: `None` if
+/// deg(g) ≠ deg(f) + 1 for nonzero `f` (the degrees do not admit this directed
+/// test), `Some(false)` if the polynomials do not strictly interlace
+/// (including when either is not real-rooted or they share a root), and
+/// `Some(true)` otherwise.  `f = 0` gives `Some(is_real_rooted(g))`.
 ///
 /// [`check_interlacing`]: super::check_interlacing
 pub fn check_interlacing_sturm(f: &[i64], g: &[i64]) -> Option<bool> {
-    if !is_real_rooted_sturm(f) || !is_real_rooted_sturm(g) {
-        return None;
-    }
-
     // Same convention as `check_interlacing`: 0 ≪ g for every real-rooted g.
     let Some(df) = vec_poly::degree(f) else {
-        return Some(true);
+        return Some(is_real_rooted_sturm(g));
     };
-    let Some(dg) = vec_poly::degree(g) else {
-        return Some(false);
-    };
+    let dg = vec_poly::degree(g)?;
     if dg != df + 1 {
+        return None;
+    }
+    if !is_real_rooted_sturm(f) || !is_real_rooted_sturm(g) {
         return Some(false);
     }
     if !has_simple_roots(f) || !has_simple_roots(g) || resultant(f, g).is_zero() {
@@ -253,7 +251,30 @@ mod tests {
             super::super::check_interlacing(&[0], &[1, 0, 1]),
             Some(false)
         );
-        assert_eq!(check_interlacing_sturm(&[0], &[1, 0, 1]), None);
+        assert_eq!(check_interlacing_sturm(&[0], &[1, 0, 1]), Some(false));
+    }
+
+    #[test]
+    fn sturm_interlacing_agrees_with_check_interlacing() {
+        let cases: [(&[i64], &[i64]); 10] = [
+            (&[3, 2], &[2]),
+            (&[-6, -1, 2], &[6, 7, 2]),
+            (&[-1, 1], &[-1, 0, 1]),
+            (&[0, 1], &[-1, 0, 1]),
+            (&[1, 0, 1], &[-1, 0, 1]),
+            (&[-1, 1], &[1, 0, 1]),
+            (&[-1, 1], &[0, -1, 0, 1]),
+            (&[2], &[-1, 1]),
+            (&[1], &[0]),
+            (&[-2, 1], &[-2, 1, 0]),
+        ];
+        for (f, g) in cases {
+            assert_eq!(
+                check_interlacing_sturm(f, g),
+                super::super::check_interlacing(f, g),
+                "f={f:?} g={g:?}"
+            );
+        }
     }
 
     #[test]
@@ -436,17 +457,14 @@ mod tests {
         // (t-2) ≪ (t-1)(t-3): roots 1 < 2 < 3
         assert_eq!(check_interlacing_sturm(&[-2, 1], &[3, -4, 1]), Some(true));
 
-        // Wrong order: big first → Some(false) since deg diff is -1
-        assert_eq!(check_interlacing_sturm(&[3, -4, 1], &[-2, 1]), Some(false));
+        // Wrong order: big first → None, the degrees do not admit the test
+        assert_eq!(check_interlacing_sturm(&[3, -4, 1], &[-2, 1]), None);
 
-        // Same-degree: not interlacing (requires deg diff = 1)
-        assert_eq!(
-            check_interlacing_sturm(&[-1, 0, 1], &[-4, 0, 1]),
-            Some(false)
-        );
+        // Same-degree: None (requires deg diff = 1)
+        assert_eq!(check_interlacing_sturm(&[-1, 0, 1], &[-4, 0, 1]), None);
 
-        // Not real-rooted: t^2+1 → None
-        assert_eq!(check_interlacing_sturm(&[1, 1], &[1, 0, 1]), None);
+        // Not real-rooted: t^2+1 → Some(false)
+        assert_eq!(check_interlacing_sturm(&[1, 1], &[1, 0, 1]), Some(false));
 
         // The linear root 333333334/1000000000 lies just to the right of
         // 1/3, the smaller root of 2 - 7t + 3t^2. Fixed-width midpoint

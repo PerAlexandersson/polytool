@@ -247,6 +247,11 @@ pub fn is_alternatingly_increasing_bigint(coeffs: &[BigInt]) -> bool {
 
 /// Analyze the decomposition data of an `i64`-coefficient polynomial with
 /// respect to its actual degree.
+///
+/// # Panics
+///
+/// Panics with `i64 overflow` if an intermediate coefficient does not fit in
+/// an `i64`; use the `BigInt` variant for large coefficients.
 pub fn analyze_symmetric_decomposition_i64(
     coeffs: &[i64],
 ) -> Result<SymmetricDecompositionAnalysis, BasisError> {
