@@ -269,8 +269,8 @@ The constant-ratio branch makes that distinction explicit.
 
 ## 6. Implementation placement
 
-Implement the complete decision in a new
-`crates/exact-stability/src/dominance/quadratic.rs`, using `univariate` and
+Implement the complete decision in a new module `quadratic` of
+`exact_stability::dominance`, using `univariate` and
 `exact-real-roots`. Dispatch for degree-two characteristic input after the
 zero-radius prepass and before bivariate squarefree gcd or pencil recognition.
 Keep `compile::quadratic_query` as the independent reference route and for
