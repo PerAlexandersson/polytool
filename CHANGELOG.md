@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Nonreal dominance queries (issue #121): `exact_stability::dominance`
+  (also `polytool::stability::dominance`) decides whether some nonreal `x`
+  gives `P(x, t)` two or more dominant roots, the spectral half of a BKW
+  argument. Exact prepasses and structural theorems decide many inputs
+  outright: zero radius, parameter-free input, every root repeated, the
+  degree-gap theorem for `A(t) − φ(x)B(t)` with an explicit witness for even
+  gaps, and the complete constant-term cubic classification. Otherwise the
+  query compiles to an existential real formula: a coprime pencil in two
+  variables, the quadratic criterion, or first-order Schur–Cohn chains with a
+  squarefree-support marker and a discriminant fallback. The radial reference
+  is kept. `exact_stability::parametric` provides the building blocks: sparse
+  integer polynomials in up to four variables, polynomial Schur matrices with
+  exact Bareiss minors, sign-chain compilation, and `RealQuery` with exact
+  evaluation and SMT-LIB export. It also has an optional subprocess adapter
+  for Z3 with exact replay of rational models. New CLI command
+  `polytool bkw dominance`; see `doc/dominance-queries.md`.
 - The library is split into layered crates (issue #120). `polytool` is now a
   facade over `polytool-core` (polynomials, real-rootedness, interlacing,
   root counting, factorization, linear algebra, sequences, power series,

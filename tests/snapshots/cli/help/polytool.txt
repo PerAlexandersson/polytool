@@ -98,6 +98,7 @@ Developer tools:
   bkw                                  Exact BKW certificates, theorem proofs and limit-set decisions
     bkw certify                        Decide sparse tie pencils, check the circle criterion, and search exact rows
     bkw effective                      Prove all-index real-rootedness by an exact dominant-pair sign grid
+    bkw dominance                      Decide whether some nonreal x gives two or more dominant characteristic roots
   pf-pencil                            Check built-in PF/Jensen endpoint pencils
 
 Shell support:

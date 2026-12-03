@@ -19,9 +19,12 @@
 //! Conventions: symbol coefficients are exact `i64` polynomials in `x`
 //! (ascending degree, entry `i` is the coefficient of `x^i`) and are indexed by
 //! ascending power of `z`.  All root computations are floating point
-//! (Durand--Kerner iteration in `f64`); their results are evidence only. Use
-//! [`BkwSymbol::mathematica_equal_modulus_query`] to produce an exact follow-up
-//! query.  For the recurrences that produce such symbols see `crate::recurrence`.
+//! (Durand--Kerner iteration in `f64`); their results are evidence only. The
+//! exact follow-up is `crate::stability::dominance` (CLI `polytool bkw
+//! dominance`), which decides whether some nonreal `x` has a dominant tie or
+//! compiles the question to an SMT-LIB formula;
+//! [`BkwSymbol::mathematica_equal_modulus_query`] still prints a Mathematica
+//! query. For the recurrences that produce such symbols see `crate::recurrence`.
 //!
 //! [`certified`] is a separate exact layer: rational discriminant pencils,
 //! seed-dependent generating functions, finite refutations, all-row theorem

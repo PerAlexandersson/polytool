@@ -52,6 +52,7 @@ const TWINS: &[(&str, &str)] = &[
     ("find_veronese_section_lifts", "recurrence veronese-lifts"),
     ("certify_veronese_section_lift", "recurrence veronese-lifts"),
     ("bkw_certify", "bkw certify"),
+    ("bkw_dominance", "bkw dominance"),
     ("matrix_orbit", "matrix-orbit"),
     ("recognize_pf_network", "pf-network"),
     ("check_tnn_network", "tnn-network"),
@@ -124,6 +125,11 @@ const MCP_ONLY: &[(&str, &str, &str)] = &[
         "positive switch; the CLI spells the default-on search as --no-laurent",
     ),
     ("*", "limit", "MCP pagination"),
+    (
+        "bkw_dominance",
+        "include_smtlib",
+        "MCP returns the SMT-LIB text inline; the CLI writes it with --smt2 FILE",
+    ),
     ("*", "offset", "MCP pagination"),
     (
         "check_polynomial_family",

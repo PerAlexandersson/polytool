@@ -1055,6 +1055,73 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
+        description = "Exact nonreal dominance query (BKW spectral half): does some nonreal x give P(x,t) two or more dominant roots? Returns an exact decision or an existential real formula (size, optional SMT-LIB); runs no solver."
+    )]
+    pub fn bkw_dominance(
+        &self,
+        Parameters(input): Parameters<crate::requests::BkwDominanceToolRequest>,
+    ) -> Result<Json<serde_json::Value>, McpError> {
+        use polytool::stability::dominance::{
+            analyze_dominance, CharacteristicPolynomial, DominanceCompiler, DominanceOptions,
+        };
+        use polytool::stability::dominance_wire::{
+            analysis_json, characteristic_from_symbol, parse_rows,
+        };
+        const MAXIMUM_TEXT_BYTES: usize = 64 * 1024;
+        const MAXIMUM_TERMS: usize = 200_000;
+        let rows = match (&input.characteristic, &input.symbol) {
+            (Some(text), None) | (None, Some(text)) if text.len() > MAXIMUM_TEXT_BYTES => {
+                return Err(invalid_params("input exceeds 64 KiB"));
+            }
+            (Some(characteristic), None) => parse_rows(characteristic),
+            (None, Some(symbol)) => parse_rows(symbol).and_then(characteristic_from_symbol),
+            _ => {
+                return Err(invalid_params(
+                    "give exactly one of characteristic and symbol",
+                ))
+            }
+        }
+        .map_err(invalid_params)?;
+        let polynomial =
+            CharacteristicPolynomial::new(rows).map_err(|e| invalid_params(e.to_string()))?;
+        let compiler = match input.compiler.as_deref().unwrap_or("automatic") {
+            "automatic" => DominanceCompiler::Automatic,
+            "radial" => DominanceCompiler::Radial,
+            "first-order" => DominanceCompiler::FirstOrder,
+            other => {
+                return Err(invalid_params(format!(
+                    "unknown compiler {other}; expected automatic, radial or first-order"
+                )))
+            }
+        };
+        let maximum_terms = input.max_terms.unwrap_or(MAXIMUM_TERMS);
+        if maximum_terms == 0 || maximum_terms > MAXIMUM_TERMS {
+            return Err(invalid_params("max_terms must be between 1 and 200000"));
+        }
+        let mut options = DominanceOptions {
+            compiler,
+            ..Default::default()
+        };
+        options.limits.maximum_terms = maximum_terms;
+        let start = std::time::Instant::now();
+        let expired = || start.elapsed() >= std::time::Duration::from_secs(50);
+        Ok(Json(
+            match analyze_dominance(&polynomial, &options, &expired) {
+                Ok(analysis) => analysis_json(
+                    &polynomial.to_string(),
+                    &analysis,
+                    input.include_smtlib.unwrap_or(false),
+                ),
+                Err(error) => json!({
+                    "schema": polytool::stability::dominance_wire::DOMINANCE_SCHEMA,
+                    "status": "resource_limit",
+                    "reason": error.to_string(),
+                }),
+            },
+        ))
+    }
+
+    #[tool(
         description = "Prove real-rootedness from exactly one of recurrence_json or oeis_id. Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_recurrence_proofs using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
     )]
     pub fn discover_recurrence_proofs(
@@ -2102,7 +2169,7 @@ Recurrences (find, representations, spaces, transforms, implicit relations):
   search_recurrence_representations, verify_recurrence_representation_search, assess_generating_description,
   search_implicit_relations, verify_implicit_relation_search, generate_recurrence_rows
 Proof discovery & verification (theorems, BKW/effective BKW, Veronese lifts, matrix orbits):
-  discover_recurrence_proofs, verify_recurrence_proofs, recurrence_theorems, bkw_certify,
+  discover_recurrence_proofs, verify_recurrence_proofs, recurrence_theorems, bkw_certify, bkw_dominance,
   find_veronese_section_lifts, certify_veronese_section_lift, matrix_orbit
 PF networks, total nonnegativity (TNN) & production matrices:
   recognize_pf_network, check_tnn_network, recognize_brenti_strip_digraph, check_left_production_matrix

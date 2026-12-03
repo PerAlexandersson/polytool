@@ -28,6 +28,21 @@ pub struct BkwCertificationToolRequest {
     pub circle_radius: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BkwDominanceToolRequest {
+    /// t-coefficients of P(x,t) ascending, ';'-separated polynomials in x; P monic in t.
+    pub characteristic: Option<String>,
+    /// z-coefficients of D(x,z) ascending; P(x,t) = t^r D(x,1/t).
+    pub symbol: Option<String>,
+    /// automatic (default), radial or first-order.
+    pub compiler: Option<String>,
+    /// Intermediate term limit (default and maximum 200000).
+    pub max_terms: Option<usize>,
+    /// Include the SMT-LIB text of a formula.
+    pub include_smtlib: Option<bool>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum BigIntCoefficientInput {

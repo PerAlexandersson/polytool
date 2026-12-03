@@ -520,6 +520,19 @@ Exit status 0 covers either report; invalid input/replay returns 2.
 See [the exact certificate contract](effective-bkw.md) for the supported
 geometry, uniform constants, algebraic witnesses and limitations.
 
+## Nonreal dominance queries
+
+```sh
+polytool bkw dominance --characteristic '1; -x; 1'
+polytool bkw dominance --symbol '1; -x; 1' --solver z3 --json
+```
+
+The command decides whether some nonreal `x` gives `P(x, t)` two or more
+dominant roots. It answers exactly where a structural theorem applies.
+Otherwise it compiles an existential real formula (`--smt2 FILE`), optionally
+solved by an external Z3 (`--solver`). Rational solver models are replayed
+exactly. See [dominance-queries.md](dominance-queries.md).
+
 ## Scout BKW equal-modulus loci
 
 For a polynomial recurrence with characteristic symbol

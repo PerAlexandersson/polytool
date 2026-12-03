@@ -240,6 +240,10 @@ Per command:
   bkw effective
       0 proved/not_proved report or successful replay
       2 invalid input or failed replay
+  bkw dominance
+      0 exact decision or formula (with optional solver answer)
+      2 invalid input
+      3 term limit exceeded; no answer
   pf-pencil
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
