@@ -58,6 +58,8 @@ pub enum ParsePolynomialError {
         /// Length of the input in bytes.
         bytes: usize,
     },
+    /// A caller-supplied coefficient parser or a tighter size limit rejected the input.
+    InputConstraint(String),
     /// The input is empty or only whitespace.
     EmptyInput,
     /// A coefficient list has more than [`MAX_POLYNOMIAL_COEFFICIENTS`] entries.
@@ -158,6 +160,7 @@ impl fmt::Display for ParsePolynomialError {
                 f,
                 "polynomial input is {bytes} bytes; the limit is {MAX_POLYNOMIAL_INPUT_BYTES}"
             ),
+            Self::InputConstraint(reason) => f.write_str(reason),
             Self::EmptyInput => write!(f, "empty input"),
             Self::TooManyCoefficients { count } => write!(
                 f,
@@ -254,6 +257,30 @@ fn coefficient_to_i64(coeff: BigInt) -> Result<i64, ParsePolynomialError> {
 /// Tries expanded polynomial format first (if a letter is found),
 /// then falls back to coefficient list parsing.
 pub fn parse_polynomial_bigint(input: &str) -> Result<Vec<BigInt>, ParsePolynomialError> {
+    parse_polynomial_bigint_with(input, MAX_POLYNOMIAL_COEFFICIENTS, |text| {
+        // Fast path for small decimal integers.
+        if text.len() <= 18 {
+            if let Ok(small) = text.parse::<i64>() {
+                return Ok(BigInt::from(small));
+            }
+        }
+        text.parse()
+            .map_err(|reason| ParsePolynomialError::InvalidInteger {
+                text: text.to_string(),
+                reason,
+            })
+    })
+}
+
+/// Parse a polynomial with a caller's decimal integer reader and dense row limit.
+/// The limit applies before list conversion or expansion, including trailing zeros
+/// and cancelling terms. The general input byte and coefficient limits still apply.
+/// The reader receives trimmed list entries and unsigned magnitudes in expressions.
+pub fn parse_polynomial_bigint_with(
+    input: &str,
+    max_coefficients: usize,
+    integer: impl Fn(&str) -> Result<BigInt, ParsePolynomialError>,
+) -> Result<Vec<BigInt>, ParsePolynomialError> {
     if input.len() > MAX_POLYNOMIAL_INPUT_BYTES {
         return Err(ParsePolynomialError::InputTooLong { bytes: input.len() });
     }
@@ -264,12 +291,15 @@ pub fn parse_polynomial_bigint(input: &str) -> Result<Vec<BigInt>, ParsePolynomi
 
     // Strip outer brackets/braces/parens
     let s = strip_brackets(s);
+    let max_coefficients = max_coefficients.min(MAX_POLYNOMIAL_COEFFICIENTS);
 
     // Detect if this looks like an expanded polynomial (contains a letter)
     if has_variable(s) {
-        parse_expanded_bigint(s)
+        parse_expanded_bigint(s, max_coefficients, &integer)
+    } else if s.contains(',') {
+        parse_coeff_list_bigint(s.split(','), max_coefficients, &integer)
     } else {
-        parse_coeff_list_bigint(s)
+        parse_coeff_list_bigint(s.split_whitespace(), max_coefficients, &integer)
     }
 }
 
@@ -300,36 +330,21 @@ pub fn parse_polynomials_bigint(input: &str) -> Vec<Result<Vec<BigInt>, ParsePol
 // Coefficient list: "1, 2, 3" or "1 2 3"
 // ---------------------------------------------------------------------------
 
-fn parse_coeff_list_bigint(s: &str) -> Result<Vec<BigInt>, ParsePolynomialError> {
-    // Determine separator: comma if present, else whitespace
-    let parts: Vec<&str> = if s.contains(',') {
-        s.split(',').collect()
-    } else {
-        s.split_whitespace().collect()
-    };
-
-    if parts.len() > MAX_POLYNOMIAL_COEFFICIENTS {
-        return Err(ParsePolynomialError::TooManyCoefficients { count: parts.len() });
+fn parse_coeff_list_bigint<'a>(
+    parts: impl Iterator<Item = &'a str> + Clone,
+    max_coefficients: usize,
+    integer: &impl Fn(&str) -> Result<BigInt, ParsePolynomialError>,
+) -> Result<Vec<BigInt>, ParsePolynomialError> {
+    let count = parts.clone().count();
+    if count > max_coefficients {
+        if max_coefficients == MAX_POLYNOMIAL_COEFFICIENTS {
+            return Err(ParsePolynomialError::TooManyCoefficients { count });
+        }
+        return Err(ParsePolynomialError::InputConstraint(format!(
+            "polynomial has {count} coefficients; the limit is {max_coefficients}"
+        )));
     }
-
-    parts
-        .iter()
-        .map(|p| {
-            let text = p.trim();
-            // Fast path: up to 18 characters fit an `i64` without overflow, and
-            // `i64` parsing accepts exactly the sign and digit syntax of `BigInt`.
-            if text.len() <= 18 {
-                if let Ok(small) = text.parse::<i64>() {
-                    return Ok(BigInt::from(small));
-                }
-            }
-            text.parse::<BigInt>()
-                .map_err(|reason| ParsePolynomialError::InvalidInteger {
-                    text: text.to_string(),
-                    reason,
-                })
-        })
-        .collect()
+    parts.map(|p| integer(p.trim())).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -352,7 +367,11 @@ fn detect_variable(s: &str) -> Result<char, ParsePolynomialError> {
 }
 
 /// Parse an expanded polynomial string like "3t^2 - 5t + 1" or "x**3 + 2*x - 7".
-fn parse_expanded_bigint(s: &str) -> Result<Vec<BigInt>, ParsePolynomialError> {
+fn parse_expanded_bigint(
+    s: &str,
+    max_coefficients: usize,
+    integer: &impl Fn(&str) -> Result<BigInt, ParsePolynomialError>,
+) -> Result<Vec<BigInt>, ParsePolynomialError> {
     let var = detect_variable(s)?;
 
     // Normalize: remove spaces around operators, but keep spacing for tokenizing
@@ -366,7 +385,7 @@ fn parse_expanded_bigint(s: &str) -> Result<Vec<BigInt>, ParsePolynomialError> {
         if term.is_empty() {
             continue;
         }
-        let (coeff, deg) = parse_term_bigint(term, var)?;
+        let (coeff, deg) = parse_term_bigint(term, var, integer)?;
 
         // Extend coefficient vector if needed
         let required_len =
@@ -374,8 +393,13 @@ fn parse_expanded_bigint(s: &str) -> Result<Vec<BigInt>, ParsePolynomialError> {
                 .ok_or_else(|| ParsePolynomialError::ExponentTooLarge {
                     exponent: deg.to_string(),
                 })?;
-        if required_len > MAX_POLYNOMIAL_COEFFICIENTS {
-            return Err(ParsePolynomialError::ExponentExceedsMaximumDegree { degree: deg });
+        if required_len > max_coefficients {
+            if max_coefficients == MAX_POLYNOMIAL_COEFFICIENTS {
+                return Err(ParsePolynomialError::ExponentExceedsMaximumDegree { degree: deg });
+            }
+            return Err(ParsePolynomialError::InputConstraint(format!(
+                "degree {deg} requires {required_len} coefficients; the limit is {max_coefficients}"
+            )));
         }
         if required_len > coeffs.len() {
             coeffs.resize(required_len, BigInt::from(0));
@@ -426,7 +450,11 @@ fn split_into_terms(s: &str) -> Vec<String> {
 /// Whitespace may separate the coefficient, `*`, the variable, `^`/`**` and
 /// the exponent, but never the digits of one number.  A variable followed
 /// directly by digits (`t2`, or `1e3` read as `e`) is rejected as ambiguous.
-fn parse_term_bigint(term: &str, var: char) -> Result<(BigInt, usize), ParsePolynomialError> {
+fn parse_term_bigint(
+    term: &str,
+    var: char,
+    integer: &impl Fn(&str) -> Result<BigInt, ParsePolynomialError>,
+) -> Result<(BigInt, usize), ParsePolynomialError> {
     let trimmed = term.trim();
     let (negative, rest) = match trimmed.chars().next() {
         Some('+') => (false, trimmed[1..].trim_start()),
@@ -452,12 +480,7 @@ fn parse_term_bigint(term: &str, var: char) -> Result<(BigInt, usize), ParsePoly
     let magnitude = if digits.is_empty() {
         BigInt::from(1)
     } else {
-        digits
-            .parse::<BigInt>()
-            .map_err(|reason| ParsePolynomialError::InvalidCoefficient {
-                digits: digits.to_string(),
-                reason,
-            })?
+        integer(digits)?
     };
     let coeff = if negative { -magnitude } else { magnitude };
 
@@ -543,6 +566,18 @@ fn strip_brackets(s: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caller_row_limit_precedes_integer_conversion() {
+        let error = parse_polynomial_bigint_with("[1,0,0]", 2, |_| {
+            panic!("an oversized list reached the integer reader")
+        })
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "polynomial has 3 coefficients; the limit is 2"
+        );
+    }
 
     #[test]
     fn test_comma_separated() {

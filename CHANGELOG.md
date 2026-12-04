@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `parse::parse_polynomial_bigint_with` accepts a caller's decimal integer
+  reader and a tighter dense coefficient limit for bounded polynomial inputs.
 - `exact_binary::skip_value` validates and advances over a canonical value.
   `ExactBinaryReader::read_value_with_array_filter` can skip array elements
   based on earlier map fields while verifying the complete container. CBOR
