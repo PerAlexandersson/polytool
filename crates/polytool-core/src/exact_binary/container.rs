@@ -2,7 +2,8 @@
 //! with a streaming writer and a streaming, verifying reader.
 
 use super::cbor::{
-    encode_integer_row_into, encode_rational_row_into, encode_value_into, Decoder, Source,
+    encode_integer_row_into, encode_rational_row_into, encode_value_into, ArrayFilter, Decoder,
+    Source,
 };
 use super::{
     ExactBinaryError, ExactBinaryLimits, ExactValue, EXACT_BINARY_FORMAT,
@@ -368,20 +369,28 @@ impl<R: Read> Source for StreamSource<R> {
         Ok(byte)
     }
 
-    fn read_into(&mut self, length: usize, out: &mut Vec<u8>) -> Result<(), ExactBinaryError> {
-        let start = out.len();
-        // `read_to_end` grows `out` as data arrives, so a false length on a
-        // short stream allocates no more than the bytes actually present.
-        let read = (&mut self.reader)
-            .take(length as u64)
-            .read_to_end(out)
-            .map_err(ExactBinaryError::Io)?;
-        self.hasher.update(&out[start..]);
-        self.offset += read as u64;
-        if read < length {
-            return Err(ExactBinaryError::Truncated {
-                offset: self.offset,
-            });
+    fn read_chunks(
+        &mut self,
+        mut length: usize,
+        mut visit: impl FnMut(&[u8]),
+    ) -> Result<(), ExactBinaryError> {
+        while length != 0 {
+            let buffer = match self.reader.fill_buf() {
+                Ok([]) => {
+                    return Err(ExactBinaryError::Truncated {
+                        offset: self.offset,
+                    })
+                }
+                Ok(buffer) => buffer,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(ExactBinaryError::Io(error)),
+            };
+            let count = length.min(buffer.len());
+            visit(&buffer[..count]);
+            self.hasher.update(&buffer[..count]);
+            self.reader.consume(count);
+            self.offset += count as u64;
+            length -= count;
         }
         Ok(())
     }
@@ -477,12 +486,38 @@ impl<R: Read> ExactBinaryReader<R> {
     /// [`ExactBinaryError::ReportItemCount`] and
     /// [`ExactBinaryError::TrailingData`].
     pub fn read_value(&mut self) -> Result<Option<ExactValue>, ExactBinaryError> {
+        self.read_record(None)
+    }
+
+    /// Read one record, selectively retaining the elements of top-level map arrays.
+    ///
+    /// For each array-valued field, in canonical wire order, `retain` receives
+    /// the preceding projected fields, this field's name, and its original length.
+    /// Returning false yields an empty array in its place. All elements are still
+    /// read, validated and included in the container digest. Other fields and
+    /// non-map records are returned in full. As with [`Self::read_value`], a
+    /// final `None` verifies the trailer. Earlier results are provisional.
+    ///
+    /// # Errors
+    ///
+    /// The same decoding, limit and container errors as [`Self::read_value`].
+    pub fn read_value_with_array_filter(
+        &mut self,
+        mut retain: impl FnMut(&BTreeMap<String, ExactValue>, &str, usize) -> bool,
+    ) -> Result<Option<ExactValue>, ExactBinaryError> {
+        self.read_record(Some(&mut retain))
+    }
+
+    fn read_record(
+        &mut self,
+        filter: Option<&mut ArrayFilter<'_>>,
+    ) -> Result<Option<ExactValue>, ExactBinaryError> {
         match self.state {
             ReaderState::Finished => return Ok(None),
             ReaderState::Failed => return Err(ExactBinaryError::ReaderFailed),
             ReaderState::Reading => {}
         }
-        let result = self.read_next();
+        let result = self.read_next(filter);
         match &result {
             Ok(None) => self.state = ReaderState::Finished,
             Err(_) => self.state = ReaderState::Failed,
@@ -491,9 +526,14 @@ impl<R: Read> ExactBinaryReader<R> {
         result
     }
 
-    fn read_next(&mut self) -> Result<Option<ExactValue>, ExactBinaryError> {
+    fn read_next(
+        &mut self,
+        filter: Option<&mut ArrayFilter<'_>>,
+    ) -> Result<Option<ExactValue>, ExactBinaryError> {
         let digest_before = self.source.hasher.clone();
-        let Some(value) = Decoder::new(&mut self.source, self.limits).decode_top()? else {
+        let Some(value) =
+            Decoder::new(&mut self.source, self.limits).decode_top_with_array_filter(filter)?
+        else {
             return Err(ExactBinaryError::MissingTrailer {
                 items_read: self.items_read,
             });

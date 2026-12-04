@@ -10,7 +10,6 @@ mod bkw_regions;
 mod brenti_recognition;
 mod catalog_lifts;
 mod common;
-mod deprecated_aliases;
 mod discovery_fingerprints;
 mod exact_algebra_adapters;
 mod exact_root_regions;

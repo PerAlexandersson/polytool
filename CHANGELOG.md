@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `exact_binary::skip_value` validates and advances over a canonical value.
+  `ExactBinaryReader::read_value_with_array_filter` can skip array elements
+  based on earlier map fields while verifying the complete container. CBOR
+  argument bytes in a multibyte head now also respect the item byte limit.
+- Removed the last deprecated aliases. Replacements:
+  `satisfies_newton_inequalities_bigint` → `satisfies_newton_inequalities_bigint_coeffs`,
+  `satisfies_kurtz_condition_bigint` → `satisfies_kurtz_condition_bigint_coeffs`,
+  `check_lace_total_nonnegative_i64` → `check_lace_totally_nonnegative_by_minors_i64`
+  (returns `InterlacingMatrixError`; use `.map_err(|e| e.to_string())` for the old
+  string), `check_lace_tnn_neville_bigint` → `check_lace_totally_nonnegative_neville_bigint`,
+  `is_totally_nonnegative` → `is_totally_nonnegative_by_minors`,
+  `check_tnn_neville` → `check_totally_nonnegative_neville`,
+  `check_tnn_neville_bigint` → `check_totally_nonnegative_neville_bigint`,
+  `real_roots` → `approximate_real_roots`. Polytool has no deprecated items left.
 - Breaking (build): the command-line program moved out of the `polytool`
   crate into its own package, `crates/polytool-cli`; the binary is still
   called `polytool` and every command, help page, JSON output and exit

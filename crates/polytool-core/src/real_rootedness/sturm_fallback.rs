@@ -166,12 +166,6 @@ pub fn approximate_real_roots_bigint_coeffs(coeffs: &[BigInt]) -> Option<Vec<Big
     }
 }
 
-/// Deprecated name of [`approximate_real_roots`].
-#[deprecated(since = "0.6.0", note = "renamed to `approximate_real_roots`")]
-pub fn real_roots(coeffs: &[i64]) -> Option<Vec<BigRational>> {
-    approximate_real_roots(coeffs)
-}
-
 /// Check if roots of p interlace roots of q, using Sturm chains.
 ///
 /// This is the slower Sturm-chain method that isolates all roots. Prefer
