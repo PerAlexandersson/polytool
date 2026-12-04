@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `exact_binary::skip_value` validates and advances over a canonical value.
+  `ExactBinaryReader::read_value_with_array_filter` can skip array elements
+  based on earlier map fields while verifying the complete container. CBOR
+  argument bytes in a multibyte head now also respect the item byte limit.
 - Breaking (build): the command-line program moved out of the `polytool`
   crate into its own package, `crates/polytool-cli`; the binary is still
   called `polytool` and every command, help page, JSON output and exit

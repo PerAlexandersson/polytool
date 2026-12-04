@@ -70,7 +70,7 @@ mod value;
 pub use cbor::{
     decode_integer_polynomial, decode_rational_polynomial, decode_value, encode_integer_into,
     encode_integer_polynomial, encode_rational_into, encode_rational_polynomial, encode_value,
-    encode_value_into,
+    encode_value_into, skip_value,
 };
 pub use container::{
     ExactBinaryHeader, ExactBinaryReader, ExactBinaryTrailer, ExactBinaryWriter, ExactValueKind,
