@@ -141,15 +141,6 @@ pub fn satisfies_newton_inequalities_bigint_coeffs(coeffs: &[BigInt]) -> bool {
     true
 }
 
-/// Deprecated name of [`satisfies_newton_inequalities_bigint_coeffs`].
-#[deprecated(
-    since = "0.2.0",
-    note = "renamed to `satisfies_newton_inequalities_bigint_coeffs`"
-)]
-pub fn satisfies_newton_inequalities_bigint(coeffs: &[BigInt]) -> bool {
-    satisfies_newton_inequalities_bigint_coeffs(coeffs)
-}
-
 /// Check Kurtz's sufficient condition for distinct real roots.
 ///
 /// If `f(t)=sum a_i t^i` has positive coefficients and
@@ -175,15 +166,6 @@ pub fn satisfies_kurtz_condition_bigint_coeffs(coeffs: &[BigInt]) -> bool {
         }
     }
     true
-}
-
-/// Deprecated name of [`satisfies_kurtz_condition_bigint_coeffs`].
-#[deprecated(
-    since = "0.2.0",
-    note = "renamed to `satisfies_kurtz_condition_bigint_coeffs`"
-)]
-pub fn satisfies_kurtz_condition_bigint(coeffs: &[BigInt]) -> bool {
-    satisfies_kurtz_condition_bigint_coeffs(coeffs)
 }
 
 /// Exact real-rootedness optimized for one-signed coefficient polynomials.

@@ -42,8 +42,6 @@ pub use linalg::{
     SparseModEliminationStats, SparseModRow, SparseModRowError, SparseModRowOrder,
     TotalPositivityError, MODULAR_POSITIVE_DEFINITE_DIMENSION_THRESHOLD,
 };
-#[allow(deprecated)]
-pub use linalg::{check_tnn_neville, check_tnn_neville_bigint, is_totally_nonnegative};
 
 /// Exact labelled-block exponential families, streaming checks and proof routes.
 pub mod exponential_rows;
@@ -97,8 +95,6 @@ pub use real_rooted_enumeration::{
     RealRootedEnumerationOptions, RealRootedEnumerationResult, RealRootedEnumerationStats,
     RealRootedEnumerationStatus,
 };
-#[allow(deprecated)]
-pub use real_rootedness::real_roots;
 pub use real_rootedness::{
     approximate_real_roots,
     approximate_real_roots_bigint_coeffs,
@@ -193,8 +189,6 @@ pub use root_count::{
     satisfies_newton_inequalities_bigint_coeffs, squarefree_degree_bigint_coeffs,
     tarski_query_prs_bigint_coeffs, RootSignCounts,
 };
-#[allow(deprecated)]
-pub use root_count::{satisfies_kurtz_condition_bigint, satisfies_newton_inequalities_bigint};
 pub use sturm_cf::{
     check_sturm_continued_fraction_certificate,
     check_sturm_continued_fraction_certificate_with_options, SturmContinuedFractionError,

@@ -78,10 +78,6 @@ pub use uspensky::{
 
 #[doc(hidden)]
 pub use arithmetic::squarefree_part_primitive_bigint_coeffs;
-#[allow(deprecated)]
-pub use coefficient_tests::{
-    satisfies_kurtz_condition_bigint, satisfies_newton_inequalities_bigint,
-};
 
 #[cfg(test)]
 mod tests;
