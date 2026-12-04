@@ -114,18 +114,6 @@ pub fn deco_polynomials(max_index: usize, exception_weight: i64) -> Vec<Vec<i64>
     ))
 }
 
-/// Deprecated name of [`deco_polynomials_bigint`].
-#[deprecated(since = "0.6.0", note = "renamed to `deco_polynomials_bigint`")]
-pub fn polynomials_bigint(max_index: usize, exception_weight: &BigInt) -> Vec<Vec<BigInt>> {
-    deco_polynomials_bigint(max_index, exception_weight)
-}
-
-/// Deprecated name of [`deco_polynomials`].
-#[deprecated(since = "0.6.0", note = "renamed to `deco_polynomials`")]
-pub fn polynomials(max_index: usize, exception_weight: i64) -> Vec<Vec<i64>> {
-    deco_polynomials(max_index, exception_weight)
-}
-
 /// Generate the fixed eligible-site layers `K_{N,j}(x)`.
 ///
 /// The outer index is `N - 1`, the middle index is `j`, and the innermost

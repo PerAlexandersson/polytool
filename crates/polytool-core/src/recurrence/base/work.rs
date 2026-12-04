@@ -45,6 +45,10 @@
 //! [`CancellationWatermark`] is below its candidate's index (an earlier
 //! candidate ended the search), so a cancelled evaluation leaves through the
 //! same exits as an exhausted one; its record is never committed.
+//!
+//! Every meter also refuses every charge once the computation is interrupted
+//! ([`crate::parallel::interruption_requested`]): the search then stops as if
+//! its limit were reached, and its caller discards the result.
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -91,10 +95,15 @@ impl WorkMeter {
 
     /// Charge `units`.  Returns `false`, without charging, when they do not
     /// fit in the remaining limit (and from then on for every charge).  A
-    /// speculative meter also refuses once its candidate is cancelled.
+    /// speculative meter also refuses once its candidate is cancelled, and
+    /// every meter once the computation is interrupted.
     #[doc(hidden)]
     pub fn try_charge(&self, units: u64) -> bool {
         if self.exhausted.get() {
+            return false;
+        }
+        if crate::parallel::interruption_requested() {
+            self.exhausted.set(true);
             return false;
         }
         if let Some((watermark, index)) = &self.cancellation {
@@ -245,6 +254,20 @@ mod tests {
         assert_eq!((early.used(), late.used()), (4, 3));
         // The candidate at the watermark itself is never cancelled.
         assert!(!watermark.cancels(4));
+    }
+
+    #[test]
+    fn an_interrupted_computation_charges_nothing() {
+        use crate::parallel::{with_interruption_flag, InterruptionFlag};
+        let flag = InterruptionFlag::new();
+        let meter = WorkMeter::new(None);
+        with_interruption_flag(&flag, || {
+            assert!(meter.try_charge(3));
+            flag.request_interruption();
+            assert!(!meter.try_charge(1));
+        });
+        assert!(meter.is_exhausted() && !meter.was_cancelled());
+        assert_eq!(meter.used(), 3);
     }
 
     #[test]

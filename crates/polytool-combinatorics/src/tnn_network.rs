@@ -94,13 +94,6 @@ pub struct CanonicalTotallyNonnegativeProof {
     pub network: CanonicalPlanarNetwork<BigRational>,
 }
 
-/// Deprecated name of [`CanonicalTotallyNonnegativeProof`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `CanonicalTotallyNonnegativeProof`"
-)]
-pub type CanonicalTnnProof = CanonicalTotallyNonnegativeProof;
-
 impl CanonicalTotallyNonnegativeProof {
     /// Recompute the path matrix of the stored network.
     ///
@@ -551,15 +544,6 @@ pub fn check_lower_unitriangular_totally_nonnegative(
     })
 }
 
-/// Deprecated name of [`check_lower_unitriangular_totally_nonnegative`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_lower_unitriangular_totally_nonnegative`"
-)]
-pub fn check_lower_unitriangular_tnn(rows: &[Vec<BigInt>]) -> Result<(), NetworkError> {
-    check_lower_unitriangular_totally_nonnegative(rows)
-}
-
 /// Reconstruct the canonical network certificate from a lower-unitriangular TNN matrix.
 ///
 /// Errors are those of [`check_lower_unitriangular_totally_nonnegative`], plus the Whitney
@@ -597,17 +581,6 @@ pub fn reconstruct_canonical_totally_nonnegative_network(
     Ok(network)
 }
 
-/// Deprecated name of [`reconstruct_canonical_totally_nonnegative_network`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `reconstruct_canonical_totally_nonnegative_network`"
-)]
-pub fn reconstruct_canonical_tnn_network(
-    rows: &[Vec<BigInt>],
-) -> Result<CanonicalPlanarNetwork<BigRational>, NetworkError> {
-    reconstruct_canonical_totally_nonnegative_network(rows)
-}
-
 /// Build a full canonical TNN certificate from a monic polynomial sequence.
 pub fn build_totally_nonnegative_certificate_from_monic_polynomials(
     polys: &[Polynomial<BigInt>],
@@ -618,17 +591,6 @@ pub fn build_totally_nonnegative_certificate_from_monic_polynomials(
         coefficient_matrix,
         network,
     })
-}
-
-/// Deprecated name of [`build_totally_nonnegative_certificate_from_monic_polynomials`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `build_totally_nonnegative_certificate_from_monic_polynomials`"
-)]
-pub fn build_tnn_certificate_from_monic_polynomials(
-    polys: &[Polynomial<BigInt>],
-) -> Result<CanonicalTotallyNonnegativeProof, NetworkError> {
-    build_totally_nonnegative_certificate_from_monic_polynomials(polys)
 }
 
 /// Evaluate the triangular path matrix of `Gamma_N(lambda)`.
@@ -807,12 +769,6 @@ impl ChainPolynomialReport {
     /// Whether the matrix is totally nonnegative.
     pub fn is_totally_nonnegative(&self) -> bool {
         self.totally_nonnegative_verdict.is_ok()
-    }
-
-    /// Deprecated name of [`ChainPolynomialReport::is_totally_nonnegative`].
-    #[deprecated(since = "0.6.0", note = "renamed to `is_totally_nonnegative`")]
-    pub fn is_tnn(&self) -> bool {
-        self.is_totally_nonnegative()
     }
 
     /// Whether every chain polynomial is real-rooted in `[-1, 0]` and

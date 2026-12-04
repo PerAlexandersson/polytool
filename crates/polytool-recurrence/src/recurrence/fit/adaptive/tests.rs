@@ -891,3 +891,65 @@ fn speculative_representation_search_matches_the_sequential_loop() {
         }
     }
 }
+
+#[test]
+fn an_interrupted_search_stops_before_its_next_candidate() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let polys = rational_rows(&crate::sequences::eulerian_polynomials(7));
+    let search = AdaptiveSearchOptions::default();
+    let representation_search = AdaptiveSearchOptions {
+        max_rec_len: 2,
+        max_diff_deg: 1,
+        ..AdaptiveSearchOptions::default()
+    };
+    let find = || {
+        find_recurrence_adaptive_rational_with_budget(
+            &polys,
+            &search,
+            AdaptiveSearchBudget::unbounded(),
+        )
+    };
+    let menu = || {
+        find_recurrence_representations_rational(
+            &polys,
+            &representation_search,
+            AdaptiveSearchBudget::unbounded(),
+        )
+        .unwrap()
+    };
+    let AdaptiveSearchOutcome::Found(reference) = find() else {
+        panic!("the Eulerian rows have a recurrence");
+    };
+    let reference_menu = serde_json::to_string(&menu()).unwrap();
+    for threads in [1, 4] {
+        with_thread_count(threads, || {
+            // A flag without a request changes nothing.
+            let flag = InterruptionFlag::new();
+            let AdaptiveSearchOutcome::Found(found) = with_interruption_flag(&flag, find) else {
+                panic!("{threads} threads: an idle flag must not stop the search");
+            };
+            assert_eq!(
+                found.recurrence.to_string(),
+                reference.recurrence.to_string()
+            );
+            assert_eq!(found.candidates_tried, reference.candidates_tried);
+            let idle_menu = with_interruption_flag(&flag, menu);
+            assert_eq!(serde_json::to_string(&idle_menu).unwrap(), reference_menu);
+
+            flag.request_interruption();
+            let AdaptiveSearchOutcome::BudgetExhausted(summary) =
+                with_interruption_flag(&flag, find)
+            else {
+                panic!("{threads} threads: an interrupted search reports exhaustion");
+            };
+            assert_eq!(summary.diagnostics.considered_candidates, 0);
+            assert_eq!(summary.candidates_tried, 0);
+            let interrupted_menu = with_interruption_flag(&flag, menu);
+            assert_eq!(
+                interrupted_menu.status,
+                RepresentationSearchStatus::BudgetExhausted
+            );
+            assert_eq!(interrupted_menu.configurations_considered, 0);
+        });
+    }
+}

@@ -408,3 +408,63 @@ fn the_pool_size_is_fixed_once_built() {
     assert!(error.to_string().contains("already runs 3 threads"));
     assert_eq!(thread_count(), 3);
 }
+
+#[test]
+fn interruption_flag_is_scoped_and_reaches_every_task() {
+    assert!(!interruption_requested());
+    let flag = InterruptionFlag::new();
+    with_interruption_flag(&flag, || assert!(!interruption_requested()));
+    flag.request_interruption();
+    assert!(flag.clone().is_interruption_requested());
+    assert!(!interruption_requested(), "only inside the scope");
+    let quiet = InterruptionFlag::new();
+    with_interruption_flag(&flag, || {
+        assert!(interruption_requested());
+        // The innermost flag applies, and the outer one is restored after it.
+        with_interruption_flag(&quiet, || assert!(!interruption_requested()));
+        assert!(interruption_requested());
+    });
+    let unwound = catch_unwind(AssertUnwindSafe(|| {
+        with_interruption_flag(&flag, || panic!("unwinds out of the scope"))
+    }));
+    assert!(unwound.is_err());
+    assert!(!interruption_requested(), "restored on unwinding");
+
+    let items: Vec<usize> = (0..64).collect();
+    for_each_schedule(|schedule| {
+        for (requested, expected) in [(&flag, true), (&quiet, false)] {
+            with_interruption_flag(requested, || {
+                let seen = ordered_map(&items, WorkEstimate::heavy(), |_| {
+                    // Nested regions inherit the flag from the task that entered them.
+                    interruption_requested()
+                        && ordered_map(&[0u8, 1], WorkEstimate::heavy(), |_| {
+                            interruption_requested()
+                        })
+                        .into_iter()
+                        .all(|seen| seen)
+                });
+                assert!(seen.iter().all(|&seen| seen == expected), "{schedule}");
+                let with_state = ordered_map_with_state(
+                    &items,
+                    WorkEstimate::heavy(),
+                    || (),
+                    |_, _| interruption_requested(),
+                );
+                assert!(
+                    with_state.iter().all(|&seen| seen == expected),
+                    "{schedule}"
+                );
+                let search = ordered_first_success(0..16usize, 0, WorkEstimate::heavy(), |_, _| {
+                    ItemOutcome::Failure(interruption_requested())
+                });
+                assert!(
+                    search.records.iter().all(|&seen| seen == expected),
+                    "{schedule}"
+                );
+            });
+            // Tasks outside a scope see no flag, even on workers that ran scoped tasks.
+            let outside = ordered_map(&items, WorkEstimate::heavy(), |_| interruption_requested());
+            assert!(outside.iter().all(|&seen| !seen), "{schedule}");
+        }
+    });
+}

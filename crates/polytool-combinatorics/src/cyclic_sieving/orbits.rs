@@ -449,17 +449,3 @@ pub fn check_cyclic_sieving_orbit_sizes(
         sieving_report,
     })
 }
-
-/// Deprecated name of [`check_cyclic_sieving_orbit_sizes`]; it keeps the former
-/// `String` error (the `Display` text of [`CyclicSievingError`]).
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_cyclic_sieving_orbit_sizes`"
-)]
-pub fn cyclic_sieving_check_orbit_sizes(
-    coeffs: &[BigInt],
-    order: usize,
-    orbit_sizes: &[usize],
-) -> Result<OrbitSizesCheck, String> {
-    check_cyclic_sieving_orbit_sizes(coeffs, order, orbit_sizes).map_err(|err| err.to_string())
-}

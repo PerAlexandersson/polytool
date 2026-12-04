@@ -22,14 +22,10 @@ pub use brenti_recognition::{
     recognize_brenti_strip_digraph, BrentiRecognition, BrentiRecognitionError,
     BrentiRecognitionOptions, BrentiWeightDomain,
 };
-#[allow(deprecated)]
-pub use brenti_sequence::BrentiError;
 pub use brenti_sequence::{
     build_brenti_sequence_certificate, BrentiCertificateError, BrentiEdge,
     BrentiSequenceCertificate, BrentiStripDigraph,
 };
-#[allow(deprecated)]
-pub use cyclic_sieving::cyclic_sieving_check_orbit_sizes;
 pub use cyclic_sieving::{
     bicyclic_sieving_report_bigint, check_cyclic_sieving_orbit_sizes,
     cyclic_sieving_orbit_decomposition_bigint, cyclic_sieving_report_bigint,
@@ -45,12 +41,6 @@ pub use hstar_inequalities::{
     hstar_inequality_report_bigint, HStarInequalityCheck, HStarInequalityReport,
     HSTAR_INEQUALITIES_MAX_DIMENSION,
 };
-#[allow(deprecated)]
-pub use interlacing_matrix::{
-    check_lace_sequence_total_nonnegative_i64, check_lace_tnn_neville_bigint,
-    check_lace_tnn_neville_i64, check_lace_total_nonnegative_i64,
-    is_lace_sequence_totally_nonnegative_i64, is_lace_totally_nonnegative_i64,
-};
 pub use interlacing_matrix::{
     check_lace_sequence_totally_nonnegative_by_minors_i64,
     check_lace_totally_nonnegative_by_minors_i64, check_lace_totally_nonnegative_neville_bigint,
@@ -59,6 +49,8 @@ pub use interlacing_matrix::{
     lace_matrix_sequence, lace_matrix_sequence_bigint, lace_matrix_sequence_i64,
     InterlacingMatrixError, MAX_LACE_DIMENSION,
 };
+#[allow(deprecated)]
+pub use interlacing_matrix::{check_lace_tnn_neville_bigint, check_lace_total_nonnegative_i64};
 pub use left_production::{
     check_left_production_matrix, left_production_matrix, LeftProductionCertificate,
     LeftProductionError, LeftProductionReport,
@@ -67,11 +59,6 @@ pub use pf_network::{
     build_pf_rows_certificate, recognize_pf_network, HeightInvariantNetwork, PfNetworkError,
     PfNetworkOptions, PfNetworkRecognition, PfNetworkRecognitionError, PfRowsCertificate, PfStep,
     PfStepType,
-};
-#[allow(deprecated)]
-pub use tnn_network::{
-    build_tnn_certificate_from_monic_polynomials, check_lower_unitriangular_tnn,
-    reconstruct_canonical_tnn_network, CanonicalTnnProof,
 };
 pub use tnn_network::{
     build_totally_nonnegative_certificate_from_monic_polynomials, chain_polynomials_bigint,

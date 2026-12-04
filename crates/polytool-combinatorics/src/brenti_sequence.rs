@@ -273,10 +273,6 @@ impl BrentiSequenceCertificate {
     }
 }
 
-/// The former name of [`BrentiCertificateError`].
-#[deprecated(note = "renamed to BrentiCertificateError")]
-pub type BrentiError = BrentiCertificateError;
-
 /// Errors returned by the restricted Brenti certificate machinery.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BrentiCertificateError {

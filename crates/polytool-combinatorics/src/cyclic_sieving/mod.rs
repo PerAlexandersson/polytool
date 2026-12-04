@@ -293,12 +293,11 @@ pub use evaluation::{
 };
 mod orbits;
 use orbits::*;
-#[allow(deprecated)]
 pub use orbits::{
-    check_cyclic_sieving_orbit_sizes, cyclic_sieving_check_orbit_sizes,
-    cyclic_sieving_orbit_decomposition_bigint, fixed_points_from_orbit_counts,
-    fixed_points_from_orbit_sizes, orbit_counts_from_fixed_points, orbit_counts_from_orbit_sizes,
-    reduce_modulo_cyclic_bigint, OrbitDecomposition, OrbitSizeEntry, OrbitSizesCheck, ResidueClass,
+    check_cyclic_sieving_orbit_sizes, cyclic_sieving_orbit_decomposition_bigint,
+    fixed_points_from_orbit_counts, fixed_points_from_orbit_sizes, orbit_counts_from_fixed_points,
+    orbit_counts_from_orbit_sizes, reduce_modulo_cyclic_bigint, OrbitDecomposition, OrbitSizeEntry,
+    OrbitSizesCheck, ResidueClass,
 };
 mod bicyclic;
 pub use bicyclic::{

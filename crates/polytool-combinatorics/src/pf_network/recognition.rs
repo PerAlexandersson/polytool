@@ -271,7 +271,7 @@ impl<'a> SupportSearch<'a> {
         let inconclusive_before = self.inconclusive_rows;
         let supports = self.minimal_supports(n, candidates);
         for support in supports {
-            if self.nodes >= self.max_nodes {
+            if self.nodes >= self.max_nodes || crate::parallel::interruption_requested() {
                 self.budget_exhausted = true;
                 return false;
             }
@@ -311,7 +311,7 @@ impl<'a> SupportSearch<'a> {
                 })
                 .collect();
             cliques.extend(extended);
-            if cliques.len() > self.max_nodes {
+            if cliques.len() > self.max_nodes || crate::parallel::interruption_requested() {
                 self.budget_exhausted = true;
                 break;
             }

@@ -25,6 +25,24 @@
   `tests/snapshots/cli/`); `cargo test -p polytool` now runs the library
   integration tests only.
 
+- Removed the MCP library aliases `TnnNetworkRequest`, `TnnNetworkResponse` and
+  `TnnFailureItem` (deprecated since 0.6.0); use
+  `TotallyNonnegativeNetworkRequest`, `TotallyNonnegativeNetworkResponse` and
+  `TotallyNonnegativeFailureItem`.
+- MCP server: tool calls run off the protocol loop, at most
+  `--max-concurrent-tool-calls N` at a time (`POLYTOOL_MCP_MAX_CONCURRENT_TOOL_CALLS`;
+  default the number of CPUs), so `tools/list`, `tool_help` and cancellations
+  are answered while long calls run; before, a few stuck calls blocked every
+  runtime worker. `notifications/cancelled` now stops a running search at its
+  next budget point and frees its slot, and a panicking tool returns a
+  JSON-RPC internal error instead of leaving the call unanswered.
+- `parallel::InterruptionFlag`, `with_interruption_flag` and
+  `interruption_requested`: cooperative interruption of a running computation,
+  passed on to the tasks of parallel regions. The recurrence searches
+  (candidates and work units), real-rooted enumeration, Brenti and PF network
+  recognition (nodes), representation search (steps) and proof discovery
+  (stages) stop at their next budget point once interrupted and report an
+  exhausted budget; results without an interruption are unchanged.
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
 - The reciprocal-parameter dominance certificate carries the explicit
@@ -781,6 +799,38 @@
   and exact per-rank
   multiplier-symbol and one-free-factor pencil evidence. Finite certificates
   make no all-rank claim. See [the guide](doc/cli-exp-rows.md).
+
+### Removed
+
+Paths in this table are relative to the `polytool` crate.
+
+| Removed name | Replacement |
+| --- | --- |
+| `sparse_modular_linear_system_consistent` | `is_sparse_modular_linear_system_consistent` |
+| `BrentiError` | `BrentiCertificateError` |
+| `cyclic_sieving_check_orbit_sizes` | `check_cyclic_sieving_orbit_sizes` (returns a typed error) |
+| `check_lace_sequence_total_nonnegative_i64` | `check_lace_sequence_totally_nonnegative_by_minors_i64` (returns a typed error) |
+| `is_lace_totally_nonnegative_i64` | `is_lace_totally_nonnegative_by_minors_i64` |
+| `is_lace_sequence_totally_nonnegative_i64` | `is_lace_sequence_totally_nonnegative_by_minors_i64` |
+| `check_lace_tnn_neville_i64` | `check_lace_totally_nonnegative_neville_i64` |
+| `left_production::ProductionTnnFailure` | `left_production::ProductionTotallyNonnegativeFailure` |
+| `left_production::check_production_tnn` | `left_production::check_production_totally_nonnegative` |
+| `CanonicalTnnProof` | `CanonicalTotallyNonnegativeProof` |
+| `check_lower_unitriangular_tnn` | `check_lower_unitriangular_totally_nonnegative` |
+| `reconstruct_canonical_tnn_network` | `reconstruct_canonical_totally_nonnegative_network` |
+| `build_tnn_certificate_from_monic_polynomials` | `build_totally_nonnegative_certificate_from_monic_polynomials` |
+| `ChainPolynomialReport::is_tnn` | `ChainPolynomialReport::is_totally_nonnegative` |
+| `SymmetricDecompositionAnalysisBigInt` | `SymmetricDecompositionAnalysis<BigInt>` |
+| `is_tnn` | `is_totally_nonnegative_neville` |
+| `ehrhart_to_hstar_with_denom` | `ehrhart_to_hstar_with_denominator` |
+| `real_rootedness::isolate_real_roots_exact` | `real_rootedness::isolate_real_roots_rational_coeffs` |
+| `recurrence::SharedDenominatorVectorRecurrenceOptions` | `recurrence::VectorRecurrenceDenominatorOptions` |
+| `recurrence::VectorRecurrenceWithDenominator` | `recurrence::SharedDenominatorVectorRecurrence` |
+| `recurrence::VectorRecurrenceWithDenominatorFit` | `recurrence::SharedDenominatorVectorRecurrenceFit` |
+| `sequences::deco::polynomials_bigint` | `sequences::deco::deco_polynomials_bigint` |
+| `sequences::deco::polynomials` | `sequences::deco::deco_polynomials` |
+| `oeis::OeisRecurrencePresentation::displayed_recurrence` | No direct replacement. Use `oeis::OeisRecurrencePresentation::oeis_text` for rendered text. |
+| `recurrence::LeadingCoefficientCertificate::degree_steps_from` | No direct replacement. Use `degree_at` and `sign_at` for individual indices. |
 
 ## 0.9.0 — 2026-11-24
 

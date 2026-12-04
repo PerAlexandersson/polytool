@@ -27,6 +27,16 @@ impl Search<'_> {
     }
 
     pub(super) fn take_step(&mut self, representation: usize, what: &str) -> bool {
+        // An interrupted computation spends no further step; its report is
+        // discarded by the caller.
+        if exact_algebra::parallel::interruption_requested() {
+            self.event(
+                "interrupted",
+                Some(representation),
+                format!("{what} not run: the computation was interrupted"),
+            );
+            return false;
+        }
         if self.steps_used >= self.request.limits.max_steps {
             self.event(
                 "max_steps",

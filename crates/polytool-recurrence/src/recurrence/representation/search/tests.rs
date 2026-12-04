@@ -264,3 +264,30 @@ fn vector_description_replay_failures_are_verification_failures() {
     changed.evidence = FINITE_FIT_EVIDENCE.into();
     failed(&changed, &states, "the label does not match the assessment");
 }
+
+#[test]
+fn an_interrupted_search_takes_no_step() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let factorial = RecurrenceTransformation::Diagonal {
+        weight: DiagonalWeight::FactorialPower { power: 1 },
+    };
+    let mut request = RepresentationSearchRequest::from_oeis("A007318", vec![factorial]);
+    request.limits.max_depth = 1;
+    let flag = InterruptionFlag::new();
+    let reference = search_representations(&request).unwrap();
+    assert_eq!(reference.status, "complete");
+    // A flag without a request changes nothing.
+    let idle = with_interruption_flag(&flag, || search_representations(&request).unwrap());
+    assert_eq!(
+        serde_json::to_value(&idle).unwrap(),
+        serde_json::to_value(&reference).unwrap()
+    );
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, || search_representations(&request).unwrap());
+    assert_eq!(interrupted.status, "budget_exhausted");
+    assert_eq!(interrupted.steps_used, 0);
+    assert!(interrupted
+        .budget
+        .iter()
+        .all(|event| event.limit == "interrupted"));
+}

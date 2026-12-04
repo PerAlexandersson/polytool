@@ -523,25 +523,6 @@ impl LeadingCoefficientCertificate {
         self.initial_rows.iter().find(|row| row.index == n)
     }
 
-    /// For a proved certificate with an exact law: the set of degree steps
-    /// `deg P_n - deg P_(n-1)` over all `n > from` (`from >= holds_from`),
-    /// and whether every leading coefficient `lead P_n`, `n >= from`, has
-    /// the sign of `lead P_from`.
-    #[deprecated(since = "0.6.0", note = "unused; it will be removed")]
-    pub fn degree_steps_from(&self, from: usize) -> Option<(BTreeSet<i64>, bool)> {
-        let law = self.degree_law.as_ref()?;
-        let sign = self.sign_at(from)?;
-        let mut steps = BTreeSet::new();
-        let mut one_sign = true;
-        // Past `max(from, law.start) + period` the steps and signs repeat.
-        let last = from.max(law.start) + law.period + 1;
-        for n in from + 1..=last {
-            steps.insert(self.degree_at(n)? as i64 - self.degree_at(n - 1)? as i64);
-            one_sign &= self.sign_at(n)? == sign;
-        }
-        Some((steps, one_sign))
-    }
-
     /// Replay the certificate: recompute the recorded route (or, without
     /// one, the search) from the recorded family and options, compare, and
     /// replay every sign certificate independently.

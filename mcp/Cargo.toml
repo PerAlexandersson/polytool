@@ -37,7 +37,7 @@ polytool-json = { path = "../crates/polytool-json" }
 polytool-version = { path = "../crates/polytool-version" }
 num-bigint = "0.4"
 rmcp = { version = "3.8.0", features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"

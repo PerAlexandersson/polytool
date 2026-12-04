@@ -16,7 +16,9 @@
 //! order, and fold any budget or counter into the returned record so that the caller can
 //! commit it in input order. Thread-local state of the calling thread (recorders, test
 //! hooks, verbose output) does not reach the worker threads; wrap such work in
-//! [`sequential`].
+//! [`sequential`]. The one exception is the interruption flag of
+//! [`with_interruption_flag`], which every task of a region inherits from the thread that
+//! entered it (see [`interruption_requested`]).
 //!
 //! # Thread count
 //!
@@ -298,6 +300,9 @@ pub fn set_thread_count(threads: ThreadCount) -> Result<(), ThreadCountError> {
         Ok(())
     }
 }
+
+mod interruption;
+pub use interruption::{interruption_requested, with_interruption_flag, InterruptionFlag};
 
 // ---------------------------------------------------------------------------
 // Scoped sequential execution.
@@ -591,9 +596,10 @@ fn region_justified(items: usize, estimate: WorkEstimate) -> bool {
 
 #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 mod backend {
+    use super::interruption::{current_interruption_flag, with_optional_interruption_flag};
     use super::{
-        configured_thread_count, hooks, Cancellation, FirstSuccess, ItemOutcome, ThreadCountError,
-        REQUESTED_THREADS,
+        configured_thread_count, hooks, Cancellation, FirstSuccess, InterruptionFlag, ItemOutcome,
+        ThreadCountError, REQUESTED_THREADS,
     };
     use rayon::prelude::*;
     use rayon::ThreadPool;
@@ -733,14 +739,18 @@ mod backend {
         }
     }
 
-    /// Run one task on a worker: the stress delay, then the task with its panic caught.
+    /// Run one task on a worker: the stress delay, then the task with its panic caught,
+    /// under the interruption flag of the thread that entered the region.
     fn run_task<R>(
         stress_seed: Option<u64>,
+        interruption: Option<&InterruptionFlag>,
         item_index: usize,
         task: impl FnOnce() -> R,
     ) -> std::thread::Result<R> {
         hooks::delay_task(stress_seed, item_index);
-        hooks::with_task_stress_seed(stress_seed, || catch_unwind(AssertUnwindSafe(task)))
+        hooks::with_task_stress_seed(stress_seed, || {
+            with_optional_interruption_flag(interruption, || catch_unwind(AssertUnwindSafe(task)))
+        })
     }
 
     pub(super) fn ordered_map<T, R, F>(executor: Executor, items: &[T], map: &F) -> Vec<R>
@@ -750,11 +760,15 @@ mod backend {
         F: Fn(&T) -> R + Sync,
     {
         let stress_seed = hooks::stress_seed();
+        let interruption = current_interruption_flag();
+        let interruption = interruption.as_ref();
         let outcomes: Vec<std::thread::Result<R>> = executor.run(|| {
             items
                 .par_iter()
                 .enumerate()
-                .map(|(item_index, item)| run_task(stress_seed, item_index, || map(item)))
+                .map(|(item_index, item)| {
+                    run_task(stress_seed, interruption, item_index, || map(item))
+                })
                 .collect()
         });
         outcomes
@@ -776,12 +790,14 @@ mod backend {
         F: Fn(&mut S, &T) -> R + Sync + Send,
     {
         let stress_seed = hooks::stress_seed();
+        let interruption = current_interruption_flag();
+        let interruption = interruption.as_ref();
         let outcomes: Vec<std::thread::Result<R>> = executor.run(|| {
             items
                 .par_iter()
                 .enumerate()
                 .map_init(init, |state, (item_index, item)| {
-                    run_task(stress_seed, item_index, || map(state, item))
+                    run_task(stress_seed, interruption, item_index, || map(state, item))
                 })
                 .collect()
         });
@@ -803,6 +819,8 @@ mod backend {
         F: Fn(T, &Cancellation<'_>) -> ItemOutcome<R> + Sync,
     {
         let stress_seed = hooks::stress_seed();
+        let interruption = current_interruption_flag();
+        let interruption = interruption.as_ref();
         // The smallest index known to have succeeded (`usize::MAX`: none yet).
         let watermark = AtomicUsize::new(usize::MAX);
         let mut records = Vec::new();
@@ -826,7 +844,7 @@ mod backend {
                 batch
                     .into_par_iter()
                     .map(|(item_index, item)| {
-                        run_task(stress_seed, item_index, || {
+                        run_task(stress_seed, interruption, item_index, || {
                             let cancellation = Cancellation {
                                 item_index,
                                 watermark: Some(watermark),

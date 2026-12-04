@@ -96,7 +96,9 @@ pub struct BrentiRecognitionOptions {
     pub max_target_span: Option<usize>,
     /// Rational or integer weights.
     pub weights: BrentiWeightDomain,
-    /// Budget on the number of partial supports visited.
+    /// Budget on the number of partial supports visited.  An interrupted
+    /// computation (`polytool::parallel::interruption_requested`) stops at its
+    /// next node as if this budget were spent, with an inconclusive outcome.
     pub max_search_nodes: usize,
     /// Budget on the integer search for one column problem.
     pub max_integer_search_nodes: usize,
@@ -443,7 +445,7 @@ impl<'a> Search<'a> {
                 if last && b != max_target && !full {
                     continue;
                 }
-                if self.nodes >= self.max_nodes {
+                if self.nodes >= self.max_nodes || crate::parallel::interruption_requested() {
                     self.budget_exhausted = true;
                     return None;
                 }
@@ -598,7 +600,7 @@ fn integer_solution(
     nodes: &mut usize,
     max_nodes: usize,
 ) -> Result<Option<Vec<Q>>, ()> {
-    if *nodes >= max_nodes {
+    if *nodes >= max_nodes || crate::parallel::interruption_requested() {
         return Err(());
     }
     *nodes += 1;
@@ -918,6 +920,35 @@ mod tests {
         let a = qm(&[&[2, 4, 6]]);
         assert_eq!(
             solve_nonnegative_column(&a, &qv(&[101]), 3, true, 2),
+            ColumnOutcome::Inconclusive
+        );
+    }
+
+    #[test]
+    fn an_interrupted_recognition_is_inconclusive() {
+        use crate::parallel::{with_interruption_flag, InterruptionFlag};
+        let rows: Vec<Polynomial<BigInt>> = [vec![1, 1], vec![1, 2, 1], vec![1, 3, 3, 1]]
+            .iter()
+            .map(|r| Polynomial::from_i64_coeffs(r))
+            .collect();
+        let options = BrentiRecognitionOptions::default();
+        let flag = InterruptionFlag::new();
+        let run = || recognize_brenti_strip_digraph(&rows, &options).unwrap();
+        // A flag without a request changes nothing.
+        let certified = with_interruption_flag(&flag, run);
+        assert!(matches!(certified, BrentiRecognition::Certified { .. }));
+        assert_eq!(certified, run());
+        flag.request_interruption();
+        assert!(matches!(
+            with_interruption_flag(&flag, run),
+            BrentiRecognition::Inconclusive { .. }
+        ));
+        // An odd target needs the integer search to show infeasibility.
+        let a = qm(&[&[2, 4, 6]]);
+        let column = || solve_nonnegative_column(&a, &qv(&[7]), 3, true, 1000);
+        assert_eq!(column(), ColumnOutcome::Infeasible);
+        assert_eq!(
+            with_interruption_flag(&flag, column),
             ColumnOutcome::Inconclusive
         );
     }
