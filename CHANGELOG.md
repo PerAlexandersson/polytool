@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
+  digest without one allocation per byte; the digests are unchanged.
 - BKW dominance performance and correctness: automatic rotational-symmetry
   and trinomial certificates avoid multivariate formulas for several former
   timeout cases. Parameter inversion with uniform root scaling exposes
