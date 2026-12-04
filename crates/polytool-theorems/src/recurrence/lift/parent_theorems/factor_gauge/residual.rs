@@ -69,9 +69,7 @@ impl GaugedRule {
     }
 }
 
-pub(super) fn index_value(n: usize) -> Q {
-    Q::from_integer(BigInt::from(n))
-}
+pub(super) use crate::recurrence::algebra::q_usize as index_value;
 
 pub(super) fn negate_bivariate(b: &Bivariate) -> Bivariate {
     b.iter().map(|row| vec_poly::neg(row)).collect()

@@ -64,8 +64,19 @@
     `tnn_network`, `pf_network`, `left_production`, `interlacing_matrix`,
     `brenti_sequence`, `brenti_recognition`, `cyclic_sieving`,
     `hstar_inequalities`.
+  - `polytool-json` (on top of `polytool-proofs`, used by the front ends
+    only): the JSON conversions `ToJson` and `FromJson` of the reports and
+    requests that the CLI, MCP and web read and write. serde's code is
+    generic over the (de)serializer and is generated wherever a type is
+    converted, so the front ends call these non-generic methods instead of
+    `serde_json::{from_str, from_value, to_value, to_string_pretty}` on a
+    library type; that keeps the serde code of each report in one unit. A
+    new report a front end reads or writes gets an entry there with the
+    conversions it uses.
   - `polytool`: the facade, `version` (the only module that embeds the Git
-    commit, so a new commit rebuilds only this small crate) and the CLI.
+    commit) and the CLI. A new commit reruns the build script, which
+    rebuilds this package and its dependents (the CLI, MCP and web), but no
+    layer crate and not `polytool-json`.
 - Put new code in the lowest layer whose dependencies it needs.  A module
   must not reach into a higher layer; move a shared type down instead.
   Items that a higher layer needs but that are not public API are
@@ -229,9 +240,10 @@
   `rustfmt --edition 2021 --check crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs`
   from this directory (route modules are declared by a macro),
   and, with `P="-p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
-  -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p exact-real-roots
-  -p exact-algebra
-  -p ore-algebra"`, `cargo clippy --locked $P --all-targets -- -D warnings`,
+  -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-json
+  -p exact-real-roots -p exact-algebra
+  -p ore-algebra"`, `cargo clippy --locked $P --all-targets --features polytool/examples
+  -- -D warnings` (the example programs build only with the `examples` feature),
   `cargo test --locked $P --doc`,
   `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps $P`
   and `cargo +1.82 check --locked $P`.

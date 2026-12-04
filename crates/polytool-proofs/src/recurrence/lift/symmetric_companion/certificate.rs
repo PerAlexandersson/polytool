@@ -180,12 +180,7 @@ impl SymmetricCompanionVerification {
 // Encoding helpers
 // ---------------------------------------------------------------------------
 
-pub(super) fn encode(p: &[Q]) -> Vec<String> {
-    vec_poly::trim(p)
-        .iter()
-        .map(format_rational_coeff)
-        .collect()
-}
+pub(super) use crate::recurrence::encode_rational_polynomial_explicit_zero as encode;
 
 fn decode(p: &[String], what: &str) -> Result<Vec<Q>, RecurrenceError> {
     if p.is_empty() {
@@ -193,13 +188,8 @@ fn decode(p: &[String], what: &str) -> Result<Vec<Q>, RecurrenceError> {
             "{what} has no coefficients"
         )));
     }
-    let values = p
-        .iter()
-        .map(|c| {
-            parse_rational_coeff(c)
-                .map_err(|e| RecurrenceError::from(e).with_context(format!("invalid {what}")))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let values = crate::recurrence::decode_rational_polynomial(p)
+        .map_err(|error| error.with_context(format!("invalid {what}")))?;
     Ok(vec_poly::trim(&values))
 }
 

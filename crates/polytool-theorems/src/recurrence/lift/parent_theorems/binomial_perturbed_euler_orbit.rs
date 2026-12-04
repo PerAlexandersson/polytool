@@ -135,9 +135,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
     },
 };
 
-fn q(value: i64) -> Q {
-    Q::from_integer(value.into())
-}
+use crate::recurrence::algebra::q;
 
 fn separable_coefficient(index: &[Q], variable: &[Q]) -> BivarPoly {
     BivarPoly::from_coefficients_normalized(

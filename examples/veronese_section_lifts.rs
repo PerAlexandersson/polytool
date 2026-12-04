@@ -2,7 +2,7 @@
 //! coefficient sections of `(1 + x)^n`, which proves that every `Q_n` is
 //! real-rooted with nonpositive roots.
 //!
-//! Run with `cargo run --example veronese_section_lifts`.
+//! Run with `cargo run --features examples --example veronese_section_lifts`.
 
 use num_bigint::BigInt;
 use polytool::recurrence::{

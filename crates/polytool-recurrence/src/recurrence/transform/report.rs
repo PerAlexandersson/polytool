@@ -25,28 +25,14 @@ fn bivar_from_json(p: &BivarPolyJson) -> Result<BivarPoly, RecurrenceError> {
     let coeffs = p
         .coeffs
         .iter()
-        .map(|row| {
-            row.iter()
-                .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-                .collect()
-        })
+        .map(|row| polytool_core::recurrence::decode_rational_polynomial(row))
         .collect::<Result<Vec<Vec<Q>>, RecurrenceError>>()?;
     Ok(BivarPoly::from_coefficients_normalized(coeffs))
 }
 
-fn encode_row(row: &[Q]) -> Vec<String> {
-    vec_poly::trim(row)
-        .iter()
-        .map(format_rational_coeff)
-        .collect()
-}
+use polytool_core::recurrence::encode_rational_polynomial_explicit_zero as encode_row;
 
-fn decode_row(row: &[String]) -> Result<Vec<Q>, RecurrenceError> {
-    row.iter()
-        .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
-        .collect::<Result<Vec<_>, _>>()
-        .map(|r| vec_poly::trim(&r))
-}
+use crate::recurrence::implicit::relation::decode_poly as decode_row;
 
 /// JSON form of a first-order vector system
 /// `q(n,x) F_(n+1) = sum_j sum_d matrix[i][j][d](n,x) D^d F_(n,j) + forcing[i](n,x)`

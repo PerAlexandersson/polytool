@@ -216,7 +216,7 @@ impl Context {
         matches!(self.shape.terms.as_slice(), [term] if term.lag == 2
             && term.derivative_order == 0
             && !term.alternating
-            && term.coefficients.iter().skip(1).all(|row| row.iter().all(Zero::is_zero)))
+            && term.coefficients.coeffs.iter().skip(1).all(|row| row.iter().all(Zero::is_zero)))
             && self.shape.left_factor.len() == 1
     }
 

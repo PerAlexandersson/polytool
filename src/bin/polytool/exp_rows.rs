@@ -2,10 +2,11 @@
 use crate::cli::arguments::Arguments;
 use crate::input::usage_error;
 use polytool::exponential_rows::*;
+use polytool_json::{FromJson, ToJson};
 
 fn spec(value: &str) -> Result<BlockWeightSpec, String> {
     if value.starts_with('{') {
-        return serde_json::from_str(value).map_err(|e| e.to_string());
+        return BlockWeightSpec::from_json_str(value).map_err(|e| e.to_string());
     }
     if value == "none" {
         return Ok(BlockWeightSpec::Sizes { sizes: vec![] });
@@ -79,7 +80,7 @@ pub(crate) fn cmd_exp_rows(args: &[String]) {
     let json = arguments.switch("json");
     let verify = arguments.switch("verify");
     if verify {
-        let saved: ExponentialRowsReport = serde_json::from_str(
+        let saved = ExponentialRowsReport::from_json_str(
             request
                 .as_deref()
                 .unwrap_or_else(|| fail("--verify requires --input")),
@@ -109,7 +110,7 @@ pub(crate) fn cmd_exp_rows(args: &[String]) {
         {
             fail("--input is exclusive with family, rows, check and summary options");
         }
-        serde_json::from_str(&text).unwrap_or_else(|e| fail(&e.to_string()))
+        ExponentialRowsRequest::from_json_str(&text).unwrap_or_else(|e| fail(&e.to_string()))
     } else {
         ExponentialRowsRequest {
             family: ExponentialFamily {
@@ -124,10 +125,7 @@ pub(crate) fn cmd_exp_rows(args: &[String]) {
     };
     let report = check_exponential_rows(&request).unwrap_or_else(|e| fail(&e.to_string()));
     if json {
-        println!(
-            "{}",
-            serde_json::to_string(&report).expect("serializable report")
-        );
+        println!("{}", report.to_json_string().expect("serializable report"));
     } else {
         for row in &report.rows {
             println!(

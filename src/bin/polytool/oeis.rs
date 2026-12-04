@@ -16,6 +16,7 @@ use num_bigint::BigInt;
 use polytool::recurrence::*;
 use polytool::rows_document::{write_oeis_rows_document, RowsDocumentFormat};
 use polytool::*;
+use polytool_json::ToJson;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -146,12 +147,13 @@ fn cmd_oeis_info(args: &[String]) {
         });
         object.insert(
             "recurrence_data".to_string(),
-            serde_json::to_value(RecurrenceJson::from_recurrence_rational(
+            RecurrenceJson::from_recurrence_rational(
                 &recurrence,
                 recurrence_first_index,
                 &initial_rows,
                 None,
-            ))
+            )
+            .to_json_value()
             .unwrap(),
         );
         object.insert("latex".to_string(), json!(recurrence.to_latex()));

@@ -9,6 +9,7 @@
 
 use num_bigint::BigInt;
 use polytool::exact_encoding::{format_integer, parse_integer, parse_rational, IntegerEncoding};
+use polytool_json::ToJson;
 use serde_json::Value;
 use std::sync::OnceLock;
 
@@ -179,12 +180,12 @@ fn decode_value(value: &mut Value, is_text: bool) -> Result<(), String> {
 
 /// Print a complete JSON result, or fail before writing data on an error.
 /// Integer strings and the schema identifier follow `--integer-encoding`.
-pub(crate) fn print_json_result<T: serde::Serialize>(result: Result<T, String>, compact: bool) {
+pub(crate) fn print_json_result<T: ToJson>(result: Result<T, String>, compact: bool) {
     let text = result.and_then(|value| {
         if integer_encoding() == IntegerEncoding::Decimal {
             return write_json(&value, compact);
         }
-        let mut value = serde_json::to_value(&value).map_err(|error| error.to_string())?;
+        let mut value = value.to_json_value().map_err(|error| error.to_string())?;
         encode_integer_strings(&mut value);
         write_json(&value, compact)
     });
@@ -197,11 +198,11 @@ pub(crate) fn print_json_result<T: serde::Serialize>(result: Result<T, String>, 
     }
 }
 
-fn write_json<T: serde::Serialize>(value: &T, compact: bool) -> Result<String, String> {
+fn write_json<T: ToJson>(value: &T, compact: bool) -> Result<String, String> {
     if compact {
-        serde_json::to_string(value)
+        value.to_json_string()
     } else {
-        serde_json::to_string_pretty(value)
+        value.to_json_string_pretty()
     }
     .map_err(|error| error.to_string())
 }

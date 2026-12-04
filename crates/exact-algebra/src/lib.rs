@@ -25,6 +25,7 @@ pub mod parallel;
 pub mod polynomial_product;
 pub mod primes;
 pub mod rational;
+pub mod rational_polynomial;
 pub mod rational_reconstruction;
 pub mod sparse_modular;
 

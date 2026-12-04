@@ -1353,11 +1353,7 @@ fn has_simple_real_roots(p: &[Q]) -> bool {
 
 /// `p / lead(p)`; the zero polynomial stays `[0]`.
 fn monic(p: &[Q]) -> Vec<Q> {
-    let p = vec_poly::trim(p);
-    match p.last().filter(|leading| !leading.is_zero()) {
-        Some(leading) => vec_poly::scale(&p, &leading.recip()),
-        None => p,
-    }
+    vec_poly::trim(crate::Polynomial::new(p.to_vec()).make_monic().coeffs())
 }
 
 // ---------------------------------------------------------------------------

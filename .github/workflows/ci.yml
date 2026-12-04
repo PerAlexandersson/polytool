@@ -101,7 +101,7 @@ jobs:
 
       - name: Check lints
         run: |
-          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features examples -- -D warnings
           for manifest in crates/polytool-*/Cargo.toml; do
             cargo clippy --manifest-path "$manifest" --all-targets --features test-hooks -- -D warnings
           done
@@ -112,7 +112,7 @@ jobs:
         env:
           POLYTOOL_DISCOVERY_ENTRY_SECONDS: "600"
         run: |
-          cargo test --locked --features full-tests,test-hooks --all-targets
+          cargo test --locked --features full-tests,test-hooks,examples --all-targets
           for manifest in crates/polytool-*/Cargo.toml; do
             cargo test --manifest-path "$manifest" --features full-tests,test-hooks --all-targets
           done

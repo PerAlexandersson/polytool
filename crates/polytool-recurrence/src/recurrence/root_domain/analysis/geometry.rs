@@ -107,9 +107,7 @@ pub(super) enum Geometry {
     Unsupported,
 }
 
-pub(in crate::recurrence::root_domain) fn q(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+pub(in crate::recurrence::root_domain) use polytool_core::recurrence::algebra::q;
 
 impl Geometry {
     pub(super) fn of(transformation: &RecurrenceTransformation) -> Result<Self, RecurrenceError> {

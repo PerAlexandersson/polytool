@@ -79,6 +79,7 @@ use crate::operator::OreOperator;
 use crate::row_map::{pull_back, PullbackBounds, RowMapStep};
 use crate::univariate as poly;
 use crate::Rational;
+use exact_algebra::rational::checked_power;
 use num_traits::{One, ToPrimitive, Zero};
 use std::fmt;
 
@@ -137,7 +138,7 @@ pub enum SubstitutionError {
     ZeroParameter,
     /// A Möbius map is singular (`a e - b c = 0`).
     SingularMobius,
-    /// An exponent is not `d_0 + h n` with integers `d_0`, `h`.
+    /// An exponent is not integral-affine, or a required rational power exceeds the supported range.
     InvalidExponent,
 }
 
@@ -176,15 +177,6 @@ fn integer_exponent(exponent: &[Rational]) -> Option<(i64, i64)> {
 fn exponent_at(exponent: &[Rational], n: usize) -> Option<i64> {
     let (d0, h) = integer_exponent(exponent)?;
     d0.checked_add(h.checked_mul(i64::try_from(n).ok()?)?)
-}
-
-fn power(base: &Rational, exponent: i64) -> Rational {
-    let factor = if exponent >= 0 {
-        base.clone()
-    } else {
-        base.recip()
-    };
-    (0..exponent.unsigned_abs()).fold(Rational::one(), |acc, _| acc * &factor)
 }
 
 /// The Möbius parameters `(a, b, c, e, s, degree)`.
@@ -326,10 +318,12 @@ impl Substitution {
             }
             _ => {
                 let (a, b, c, e, s, degree) = self.mobius_parameters()?;
-                let d = usize::try_from(exponent_at(&degree, n)?).ok()?;
+                let exponent = exponent_at(&degree, n)?;
+                let d = usize::try_from(exponent).ok()?;
                 if poly::degree(&row).is_some_and(|k| k > d) {
                     return None;
                 }
+                let scale = checked_power(&s, exponent)?;
                 // Horner in the homogeneous form: with m = deg F,
                 // H_m = f_m, H_k = H_(k+1) (a x + b) + f_k (c x + e)^(m - k),
                 // and G = s^d (c x + e)^(d - m) H_0.
@@ -348,7 +342,7 @@ impl Substitution {
                 for _ in m..d {
                     out = poly::mul(&out, &denominator);
                 }
-                poly::scale(&out, &power(&s, d as i64))
+                poly::scale(&out, &scale)
             }
         })
     }
@@ -356,12 +350,14 @@ impl Substitution {
 
 /// Multiply the term of shift `i` by `ratio^i` (the pullback through the
 /// gauge `ratio^n`).
-fn constant_gauge(op: &OreOperator, ratio: &Rational) -> OreOperator {
+fn constant_gauge(op: &OreOperator, ratio: &Rational) -> Result<OreOperator, SubstitutionError> {
     let mut out = OreOperator::default();
     for ((i, d), c) in &op.0 {
-        out.add_term((*i, *d), c.scale(&power(ratio, *i as i64)));
+        let exponent = i64::try_from(*i).map_err(|_| SubstitutionError::InvalidExponent)?;
+        let factor = checked_power(ratio, exponent).ok_or(SubstitutionError::InvalidExponent)?;
+        out.add_term((*i, *d), c.scale(&factor));
     }
-    out
+    Ok(out)
 }
 
 fn affine(op: &OreOperator, slope: Rational, intercept: Rational) -> OreOperator {
@@ -425,10 +421,16 @@ pub fn pull_back_substitution(
             let (_, h) = integer_exponent(&degree).ok_or(SubstitutionError::InvalidExponent)?;
             if c.is_zero() {
                 // (s e)^(d_n) F((a x + b)/e).
-                let scaled = constant_gauge(op, &power(&(&s * &e), h));
+                let scaled = constant_gauge(
+                    op,
+                    &checked_power(&(&s * &e), h).ok_or(SubstitutionError::InvalidExponent)?,
+                )?;
                 affine(&scaled, &a / &e, &b / &e)
             } else {
-                let scaled = constant_gauge(op, &power(&s, h));
+                let scaled = constant_gauge(
+                    op,
+                    &checked_power(&s, h).ok_or(SubstitutionError::InvalidExponent)?,
+                )?;
                 let outer = affine(&scaled, c.clone(), e.clone());
                 let reversed = reversal(&outer, &degree, bounds)?;
                 let kappa = (&b * &c - &a * &e) / &c;

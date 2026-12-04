@@ -11,6 +11,7 @@ use polytool::recurrence::{
     verify_recurrence_implicit, GeneratingDescription, ImplicitRelationSearchReport,
     ImplicitRelationSearchRequest, ImplicitTransformReport,
 };
+use polytool_json::{FromJson, ToJson};
 use serde_json::json;
 
 pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
@@ -31,12 +32,12 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
     }
     let input = read_stdin_or_exit();
     let outcome = if search {
-        serde_json::from_str::<ImplicitRelationSearchRequest>(&input)
+        ImplicitRelationSearchRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| search_implicit_relations(&request).map_err(error_text))
-            .and_then(|report| serde_json::to_value(report).map_err(error_text))
+            .and_then(|report| report.to_json_value().map_err(error_text))
     } else if verify_search {
-        serde_json::from_str::<ImplicitRelationSearchReport>(&input)
+        ImplicitRelationSearchReport::from_json_str(&input)
             .map_err(error_text)
             .and_then(|report| {
                 verify_implicit_relation_search(&report).map_err(error_text)?;
@@ -50,7 +51,7 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
                 }))
             })
     } else if verify {
-        serde_json::from_str::<ImplicitTransformReport>(&input)
+        ImplicitTransformReport::from_json_str(&input)
             .map_err(error_text)
             .and_then(|report| {
                 verify_recurrence_implicit(&report).map_err(error_text)?;
@@ -64,10 +65,10 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
                 }))
             })
     } else if assess {
-        serde_json::from_str::<GeneratingDescription>(&input)
+        GeneratingDescription::from_json_str(&input)
             .map_err(error_text)
             .and_then(|description| assess_generating_description(&description).map_err(error_text))
-            .and_then(|assessment| serde_json::to_value(assessment).map_err(error_text))
+            .and_then(|assessment| assessment.to_json_value().map_err(error_text))
     } else {
         serde_json::from_str::<serde_json::Value>(&input)
             .map_err(error_text)
@@ -76,7 +77,7 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
                 implicit_transform_recurrence_with_root_domain(&request, root_domain.as_ref())
                     .map_err(error_text)
             })
-            .and_then(|report| serde_json::to_value(report).map_err(error_text))
+            .and_then(|report| report.to_json_value().map_err(error_text))
     };
     print_json_result(outcome, compact);
 }

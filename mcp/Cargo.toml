@@ -13,6 +13,8 @@ publish = false
 [[bin]]
 name = "polytool-mcp"
 path = "src/main.rs"
+# The argument parser and its tests live in the library (`command_line`).
+test = false
 
 # `missing_docs` is deliberately absent: the request and response types derive
 # `JsonSchema`, so their doc comments become the published tool schemas.
@@ -30,6 +32,7 @@ full-tests = []
 
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
+polytool-json = { path = "../crates/polytool-json" }
 num-bigint = "0.4"
 rmcp = { version = "3.8.0", features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

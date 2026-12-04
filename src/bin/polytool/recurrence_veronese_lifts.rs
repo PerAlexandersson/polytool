@@ -10,6 +10,7 @@ use polytool::recurrence::{
     VeroneseSectionLiftOptions, VeroneseSectionLiftReport,
 };
 use polytool::Polynomial;
+use polytool_json::ToJson;
 
 fn polynomial_text(row: &[BigRational]) -> String {
     Polynomial::new(row.to_vec()).to_string()
@@ -116,7 +117,9 @@ pub(crate) fn cmd_recurrence_veronese_lifts(args: &[String]) {
     if json {
         println!(
             "{}",
-            serde_json::to_string_pretty(&report).expect("serialize Veronese lift report")
+            report
+                .to_json_string_pretty()
+                .expect("serialize Veronese lift report")
         );
     } else {
         print_report_text(&report);

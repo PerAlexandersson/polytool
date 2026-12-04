@@ -208,7 +208,7 @@ pub fn verify_latex_recurrence_output(
     {
         limit = limit
             .max(polynomial.coeffs.len())
-            .max(polynomial.coefficient_width());
+            .max(polynomial.variable_width());
     }
     limit = limit.max(seeds.iter().map(Vec::len).max().unwrap_or(0));
     let formulas = text

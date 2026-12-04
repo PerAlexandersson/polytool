@@ -31,7 +31,7 @@ impl Context {
             if top > allowed {
                 // The coefficient of x^top is a nonzero polynomial in n: it
                 // is nonzero at some n of the class.
-                let excess = column(&coefficients, top as usize);
+                let excess = coefficients.variable_coefficient(top as usize);
                 let witness = (0..=excess.len()).find_map(|m| {
                     let n = c + law.period * m;
                     (!vec_poly::evaluate(&excess, &integer(n as i64)).is_zero()).then_some(n)
@@ -89,7 +89,7 @@ impl Context {
             if gap < 0 {
                 continue;
             }
-            let top = column(&coefficients, gap as usize + order);
+            let top = coefficients.variable_coefficient(gap as usize + order);
             let factor = falling_factorial_on_class(
                 law.degree_at(c - lag).unwrap(),
                 law.growth_per_period,
@@ -202,8 +202,8 @@ impl Context {
 
     /// The pairs `(B_j, A_j)` of non-derivative and first-derivative
     /// coefficients by lag, on a class.
-    fn paired_terms(&self, class: &Class) -> BTreeMap<usize, (Bivariate, Bivariate)> {
-        let mut pairs: BTreeMap<usize, (Bivariate, Bivariate)> = BTreeMap::new();
+    fn paired_terms(&self, class: &Class) -> BTreeMap<usize, (BivarPoly, BivarPoly)> {
+        let mut pairs: BTreeMap<usize, (BivarPoly, BivarPoly)> = BTreeMap::new();
         for (lag, order, coefficients) in self.class_terms(class) {
             let entry = pairs.entry(lag).or_default();
             let target = if order == 0 {
@@ -211,7 +211,7 @@ impl Context {
             } else {
                 &mut entry.1
             };
-            *target = add_bivariate(target, &coefficients);
+            *target = target.add(&coefficients);
         }
         pairs
     }
@@ -236,7 +236,7 @@ impl Context {
                 integer(law.degree_at(c - lag).unwrap() as i64),
                 integer(law.growth_per_period as i64),
             ];
-            let a0 = on(column(&a, 0));
+            let a0 = on(a.variable_coefficient(0));
             if !a0.is_empty() {
                 hypotheses.push(sign_hypothesis(
                     &format!("derivative_constant_nonnegative_lag_{lag}_class_{c}"),
@@ -251,8 +251,8 @@ impl Context {
             }
             let top = x_degree(&b).max(x_degree(&a).map(|d| d.saturating_sub(1)));
             for i in 0..=top.unwrap_or(0) {
-                let bi = on(column(&b, i));
-                let ai = on(column(&a, i + 1));
+                let bi = on(b.variable_coefficient(i));
+                let ai = on(a.variable_coefficient(i + 1));
                 if bi.is_empty() && ai.is_empty() {
                     continue;
                 }
@@ -386,17 +386,17 @@ impl Context {
             let level = |i: i64, shift: i64| -> Vec<Q> {
                 let r = vec_poly::add(&previous, &[integer(-shift)]).stripped();
                 let b_part = if i >= 0 {
-                    on(column(&b, i as usize))
+                    on(b.variable_coefficient(i as usize))
                 } else {
                     Vec::new()
                 };
                 vec_poly::add(
                     &b_part,
-                    &vec_poly::mul(&on(column(&a, (i + 1) as usize)), &r),
+                    &vec_poly::mul(&on(a.variable_coefficient((i + 1) as usize)), &r),
                 )
                 .stripped()
             };
-            let a_top = on(column(&a, m + 1));
+            let a_top = on(a.variable_coefficient(m + 1));
             let m_signed = m as i64;
             let top = level(m_signed, 0);
             let next = level(m_signed - 1, 0);

@@ -1,7 +1,7 @@
 //! Complete lag/derivative trade-offs for A171608.
 //! Source: the generated A171608 recurrence definition (rows checked against
 //! the OEIS data).
-//! Run: cargo run -p polytool --example recurrence_spaces > spaces.json
+//! Run: cargo run -p polytool --features examples --example recurrence_spaces > spaces.json
 //! Add `-- hermite` for a polynomial-index source, `-- automatic` for n! X^n,
 //! or `-- rescaled` for A007318 rows (1+X)^n after dividing coefficient k by k!.
 //! All source generation uses ConstantLagSource or IndexedLagSource.

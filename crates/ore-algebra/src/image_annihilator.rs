@@ -81,6 +81,41 @@ use num_traits::{One, Signed, Zero};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
+/// Count coefficients in the lower shifts and the single leading coefficient.
+pub(crate) fn checked_ansatz_size(
+    order: usize,
+    derivative: usize,
+    shift: usize,
+    index_degree: usize,
+    variable_degree: usize,
+) -> Option<usize> {
+    let lower = if order == 0 {
+        0
+    } else {
+        order
+            .checked_mul(derivative.checked_add(1)?)?
+            .checked_mul(shift.checked_add(1)?)?
+    };
+    lower
+        .checked_add(1)?
+        .checked_mul(index_degree.checked_add(1)?)?
+        .checked_mul(variable_degree.checked_add(1)?)
+}
+
+/// Distinct coefficient-degree bounds 0, 1, 2, 4, ..., ending at the maximum.
+pub(crate) fn ansatz_degrees(maximum: usize) -> Vec<usize> {
+    let mut degrees = vec![0];
+    let mut degree = 1;
+    while degree < maximum {
+        degrees.push(degree);
+        degree = degree.saturating_mul(2);
+    }
+    if maximum != 0 {
+        degrees.push(maximum);
+    }
+    degrees
+}
+
 /// The bounds of one ansatz `M = m_R S^R + sum_(i < R, d <= J) m_(i,d) D^d S^i`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AnsatzShape {
@@ -95,10 +130,19 @@ pub struct AnsatzShape {
 }
 
 impl AnsatzShape {
-    /// The number of unknown rational coefficients.
+    /// Number of unknown rational coefficients, saturated at `usize::MAX`.
     pub fn unknowns(&self) -> usize {
-        let monomials = (self.index_degree + 1) * (self.variable_degree + 1);
-        monomials * (self.order * (self.derivative_order + 1) + 1)
+        self.checked_unknowns().unwrap_or(usize::MAX)
+    }
+
+    fn checked_unknowns(&self) -> Option<usize> {
+        checked_ansatz_size(
+            self.order,
+            self.derivative_order,
+            0,
+            self.index_degree,
+            self.variable_degree,
+        )
     }
 
     pub(crate) fn dominated_by(&self, other: &Self) -> bool {
@@ -453,14 +497,15 @@ fn certify_normalized(
 /// separate maxima).
 pub(crate) fn shapes(order: usize, budget: &ImageAnnihilatorBudget) -> Vec<AnsatzShape> {
     let max_degree = budget.max_index_degree.max(budget.max_variable_degree);
-    let mut degrees = vec![0, 1];
-    while *degrees.last().expect("nonempty") < max_degree {
-        let next = (degrees.last().expect("nonempty") * 2).min(max_degree);
-        degrees.push(next);
-    }
+    let degrees = ansatz_degrees(max_degree);
     let mut pairs = Vec::new();
-    for r in order.max(1)..=order + budget.max_order_increase {
-        for d in 0..=budget.max_derivative_order {
+    for r in order.max(1)
+        ..=order
+            .saturating_add(budget.max_order_increase)
+            .min(budget.max_unknowns.saturating_sub(1))
+    {
+        let max_lower = budget.max_unknowns.saturating_sub(1) / r;
+        for d in 0..=budget.max_derivative_order.min(max_lower - 1) {
             pairs.push((r, d));
         }
     }
@@ -474,7 +519,11 @@ pub(crate) fn shapes(order: usize, budget: &ImageAnnihilatorBudget) -> Vec<Ansat
                 index_degree: (*g).min(budget.max_index_degree),
                 variable_degree: (*g).min(budget.max_variable_degree),
             };
-            if shape.unknowns() <= budget.max_unknowns && !out.contains(&shape) {
+            if shape
+                .checked_unknowns()
+                .is_some_and(|count| count <= budget.max_unknowns)
+                && !out.contains(&shape)
+            {
                 out.push(shape);
             }
         }

@@ -1,7 +1,7 @@
 //! Recognize Pascal rows as rows of a planar strip digraph and check the
 //! chain polynomials of a lower-unitriangular TNN matrix.
 //!
-//! Run with `cargo run --example brenti_recognition`.
+//! Run with `cargo run --features examples --example brenti_recognition`.
 
 use num_bigint::BigInt;
 use polytool::numeric::binomial_bigint;

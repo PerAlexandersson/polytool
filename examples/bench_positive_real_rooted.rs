@@ -3,7 +3,7 @@
 //! Run with:
 //!
 //! ```text
-//! cargo run --release -p polytool --example bench_positive_real_rooted
+//! cargo run --release -p polytool --features examples --example bench_positive_real_rooted
 //! ```
 
 use num_bigint::BigInt;

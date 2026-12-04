@@ -146,15 +146,15 @@ fn split_row(p: &[Q], n: usize) -> (Vec<Q>, Vec<Q>) {
     (even, odd)
 }
 
-fn split_bivariate(p: &Bp, n: usize) -> (Bp, Bp) {
-    let (even, odd): (Vec<_>, Vec<_>) = p.iter().map(|row| split_row(row, n)).unzip();
+fn split_bivariate(p: &BivarPoly, n: usize) -> (BivarPoly, BivarPoly) {
+    let (even, odd): (Vec<_>, Vec<_>) = p.coeffs.iter().map(|row| split_row(row, n)).unzip();
     (bp_trim(even), bp_trim(odd))
 }
 
 /// The common index `valuation + degree` of every nonzero row, if any.
-fn symmetry_center(p: &Bp) -> Option<usize> {
+fn symmetry_center(p: &BivarPoly) -> Option<usize> {
     let mut center = None;
-    for row in p {
+    for row in &p.coeffs {
         let Some(degree) = vec_poly::degree(row) else {
             continue;
         };
@@ -168,7 +168,7 @@ fn symmetry_center(p: &Bp) -> Option<usize> {
     center
 }
 
-fn part_from(map: &BTreeMap<PieceKey, Bp>) -> GammaRelationPart {
+fn part_from(map: &BTreeMap<PieceKey, BivarPoly>) -> GammaRelationPart {
     let vanishes = map.values().all(bp_is_zero);
     let leader_vanishes = map.get(&PieceKey::Lhs).is_none_or(bp_is_zero);
     let relation = assemble_rule(map.clone());
@@ -191,10 +191,11 @@ fn part_from(map: &BTreeMap<PieceKey, Bp>) -> GammaRelationPart {
     }
 }
 
-fn proportional(even: &BTreeMap<PieceKey, Bp>, odd: &BTreeMap<PieceKey, Bp>) -> bool {
+fn proportional(even: &BTreeMap<PieceKey, BivarPoly>, odd: &BTreeMap<PieceKey, BivarPoly>) -> bool {
     let keys: Vec<&PieceKey> = even.keys().chain(odd.keys()).collect();
-    let get =
-        |map: &BTreeMap<PieceKey, Bp>, key: &PieceKey| map.get(key).cloned().unwrap_or_default();
+    let get = |map: &BTreeMap<PieceKey, BivarPoly>, key: &PieceKey| {
+        map.get(key).cloned().unwrap_or_default()
+    };
     let Some(pivot) = keys
         .iter()
         .find(|key| !bp_is_zero(&get(even, key)) || !bp_is_zero(&get(odd, key)))
@@ -242,7 +243,7 @@ pub fn transport_gamma(
     let one_minus_x = vec![Q::one(), -Q::one()];
 
     // Pieces E * u^e of the identity divided by u^(d_m).
-    let mut pieces: Vec<(PieceKey, Bp, i64)> = Vec::new();
+    let mut pieces: Vec<(PieceKey, BivarPoly, i64)> = Vec::new();
     let lhs = rule
         .denominator
         .as_ref()
@@ -265,9 +266,9 @@ pub fn transport_gamma(
         let hr = checked(h.checked_mul(r))?;
         // d_(m-r) = (w - h r) + h m.
         let degree = bp_affine_index(q(checked(w.checked_sub(hr))?), q(h));
-        let mut t: Vec<Bp> = vec![bp_constant(Q::one())];
+        let mut t: Vec<BivarPoly> = vec![bp_constant(Q::one())];
         for order in 0..term.deriv_order {
-            let mut next: Vec<Bp> = vec![Vec::new(); t.len() + 1];
+            let mut next: Vec<BivarPoly> = vec![BivarPoly::default(); t.len() + 1];
             for (i, ti) in t.iter().enumerate() {
                 let shift = checked((order as i64).checked_add(2 * i as i64))?;
                 let factor = bp_add(&degree, &bp_constant(q(-shift)));
@@ -309,7 +310,7 @@ pub fn transport_gamma(
     }
 
     let shift = pieces.iter().map(|(_, _, e)| -e).max().unwrap_or(0).max(0);
-    let mut combined: BTreeMap<PieceKey, Bp> = BTreeMap::new();
+    let mut combined: BTreeMap<PieceKey, BivarPoly> = BTreeMap::new();
     for (key, poly, exponent) in pieces {
         let power = usize::try_from(shift + exponent).expect("nonnegative by choice of shift");
         let scaled = bp_mul_x(&poly, &vec_poly::pow(&u, power));

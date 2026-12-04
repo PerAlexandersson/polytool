@@ -187,14 +187,9 @@ pub struct VariablePredecessorCertificate {
     pub reference: String,
 }
 
-fn trim(mut coefficients: Vec<BigRational>) -> Vec<BigRational> {
-    crate::vec_poly::strip_trailing_zeros(&mut coefficients);
-    coefficients
-}
+use crate::vec_poly::stripped_coefficients;
 
-fn rational(n: usize) -> BigRational {
-    BigRational::from_integer(BigInt::from(n))
-}
+use crate::recurrence::algebra::q_usize as rational;
 
 fn strings(values: &[BigRational]) -> Vec<String> {
     values.iter().map(format_rational_coeff).collect()
@@ -250,7 +245,7 @@ fn polynomial_weight_shift(coefficients: &[BigRational]) -> Result<usize, Renewa
 fn certify_polynomial_weight(
     coefficients: &[BigRational],
 ) -> Result<WeightCertificate, RenewalError> {
-    let coefficients = trim(coefficients.to_vec());
+    let coefficients = stripped_coefficients(coefficients);
     let Some(leading) = coefficients.last() else {
         return Ok(WeightCertificate::Polynomial {
             coefficients: Vec::new(),
@@ -269,17 +264,17 @@ fn certify_polynomial_weight(
             + BigRational::one();
         let witness = bound.ceil().to_integer().max(BigInt::one());
         let value =
-            crate::vec_poly::evaluate(&coefficients, &BigRational::from_integer(witness.clone()));
+            crate::vec_poly::evaluate(coefficients, &BigRational::from_integer(witness.clone()));
         debug_assert!(value.is_negative());
         return Err(RenewalError::NegativeLeadingCoefficient {
             index: witness,
             value: format_rational_coeff(&value),
         });
     }
-    let shift = polynomial_weight_shift(&coefficients)?;
+    let shift = polynomial_weight_shift(coefficients)?;
     let mut checked_values = Vec::with_capacity(shift - 1);
     for n in 1..shift {
-        let value = evaluate(&coefficients, n);
+        let value = evaluate(coefficients, n);
         if value.is_negative() {
             return Err(RenewalError::NegativeWeight {
                 kind: None,
@@ -290,8 +285,8 @@ fn certify_polynomial_weight(
         checked_values.push(value);
     }
     Ok(WeightCertificate::Polynomial {
-        shifted_coefficients: strings(&taylor_shift(&coefficients, shift)),
-        coefficients: strings(&coefficients),
+        shifted_coefficients: strings(&taylor_shift(coefficients, shift)),
+        coefficients: strings(coefficients),
         shift,
         checked_values: strings(&checked_values),
     })
@@ -495,12 +490,12 @@ impl VariablePredecessorRecurrence {
                     checked_values,
                 },
             ) => {
-                let coefficients = trim(coefficients.clone());
+                let coefficients = stripped_coefficients(coefficients);
                 if parse(stored)? != coefficients || *shift == 0 {
                     return Err(RenewalError::CertificateWeightPolynomialMismatch);
                 }
                 let shifted = parse(shifted_coefficients)?;
-                if shifted != taylor_shift(&coefficients, *shift)
+                if shifted != taylor_shift(coefficients, *shift)
                     || shifted.iter().any(Signed::is_negative)
                 {
                     return Err(RenewalError::CertificateShiftedCoefficientsInvalid);
@@ -511,7 +506,7 @@ impl VariablePredecessorRecurrence {
                     || values
                         .iter()
                         .enumerate()
-                        .any(|(k, v)| *v != evaluate(&coefficients, k + 1))
+                        .any(|(k, v)| *v != evaluate(coefficients, k + 1))
                 {
                     return Err(RenewalError::CertificateCheckedValuesInvalid);
                 }
@@ -573,7 +568,7 @@ impl VariablePredecessorRecurrence {
         };
         let weight = match &self.weight {
             PredecessorWeight::Polynomial { coefficients } => PredecessorWeight::Polynomial {
-                coefficients: taylor_shift(&trim(coefficients.clone()), shift),
+                coefficients: taylor_shift(stripped_coefficients(coefficients), shift),
             },
             PredecessorWeight::Periodic { values } if !values.is_empty() => {
                 let mut values = values.clone();
@@ -600,8 +595,9 @@ impl VariablePredecessorRecurrence {
         };
         let w = match &self.weight {
             PredecessorWeight::Polynomial { coefficients } => {
-                let coeffs = trim(coefficients.clone())
-                    .into_iter()
+                let coeffs = stripped_coefficients(coefficients)
+                    .iter()
+                    .cloned()
                     .map(|c| vec![c])
                     .collect::<Vec<_>>();
                 if coeffs.is_empty() {

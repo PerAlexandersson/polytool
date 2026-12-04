@@ -68,6 +68,7 @@ use polytool::recurrence::{
     format_rational_coeff, AdaptiveSearchOutcome, BigRational, RecurrenceJson,
 };
 use polytool::*;
+use polytool_json::{FromJson, ToJson};
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{Implementation, ServerCapabilities, ServerConfig},
@@ -609,7 +610,8 @@ impl PolynomialToolsServer {
                                 .to_python_definition_rational_indexed(&seeds, first)
                         }),
                         recurrence_json: include_code.then(|| {
-                            serde_json::to_string_pretty(&record)
+                            record
+                                .to_json_string_pretty()
                                 .expect("serialize recurrence JSON")
                         }),
                         unknowns: Some(result.num_unknowns),
@@ -700,7 +702,7 @@ impl PolynomialToolsServer {
                 item.latex = normalized.to_latex();
             }
             let serde_json::Value::Object(fields) =
-                serde_json::to_value(report).expect("serialize recurrence menu")
+                report.to_json_value().expect("serialize recurrence menu")
             else {
                 unreachable!("recurrence report is an object")
             };
@@ -718,7 +720,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.request.to_string(), "recurrence-space request")
             .map_err(invalid_params)?;
         let request: polytool::recurrence::RecurrenceSpaceRequest =
-            serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RecurrenceSpaceRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
         request
             .limits
             .check_ceiling(&Default::default())
@@ -726,7 +729,7 @@ impl PolynomialToolsServer {
         let report =
             polytool::recurrence::find_recurrence_spaces(&request).map_err(invalid_params)?;
         let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize recurrence spaces")
+            report.to_json_value().expect("serialize recurrence spaces")
         else {
             unreachable!()
         };
@@ -743,12 +746,14 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.report.to_string(), "recurrence-space report")
             .map_err(invalid_params)?;
         let report: polytool::recurrence::RecurrenceSpaces =
-            serde_json::from_value(input.report).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RecurrenceSpaces::from_json_value(input.report)
+                .map_err(|e| invalid_params(e.to_string()))?;
         let request = match input.expected_request {
             Some(value) => {
                 validate_mcp_text(&value.to_string(), "expected request")
                     .map_err(invalid_params)?;
-                serde_json::from_value(value).map_err(|e| invalid_params(e.to_string()))?
+                polytool::recurrence::RecurrenceSpaceRequest::from_json_value(value)
+                    .map_err(|e| invalid_params(e.to_string()))?
             }
             None => report.request.clone(),
         };
@@ -781,15 +786,17 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.request.to_string(), "recurrence-transform request")
             .map_err(invalid_params)?;
         let request: polytool::recurrence::RecurrenceTransformRequest =
-            serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RecurrenceTransformRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
         request
             .limits
             .check_ceiling(&Default::default())
             .map_err(invalid_params)?;
         let report =
             polytool::recurrence::transform_recurrence(&request).map_err(invalid_params)?;
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize recurrence transform")
+        let serde_json::Value::Object(fields) = report
+            .to_json_value()
+            .expect("serialize recurrence transform")
         else {
             unreachable!()
         };
@@ -806,7 +813,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.report.to_string(), "recurrence-transform report")
             .map_err(invalid_params)?;
         let report: polytool::recurrence::RecurrenceTransformReport =
-            serde_json::from_value(input.report).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RecurrenceTransformReport::from_json_value(input.report)
+                .map_err(|e| invalid_params(e.to_string()))?;
         report
             .request
             .limits
@@ -833,10 +841,11 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.request.to_string(), "root-enclosures request")
             .map_err(invalid_params)?;
         let request: polytool::recurrence::RootEnclosureRequest =
-            serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RootEnclosureRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
         let report = polytool::recurrence::root_enclosures(&request).map_err(invalid_params)?;
         let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize root enclosures")
+            report.to_json_value().expect("serialize root enclosures")
         else {
             unreachable!()
         };
@@ -854,18 +863,19 @@ impl PolynomialToolsServer {
             .map_err(invalid_params)?;
         let value = if input.verify {
             let report: polytool::recurrence::InterlacingRefinementReport =
-                serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+                polytool::recurrence::InterlacingRefinementReport::from_json_value(input.request)
+                    .map_err(|e| invalid_params(e.to_string()))?;
             polytool::recurrence::verify_interlacing_refinements(&report)
                 .map_err(invalid_params)?;
             json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay})
         } else {
             let request: polytool::recurrence::InterlacingRefinementRequest =
-                serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
-            serde_json::to_value(
-                polytool::recurrence::discover_interlacing_refinements(&request)
-                    .map_err(invalid_params)?,
-            )
-            .map_err(|e| invalid_params(e.to_string()))?
+                polytool::recurrence::InterlacingRefinementRequest::from_json_value(input.request)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::discover_interlacing_refinements(&request)
+                .map_err(invalid_params)?
+                .to_json_value()
+                .map_err(|e| invalid_params(e.to_string()))?
         };
         let serde_json::Value::Object(fields) = value else {
             unreachable!()
@@ -884,16 +894,18 @@ impl PolynomialToolsServer {
             .map_err(invalid_params)?;
         let value = if input.verify {
             let report: polytool::recurrence::MatrixOrbitReport =
-                serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+                polytool::recurrence::MatrixOrbitReport::from_json_value(input.request)
+                    .map_err(|e| invalid_params(e.to_string()))?;
             polytool::recurrence::verify_matrix_orbit(&report).map_err(invalid_params)?;
             json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay})
         } else {
             let request: polytool::recurrence::MatrixOrbitRequest =
-                serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
-            serde_json::to_value(
-                polytool::recurrence::check_matrix_orbit(&request).map_err(invalid_params)?,
-            )
-            .map_err(|e| invalid_params(e.to_string()))?
+                polytool::recurrence::MatrixOrbitRequest::from_json_value(input.request)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::check_matrix_orbit(&request)
+                .map_err(invalid_params)?
+                .to_json_value()
+                .map_err(|e| invalid_params(e.to_string()))?
         };
         let serde_json::Value::Object(fields) = value else {
             unreachable!()
@@ -922,8 +934,9 @@ impl PolynomialToolsServer {
             root_domain.as_ref(),
         )
         .map_err(invalid_params)?;
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize implicit transport")
+        let serde_json::Value::Object(fields) = report
+            .to_json_value()
+            .expect("serialize implicit transport")
         else {
             unreachable!()
         };
@@ -940,7 +953,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.report.to_string(), "recurrence-implicit report")
             .map_err(invalid_params)?;
         let report: polytool::recurrence::ImplicitTransformReport =
-            serde_json::from_value(input.report).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::ImplicitTransformReport::from_json_value(input.report)
+                .map_err(|e| invalid_params(e.to_string()))?;
         report
             .request
             .limits
@@ -967,14 +981,15 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.description.to_string(), "generating description")
             .map_err(invalid_params)?;
         let description: polytool::recurrence::GeneratingDescription =
-            serde_json::from_value(input.description).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::GeneratingDescription::from_json_value(input.description)
+                .map_err(|e| invalid_params(e.to_string()))?;
         if description.seeds.len() > crate::limits::MCP_MAX_RECURRENCE_INPUT_ROWS {
             return Err(invalid_params("too many seed rows".to_string()));
         }
         let assessment = polytool::recurrence::assess_generating_description(&description)
             .map_err(invalid_params)?;
         let serde_json::Value::Object(fields) =
-            serde_json::to_value(assessment).expect("serialize assessment")
+            assessment.to_json_value().expect("serialize assessment")
         else {
             unreachable!()
         };
@@ -994,7 +1009,7 @@ impl PolynomialToolsServer {
             ));
         }
         validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let recurrence_json: RecurrenceJson = serde_json::from_str(&input.recurrence_json)
+        let recurrence_json: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
             .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
         let (recurrence, first_index, initial_polys) = recurrence_json
             .to_recurrence_parts()
@@ -1050,9 +1065,9 @@ impl PolynomialToolsServer {
         let record: RecurrenceJson = match input.recurrence_json {
             serde_json::Value::String(text) => {
                 validate_mcp_text(&text, "recurrence JSON").map_err(invalid_params)?;
-                serde_json::from_str(&text)
+                RecurrenceJson::from_json_str(&text)
             }
-            object => serde_json::from_value(object),
+            object => RecurrenceJson::from_json_value(object),
         }
         .map_err(|e| invalid_params(format!("failed to parse recurrence JSON: {e}")))?;
         let (rule, _, seeds) = record
@@ -1070,7 +1085,8 @@ impl PolynomialToolsServer {
         };
         let report = polytool::bkw::certified::certify_recurrence(&record, &options)
             .map_err(|e| invalid_params(e.to_string()))?;
-        serde_json::to_value(report)
+        report
+            .to_json_value()
             .map(Json)
             .map_err(|e| invalid_params(e.to_string()))
     }
@@ -1243,7 +1259,7 @@ impl PolynomialToolsServer {
             find_veronese_section_lifts, VeroneseSectionLiftOptions, MAX_VERONESE_SECTION_MODULUS,
         };
         validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let record: RecurrenceJson = serde_json::from_str(&input.recurrence_json)
+        let record: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
             .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
         let (recurrence, first_index, initial_rows) = record
             .to_recurrence_parts()
@@ -1289,8 +1305,9 @@ impl PolynomialToolsServer {
         };
         let report = find_veronese_section_lifts(&recurrence, &initial_rows, first_index, &options)
             .map_err(invalid_params)?;
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize Veronese lift report")
+        let serde_json::Value::Object(fields) = report
+            .to_json_value()
+            .expect("serialize Veronese lift report")
         else {
             unreachable!("the Veronese lift report is an object")
         };
@@ -1313,14 +1330,15 @@ impl PolynomialToolsServer {
             VeroneseSectionCertifyOptions,
         };
         validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let record: RecurrenceJson = serde_json::from_str(&input.recurrence_json)
+        let record: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
             .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
         let (recurrence, first_index, initial_rows) = record
             .to_recurrence_parts()
             .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
         validate_recurrence_for_generation(&recurrence, &initial_rows)?;
-        let candidate: VeroneseSectionCandidate = serde_json::from_value(input.candidate)
-            .map_err(|error| invalid_params(format!("invalid candidate: {error}")))?;
+        let candidate: VeroneseSectionCandidate =
+            VeroneseSectionCandidate::from_json_value(input.candidate)
+                .map_err(|error| invalid_params(format!("invalid candidate: {error}")))?;
         let (parent, _, parent_rows) = candidate
             .parent
             .to_recurrence_parts()
@@ -1347,8 +1365,9 @@ impl PolynomialToolsServer {
         let attestations = attestations
             .into_iter()
             .map(|value| {
-                let attestation: VeroneseParentAttestation = serde_json::from_value(value)
-                    .map_err(|error| invalid_params(format!("invalid attestation: {error}")))?;
+                let attestation: VeroneseParentAttestation =
+                    VeroneseParentAttestation::from_json_value(value)
+                        .map_err(|error| invalid_params(format!("invalid attestation: {error}")))?;
                 let (rule, _, rows) =
                     attestation
                         .recurrence
@@ -1382,8 +1401,9 @@ impl PolynomialToolsServer {
             &options,
         )
         .map_err(invalid_params)?;
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(certification).expect("serialize Veronese certification")
+        let serde_json::Value::Object(fields) = certification
+            .to_json_value()
+            .expect("serialize Veronese certification")
         else {
             unreachable!("the Veronese certification is an object")
         };
@@ -1918,7 +1938,7 @@ impl PolynomialToolsServer {
             python: include_code.then(|| {
                 recurrence.to_python_definition_rational_indexed(&initial_rows, first_index)
             }),
-            recurrence_json: serde_json::to_string(&record).unwrap(),
+            recurrence_json: record.to_json_string().unwrap(),
         }))
     }
 
@@ -2066,15 +2086,17 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.request.to_string(), "representation-search request")
             .map_err(invalid_params)?;
         let request: polytool::recurrence::RepresentationSearchRequest =
-            serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RepresentationSearchRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
         request
             .limits
             .check_ceiling(&polytool::recurrence::RepresentationSearchLimits::service_ceiling())
             .map_err(invalid_params)?;
         let report =
             polytool::recurrence::search_representations(&request).map_err(invalid_params)?;
-        let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize representation search")
+        let serde_json::Value::Object(fields) = report
+            .to_json_value()
+            .expect("serialize representation search")
         else {
             unreachable!()
         };
@@ -2091,7 +2113,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.report.to_string(), "representation-search report")
             .map_err(invalid_params)?;
         let report: polytool::recurrence::RepresentationSearchReport =
-            serde_json::from_value(input.report).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::RepresentationSearchReport::from_json_value(input.report)
+                .map_err(|e| invalid_params(e.to_string()))?;
         report
             .request
             .limits
@@ -2130,7 +2153,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.request.to_string(), "implicit-search request")
             .map_err(invalid_params)?;
         let request: polytool::recurrence::ImplicitRelationSearchRequest =
-            serde_json::from_value(input.request).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::ImplicitRelationSearchRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
         request
             .limits
             .check_ceiling(&Default::default())
@@ -2138,7 +2162,7 @@ impl PolynomialToolsServer {
         let report =
             polytool::recurrence::search_implicit_relations(&request).map_err(invalid_params)?;
         let serde_json::Value::Object(fields) =
-            serde_json::to_value(report).expect("serialize implicit search")
+            report.to_json_value().expect("serialize implicit search")
         else {
             unreachable!()
         };
@@ -2155,7 +2179,8 @@ impl PolynomialToolsServer {
         validate_mcp_text(&input.report.to_string(), "implicit-search report")
             .map_err(invalid_params)?;
         let report: polytool::recurrence::ImplicitRelationSearchReport =
-            serde_json::from_value(input.report).map_err(|e| invalid_params(e.to_string()))?;
+            polytool::recurrence::ImplicitRelationSearchReport::from_json_value(input.report)
+                .map_err(|e| invalid_params(e.to_string()))?;
         report
             .request
             .limits

@@ -17,6 +17,7 @@
 //! cached.  A budget of zero disables the cache.
 
 use polytool::recurrence::RecurrenceProofDiscoveryReport;
+use polytool_json::ToJson;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -38,7 +39,7 @@ impl CachedReport {
         match self {
             Self::Json(value) => Arc::clone(value),
             Self::RecurrenceProofDiscovery(report) => {
-                Arc::new(serde_json::to_value(report.as_ref()).expect("serialize proof report"))
+                Arc::new(report.to_json_value().expect("serialize proof report"))
             }
         }
     }

@@ -90,7 +90,7 @@ impl Recurrence {
             return Ok(Vec::new());
         };
         let mut gcd = Polynomial::<BigRational>::zero();
-        for j in 0..leader.coefficient_width() {
+        for j in 0..leader.variable_width() {
             gcd = gcd.gcd(&Polynomial::new(
                 leader
                     .coeffs

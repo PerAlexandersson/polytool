@@ -67,14 +67,8 @@ pub(super) struct RolleForm {
     pub(super) normalization: Option<LeftHandFactorNormalization>,
 }
 
-fn trim_rows(mut rows: Vec<Vec<Q>>) -> Vec<Vec<Q>> {
-    for row in &mut rows {
-        vec_poly::strip_trailing_zeros(row);
-    }
-    while rows.last().is_some_and(Vec::is_empty) {
-        rows.pop();
-    }
-    rows
+fn trim_rows(rows: Vec<Vec<Q>>) -> Vec<Vec<Q>> {
+    BivarPoly { coeffs: rows }.normalized().coeffs
 }
 
 pub(super) fn match_rolle_form(rule: &Recurrence) -> Result<RolleForm, RecurrenceError> {

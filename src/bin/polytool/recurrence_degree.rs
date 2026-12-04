@@ -8,6 +8,7 @@ use polytool::recurrence::{
     certify_leading_coefficient, LeadingCoefficientCertificate, LeadingCoefficientOptions,
     LiftHypothesisStatus,
 };
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_recurrence_degree(args: &[String]) {
     match run(args) {
@@ -33,7 +34,8 @@ fn run(args: &[String]) -> Result<bool, String> {
             return Err("--verify cannot be combined with search flags".into());
         }
         let certificate: LeadingCoefficientCertificate =
-            serde_json::from_str(&read_stdin_or_exit()).map_err(error_text)?;
+            LeadingCoefficientCertificate::from_json_str(&read_stdin_or_exit())
+                .map_err(error_text)?;
         check_limits(&certificate.options)?;
         certificate.verify().map_err(error_text)?;
         if json {
@@ -60,7 +62,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     if json {
         println!(
             "{}",
-            serde_json::to_string_pretty(&certificate).map_err(error_text)?
+            certificate.to_json_string_pretty().map_err(error_text)?
         );
     } else {
         print_text(&certificate);

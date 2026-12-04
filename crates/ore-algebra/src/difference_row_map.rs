@@ -60,7 +60,6 @@
 //! steps, for `L` free of `E`, by [`crate::push_forward`]; a substitution,
 //! for `L` free of `E`, by [`crate::push_forward_substitution`].
 
-use crate::bivariate::BivariatePolynomial;
 use crate::differential_difference::DifferentialDifferenceOperator;
 use crate::falling_factorial::{
     conjugate_to_falling_factorial_basis, conjugate_to_power_basis,
@@ -447,13 +446,7 @@ pub fn pull_back_difference(
     Ok((current, poly::trim(&base_factor)))
 }
 
-/// `prod_(t = from..=to) p(n + t)` (one when `from > to`).
-fn shifted_product(p: &[Rational], from: i64, to: i64) -> BivariatePolynomial {
-    let p = BivariatePolynomial::from_index_polynomial(p);
-    (from..=to).fold(BivariatePolynomial::one(), |acc, t| {
-        acc.multiply(&p.shift_index(t))
-    })
-}
+use crate::row_map::shifted_product;
 
 /// An annihilator of `G` from an annihilator `op` of `F` (module
 /// documentation), or `None` when the step has no push-forward for `op` or

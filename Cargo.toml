@@ -36,21 +36,122 @@ default = ["parallel", "cli"]
 parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel"]
 # The `polytool` command-line binary (clap). Library users that do not need it, such as
 # the MCP server, the web app and the Python bindings, turn default features off.
-cli = ["dep:clap", "dep:clap_complete"]
+cli = ["dep:clap", "dep:clap_complete", "dep:polytool-json"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
 full-tests = ["polytool-proofs/full-tests", "polytool-combinatorics/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
 test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks"]
+# The programs in `examples/` (`cargo run --features examples --example NAME`). Without it
+# `cargo test` does not build and relink them after every library change; CI enables it.
+examples = []
 
 [[bin]]
 name = "polytool"
 path = "src/bin/polytool/main.rs"
 required-features = ["cli"]
 
+[[example]]
+name = "bench_bareiss_vs_modular_linalg"
+required-features = ["examples"]
+
+[[example]]
+name = "bench_bezout_vs_sturm"
+required-features = ["examples"]
+
+[[example]]
+name = "bench_positive_real_rooted"
+required-features = ["examples"]
+
+[[example]]
+name = "bench_streaming_prs"
+required-features = ["examples"]
+
+[[example]]
+name = "benchmark_exact_solving"
+required-features = ["examples"]
+
+[[example]]
+name = "benchmark_rational_square"
+required-features = ["examples"]
+
+[[example]]
+name = "benchmark_recurrence_fixtures"
+required-features = ["examples"]
+
+[[example]]
+name = "brenti_recognition"
+required-features = ["examples"]
+
+[[example]]
+name = "effective_bkw"
+required-features = ["examples"]
+
+[[example]]
+name = "exponential_rows"
+required-features = ["examples"]
+
+[[example]]
+name = "families"
+required-features = ["examples"]
+
+[[example]]
+name = "generate_recurrence_benchmarks"
+required-features = ["examples"]
+
+[[example]]
+name = "interlacing_refinements"
+required-features = ["examples"]
+
+[[example]]
+name = "lag_two_euler"
+required-features = ["examples"]
+
+[[example]]
+name = "lazy_rows"
+required-features = ["examples"]
+
+[[example]]
+name = "literature_sequence_rows"
+required-features = ["examples"]
+
+[[example]]
+name = "matrix_orbit"
+required-features = ["examples"]
+
+[[example]]
+name = "rational_pf_riordan"
+required-features = ["examples"]
+
+[[example]]
+name = "recognize_renewal"
+required-features = ["examples"]
+
+[[example]]
+name = "rectangular_schur_substitution"
+required-features = ["examples"]
+
+[[example]]
+name = "recurrence_representations"
+required-features = ["examples"]
+
+[[example]]
+name = "recurrence_spaces"
+required-features = ["examples"]
+
+[[example]]
+name = "symmetric_companion_lifts"
+required-features = ["examples"]
+
+[[example]]
+name = "veronese_section_lifts"
+required-features = ["examples"]
+
 [dependencies]
 polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
 polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
+# JSON conversions of the reports for the command-line program (see `crates/polytool-json`).
+polytool-json = { version = "0.9.0", path = "crates/polytool-json", optional = true }
 # clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.
 clap = { version = "~4.5.40", optional = true, default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
 clap_complete = { version = "~4.5.40", optional = true }

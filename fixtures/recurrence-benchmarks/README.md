@@ -21,7 +21,7 @@ directory), after which the chosen `rows/` files are copied back and the JSON
 records refreshed:
 
 ```sh
-cargo run -p polytool --example generate_recurrence_benchmarks -- /tmp/recurrence-benchmarks
+cargo run -p polytool --features examples --example generate_recurrence_benchmarks -- /tmp/recurrence-benchmarks
 bash fixtures/recurrence-benchmarks/regenerate-json.sh
 ```
 

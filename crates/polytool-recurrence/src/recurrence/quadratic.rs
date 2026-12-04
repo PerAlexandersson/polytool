@@ -669,9 +669,7 @@ impl fmt::Display for AlgebraicInterval {
 }
 
 /// The integer `value` as a rational.
-pub fn integer(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+pub use polytool_core::recurrence::algebra::q as integer;
 
 #[cfg(test)]
 mod tests {

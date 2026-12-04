@@ -18,6 +18,7 @@ use polytool::oeis::{
     OeisValidationRow,
 };
 use polytool::recurrence::{format_rational_coeff, RecurrenceJson};
+use polytool_json::FromJson;
 
 /// Fewest complete OEIS rows the comparison must cover.
 const MIN_COMPARED_ROWS: usize = 5;
@@ -32,7 +33,7 @@ const MAX_GENERATED_ROWS: usize = 4096;
 fn read_supplied(path: &str) -> Result<RecurrenceJson, String> {
     let text =
         std::fs::read_to_string(path).map_err(|error| format!("failed to read {path}: {error}"))?;
-    serde_json::from_str(&text)
+    RecurrenceJson::from_json_str(&text)
         .map_err(|error| format!("{path} is not a polytool.recurrence.v1 object: {error}"))
 }
 

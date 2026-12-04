@@ -4,6 +4,25 @@
 
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
+- The reciprocal-parameter dominance certificate carries the explicit
+  even-gap witness whenever the transformed degree gap is even (always for
+  a quadratic composition `φ`), so no verdict relies on the existential
+  quadratic case of the degree-gap theorem. JSON: `even_gap_witness`, and
+  `existential` is false when it is present.
+- Build cost: the new crate `polytool-json` holds the serde code of the
+  reports and requests that the CLI, MCP and web read and write (traits
+  `ToJson` and `FromJson`, non-generic methods with exactly the output of the
+  `serde_json` functions they name). The front ends call it instead of
+  generic `serde_json` conversions, which had made serde code about four
+  fifths of each front end's compile time and memory. The programs in
+  `examples/` now build only with the new `examples` feature
+  (`cargo run --features examples --example NAME`), so `cargo test` no longer
+  links 24 programs after every change. The MCP argument parser moved to the
+  library (`polytool_mcp::command_line`); the server binary has no unit-test
+  build.
+- Rational powers in recurrence transforms and Ore substitutions use exponentiation
+  by squaring and reject exponent magnitudes above `u32::MAX`.
+- Ore image-annihilator searches skip ansatz sizes that overflow `usize`.
 - BKW dominance performance and correctness: automatic rotational-symmetry
   and trinomial certificates avoid multivariate formulas for several former
   timeout cases. Parameter inversion with uniform root scaling exposes

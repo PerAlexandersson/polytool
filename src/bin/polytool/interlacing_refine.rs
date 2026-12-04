@@ -5,6 +5,7 @@ use polytool::recurrence::{
     discover_interlacing_refinements, verify_interlacing_refinements, InterlacingRefinementReport,
     InterlacingRefinementRequest,
 };
+use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_interlacing_refine(args: &[String]) {
     let arguments = crate::cli::arguments::Arguments::parse("interlacing-refine", args);
@@ -12,17 +13,17 @@ pub(crate) fn cmd_interlacing_refine(args: &[String]) {
     let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
     let outcome: Result<(serde_json::Value, bool), String> = if verify {
-        serde_json::from_str::<InterlacingRefinementReport>(&input).map_err(error_text).and_then(|report| {
+        InterlacingRefinementReport::from_json_str(&input).map_err(error_text).and_then(|report| {
             verify_interlacing_refinements(&report).map_err(error_text)?;
             Ok((serde_json::json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay}),true))
         })
     } else {
-        serde_json::from_str::<InterlacingRefinementRequest>(&input)
+        InterlacingRefinementRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| {
                 let report = discover_interlacing_refinements(&request).map_err(error_text)?;
                 let proved = report.status == "proved";
-                Ok((serde_json::to_value(report).map_err(error_text)?, proved))
+                Ok((report.to_json_value().map_err(error_text)?, proved))
             })
     };
     match outcome {

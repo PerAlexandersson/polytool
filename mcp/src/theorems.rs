@@ -5,6 +5,7 @@ use polytool::recurrence::{
     AdaptiveSearchOptions, AdaptiveSearchResult, BigRational, RecurrenceJson,
 };
 use polytool::renewal::{match_recurrence_theorems, RecurrenceTheoremReport};
+use polytool_json::{FromJson, ToJson};
 use rmcp::ErrorData as McpError;
 use std::collections::BTreeMap;
 
@@ -21,7 +22,7 @@ pub(crate) fn search_theorem_matches(
     (!matches.is_empty()).then(|| {
         matches
             .iter()
-            .map(|m| serde_json::to_value(m).expect("serialize theorem match"))
+            .map(|m| m.to_json_value().expect("serialize theorem match"))
             .collect()
     })
 }
@@ -31,12 +32,12 @@ pub(crate) fn supplied_theorem_report(
     recurrence_json: &str,
 ) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
     validate_mcp_text(recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-    let record: RecurrenceJson = serde_json::from_str(recurrence_json)
+    let record = RecurrenceJson::from_json_str(recurrence_json)
         .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
     let report = RecurrenceTheoremReport::for_supplied(&record)
         .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
     let serde_json::Value::Object(fields) =
-        serde_json::to_value(report).expect("serialize theorem report")
+        report.to_json_value().expect("serialize theorem report")
     else {
         unreachable!("theorem report is an object")
     };
@@ -62,7 +63,7 @@ pub(crate) fn discover_proofs(
     let record = match (&input.recurrence_json, &input.oeis_id) {
         (Some(text), None) => {
             validate_mcp_text(text, "recurrence JSON").map_err(invalid_params)?;
-            serde_json::from_str(text)
+            RecurrenceJson::from_json_str(text)
                 .map_err(|e| invalid_params(format!("invalid recurrence JSON: {e}")))?
         }
         (None, Some(id)) => catalog_record(id)?,
@@ -121,14 +122,17 @@ pub(crate) fn discover_proofs(
             .refute_if_possible()
             .map_err(|e| invalid_params(e.to_string()))?;
     }
-    let bytes = serde_json::to_vec(&report).expect("serialize proof report");
+    let bytes = report
+        .to_json_string()
+        .expect("serialize proof report")
+        .into_bytes();
     let report = std::sync::Arc::new(report);
     let handle = store.store_report(&bytes, || {
         crate::report_cache::CachedReport::RecurrenceProofDiscovery(std::sync::Arc::clone(&report))
     });
     let value = match input.detail {
-        crate::Detail::Full => serde_json::to_value(report.as_ref()),
-        crate::Detail::Summary => serde_json::to_value(report.summary()),
+        crate::Detail::Full => report.to_json_value(),
+        crate::Detail::Summary => report.summary().to_json_value(),
     }
     .expect("serialize proof view");
     let serde_json::Value::Object(fields) = value else {
@@ -140,7 +144,7 @@ pub(crate) fn discover_proofs(
             fields.insert("report".into(), handle);
         }
         if let Some(pointers) = &input.select {
-            let value = serde_json::to_value(report.as_ref()).unwrap();
+            let value = report.to_json_value().unwrap();
             let (selected, truncated) = crate::report_store::selected(&value, pointers, 8192);
             fields.insert("selected".into(), selected);
             fields.insert("truncated".into(), serde_json::json!(truncated));
@@ -167,8 +171,8 @@ pub(crate) fn verify_stored_proofs(
     text: &str,
 ) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
     use polytool::recurrence::RecurrenceProofDiscoveryReport;
-    let report: RecurrenceProofDiscoveryReport =
-        serde_json::from_str(text).map_err(|e| invalid_params(e.to_string()))?;
+    let report = RecurrenceProofDiscoveryReport::from_json_str(text)
+        .map_err(|e| invalid_params(e.to_string()))?;
     verify_proof_report(&report)
 }
 

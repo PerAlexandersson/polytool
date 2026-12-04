@@ -1,6 +1,7 @@
 //! Bounded adapter for exact exponential-family generation and finite checks.
 use crate::parsing::invalid_params;
 use polytool::exponential_rows::*;
+use polytool_json::{FromJson, ToJson};
 use rmcp::ErrorData;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -115,8 +116,8 @@ pub(crate) fn run(request: ExponentialRowsToolRequest) -> Result<serde_json::Val
     if request.request.to_string().len() > 65536 {
         return Err(invalid_params("request JSON exceeds 65536 bytes"));
     }
-    let request: ExponentialRowsRequest =
-        serde_json::from_value(request.request).map_err(|e| invalid_params(e.to_string()))?;
+    let request = ExponentialRowsRequest::from_json_value(request.request)
+        .map_err(|e| invalid_params(e.to_string()))?;
     if request.rows.is_empty() || request.rows.len() > 512 || request.rows.iter().any(|&n| n > 1000)
     {
         return Err(invalid_params("require 1..512 rows with ranks <=1000"));
@@ -172,7 +173,9 @@ pub(crate) fn run(request: ExponentialRowsToolRequest) -> Result<serde_json::Val
         }
     }
     let report = check_exponential_rows(&request).map_err(|e| invalid_params(e.to_string()))?;
-    serde_json::to_value(report).map_err(|e| invalid_params(e.to_string()))
+    report
+        .to_json_value()
+        .map_err(|e| invalid_params(e.to_string()))
 }
 
 #[cfg(test)]

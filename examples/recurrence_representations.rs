@@ -1,4 +1,4 @@
-//! cargo run -p polytool --example recurrence_representations
+//! cargo run -p polytool --features examples --example recurrence_representations
 //! The canonical OEIS generator is the only source of the input rows.
 use polytool::recurrence::*;
 

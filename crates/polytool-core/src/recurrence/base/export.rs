@@ -670,7 +670,7 @@ pub(super) fn append_latex_summand(output: &mut String, (negative, text): (bool,
 impl BivarPoly {
     fn to_code(&self, style: CodeStyle) -> String {
         let mut terms: Vec<(bool, String)> = Vec::new();
-        let width = self.coefficient_width();
+        let width = self.variable_width();
         if width == 0 {
             return "0".into();
         }
