@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Breaking (build): the command-line program moved out of the `polytool`
+  crate into its own package, `crates/polytool-cli`; the binary is still
+  called `polytool` and every command, help page, JSON output and exit
+  status is unchanged. Install it with
+  `cargo install --locked --path crates/polytool-cli` (formerly
+  `--path .`), or build it with
+  `cargo build --locked --release --manifest-path crates/polytool-cli/Cargo.toml`.
+  The package has its own `Cargo.lock` in the standalone repository. The
+  facade's `cli` feature is gone, its default features are just `parallel`,
+  and it no longer depends on `clap`, `clap_complete` or `polytool-json`.
+- Breaking (API): the `polytool::version` module moved to the new crate
+  `polytool-version` (`ABBREVIATED_COMMIT_LENGTH`, `build_git_commit` and
+  `format_version` keep their names; `build_version` is now private to the
+  CLI). That crate holds the Git-commit stamp of the CLI and the MCP server,
+  so a new commit rebuilds only it and those two front ends instead of the
+  facade and everything that depends on it (the integration tests, the web
+  crate). The facade has no build script any more.
+- The CLI's unit tests run as tests of the `polytool-cli` library, and its
+  integration and help-snapshot tests moved to
+  `crates/polytool-cli/tests/integration/` (snapshots stay in
+  `tests/snapshots/cli/`); `cargo test -p polytool` now runs the library
+  integration tests only.
+
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
 - The reciprocal-parameter dominance certificate carries the explicit
@@ -1657,7 +1680,7 @@ First release after 0.7.0. The development version 0.8.0 was never tagged; its c
   entry above).
 
 - CLI usability (issue #41, phases 0-3). The command line is parsed by `clap`
-  from one declarative specification (`src/bin/polytool/cli/spec.rs`,
+  from one declarative specification (the CLI's `cli/spec.rs`,
   `commands/`) that also drives every help page, `polytool help --json`, shell
   completion and the deprecated-spelling tables.
   - Help: `polytool help <command> [<subcommand>]` at any depth (each `oeis`

@@ -999,7 +999,7 @@ pub(crate) fn render_long_help(path: &[&str]) -> String {
 
 pub(crate) fn print_top_level_help(out: &mut dyn Write) {
     let mut text = String::new();
-    text.push_str(&format!("{}\n", polytool::version::build_version()));
+    text.push_str(&format!("{}\n", crate::build_version()));
     text.push_str("Exact univariate polynomial toolkit for combinatorial research.\n\n");
     text.push_str("Usage:\n");
     text.push_str("  polytool <command> [options]           Run a command (input on stdin)\n");

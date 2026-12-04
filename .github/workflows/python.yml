@@ -17,7 +17,6 @@ on:
       - "src/**"
       - "crates/**"
       - "data/**"
-      - "build.rs"
       - "Cargo.toml"
       - "Cargo.lock"
       - "doc/python.md"
@@ -28,7 +27,6 @@ on:
       - "src/**"
       - "crates/**"
       - "data/**"
-      - "build.rs"
       - "Cargo.toml"
       - "Cargo.lock"
       - "doc/python.md"
@@ -109,7 +107,7 @@ jobs:
           python -m pip install dist/*.whl
       # The parity tests compare the Python results with the CLI's JSON.
       - name: Build the CLI
-        run: cargo build --locked --release --bin polytool
+        run: cargo build --locked --release --manifest-path crates/polytool-cli/Cargo.toml --target-dir target
       - name: Run pytest
         working-directory: python
         env:

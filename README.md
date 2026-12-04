@@ -33,18 +33,18 @@ and standard sequences — all with exact arithmetic.
 
 ## Installation
 
-From the repository root:
+The command-line program is the package `crates/polytool-cli` (binary
+`polytool`). From the repository root, build it with
 
 ```sh
-cargo build --locked --release -p polytool
+cargo build --locked --release --manifest-path crates/polytool-cli/Cargo.toml --target-dir target
 ```
 
-The CLI binary is at `target/release/polytool`, or under `CARGO_TARGET_DIR`
-when that environment variable is set. Run that binary directly, or install
-it on your Cargo binary path from the Polytool directory:
+The CLI binary is then at `target/release/polytool`. Run that binary directly,
+or install it on your Cargo binary path:
 
 ```sh
-cargo install --locked --path .
+cargo install --locked --path crates/polytool-cli
 ```
 
 Use `polytool --version` (or `polytool -V`) for a single deterministic line:
@@ -53,7 +53,7 @@ Use `polytool --version` (or `polytool -V`) for a single deterministic line:
 polytool 0.9.0 (git 0123456789ab)
 ```
 
-The version comes from the crate manifest and the lowercase 12-hex-digit Git
+The version comes from the CLI's manifest and the lowercase 12-hex-digit Git
 commit is captured at build time from the last commit affecting the Polytool
 subtree (the repository commit in a standalone checkout).  If the source is built without trustworthy
 Git metadata, the suffix is `(git unavailable)` rather than a fabricated

@@ -12,7 +12,13 @@ fn version_flag_prints_the_exact_build_version() {
     assert!(output.stderr.is_empty());
     assert_eq!(
         String::from_utf8(output.stdout).expect("version output is UTF-8"),
-        format!("{}\n", polytool::version::build_version())
+        format!(
+            "{}\n",
+            polytool_version::format_version(
+                env!("CARGO_PKG_VERSION"),
+                polytool_version::build_git_commit()
+            )
+        )
     );
 }
 

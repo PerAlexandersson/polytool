@@ -6,6 +6,12 @@
 //! Each subcommand (or closely related group) lives in its own module;
 //! `input`, `json_out` and `help` hold the shared input parsing, JSON
 //! fragments and help text.
+//!
+//! The `polytool` binary (`src/main.rs`) only calls [`main`]. The command
+//! code is this library so that its unit tests build once, as library tests,
+//! and a new Git commit (which changes the version stamp) rebuilds only this
+//! package, not the `polytool` library. The library is not a stable API: use
+//! the `polytool` crate for computations and the binary for the command line.
 
 mod bench;
 mod bench_jobs;
@@ -108,7 +114,17 @@ fn exit_quietly_on_broken_pipe() {
     }));
 }
 
-fn main() {
+/// The version line of `polytool --version` and of the top-level help:
+/// this package's version and the Git commit stamped by `polytool-version`.
+pub(crate) fn build_version() -> String {
+    polytool_version::format_version(
+        env!("CARGO_PKG_VERSION"),
+        polytool_version::build_git_commit(),
+    )
+}
+
+/// Run the `polytool` command line on the process arguments and exit.
+pub fn main() {
     exit_quietly_on_broken_pipe();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some((first, rest)) = args.split_first() else {
@@ -120,7 +136,7 @@ fn main() {
             if !rest.is_empty() {
                 usage_error("", "--version does not accept additional arguments");
             }
-            println!("{}", polytool::version::build_version());
+            println!("{}", crate::build_version());
         }
         "-h" | "--help" => {
             if !rest.is_empty() {

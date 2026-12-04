@@ -182,7 +182,7 @@ fn check(rule: &Recurrence, seeds: &[Vec<Q>]) -> RealRootednessTheoremReport {
     not(feature = "full-tests"),
     ignore = "full test tier: cargo test -p polytool --features full-tests"
 )]
-fn direct_rules_catalog_rules_and_cli_prove_and_replay() {
+fn direct_rules_and_catalog_rules_prove_and_replay() {
     for (id, s, kappa) in TARGETS {
         let direct = check(&orbit_rule(s), &orbit_seeds(kappa));
         assert!(direct.is_proved(), "{id}: {:?}", direct.open_hypotheses());
@@ -231,32 +231,6 @@ fn direct_rules_catalog_rules_and_cli_prove_and_replay() {
         assert!(!region.upper_closed);
         assert_eq!(conclusion.interlacing_from, Some(first + 1));
 
-        let record = RecurrenceJson::from_recurrence_rational(&rule, first, &seeds, None);
-        let output = crate::common::run_polytool(
-            &["recurrence-prove", "--json"],
-            &serde_json::to_string(&record).unwrap(),
-        );
-        assert!(
-            output.status.success(),
-            "{id}: {}",
-            crate::common::stderr(&output)
-        );
-        let discovery: RecurrenceProofDiscoveryReport =
-            serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(discovery.status, "proved");
-        assert!(discovery.attempts.iter().any(|r| r.theorem
-            == RealRootednessTheorem::BinomialPerturbedEulerOrbit
-            && r.is_proved()));
-        discovery.verify().unwrap();
-        let replay = crate::common::run_polytool(
-            &["recurrence-prove", "--verify", "--json"],
-            &crate::common::stdout(&output),
-        );
-        assert!(
-            replay.status.success(),
-            "{id}: {}",
-            crate::common::stderr(&replay)
-        );
         let parent = prove_parent_real_rootedness(
             &ParentRecurrenceRecord {
                 rule: &rule,

@@ -30,13 +30,10 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [features]
-default = ["parallel", "cli"]
+default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
 parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel"]
-# The `polytool` command-line binary (clap). Library users that do not need it, such as
-# the MCP server, the web app and the Python bindings, turn default features off.
-cli = ["dep:clap", "dep:clap_complete", "dep:polytool-json"]
 # Catalog sweeps, workload fingerprints and expensive regression checks.
 full-tests = ["polytool-proofs/full-tests", "polytool-combinatorics/full-tests"]
 # Thread-local rational-fallback testing in the shared arithmetic engine.
@@ -44,11 +41,6 @@ test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks"]
 # The programs in `examples/` (`cargo run --features examples --example NAME`). Without it
 # `cargo test` does not build and relink them after every library change; CI enables it.
 examples = []
-
-[[bin]]
-name = "polytool"
-path = "src/bin/polytool/main.rs"
-required-features = ["cli"]
 
 [[example]]
 name = "bench_bareiss_vs_modular_linalg"
@@ -150,11 +142,6 @@ required-features = ["examples"]
 polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
 polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
-# JSON conversions of the reports for the command-line program (see `crates/polytool-json`).
-polytool-json = { version = "0.9.0", path = "crates/polytool-json", optional = true }
-# clap 4.6 needs Rust 1.85; the library keeps rust-version 1.82.
-clap = { version = "~4.5.40", optional = true, default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
-clap_complete = { version = "~4.5.40", optional = true }
 num-bigint = "0.4"
 num-rational = "0.4"
 num-traits = "0.2"

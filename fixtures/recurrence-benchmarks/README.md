@@ -50,7 +50,7 @@ new fixtures, removed fixtures, and worst regressions.
 Example one-off timing command:
 
 ```sh
-time cargo run -q -p polytool --bin polytool -- recurrence \
+time cargo run -q -p polytool-cli --bin polytool -- recurrence \
   --max-rec-len 1 --max-var-deg 1 --max-idx-deg 0 --max-diff-deg 0 \
   < fixtures/recurrence-benchmarks/rows/03_binomial_powers.txt
 ```

@@ -37,7 +37,11 @@ struct BenchRecurrenceOptions {
 impl Default for BenchRecurrenceOptions {
     fn default() -> Self {
         Self {
+            // The fixtures are in the Polytool directory, two levels above this crate.
             base: Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(2)
+                .expect("the CLI crate lives two levels below the Polytool directory")
                 .join("fixtures")
                 .join("recurrence-benchmarks"),
             repeat: 1,

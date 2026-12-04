@@ -73,10 +73,16 @@
     library type; that keeps the serde code of each report in one unit. A
     new report a front end reads or writes gets an entry there with the
     conversions it uses.
-  - `polytool`: the facade, `version` (the only module that embeds the Git
-    commit) and the CLI. A new commit reruns the build script, which
-    rebuilds this package and its dependents (the CLI, MCP and web), but no
-    layer crate and not `polytool-json`.
+  - `polytool`: the facade (re-exports only, no build script).
+  - `polytool-cli` (the `polytool` binary; front end like `mcp/` and `web/`):
+    the command code is its library part, so its unit tests build once, and
+    the binary target (`src/main.rs`, `test = false`) only calls
+    `polytool_cli::main`. It owns `clap`.
+  - `polytool-version`: the Git-commit stamp (`build.rs`) of `--version` and
+    of the MCP server version. It is the only crate that reruns its build
+    script after a commit, so a commit rebuilds it, `polytool-cli` and
+    `polytool-mcp`, but not the facade, a layer crate, `polytool-json` or the
+    web crate.
 - Put new code in the lowest layer whose dependencies it needs.  A module
   must not reach into a higher layer; move a shared type down instead.
   Items that a higher layer needs but that are not public API are
@@ -84,17 +90,20 @@
   hidden public modules for the same reason).  Each layer crate keeps its
   module list in `src/lib.rs` and its root re-exports; keep them in sync when
   a module is added, renamed or removed.
-- The CLI is `src/bin/polytool/`: `cli.rs` builds the clap parser from the
-  declarative specification (types in `src/bin/polytool/cli/spec.rs`, topic pages
-  in `src/bin/polytool/cli/topics.rs`)
+- The CLI is `crates/polytool-cli/src/`: `cli.rs` builds the clap parser from the
+  declarative specification (types in `crates/polytool-cli/src/cli/spec.rs`, topic pages
+  in `crates/polytool-cli/src/cli/topics.rs`)
   and normalizes the arguments for the handlers; `commands.rs` and
   `commands/*.rs` hold every command's specification (flags, deprecated
   spellings, help text, examples, exit codes), which also drives help pages,
   `help --json` and completion. Each subcommand (or close group) has its own
   handler module; `input` and `json_out` hold the shared input reading and
   JSON fragments. A new flag goes into the command's specification and its
-  handler; a rename keeps the old spelling in `.deprecated(&[...])`. Help
-  snapshots live in `tests/snapshots/cli/` (re-bless deliberately with
+  handler; a rename keeps the old spelling in `.deprecated(&[...])`. CLI
+  integration tests live in `crates/polytool-cli/tests/integration/` (they
+  need the package's binary); their help snapshots and frozen invocation
+  outputs stay in `tests/snapshots/cli/` of this directory, which the MCP
+  parity test also reads (re-bless deliberately with
   `POLYTOOL_BLESS_CLI_HELP=1`; the frozen invocation outputs are a
   compatibility promise).  `mcp/`, `web/` and `python/` (PyO3 bindings,
   `doc/python.md`) are adapters over the library, not separate
@@ -208,11 +217,12 @@
   -p polytool-recurrence -p polytool-theorems -p polytool-proofs
   -p polytool-combinatorics` runs
   focused unit and integration tests on small inputs (the unit tests live in
-  the layer crates; `-p polytool` alone runs the integration and CLI tests;
-  `-p polytool-<layer>` tests one layer). In the standalone repository the
-  layers are not workspace members: run `cargo test` for the facade and
-  `cargo test --manifest-path crates/polytool-<layer>/Cargo.toml` for each
-  layer, as CI does. All integration modules share the single
+  the layer crates; `-p polytool` alone runs the library integration tests;
+  `-p polytool-<layer>` tests one layer; `-p polytool-cli` runs the CLI's
+  unit, integration and help-snapshot tests). In the standalone repository the
+  layers and the CLI are not workspace members: run `cargo test` for the
+  facade and `cargo test --manifest-path crates/polytool-<crate>/Cargo.toml`
+  for each layer and for `polytool-cli`, as CI does. All integration modules share the single
   `tests/integration/main.rs` test binary and `tests/integration/common/mod.rs`
   helpers; select a module with `cargo test -p polytool --test integration
   module_name::`.
@@ -241,7 +251,7 @@
   from this directory (route modules are declared by a macro),
   and, with `P="-p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
   -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-json
-  -p exact-real-roots -p exact-algebra
+  -p polytool-cli -p polytool-version -p exact-real-roots -p exact-algebra
   -p ore-algebra"`, `cargo clippy --locked $P --all-targets --features polytool/examples
   -- -D warnings` (the example programs build only with the `examples` feature),
   `cargo test --locked $P --doc`,
@@ -253,5 +263,9 @@
   entry term by term.
 - Verify that `cargo package --list` excludes agent notes, CI configuration,
   and benchmark output, while retaining `data/oeis-catalog.jsonl` and the
-  recurrence fixtures used by the installed `bench recurrence-fixtures` command.
+  recurrence fixtures that `polytool bench recurrence-fixtures` reads by
+  default (from this directory, two levels above `crates/polytool-cli`).
+- The standalone repository commits `Cargo.lock`, `crates/polytool-cli/Cargo.lock`
+  and `fuzz/Cargo.lock`; a dependency change refreshes all three (see
+  `doc/development.md`).
 - Preserve unrelated changes when editing.

@@ -486,7 +486,7 @@ fn write_readme(base: &Path, fixtures: &[Fixture], row_count: usize) -> std::io:
     md.push_str("```\n\n");
     md.push_str("Example timing command:\n\n");
     md.push_str("```sh\n");
-    md.push_str("time cargo run -q -p polytool --bin polytool -- recurrence \\\n");
+    md.push_str("time cargo run -q -p polytool-cli --bin polytool -- recurrence \\\n");
     md.push_str("  --max-rec-len 1 --max-var-deg 1 --max-idx-deg 0 --max-diff-deg 0 \\\n");
     md.push_str("  < fixtures/recurrence-benchmarks/rows/03_binomial_powers.txt\n");
     md.push_str("```\n\n");

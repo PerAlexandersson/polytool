@@ -66,20 +66,26 @@ jobs:
           components: rustfmt, clippy
 
       # Resolve the full graph before cache actions or unlocked Cargo commands
-      # can repair a stale lockfile. --no-deps would skip this resolution.
+      # can repair a stale lockfile. --no-deps would skip this resolution. The
+      # command-line program (crates/polytool-cli) has its own committed lockfile.
       - name: Check committed standalone dependency graph
-        run: cargo metadata --locked --format-version 1 > /dev/null
+        run: |
+          cargo metadata --locked --format-version 1 > /dev/null
+          cargo metadata --locked --format-version 1 --manifest-path crates/polytool-cli/Cargo.toml > /dev/null
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Check committed standalone lockfile
-        run: cargo check --locked --lib --bins
+      - name: Check committed standalone lockfiles
+        run: |
+          cargo check --locked --lib --bins
+          cargo check --locked --manifest-path crates/polytool-cli/Cargo.toml --lib --bins
 
-      # The library layer crates (crates/polytool-*) are path dependencies, not
-      # workspace members, so each is formatted, linted and tested through its
-      # own manifest (unlocked, like exact-algebra below) in the shared target
-      # directory.
+      # The library layer crates and the command-line program (crates/polytool-*)
+      # are not workspace members, so each is formatted, linted and tested through
+      # its own manifest (unlocked, like exact-algebra below) in the shared target
+      # directory. The CLI's integration and help-snapshot tests run in its loop
+      # iteration.
       - name: Check formatting
         run: |
           cargo fmt --all -- --check
@@ -230,6 +236,8 @@ jobs:
         include:
           - package: core
             manifest: Cargo.toml
+          - package: cli
+            manifest: crates/polytool-cli/Cargo.toml
           - package: ore-algebra
             manifest: crates/ore-algebra/Cargo.toml
           - package: exact-real-roots
@@ -379,7 +387,7 @@ jobs:
         run: bash web/stage-site.sh "$POLYTOOL_SITE_DIR" "$POLYTOOL_WASM_DIR"
 
       - name: Build the CLI for browser/CLI parity tests
-        run: cargo build --bin polytool
+        run: cargo build --manifest-path crates/polytool-cli/Cargo.toml --bin polytool
 
       - name: Run web wrapper tests
         run: cargo test --manifest-path web/Cargo.toml

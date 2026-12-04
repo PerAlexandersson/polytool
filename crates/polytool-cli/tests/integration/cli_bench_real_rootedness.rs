@@ -15,7 +15,7 @@ use std::fs;
 #[test]
 #[cfg_attr(
     not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
+    ignore = "full test tier: cargo test -p polytool-cli --features full-tests"
 )]
 fn quick_suite_has_no_verdict_failures() {
     let output = run_bench(&["--quick"]);
@@ -68,7 +68,7 @@ fn quick_suite_has_no_verdict_failures() {
 #[test]
 #[cfg_attr(
     not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
+    ignore = "full test tier: cargo test -p polytool-cli --features full-tests"
 )]
 fn quick_suite_covers_both_verdicts_of_real_rootedness() {
     let output = run_bench(&["--quick", "--format", "json"]);
@@ -95,7 +95,7 @@ fn quick_suite_covers_both_verdicts_of_real_rootedness() {
 #[test]
 #[cfg_attr(
     not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
+    ignore = "full test tier: cargo test -p polytool-cli --features full-tests"
 )]
 fn degrees_option_scales_the_families() {
     let output = run_bench(&["--degrees", "20", "--only", "narayana", "--repeat", "1"]);
@@ -108,7 +108,7 @@ fn degrees_option_scales_the_families() {
 #[test]
 #[cfg_attr(
     not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
+    ignore = "full test tier: cargo test -p polytool-cli --features full-tests"
 )]
 fn baseline_comparison_detects_verdict_changes() {
     let dir = std::env::temp_dir();

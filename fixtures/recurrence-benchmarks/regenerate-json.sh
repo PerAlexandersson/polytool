@@ -15,7 +15,7 @@ while IFS=$'\t' read -r slug _title _features args _recurrence rows_file json_fi
   # The manifest stores the structural search bounds.  Modular prefiltering is
   # enabled by default by the recurrence finder.
   # shellcheck disable=SC2086
-  cargo run -q --manifest-path "$package_dir/Cargo.toml" --bin polytool -- \
+  cargo run -q --manifest-path "$package_dir/crates/polytool-cli/Cargo.toml" --bin polytool -- \
     recurrence --json $args \
     < "$script_dir/$rows_file" \
     > "$script_dir/$json_file"

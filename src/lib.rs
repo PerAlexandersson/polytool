@@ -176,7 +176,6 @@
 //!   (`set_thread_count`, `POLYTOOL_THREADS`, the CLI's `--threads`) and scoped
 //!   `sequential` execution; results never depend on the thread count, and the
 //!   default is one thread (feature `parallel`, on by default; never on wasm32)
-//! - [`version`] — build-version formatting shared by the CLI
 //! - [`tnn_network`] — Constructive planar-network certificates for
 //!   lower-unitriangular totally nonnegative matrices and monic polynomial
 //!   sequences, structured TNN diagnostics, and Brändén--Saud Maia Leite chain
@@ -187,5 +186,3 @@ pub use polytool_proofs::*;
 // Both globs carry a `recurrence` module (the model's and the complete one); this is the
 // complete one.
 pub use polytool_proofs::recurrence;
-
-pub mod version;

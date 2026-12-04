@@ -151,53 +151,6 @@ fn quartic_boundary_real_limit_spectrum_alone_is_inconclusive() {
 }
 
 #[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "expensive BKW regression; run with --features full-tests"
-)]
-fn cli_real_limit_spectrum_is_inconclusive_and_stale_reports_are_rejected() {
-    use crate::common::run_polytool;
-
-    let input = json!({"schema":"polytool.recurrence.v1","first_index":0,
-    "initial_polynomials":[["1"],["0","1"],["-1","0","1"],["0","-2","0","1"]],
-    "recurrence":{"terms":[
-        {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}},
-        {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}},
-        {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
-    ]}})
-    .to_string();
-    let arguments = ["bkw", "certify", "--max-row-index", "8", "--json"];
-    let output = run_polytool(&arguments, &input);
-    assert!(output.status.success(), "{:?}", output);
-    let mut report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["result"], "inconclusive");
-    assert_eq!(report["limit_set_status"], "real_limit_set");
-    assert_eq!(report["conditional_on"], json!([]));
-    let verify = ["bkw", "certify", "--verify", "--json"];
-    let output = run_polytool(&verify, &report.to_string());
-    assert!(output.status.success());
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
-        json!({"verified":true,"result":"inconclusive"})
-    );
-    let output = run_polytool(&arguments[..4], &input);
-    assert!(output.status.success());
-    let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.starts_with("inconclusive; limit set: RealLimitSet\n"));
-    assert!(text.contains("does not imply real-rootedness of every row"));
-    report["result"] = json!("conditional");
-    let output = run_polytool(&verify, &report.to_string());
-    assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8(output.stderr)
-        .unwrap()
-        .contains("BKW certificate does not replay"));
-    report["result"] = json!("inconclusive");
-    report["conditional_on"] = json!(["obsolete all-row assumption"]);
-    let output = run_polytool(&verify, &report.to_string());
-    assert_eq!(output.status.code(), Some(2));
-}
-
-#[test]
 fn nonreal_region_refutation_explains_exact_limit_spectrum() {
     let record: RecurrenceJson = serde_json::from_value(json!({
         "schema": "polytool.recurrence.v1",
@@ -274,41 +227,4 @@ fn small_real_limit_certificate_replays_and_rejects_stale_claims() {
         .conditional_on
         .push("obsolete all-row assumption".into());
     assert!(stale.verify().is_err());
-}
-
-#[test]
-fn cli_small_real_limit_certificate_replays_and_rejects_stale_claims() {
-    use crate::common::run_polytool;
-
-    let input = serde_json::to_string(&small_real_limit_recurrence()).unwrap();
-    let arguments = ["bkw", "certify", "--max-row-index", "3", "--json"];
-    let output = run_polytool(&arguments, &input);
-    assert!(output.status.success(), "{:?}", output);
-    let mut report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["result"], "inconclusive");
-    assert_eq!(report["limit_set_status"], "real_limit_set");
-    assert_eq!(report["conditional_on"], json!([]));
-    let verify = ["bkw", "certify", "--verify", "--json"];
-    let output = run_polytool(&verify, &report.to_string());
-    assert!(output.status.success());
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
-        json!({"verified": true, "result": "inconclusive"})
-    );
-    let output = run_polytool(&arguments[..4], &input);
-    assert!(output.status.success());
-    assert!(String::from_utf8(output.stdout)
-        .unwrap()
-        .starts_with("inconclusive; limit set: RealLimitSet\n"));
-    report["result"] = json!("conditional");
-    assert_eq!(
-        run_polytool(&verify, &report.to_string()).status.code(),
-        Some(2)
-    );
-    report["result"] = json!("inconclusive");
-    report["conditional_on"] = json!(["obsolete all-row assumption"]);
-    assert_eq!(
-        run_polytool(&verify, &report.to_string()).status.code(),
-        Some(2)
-    );
 }

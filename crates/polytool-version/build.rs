@@ -1,7 +1,11 @@
 //! Build script.
 //!
-//! - Embeds the abbreviated Git commit (or `POLYTOOL_GIT_COMMIT`) as the
+//! - Embeds the abbreviated Git commit of the last change to the Polytool
+//!   directory (two levels above this crate), or `POLYTOOL_GIT_COMMIT`, as the
 //!   `POLYTOOL_GIT_COMMIT` environment variable for `--version` output.
+//!
+//! Only this small crate reruns its build script after a commit; the CLI and
+//! the MCP server depend on it, the library crates do not.
 
 use std::env;
 use std::path::Path;
@@ -19,10 +23,10 @@ fn normalized_commit(value: &str) -> Option<String> {
     Some(value[..ABBREVIATED_COMMIT_LENGTH].to_ascii_lowercase())
 }
 
-fn git_output(manifest_dir: &Path, args: &[&str]) -> Option<String> {
+fn git_output(directory: &Path, args: &[&str]) -> Option<String> {
     let output = Command::new("git")
         .arg("-C")
-        .arg(manifest_dir)
+        .arg(directory)
         .args(args)
         .output()
         .ok()?;
@@ -32,30 +36,39 @@ fn git_output(manifest_dir: &Path, args: &[&str]) -> Option<String> {
     String::from_utf8(output.stdout).ok()
 }
 
-fn git_commit(manifest_dir: &Path) -> Option<String> {
-    git_output(manifest_dir, &["ls-files", "--error-unmatch", "Cargo.toml"])?;
+fn git_commit(polytool_directory: &Path) -> Option<String> {
+    git_output(
+        polytool_directory,
+        &["ls-files", "--error-unmatch", "Cargo.toml"],
+    )?;
     normalized_commit(&git_output(
-        manifest_dir,
+        polytool_directory,
         &["log", "-1", "--format=%H", "--", "."],
     )?)
 }
 
-fn track_git_ref(manifest_dir: &Path) {
-    let Some(head_path) = git_output(manifest_dir, &["rev-parse", "--git-path", "HEAD"]) else {
+fn track_git_ref(polytool_directory: &Path) {
+    let Some(head_path) = git_output(polytool_directory, &["rev-parse", "--git-path", "HEAD"])
+    else {
         return;
     };
     println!("cargo:rerun-if-changed={}", head_path.trim());
 
-    if let Some(reference) =
-        git_output(manifest_dir, &["symbolic-ref", "-q", "HEAD"]).and_then(|reference| {
-            git_output(manifest_dir, &["rev-parse", "--git-path", reference.trim()])
+    if let Some(reference) = git_output(polytool_directory, &["symbolic-ref", "-q", "HEAD"])
+        .and_then(|reference| {
+            git_output(
+                polytool_directory,
+                &["rev-parse", "--git-path", reference.trim()],
+            )
         })
     {
         println!("cargo:rerun-if-changed={}", reference.trim());
     }
 
-    if let Some(packed_refs) = git_output(manifest_dir, &["rev-parse", "--git-path", "packed-refs"])
-    {
+    if let Some(packed_refs) = git_output(
+        polytool_directory,
+        &["rev-parse", "--git-path", "packed-refs"],
+    ) {
         println!("cargo:rerun-if-changed={}", packed_refs.trim());
     }
 }
@@ -67,11 +80,16 @@ fn main() {
     let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")
         .map(std::path::PathBuf::from)
         .expect("Cargo sets CARGO_MANIFEST_DIR for build scripts");
+    // This crate is `crates/polytool-version` of the Polytool directory.
+    let polytool_directory = manifest_dir
+        .ancestors()
+        .nth(2)
+        .expect("the crate lives two levels below the Polytool directory");
     let commit = match env::var("POLYTOOL_GIT_COMMIT") {
         Ok(value) => normalized_commit(&value),
         Err(_) => {
-            track_git_ref(&manifest_dir);
-            git_commit(&manifest_dir)
+            track_git_ref(polytool_directory);
+            git_commit(polytool_directory)
         }
     };
     println!(

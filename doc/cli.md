@@ -672,7 +672,8 @@ default (`case family kind degree coeff_bits expected verdict status repeat
 min_us median_us`, plus `ratio_vs_baseline` with `--baseline`) or JSON
 (`polytool.bench.real-rootedness.v2`, which adds `jobs` and `threads` to v1).  The suite
 is deterministic; only the timings vary.  The `--quick` mode is exercised by
-`tests/integration/cli_bench_real_rootedness.rs`, so `cargo test --features full-tests` catches verdict
+`crates/polytool-cli/tests/integration/cli_bench_real_rootedness.rs`, so
+`cargo test --features full-tests` of the `polytool-cli` package catches verdict
 regressions.  Saved timing runs are not checked in; keep them next to the
 other results under `bench-results/`.
 
@@ -769,7 +770,7 @@ overwrites the `<id>.result.json` files with its own results.
 `polytool::parallel::ordered_map` on N threads; it overrides `POLYTOOL_THREADS`
 and must agree with an explicit `--threads`. The output order, results, digests,
 case files and manifest are those of `--jobs 1`
-(`tests/integration/parallel_determinism.rs` checks every quick case at 1 and
+(`crates/polytool-cli/tests/integration/parallel_determinism.rs` checks every quick case at 1 and
 4 jobs). Concurrent cases slow each other down, so their timings are not
 comparable with sequential runs: a timing run refuses `--jobs` above 1 unless
 `--concurrent-timing` is given, while `--emit-cases` and `--check-results`

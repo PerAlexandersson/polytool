@@ -1,4 +1,10 @@
-//! Build-version formatting shared by the CLI and tests.
+//! Build-version stamp of the Polytool command-line program and MCP server.
+//!
+//! `build.rs` captures the abbreviated Git commit of the last change to the
+//! Polytool directory (or the `POLYTOOL_GIT_COMMIT` override) at build time.
+//! The stamp lives in this small crate so that a new commit rebuilds only it
+//! and the front ends that print it (`polytool-cli`, `polytool-mcp`), never
+//! the library crates.
 
 /// Length of the abbreviated hexadecimal Git commit in version output.
 pub const ABBREVIATED_COMMIT_LENGTH: usize = 12;
@@ -23,11 +29,6 @@ pub fn format_version(version: &str, git_commit: Option<&str>) -> String {
         Some(commit) => format!("polytool {version} (git {})", commit.to_ascii_lowercase()),
         None => format!("polytool {version} (git unavailable)"),
     }
-}
-
-/// Return the version line for the currently built Polytool binary.
-pub fn build_version() -> String {
-    format_version(env!("CARGO_PKG_VERSION"), build_git_commit())
 }
 
 #[cfg(test)]

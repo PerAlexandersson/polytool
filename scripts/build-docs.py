@@ -244,8 +244,8 @@ def main():
         env = dict(os.environ, CARGO_TARGET_DIR=str(target), RUSTDOCFLAGS="-D warnings")
         manifest = str(ROOT / "Cargo.toml")
         if not args.binary:
-            run("cargo", "build", "--locked", "--manifest-path", manifest,
-                "--bin", "polytool", env=env)
+            run("cargo", "build", "--locked", "--manifest-path",
+                str(ROOT / "crates/polytool-cli/Cargo.toml"), "--bin", "polytool", env=env)
         shutil.rmtree(target / "doc", ignore_errors=True)
         # Fresh target directory prevents unrelated workspace API pages leaking
         # into the site. --no-deps retains only the public libraries: the polytool

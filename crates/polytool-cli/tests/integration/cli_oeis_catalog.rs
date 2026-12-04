@@ -1,21 +1,19 @@
 //! `polytool oeis add` and `polytool oeis check` against a tiny OEIS fixture
-//! (`tests/fixtures/oeis-data`) and a scratch catalog data file.
+//! (`tests/fixtures/oeis-data` of the Polytool directory) and a scratch catalog data file.
 
-use crate::common::{run_polytool_catalog as run_polytool, stdout};
+use crate::common::{polytool_directory, run_polytool_catalog as run_polytool, stdout};
 use std::path::{Path, PathBuf};
 
 fn fixture_data() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/oeis-data")
+    polytool_directory().join("tests/fixtures/oeis-data")
 }
 
 /// A scratch catalog holding only the first record of the bundled data file.
 fn scratch_catalog(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(&directory).unwrap();
-    let data = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("data/oeis-catalog.jsonl"),
-    )
-    .unwrap();
+    let data =
+        std::fs::read_to_string(polytool_directory().join("data/oeis-catalog.jsonl")).unwrap();
     let first = data.lines().next().unwrap();
     assert!(first.contains("\"id\":\"A001263\""));
     let path = directory.join("oeis-catalog.jsonl");
@@ -393,10 +391,8 @@ fn oeis_info_reports_the_real_rootedness_flag() {
 fn scratch_catalog_of_three(name: &str) -> (PathBuf, Vec<String>) {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(&directory).unwrap();
-    let data = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("data/oeis-catalog.jsonl"),
-    )
-    .unwrap();
+    let data =
+        std::fs::read_to_string(polytool_directory().join("data/oeis-catalog.jsonl")).unwrap();
     let mut lines = Vec::new();
     for id in ["A001263", "A008292", "A122431"] {
         let prefix = format!("{{\"id\":\"{id}\"");

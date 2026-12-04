@@ -119,6 +119,6 @@ pub fn build_version() -> String {
     format!(
         "{} (git {})",
         env!("CARGO_PKG_VERSION"),
-        polytool::version::build_git_commit().unwrap_or("unknown")
+        polytool_version::build_git_commit().unwrap_or("unknown")
     )
 }

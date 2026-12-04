@@ -25,13 +25,15 @@ The builder uses a fresh external Cargo target directory, checks local guide
 links and rejects symbolic links in the site. It renders every `doc/*.md`
 guide, gathers command names from `polytool help --json`, and gathers details
 from each command's `--help`, including OEIS maintenance subcommands. A new
-command is one `CommandSpec` in `src/bin/polytool/commands/` (registered in
+command is one `CommandSpec` in `crates/polytool-cli/src/commands/` (registered in
 `commands.rs`): its flags, help text, examples and exit codes drive the clap
 parser, the help pages, `polytool help --json` and completion. The CLI tests
-check that every page has usage, examples and exit status, that every
-documented flag reaches its handler, and compare the pages with the snapshots
-in `tests/snapshots/cli/help` (`POLYTOOL_BLESS_CLI_HELP=1` re-blesses them
-after a deliberate change).
+(`crates/polytool-cli/tests/integration/`) check that every page has usage,
+examples and exit status, that every documented flag reaches its handler, and
+compare the pages with the snapshots in `tests/snapshots/cli/help`
+(`POLYTOOL_BLESS_CLI_HELP=1 cargo test --manifest-path crates/polytool-cli/Cargo.toml
+--test integration cli_help_and_aliases::` re-blesses them after a deliberate
+change).
 
 `build-docs.py` options: `--target-dir DIR` reuses a Cargo target directory
 outside the workspace (its `doc/` is rebuilt each run); `--binary PATH` takes
@@ -73,11 +75,11 @@ operating system and the sdist) are built only for a release tag (`v*` for
   shellcheck on the `run:` scripts) over every
   workflow, so an invalid expression or context fails the pull request instead
   of making GitHub reject the workflow file.
-- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check, formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade, then each of the five layer crates through its own manifest, since they are path dependencies rather than workspace members of the standalone repository), package check,
+- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check (the command-line program `crates/polytool-cli` has its own committed `Cargo.lock`), formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade, then each `crates/polytool-*` crate through its own manifest, since they are not workspace members of the standalone repository; the CLI integration and help-snapshot tests run in the `polytool-cli` iteration), package check,
   `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
 - `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
   and of the fuzz targets in `fuzz/`.
-- `msrv`: matrix over `polytool`, `ore-algebra`, `exact-real-roots`,
+- `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
   and 1.89 for `mcp`) and runs `cargo check --lib --bins` on that toolchain.
@@ -120,16 +122,25 @@ on `main` with `publish` left enabled, deploys to GitHub Pages through the
 Pages source to "GitHub Actions". The site is separate from the WebAssembly
 application.
 
+Three lockfiles are committed: `Cargo.lock` (the library and its tests),
+`crates/polytool-cli/Cargo.lock` (the command-line program, which is a
+workspace of its own here because the library root is not a workspace) and
+`fuzz/Cargo.lock`. After a dependency change, refresh each with
+`cargo metadata --format-version 1 --manifest-path <manifest> > /dev/null`
+(add `--offline` when the registry cache has the versions) and confirm it with
+`--locked`; the `core` job checks the first two before anything else.
+
 ## Checks
 
 Run the everyday core tests (focused regressions on small inputs). The unit
 tests live in the layer crate that owns the code, so name the facade and the
-layers; `cargo test -p polytool` alone runs only the integration tests, the CLI
-tests and the facade doctests:
+layers; `cargo test -p polytool` alone runs only the library integration tests
+and the facade doctests, and `cargo test -p polytool-cli` runs the CLI's unit,
+integration and help-snapshot tests:
 
 ```sh
 cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence \
-    -p polytool-theorems -p polytool-proofs -p polytool-combinatorics
+    -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-cli
 ```
 
 A change inside one layer can be tested with that crate alone, for example
@@ -137,14 +148,14 @@ A change inside one layer can be tested with that crate alone, for example
 layers are members (as in the development monorepo). In this standalone
 repository they are path dependencies of `polytool`, and Cargo refuses `-p` for
 a non-member with dev-dependencies, so test the facade with `cargo test` and
-each layer through its manifest, as CI does:
+each layer and the CLI through its manifest, as CI does:
 
 ```sh
 cargo test
 for manifest in crates/polytool-*/Cargo.toml; do cargo test --manifest-path "$manifest"; done
 ```
 
-Add `--features polytool/full-tests` for the full catalog,
+Add `--features polytool/full-tests` (and `polytool-cli/full-tests` for the CLI) for the full catalog,
 workload-fingerprint and expensive-regression tier. Existing explicitly
 ignored audits and timing runs are still selected with `--ignored`. The BKW
 sparse-cubic row-48 regression, quartic boundary certification and CLI replay
@@ -156,8 +167,12 @@ run it separately when investigating that screen:
 ```sh
 cargo test --release --test integration degree_forty_fibre_screen -- --ignored
 ```
-Integration tests are modules of one `tests/integration/main.rs` binary;
+Library integration tests are modules of one `tests/integration/main.rs` binary;
 `cargo test -p polytool --test integration module_name::` selects one module.
+The CLI's integration tests are the same kind of binary in
+`crates/polytool-cli/tests/integration/` (`cargo test -p polytool-cli --test
+integration module_name::`, or `--manifest-path crates/polytool-cli/Cargo.toml`
+in the standalone repository); they run the `polytool` binary of that package.
 Use an external `CARGO_TARGET_DIR` to keep generated artifacts outside the
 source checkout. Avoid concurrent builds from different source checkouts in
 the same target directory.
@@ -186,7 +201,8 @@ cargo test --manifest-path crates/exact-algebra/Cargo.toml
 
 Every parallel region goes through `polytool::parallel` and must give
 byte-identical output for every thread count. `tests/integration/parallel_determinism.rs`
-holds the gate: `assert_deterministic_across_thread_counts(label, closure)` runs
+holds the gate (its CLI half is the module of the same name in
+`crates/polytool-cli/tests/integration/`): `assert_deterministic_across_thread_counts(label, closure)` runs
 the closure under 1, 2 and 8 threads (scoped thread counts of the
 `exact-algebra` test hooks, which polytool's dev-dependency enables in test
 builds), plainly, and at 2 and 8 threads also under one seed each of the stress
@@ -210,7 +226,9 @@ adds a parallel region adds its workloads to this module:
 
 ```sh
 cargo test -p polytool --test integration parallel_determinism::
+cargo test --manifest-path crates/polytool-cli/Cargo.toml --test integration parallel_determinism::
 POLYTOOL_THREADS=4 cargo test -p polytool
+POLYTOOL_THREADS=4 cargo test --manifest-path crates/polytool-cli/Cargo.toml
 ```
 
 The second command runs the default tier with a four-thread pool for regions
@@ -410,9 +428,11 @@ Re-bless only for an intentional change of results:
 `POLYTOOL_BLESS_DISCOVERY_FINGERPRINTS=1 cargo test --release --test
 integration discovery_fingerprints::every_ -- --ignored`.
 
-Integration tests share the helpers in `tests/integration/common/mod.rs` (running the
-`polytool` binary with standard input, reading its output, exact-rational
-constructors); import them from `crate::common`.
+Library integration tests share the exact-rational constructors in
+`tests/integration/common/mod.rs`, and CLI integration tests the helpers in
+`crates/polytool-cli/tests/integration/common/mod.rs` (running the `polytool`
+binary with standard input, reading its output, the Polytool directory with
+the shared fixtures and snapshots); import them from `crate::common`.
 
 ## Ore-algebra workloads
 

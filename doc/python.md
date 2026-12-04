@@ -394,7 +394,7 @@ from the same source, `test_cli_parity.py` compares `properties`,
 cd python
 maturin build --release --out /tmp/polytool-wheels
 pip install --force-reinstall /tmp/polytool-wheels/polytool_exact-*.whl pytest
-cargo build --release --bin polytool --manifest-path ../Cargo.toml
+cargo build --release --manifest-path ../crates/polytool-cli/Cargo.toml
 POLYTOOL_CLI=<target directory>/release/polytool pytest tests
 ```
 

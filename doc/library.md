@@ -32,15 +32,19 @@ is a re-export, so depending on `polytool` is all most tools need:
 The command-line program, the MCP server and the web application also depend on
 `polytool-json`, which is not re-exported: it implements `ToJson` and `FromJson`
 for the reports and requests they read and write, so that the serde code of
-each report is compiled once instead of in every front end. The facade enables
-it with the `cli` feature.
+each report is compiled once instead of in every front end. The command-line
+program is its own package, `crates/polytool-cli` (binary `polytool`), so the
+facade does not depend on clap or `polytool-json`, and a new Git commit, which
+changes the version stamp of the CLI and the MCP server (`crates/polytool-version`),
+rebuilds only those front ends, not the library.
 
 The split keeps each compiler invocation small (a change to a lift
 recompiles only `polytool-proofs` and the facade, a change to a theorem
 check also `polytool-theorems`) and lets a tool that needs only the
 general methods depend on `polytool-core` alone. The `polytool`
-crate's default `cli` feature builds the command-line binary (clap); library
-users can turn default features off and keep `parallel`:
+crate's only default feature is `parallel`; a library user that wants a
+single-threaded build turns default features off, and the in-repository front
+ends keep `parallel` explicitly:
 
 ```toml
 [dependencies]

@@ -1,0 +1,64 @@
+[package]
+name = "polytool-cli"
+version = "0.9.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT"
+authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+description = "The polytool command-line program: exact real-rootedness, interlacing, recurrence search and proof discovery from the shell"
+readme = "../../README.md"
+documentation = "https://github.com/PerAlexandersson/polytool/blob/main/doc/cli.md"
+repository = "https://github.com/PerAlexandersson/polytool"
+keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics", "cli"]
+categories = ["mathematics", "science", "command-line-utilities"]
+
+[lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+# Index loops over matrix and digraph entries are the clearest form here.
+[lints.clippy]
+needless_range_loop = "allow"
+
+[features]
+default = ["parallel"]
+# Thread-level parallelism of the library (`--threads`, `POLYTOOL_THREADS`).
+parallel = ["polytool/parallel"]
+# Catalog sweeps and expensive CLI regressions in the integration tests.
+full-tests = ["polytool/full-tests"]
+# Kept for the standalone CI loop over `crates/polytool-*`, which passes it to every crate.
+test-hooks = ["polytool/test-hooks"]
+
+# The commands are the library part, so that their unit tests build once.
+[lib]
+name = "polytool_cli"
+path = "src/lib.rs"
+
+# `doc = false`: the binary's rustdoc would overwrite the `polytool` library's pages.
+[[bin]]
+name = "polytool"
+path = "src/main.rs"
+test = false
+doc = false
+
+[dependencies]
+polytool = { version = "0.9.0", path = "../..", default-features = false }
+# JSON conversions of the reports (see `crates/polytool-json`).
+polytool-json = { version = "0.9.0", path = "../polytool-json" }
+# The Git commit in `--version`; a new commit rebuilds only it and this package.
+polytool-version = { version = "0.9.0", path = "../polytool-version" }
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+# clap 4.6 needs Rust 1.85; the CLI keeps rust-version 1.82.
+clap = { version = "~4.5.40", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
+clap_complete = "~4.5.40"
+num-bigint = "0.4"
+num-integer = "0.1"
+num-rational = "0.4"
+num-traits = "0.2"
+serde_json = "1"
+
+[dev-dependencies]
+# The determinism gate (tests/integration/parallel_determinism.rs) runs the CLI under
+# the seeded stress schedule of the test hooks.
+exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }
