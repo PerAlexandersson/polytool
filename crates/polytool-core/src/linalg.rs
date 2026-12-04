@@ -49,8 +49,6 @@ pub use linear_systems::{
 };
 #[doc(inline)]
 pub use modular::modular_leading_principal_minors_bigint;
-#[allow(deprecated)]
-pub use sparse_modular::sparse_modular_linear_system_consistent;
 pub use sparse_modular::{
     is_sparse_modular_linear_system_consistent, sparse_modular_linear_system_consistency,
     sparse_modular_linear_system_consistency_with_options, sparse_modular_linear_system_solution,
@@ -63,9 +61,7 @@ pub use sparse_modular::{
     SparseModSolutionMode,
 };
 #[allow(deprecated)]
-pub use total_positivity::{
-    check_tnn_neville, check_tnn_neville_bigint, is_tnn, is_totally_nonnegative,
-};
+pub use total_positivity::{check_tnn_neville, check_tnn_neville_bigint, is_totally_nonnegative};
 pub use total_positivity::{
     check_total_positivity, check_total_positivity_bigint, check_totally_nonnegative_neville,
     check_totally_nonnegative_neville_bigint, is_totally_nonnegative_by_minors,

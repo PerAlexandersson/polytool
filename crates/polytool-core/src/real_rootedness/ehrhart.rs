@@ -221,18 +221,6 @@ pub fn ehrhart_to_hstar_with_denominator(
     ehrhart_to_hstar(&coeffs)
 }
 
-/// Deprecated name of [`ehrhart_to_hstar_with_denominator`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `ehrhart_to_hstar_with_denominator`"
-)]
-pub fn ehrhart_to_hstar_with_denom(
-    numerator_coeffs: &[i64],
-    denom: i64,
-) -> Result<Vec<i64>, EhrhartToHstarError> {
-    ehrhart_to_hstar_with_denominator(numerator_coeffs, denom)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

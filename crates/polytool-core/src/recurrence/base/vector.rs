@@ -80,10 +80,6 @@ pub struct VectorRecurrenceDenominatorOptions {
     pub denominator_idx_deg: usize,
 }
 
-/// Deprecated alias of [`VectorRecurrenceDenominatorOptions`].
-#[deprecated(since = "0.6.0", note = "use `VectorRecurrenceDenominatorOptions`")]
-pub type SharedDenominatorVectorRecurrenceOptions = VectorRecurrenceDenominatorOptions;
-
 impl Default for VectorRecurrenceDenominatorOptions {
     fn default() -> Self {
         Self {
@@ -157,10 +153,6 @@ pub struct SharedDenominatorVectorRecurrence {
     /// homogeneous system.
     pub forcing: Option<Vec<BivarPoly>>,
 }
-
-/// Deprecated alias of [`SharedDenominatorVectorRecurrence`].
-#[deprecated(since = "0.6.0", note = "use `SharedDenominatorVectorRecurrence`")]
-pub type VectorRecurrenceWithDenominator = SharedDenominatorVectorRecurrence;
 
 impl SharedDenominatorVectorRecurrence {
     /// Number of target components (rows of `matrix`); for a square system this is also
@@ -296,10 +288,6 @@ pub struct SharedDenominatorVectorRecurrenceDiagnostics {
     /// block row, so these indices start at `(lag - 1)` times the component count.
     pub output_components: Vec<usize>,
 }
-
-/// Deprecated alias of [`SharedDenominatorVectorRecurrenceFit`].
-#[deprecated(since = "0.6.0", note = "use `SharedDenominatorVectorRecurrenceFit`")]
-pub type VectorRecurrenceWithDenominatorFit = SharedDenominatorVectorRecurrenceFit;
 
 /// Why a fixed-bound vector recurrence search could not return a model.
 #[derive(Debug, Clone, PartialEq, Eq)]

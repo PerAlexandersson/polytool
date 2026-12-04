@@ -88,13 +88,6 @@ pub struct SymmetricDecompositionAnalysis<C = i64> {
     pub magic: MagicBasisAnalysis<BigRational>,
 }
 
-/// Deprecated name of [`SymmetricDecompositionAnalysis`]`<BigInt>`.
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `SymmetricDecompositionAnalysis<BigInt>`"
-)]
-pub type SymmetricDecompositionAnalysisBigInt = SymmetricDecompositionAnalysis<BigInt>;
-
 /// Compute the `f`-polynomial
 ///
 /// ```text

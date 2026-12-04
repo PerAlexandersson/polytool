@@ -291,27 +291,6 @@ pub fn check_lace_sequence_totally_nonnegative_by_minors_i64(
         .map_err(InterlacingMatrixError::NotTotallyNonnegative)
 }
 
-/// Deprecated name of [`check_lace_sequence_totally_nonnegative_by_minors_i64`];
-/// it keeps the former `String` error (the `Display` text of the new error).
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_lace_sequence_totally_nonnegative_by_minors_i64`, which returns `InterlacingMatrixError`"
-)]
-pub fn check_lace_sequence_total_nonnegative_i64(
-    polynomials: &[Vec<i64>],
-    block_rows: usize,
-    block_cols: usize,
-    max_minor_size: usize,
-) -> Result<(), String> {
-    check_lace_sequence_totally_nonnegative_by_minors_i64(
-        polynomials,
-        block_rows,
-        block_cols,
-        max_minor_size,
-    )
-    .map_err(|err| err.to_string())
-}
-
 /// Return whether a finite `Lace(A)` truncation is TNN up to `max_minor_size`.
 pub fn is_lace_totally_nonnegative_by_minors_i64(
     matrix: &[Vec<Vec<i64>>],
@@ -321,20 +300,6 @@ pub fn is_lace_totally_nonnegative_by_minors_i64(
 ) -> bool {
     check_lace_totally_nonnegative_by_minors_i64(matrix, block_rows, block_cols, max_minor_size)
         .is_ok()
-}
-
-/// Deprecated name of [`is_lace_totally_nonnegative_by_minors_i64`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `is_lace_totally_nonnegative_by_minors_i64`"
-)]
-pub fn is_lace_totally_nonnegative_i64(
-    matrix: &[Vec<Vec<i64>>],
-    block_rows: usize,
-    block_cols: usize,
-    max_minor_size: usize,
-) -> bool {
-    is_lace_totally_nonnegative_by_minors_i64(matrix, block_rows, block_cols, max_minor_size)
 }
 
 /// Return whether a sequence's finite `Lace(A)` truncation is TNN up to
@@ -352,25 +317,6 @@ pub fn is_lace_sequence_totally_nonnegative_by_minors_i64(
         max_minor_size,
     )
     .is_ok()
-}
-
-/// Deprecated name of [`is_lace_sequence_totally_nonnegative_by_minors_i64`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `is_lace_sequence_totally_nonnegative_by_minors_i64`"
-)]
-pub fn is_lace_sequence_totally_nonnegative_i64(
-    polynomials: &[Vec<i64>],
-    block_rows: usize,
-    block_cols: usize,
-    max_minor_size: usize,
-) -> bool {
-    is_lace_sequence_totally_nonnegative_by_minors_i64(
-        polynomials,
-        block_rows,
-        block_cols,
-        max_minor_size,
-    )
 }
 
 /// Neville-elimination TNN check for a finite integer `Lace(A)` truncation.
@@ -392,19 +338,6 @@ pub fn check_lace_totally_nonnegative_neville_bigint(
     let lace = lace_matrix_bigint(matrix, block_rows, block_cols)?;
     check_totally_nonnegative_neville_bigint(&lace)
         .map_err(InterlacingMatrixError::NotTotallyNonnegative)
-}
-
-/// Deprecated name of [`check_lace_totally_nonnegative_neville_i64`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_lace_totally_nonnegative_neville_i64`"
-)]
-pub fn check_lace_tnn_neville_i64(
-    matrix: &[Vec<Vec<i64>>],
-    block_rows: usize,
-    block_cols: usize,
-) -> Result<(), InterlacingMatrixError> {
-    check_lace_totally_nonnegative_neville_i64(matrix, block_rows, block_cols)
 }
 
 /// Deprecated name of [`check_lace_totally_nonnegative_neville_bigint`].
@@ -595,9 +528,6 @@ mod tests {
             "finite Lace truncation is not TNN: 3x3 minor rows [0, 1, 2] cols [0, 1, 2] has \
              det = -1 < 0"
         );
-        #[allow(deprecated)]
-        let legacy = check_lace_sequence_total_nonnegative_i64(&polynomials, 1, 3, 3);
-        assert_eq!(legacy, Err(minors.to_string()));
 
         let empty: Vec<Vec<Vec<i64>>> = Vec::new();
         assert_eq!(

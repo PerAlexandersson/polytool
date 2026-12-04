@@ -43,10 +43,7 @@ pub use linalg::{
     TotalPositivityError, MODULAR_POSITIVE_DEFINITE_DIMENSION_THRESHOLD,
 };
 #[allow(deprecated)]
-pub use linalg::{
-    check_tnn_neville, check_tnn_neville_bigint, is_tnn, is_totally_nonnegative,
-    sparse_modular_linear_system_consistent,
-};
+pub use linalg::{check_tnn_neville, check_tnn_neville_bigint, is_totally_nonnegative};
 
 /// Exact labelled-block exponential families, streaming checks and proof routes.
 pub mod exponential_rows;
@@ -70,8 +67,6 @@ pub use coefficient_tests::{
     coefficient_test_report_bigint, kurtz_condition_report_bigint, newton_inequality_report_bigint,
     CoefficientCriterionReport, CoefficientInequalityCheck, CoefficientTestReport,
 };
-#[allow(deprecated)]
-pub use decomposition::SymmetricDecompositionAnalysisBigInt;
 pub use decomposition::{
     analyze_symmetric_decomposition_bigint, analyze_symmetric_decomposition_i64, f_polynomial,
     f_polynomial_i64, is_alternatingly_increasing, is_alternatingly_increasing_bigint,
@@ -102,6 +97,8 @@ pub use real_rooted_enumeration::{
     RealRootedEnumerationOptions, RealRootedEnumerationResult, RealRootedEnumerationStats,
     RealRootedEnumerationStatus,
 };
+#[allow(deprecated)]
+pub use real_rootedness::real_roots;
 pub use real_rootedness::{
     approximate_real_roots,
     approximate_real_roots_bigint_coeffs,
@@ -185,8 +182,6 @@ pub use real_rootedness::{
 pub use real_rootedness::{
     check_interlacing_bezout, check_weak_interlacing_bezout, is_real_rooted_bezout,
 };
-#[allow(deprecated)]
-pub use real_rootedness::{ehrhart_to_hstar_with_denom, real_roots};
 pub use root_count::{
     bigint_coeffs_to_i64, count_positive_roots_prs_bigint_coeffs,
     count_positive_roots_uspensky_bigint_coeffs, count_real_roots_prs_bigint_coeffs,

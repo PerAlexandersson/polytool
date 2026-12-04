@@ -422,12 +422,6 @@ pub fn is_totally_nonnegative_neville(mat: &[Vec<i64>]) -> bool {
     check_totally_nonnegative_neville(mat).is_ok()
 }
 
-/// Deprecated name of [`is_totally_nonnegative_neville`].
-#[deprecated(since = "0.6.0", note = "renamed to `is_totally_nonnegative_neville`")]
-pub fn is_tnn(mat: &[Vec<i64>]) -> bool {
-    is_totally_nonnegative_neville(mat)
-}
-
 /// Check TNN via Neville elimination on a BigInt matrix.
 /// Use this when entries may overflow i64.
 pub fn check_totally_nonnegative_neville_bigint(
