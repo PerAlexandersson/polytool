@@ -410,3 +410,47 @@ fn lift_summaries_of_proved_and_refuted_certifications() {
     ));
     refuted.verify().unwrap();
 }
+
+#[test]
+fn an_interrupted_section_certification_returns_the_budget_error() {
+    use crate::parallel::{with_interruption_flag, InterruptionFlag};
+    let constant = |values: &[i64]| BivarPoly {
+        coeffs: vec![values.iter().map(|&value| q(value)).collect()],
+    };
+    // Q_(n+2) = 2 Q_(n+1) + (y - 1) Q_n: the even sections of (1 + x)^n.
+    let input = Recurrence {
+        terms: vec![
+            RecurrenceTerm::new(1, 0, constant(&[2])),
+            RecurrenceTerm::new(2, 0, constant(&[-1, 1])),
+        ],
+        denominator: None,
+        inhomogeneous: None,
+    };
+    let parent_rule = Recurrence {
+        terms: vec![RecurrenceTerm::new(1, 0, constant(&[1, 1]))],
+        denominator: None,
+        inhomogeneous: None,
+    };
+    let candidate = VeroneseSectionCandidate {
+        modulus: 2,
+        residue: 0,
+        parent: RecurrenceJson::from_recurrence_rational(&parent_rule, 0, &[vec![q(1)]], None),
+        index_shift: 0,
+        gauge: VeroneseSectionGauge::None,
+    };
+    let rows = [vec![q(1)], vec![q(1)]];
+    let options = VeroneseSectionCertifyOptions::default();
+    let run = || certify_veronese_section_lift(&input, &rows, 0, &candidate, &options);
+    let reference = run().unwrap();
+    assert_eq!(reference.verdict, VeroneseSectionVerdict::Proved);
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    assert_eq!(with_interruption_flag(&flag, run).unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, run);
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+}

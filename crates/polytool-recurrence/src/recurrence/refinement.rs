@@ -194,7 +194,10 @@ fn strings(row: &[Q]) -> Vec<String> {
 /// no claim of consecutive interlacing of collapsed rows is made.
 ///
 /// # Errors
-/// Malformed inputs, conflicting sources or limits beyond supported caps.
+/// Malformed inputs, conflicting sources or limits beyond supported caps; a
+/// [`RecurrenceError::BudgetExhausted`] error when the computation is
+/// interrupted (`polytool::parallel::interruption_requested`), checked before
+/// every candidate and before the report is assembled.
 pub fn discover_interlacing_refinements(
     request: &InterlacingRefinementRequest,
 ) -> Result<InterlacingRefinementReport, RecurrenceError> {
@@ -207,7 +210,8 @@ pub fn discover_interlacing_refinements(
 /// enumeration order/completeness is discovery metadata, not a proof obligation.
 ///
 /// # Errors
-/// Invalid mathematical evidence, inconsistent verdict metadata, or an invalid request.
+/// Invalid mathematical evidence, inconsistent verdict metadata, or an invalid request;
+/// a [`RecurrenceError::BudgetExhausted`] error when the computation is interrupted.
 pub fn verify_interlacing_refinements(
     report: &InterlacingRefinementReport,
 ) -> Result<(), RecurrenceError> {

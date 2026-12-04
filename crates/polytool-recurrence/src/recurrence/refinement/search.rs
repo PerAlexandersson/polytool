@@ -494,6 +494,7 @@ pub(super) fn run_search(
     candidates.truncate(request.limits.maximum_candidates);
     let mut checks = Vec::new();
     for c in candidates {
+        crate::recurrence::check_interruption()?;
         checks.push(check(
             &c,
             source.as_ref(),
@@ -504,6 +505,7 @@ pub(super) fn run_search(
             &request.limits,
         )?);
     }
+    crate::recurrence::check_interruption()?;
     finish(request, first, checks, scale, capped)
 }
 
@@ -632,6 +634,7 @@ pub(super) fn verify(report: &InterlacingRefinementReport) -> Result<(), Recurre
     }
     let mut checks = Vec::new();
     for recorded in &report.candidates {
+        crate::recurrence::check_interruption()?;
         let mut witness = recorded.candidate.clone();
         if recorded.transition.is_some() {
             witness.transition = recorded.transition.clone();

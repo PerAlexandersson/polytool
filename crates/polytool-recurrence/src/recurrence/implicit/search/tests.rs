@@ -677,3 +677,28 @@ fn verification_budget_exhaustion_keeps_its_variant() {
         "{error:?}"
     );
 }
+
+#[test]
+fn an_interrupted_implicit_search_returns_the_budget_error() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let request = request(json!({
+        "oeis_id": "A007318",
+        "transformation": factorial_map(),
+        "supports": [{"role": "implicit_successor", "max_shift": 1, "derivative_order": 1}]
+    }));
+    let reference = search_implicit_relations(&request).unwrap();
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    let idle = with_interruption_flag(&flag, || search_implicit_relations(&request));
+    assert_eq!(idle.unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, || search_implicit_relations(&request));
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+    // The replay of a report stops the same way, rather than verifying it.
+    let replay = with_interruption_flag(&flag, || verify_implicit_relation_search(&reference));
+    assert!(matches!(replay, Err(RecurrenceError::BudgetExhausted(_))));
+}

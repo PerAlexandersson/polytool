@@ -282,6 +282,9 @@ fn checked_bases(first_base: usize, r: usize, origin: usize, len: usize) -> std:
 /// coordinates and try to prove it by a reconstruction certificate.
 ///
 /// Supplied relations and conditions that fail on the rows reject the request.
+/// An interrupted computation (`polytool::parallel::interruption_requested`)
+/// stops at its next stage (row map, each transport, assessment, search) with a
+/// [`RecurrenceError::BudgetExhausted`] error.
 pub fn implicit_transform_recurrence(
     request: &ImplicitTransformRequest,
 ) -> Result<ImplicitTransformReport, RecurrenceError> {
@@ -342,6 +345,7 @@ pub fn implicit_transform_recurrence(
         .iter()
         .all(|c| c.status == CERTIFIED_ALL_INDICES);
 
+    crate::recurrence::check_interruption()?;
     let mut q_rows = Vec::with_capacity(rows.len());
     let mut reconstruction_verified = true;
     for (i, row) in rows.iter().enumerate() {
@@ -352,6 +356,7 @@ pub fn implicit_transform_recurrence(
         q_rows.push(vec_poly::trim(&state[0]));
     }
 
+    crate::recurrence::check_interruption()?;
     let (defining, r) = ImplicitRelation::from_recurrence(&source.rule)?;
     let valid_from = origin + source.seeds.len();
     let first_base = valid_from - r;
@@ -380,6 +385,7 @@ pub fn implicit_transform_recurrence(
     )?;
 
     for (i, supplied) in request.source_relations.iter().enumerate() {
+        crate::recurrence::check_interruption()?;
         let relation = ImplicitRelation::from_json(&supplied.relation)?;
         check_on_rows(
             &relation,
@@ -445,8 +451,10 @@ pub fn implicit_transform_recurrence(
         exceptional_index_conditions: defining_report.exceptional_index_conditions.clone(),
         boundary_conditions: boundary,
     };
+    crate::recurrence::check_interruption()?;
     let assessment = assess_generating_description(&description)?;
     transports.insert(0, defining_report);
+    crate::recurrence::check_interruption()?;
 
     let independent_search = request.search.as_ref().map(|bounds| {
         search_report(
@@ -462,6 +470,8 @@ pub fn implicit_transform_recurrence(
             },
         )
     });
+    // An interrupted fit reports an exhausted budget; the run is discarded.
+    crate::recurrence::check_interruption()?;
 
     Ok(ImplicitTransformReport {
         schema: RECURRENCE_IMPLICIT_SCHEMA.to_string(),
@@ -485,7 +495,8 @@ pub fn implicit_transform_recurrence(
 /// [`implicit_transform_recurrence`] followed, when `root_domain` is given, by
 /// [`analyze_implicit_root_domain`]; the analysis (with its request) is stored
 /// in the report's `root_domain` field and replayed by
-/// [`verify_recurrence_implicit`].
+/// [`verify_recurrence_implicit`]. An interrupted computation ends with a
+/// [`RecurrenceError::BudgetExhausted`] error, also during the analysis.
 pub fn implicit_transform_recurrence_with_root_domain(
     request: &ImplicitTransformRequest,
     root_domain: Option<&RootDomainRequest>,
@@ -493,6 +504,7 @@ pub fn implicit_transform_recurrence_with_root_domain(
     let mut report = implicit_transform_recurrence(request)?;
     if let Some(root_request) = root_domain {
         report.root_domain = Some(analyze_implicit_root_domain(&report, root_request)?);
+        crate::recurrence::check_interruption()?;
     }
     Ok(report)
 }

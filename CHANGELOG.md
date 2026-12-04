@@ -43,6 +43,22 @@
   recognition (nodes), representation search (steps) and proof discovery
   (stages) stop at their next budget point once interrupted and report an
   exhausted budget; results without an interruption are unchanged.
+- The searches without a work meter are interruptible too:
+  `find_recurrence_spaces` (before each shape), `search_implicit_relations`
+  (each support, representative and condition search),
+  `implicit_transform_recurrence` and `..._with_root_domain` (each stage),
+  `discover_interlacing_refinements` (each candidate),
+  `bkw::certified::certify_recurrence` (each stage and checked row),
+  `find_veronese_section_lifts` (each modulus and candidate) and
+  `certify_veronese_section_lift` (each step), and the replays built on them.
+  Once interrupted they return `RecurrenceError::BudgetExhausted("the
+  computation was interrupted")`, also when an inner fit stopped early, so an
+  interrupted run never returns a report. A cancelled MCP call of
+  `find_recurrence_spaces`, `search_implicit_relations`,
+  `transform_recurrence_implicit`, `discover_interlacing_refinements`,
+  `bkw_certify`, `find_veronese_section_lifts` or
+  `certify_veronese_section_lift` therefore stops promptly instead of running
+  to its end.
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
 - The reciprocal-parameter dominance certificate carries the explicit

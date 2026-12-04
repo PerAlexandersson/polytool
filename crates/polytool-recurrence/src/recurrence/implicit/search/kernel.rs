@@ -295,6 +295,7 @@ pub(super) fn run_support(
         ));
     }
     for &index in pivots.iter().take(MAX_IMPLICIT_SEARCH_REPRESENTATIVES) {
+        crate::recurrence::check_interruption()?;
         let representative =
             representative(context, &cols, &kernel.basis[index], index, r, complete)?;
         result.representatives.push(representative);
@@ -402,6 +403,7 @@ fn representative(
                     .all(|&k| k <= MAX_CONDITION_COEFFICIENT_INDEX)
             {
                 for k in indices {
+                    crate::recurrence::check_interruption()?;
                     let search = condition_search(context, k, r, first_base)?;
                     if let Some(condition) = &search.condition {
                         description.boundary_conditions.push(condition.clone());

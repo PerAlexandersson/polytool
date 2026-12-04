@@ -425,3 +425,26 @@ fn stored_transition_replay_does_not_rerun_a_successful_fit() {
     bad.candidates[0].transition.as_mut().unwrap().matrix[0][0][0].coeffs[0][0] = "2".into();
     assert!(verify_interlacing_refinements(&bad).is_err());
 }
+#[test]
+fn an_interrupted_refinement_search_returns_the_budget_error() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let mut r = request(scalar(1, 1, 4, 4));
+    r.derive_candidates = true;
+    r.limits.maximum_candidates = 2;
+    let reference = discover_interlacing_refinements(&r).unwrap();
+    assert_eq!(reference.status, "proved");
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    let idle = with_interruption_flag(&flag, || discover_interlacing_refinements(&r));
+    assert_eq!(idle.unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, || discover_interlacing_refinements(&r));
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+    // A replay stops the same way and never reports the report as verified.
+    let replay = with_interruption_flag(&flag, || verify_interlacing_refinements(&reference));
+    assert!(matches!(replay, Err(RecurrenceError::BudgetExhausted(_))));
+}
