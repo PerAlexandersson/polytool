@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The reciprocal-parameter dominance certificate carries the explicit
+  even-gap witness whenever the transformed degree gap is even (always for
+  a quadratic composition `φ`), so no verdict relies on the existential
+  quadratic case of the degree-gap theorem. JSON: `even_gap_witness`, and
+  `existential` is false when it is present.
 - Build cost: the new crate `polytool-json` holds the serde code of the
   reports and requests that the CLI, MCP and web read and write (traits
   `ToJson` and `FromJson`, non-generic methods with exactly the output of the

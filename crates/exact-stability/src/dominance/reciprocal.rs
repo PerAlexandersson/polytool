@@ -14,7 +14,9 @@
 //! into formula construction or search for an isolating witness disk.
 
 use super::bivariate::{recognize_pencil, Pencil};
-use super::degree_gap::{degree_gap_certificate, DegreeGapCertificate};
+use super::degree_gap::{
+    degree_gap_certificate, even_gap_witness, DegreeGapCertificate, EvenGapWitness,
+};
 use super::univariate as u;
 use super::CharacteristicPolynomial;
 use crate::parametric::{ConstructionError, ConstructionLimits};
@@ -119,8 +121,13 @@ pub fn reciprocal_parameter_transform(
 /// The degree-gap theorem gives nonreal parameters `z` with distinct dominant
 /// roots of `transformed_polynomial`. For each such `z`, `x = 1/z` is
 /// nonreal, and division of every root by `z^root_scaling` preserves its
-/// multiplicity and every modulus comparison. This certifies a distinct
-/// dominant tie for the original polynomial without an explicit parameter.
+/// multiplicity and every modulus comparison.
+///
+/// For an even gap the certificate carries an explicit [`EvenGapWitness`]:
+/// an isolated nonreal root `z` of `φ(z) − y`, so `x = 1/z`. This is always
+/// the case when `deg φ = 2`, where the degree-gap theorem itself requires an
+/// even gap; the existential quadratic case is then never relied on. An odd
+/// gap (with `deg φ ≥ 3`) is certified existentially.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReciprocalParameterCertificate {
     /// Exponent `k` of the uniform characteristic-root scaling.
@@ -132,6 +139,8 @@ pub struct ReciprocalParameterCertificate {
     pub pencil: Pencil,
     /// Rational bounds and hypotheses for the transformed pencil.
     pub certificate: DegreeGapCertificate,
+    /// The explicit witness, present exactly when the gap is even.
+    pub even_gap_witness: Option<EvenGapWitness>,
 }
 
 impl ReciprocalParameterCertificate {
@@ -155,6 +164,14 @@ impl ReciprocalParameterCertificate {
             && self
                 .certificate
                 .verify(&self.pencil.a, &self.pencil.b, &self.pencil.phi)
+            && match &self.even_gap_witness {
+                Some(witness) => {
+                    self.certificate.gap % 2 == 0
+                        && witness.certificate == self.certificate
+                        && witness.verify(&self.pencil.a, &self.pencil.b, &self.pencil.phi)
+                }
+                None => self.certificate.gap % 2 == 1,
+            }
     }
 }
 
@@ -174,11 +191,22 @@ pub(super) fn reciprocal_parameter_certificate(
         return Ok(None);
     };
     checkpoint(expired)?;
+    // An even gap (always the case for deg φ = 2) gets the explicit witness,
+    // as in the pencil route of `analyze_dominance`.
+    let even_gap_witness = if certificate.gap % 2 == 0 {
+        let witness = even_gap_witness(&pencil.a, &pencil.b, &pencil.phi)
+            .expect("an even-gap certificate admits an explicit witness");
+        checkpoint(expired)?;
+        Some(witness)
+    } else {
+        None
+    };
     Ok(Some(ReciprocalParameterCertificate {
         root_scaling: transformation.root_scaling,
         transformed_polynomial: transformation.polynomial,
         pencil,
         certificate,
+        even_gap_witness,
     }))
 }
 
@@ -261,6 +289,36 @@ mod tests {
         // Structural zero roots do not change the transfer of a positive-radius tie.
         let with_zero = polynomial(&[&[], &[-1], &[0, 0, 1], &[0, -1], &[1]]);
         assert!(certificate.verify(&with_zero));
+    }
+
+    #[test]
+    fn quadratic_composition_uses_the_explicit_even_gap_witness() {
+        // P = t^4 + x t^3 + x^3 t - x^2 is no pencil; with x = 1/z, s = z t it
+        // becomes Q = s^4 + s^3 + s - z^2, a pencil with phi = z^2 and gap 4.
+        // The existential quadratic case of the degree-gap theorem is not used.
+        let p = polynomial(&[&[0, 0, -1], &[0, 0, 0, 1], &[], &[0, 1], &[1]]);
+        assert!(recognize_pencil(p.t_coefficients()).is_none());
+        let analysis = analyze_dominance(&p, &Default::default(), &|| false).unwrap();
+        let DominanceOutcome::NonrealDominanceFailure(
+            DominanceFailureEvidence::ReciprocalParameter(certificate),
+        ) = analysis.outcome
+        else {
+            panic!(
+                "expected a reciprocal certificate, got {:?}",
+                analysis.outcome
+            );
+        };
+        assert_eq!(u::degree(&certificate.pencil.phi), Some(2));
+        assert_eq!(certificate.certificate.gap, 4);
+        let witness = certificate
+            .even_gap_witness
+            .as_ref()
+            .expect("deg phi = 2 must carry the explicit witness");
+        assert!(witness.disk_center.imaginary > witness.disk_radius);
+        assert!(certificate.verify(&p));
+        let mut without_witness = (*certificate).clone();
+        without_witness.even_gap_witness = None;
+        assert!(!without_witness.verify(&p));
     }
 
     #[test]

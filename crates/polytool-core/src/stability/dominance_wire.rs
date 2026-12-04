@@ -118,7 +118,14 @@ pub fn evidence_json(evidence: &DominanceFailureEvidence) -> Value {
                 "critical_value_bound": c.certificate.critical_value_bound.to_string(),
                 "level_magnitude": c.certificate.level_magnitude.to_string(),
             },
-            "existential": true,
+            "even_gap_witness": c.even_gap_witness.as_ref().map(|w| json!({
+                "level": w.level.to_string(),
+                "preimage_polynomial": w.preimage_polynomial.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                "disk_center": [w.disk_center.real.to_string(), w.disk_center.imaginary.to_string()],
+                "disk_radius": w.disk_radius.to_string(),
+                "parameter": "x = 1/z for the root z of preimage_polynomial in the disk",
+            })),
+            "existential": c.even_gap_witness.is_none(),
         }),
         DominanceFailureEvidence::FixedPolynomial(d) => json!({
             "kind": "fixed_polynomial",
