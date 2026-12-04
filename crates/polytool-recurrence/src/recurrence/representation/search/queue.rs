@@ -667,7 +667,10 @@ pub fn search_representations(
     // An interruption during the last step only reaches inner results as
     // notes; record it so the report never claims a complete search.
     if exact_algebra::parallel::interruption_requested()
-        && !search.budget.iter().any(|event| event.limit == "interrupted")
+        && !search
+            .budget
+            .iter()
+            .any(|event| event.limit == "interrupted")
     {
         search.event(
             "interrupted",
