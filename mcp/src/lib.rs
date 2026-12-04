@@ -35,6 +35,7 @@ mod tests_report_cache;
 #[cfg(test)]
 mod tests_validation;
 mod theorems;
+pub mod tool_execution;
 
 pub use report_store::ReportStoreConfig;
 pub use requests::EnumerateRealRootedRequest;
@@ -93,24 +94,6 @@ pub use responses::{
     PfNetworkStepItem, ProductionNetworkItem, RationalNegativeMinorItem,
 };
 pub use server::PolynomialToolsServer;
-
-/// Deprecated name of [`TotallyNonnegativeNetworkRequest`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `TotallyNonnegativeNetworkRequest`"
-)]
-pub type TnnNetworkRequest = TotallyNonnegativeNetworkRequest;
-
-/// Deprecated name of [`TotallyNonnegativeNetworkResponse`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `TotallyNonnegativeNetworkResponse`"
-)]
-pub type TnnNetworkResponse = TotallyNonnegativeNetworkResponse;
-
-/// Deprecated name of [`TotallyNonnegativeFailureItem`].
-#[deprecated(since = "0.6.0", note = "renamed to `TotallyNonnegativeFailureItem`")]
-pub type TnnFailureItem = TotallyNonnegativeFailureItem;
 
 /// MCP package version and the library's build-time source revision.
 ///

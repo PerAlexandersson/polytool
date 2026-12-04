@@ -718,7 +718,9 @@ pub struct PfNetworkOptions {
     pub max_rise: usize,
     /// Rational or integer weights.
     pub weights: BrentiWeightDomain,
-    /// Budget on the number of column supports visited by the search.
+    /// Budget on the number of column supports visited by the search.  An interrupted
+    /// computation (`polytool::parallel::interruption_requested`) stops at its
+    /// next node as if this budget were spent, with an inconclusive outcome.
     pub max_search_nodes: usize,
     /// Budget on the integer search for one row problem.
     pub max_integer_search_nodes: usize,

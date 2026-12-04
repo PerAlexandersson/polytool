@@ -301,7 +301,9 @@ impl std::error::Error for AntiderivativeIntervalError {}
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RealRootedEnumerationOptions {
     /// Maximum number of tower nodes whose admissible-constant range is
-    /// computed (see [`RealRootedEnumerationStats::nodes_examined`]).
+    /// computed (see [`RealRootedEnumerationStats::nodes_examined`]).  An
+    /// interrupted computation ([`crate::parallel::interruption_requested`])
+    /// stops before its next node and reports this limit.
     pub max_nodes: Option<u64>,
     /// Maximum number of polynomials returned.  Finding one more stops the
     /// search with [`RealRootedEnumerationLimit::Results`]; a search with
@@ -1242,7 +1244,10 @@ pub fn enumerate_real_rooted_integer_polynomials_bigint(
                 }
                 polynomials.push(node);
             } else {
-                if options.max_nodes == Some(stats.nodes_examined) {
+                // An interrupted computation stops here as if `max_nodes` were reached.
+                if options.max_nodes == Some(stats.nodes_examined)
+                    || crate::parallel::interruption_requested()
+                {
                     status = RealRootedEnumerationStatus::ResourceLimit(
                         RealRootedEnumerationLimit::Nodes,
                     );

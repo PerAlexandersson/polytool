@@ -53,6 +53,11 @@
 //! says so with the status `not_applicable` and
 //! [`RecurrenceProofDiscoveryReport::not_applicable_reason`].
 //!
+//! An interrupted computation (`polytool::parallel::interruption_requested`)
+//! skips every stage after step 1 that has not started, and the searches
+//! inside a running stage stop at their budget points; the incomplete report
+//! is meant to be discarded.
+//!
 //! # Replay
 //!
 //! [`RecurrenceProofDiscoveryReport::verify`] checks a saved report's claims
@@ -421,7 +426,11 @@ pub fn discover_recurrence_proofs_with_stage_options(
         bkw_refutation: None,
     };
     let inhomogeneous = rule.inhomogeneous.as_ref().is_some_and(|g| !g.is_zero());
+    // An interrupted computation skips every later stage; its caller discards
+    // the report.
+    let interrupted = crate::parallel::interruption_requested;
     if !inhomogeneous
+        && !interrupted()
         && !report
             .attempts
             .iter()
@@ -441,6 +450,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
         .iter()
         .any(RealRootednessTheoremReport::is_proved)
         && !inhomogeneous
+        && !interrupted()
     {
         if let Some((tail_first, reason)) = tail_start(&rule, first_index, &seeds, options) {
             let tail_record = tail_record(&rule, first_index, &seeds, tail_first)?;
@@ -457,7 +467,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
             .tail
             .as_ref()
             .is_some_and(|tail| tail.attempts.iter().any(|a| a.is_proved()));
-        if !tail_proved && alternative_options.max_candidates > 0 {
+        if !tail_proved && alternative_options.max_candidates > 0 && !interrupted() {
             let base = match &report.tail {
                 Some(tail) => tail.recurrence.clone(),
                 None => RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None),
@@ -473,6 +483,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
             && !alternative_proved
             && lift_options.is_enabled()
             && options.root_region.is_none()
+            && !interrupted()
         {
             let plain = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);
             let basis_record = match &report.tail {
@@ -497,6 +508,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
             && !alternative_proved
             && !lift_proved
             && stages.affine_coordinates.is_enabled()
+            && !interrupted()
         {
             let plain = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);
             // The stage only adds proofs: an error inside it leaves it out.
@@ -520,6 +532,9 @@ pub fn discover_recurrence_proofs_with_stage_options(
             .iter()
             .filter(|route| route.policy.phase == DiscoveryPhase::AfterDirectLifts)
         {
+            if interrupted() {
+                break;
+            }
             let mut tried = vec![&report.recurrence];
             if let Some(tail) = &report.tail {
                 tried.push(&tail.recurrence);
@@ -563,6 +578,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
         && !inhomogeneous
         && lift_options.is_enabled()
         && options.root_region.is_none()
+        && !interrupted()
     {
         let plain = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);
         let subject = report.tail.as_ref().map_or(&plain, |tail| &tail.recurrence);
@@ -1256,6 +1272,32 @@ mod replay_policy_tests {
             None,
         );
         discover_recurrence_proofs(&record, &Default::default()).unwrap()
+    }
+
+    #[test]
+    fn an_interrupted_discovery_skips_the_later_stages() {
+        use crate::parallel::{with_interruption_flag, InterruptionFlag};
+        let flag = InterruptionFlag::new();
+        let reference = discover("A098172");
+        let idle = with_interruption_flag(&flag, || discover("A098172"));
+        assert_eq!(
+            serde_json::to_value(&idle).unwrap(),
+            serde_json::to_value(&reference).unwrap()
+        );
+        let late = |report: &RecurrenceProofDiscoveryReport| {
+            report
+                .attempts
+                .iter()
+                .any(|attempt| attempt.theorem == RealRootednessTheorem::DegreeLawReversal)
+        };
+        assert!(late(&reference));
+        flag.request_interruption();
+        let interrupted = with_interruption_flag(&flag, || discover("A098172"));
+        assert!(!late(&interrupted));
+        assert!(interrupted.alternative_representations.is_none());
+        assert!(interrupted.catalog_lifts.is_none());
+        assert!(interrupted.affine_coordinates.is_none());
+        assert!(interrupted.closure_lifts.is_none());
     }
 
     #[test]

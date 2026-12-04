@@ -155,6 +155,16 @@ The legacy nested `options` object remains accepted, with top-level values
 taking precedence. Generated code is omitted by default in 0.7.0;
 `include_code: true` restores it.
 
+Tool calls run off the protocol loop, at most `--max-concurrent-tool-calls N`
+at a time (default: the number of CPUs; later calls wait, `tool_help` never
+does), so `tools/list`, `tool_help` and cancellations are always answered. A
+cancelled call stops at the next budget point of its search (recurrence
+candidates and work units, enumeration and network-search nodes,
+representation-search steps, proof-discovery stages, the stability and
+dominance time guards) and frees its slot; a panicking tool returns a JSON-RPC
+internal error and the server keeps serving. See "Concurrency and
+cancellation" in [`mcp/README.md`](../mcp/README.md).
+
 See [`mcp/README.md`](../mcp/README.md) for request schemas, examples, and
 development notes.
 

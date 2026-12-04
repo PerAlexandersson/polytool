@@ -338,6 +338,11 @@ impl AdaptiveSearchResult {
 ///   per equation.
 ///
 /// The units used are reported in [`AdaptiveSearchDiagnostics::work_units`].
+///
+/// An interrupted computation (`polytool::parallel::interruption_requested`)
+/// is treated as an exhausted budget, even an unbounded one: the search ends
+/// as [`AdaptiveSearchOutcome::BudgetExhausted`] before its next candidate or
+/// charged stage, and the caller discards that outcome.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AdaptiveSearchBudget {
     /// Maximum number of candidate configurations to inspect. `None` preserves
@@ -371,9 +376,12 @@ impl AdaptiveSearchBudget {
         self
     }
 
+    /// Whether one more candidate may be inspected: within the candidate
+    /// limit and not interrupted.
     pub(super) fn allows_candidate(self, candidates_considered: usize) -> bool {
         self.max_candidates
             .is_none_or(|limit| candidates_considered < limit)
+            && !exact_algebra::parallel::interruption_requested()
     }
 }
 

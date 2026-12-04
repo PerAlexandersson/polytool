@@ -405,6 +405,37 @@ reports do not depend on the thread count or on `parallel`, only the running tim
 (`tool_help {"tool": "parallelism"}` states this, and the tool regression suite compares
 requests with and without `parallel: false`).
 
+## Concurrency and cancellation
+
+Tool computations run off the protocol loop, on tokio's blocking pool, so
+`initialize`, `tools/list`, `tool_help` and cancellation notifications are answered
+while long calls run. At most `--max-concurrent-tool-calls N` computations run at once
+(or `POLYTOOL_MCP_MAX_CONCURRENT_TOOL_CALLS=N`; the flag wins; default the number of
+available CPUs; 1 to 256, since standard input and output share tokio's 512-thread
+blocking pool). Later calls wait for a slot in arrival order; `tool_help` never waits.
+The bound is independent of `--threads`, which sizes the one pool that parallel regions
+of all calls share.
+
+A `notifications/cancelled` for a waiting call removes it from the queue. For a running
+call it requests an interruption (`polytool::parallel::InterruptionFlag`, which parallel
+regions pass on to their tasks): the computation stops at the next budget point of its
+search, frees its slot and sends no response. The budget points are the candidates and
+work units of the recurrence searches (`find_recurrence`,
+`find_recurrence_representations`, `check_polynomial_family` with a recurrence search,
+and the fits inside `search_recurrence_representations` and
+`discover_recurrence_proofs`), the steps of `search_recurrence_representations`, the
+stages of `discover_recurrence_proofs`, the nodes of `enumerate_real_rooted`,
+`recognize_brenti_strip_digraph` and `recognize_pf_network`, and the time guards of
+`stability_univariate` and `bkw_dominance`. Other tools are short or bounded by their
+input limits; a cancelled call of such a tool runs to its end and keeps its slot until
+then. Closing the session interrupts every running call the same way. Interruption never
+changes the result of a call that is not cancelled.
+
+A panic in a tool body is answered with a JSON-RPC internal error (`-32603`, message
+`tool `NAME` panicked: ...`) for that call; the server keeps serving. The tests set
+`POLYTOOL_MCP_TEST_HOOKS=1`, which enables two unlisted test tools
+(`test_hook_wait_for_interruption`, `test_hook_panic`); clients never need it.
+
 `list_oeis_sequences` defaults to 50 entries and fields `id,name,status`.
 Use `query` (case-insensitive id/name substring), `status`, `layout`, `limit`
 (1–1000), `offset` and `fields` (`["*"]` for all metadata). `count` is this

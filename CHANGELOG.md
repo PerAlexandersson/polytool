@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Removed the MCP library aliases `TnnNetworkRequest`, `TnnNetworkResponse` and
+  `TnnFailureItem` (deprecated since 0.6.0); use
+  `TotallyNonnegativeNetworkRequest`, `TotallyNonnegativeNetworkResponse` and
+  `TotallyNonnegativeFailureItem`.
+- MCP server: tool calls run off the protocol loop, at most
+  `--max-concurrent-tool-calls N` at a time (`POLYTOOL_MCP_MAX_CONCURRENT_TOOL_CALLS`;
+  default the number of CPUs), so `tools/list`, `tool_help` and cancellations
+  are answered while long calls run; before, a few stuck calls blocked every
+  runtime worker. `notifications/cancelled` now stops a running search at its
+  next budget point and frees its slot, and a panicking tool returns a
+  JSON-RPC internal error instead of leaving the call unanswered.
+- `parallel::InterruptionFlag`, `with_interruption_flag` and
+  `interruption_requested`: cooperative interruption of a running computation,
+  passed on to the tasks of parallel regions. The recurrence searches
+  (candidates and work units), real-rooted enumeration, Brenti and PF network
+  recognition (nodes), representation search (steps) and proof discovery
+  (stages) stop at their next budget point once interrupted and report an
+  exhausted budget; results without an interruption are unchanged.
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
 - The reciprocal-parameter dominance certificate carries the explicit

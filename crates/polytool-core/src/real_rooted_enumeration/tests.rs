@@ -750,6 +750,26 @@ fn coefficients_beyond_i64_in_enumeration() {
 // ---------------------------------------------------------------------------
 
 #[test]
+fn an_interrupted_enumeration_stops_at_its_node_budget_point() {
+    use crate::parallel::{with_interruption_flag, InterruptionFlag};
+    let prefix = big(&[1, 0, -6]);
+    let options = RealRootedEnumerationOptions::default();
+    let flag = InterruptionFlag::new();
+    let run = || enumerate_real_rooted_integer_polynomials_bigint(4, &prefix, &options).unwrap();
+    // A flag without a request changes nothing.
+    let full = with_interruption_flag(&flag, run);
+    assert_eq!(full, enumerate(4, &[1, 0, -6]));
+    assert!(full.stats.nodes_examined > 0);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, run);
+    assert_eq!(
+        interrupted.status,
+        RealRootedEnumerationStatus::ResourceLimit(RealRootedEnumerationLimit::Nodes)
+    );
+    assert_eq!(interrupted.stats.nodes_examined, 0);
+}
+
+#[test]
 fn tiny_budgets_report_resource_limits() {
     let prefix = big(&[1, 0, -6]);
     let full = enumerate(4, &[1, 0, -6]);

@@ -35,7 +35,7 @@ polytool = { path = "..", default-features = false, features = ["parallel"] }
 polytool-json = { path = "../crates/polytool-json" }
 num-bigint = "0.4"
 rmcp = { version = "3.8.0", features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"

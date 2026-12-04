@@ -416,6 +416,24 @@ fn search_budget_is_inconclusive() {
 }
 
 #[test]
+fn an_interrupted_search_is_inconclusive() {
+    use crate::parallel::{with_interruption_flag, InterruptionFlag};
+    let options = PfNetworkOptions::default();
+    let flag = InterruptionFlag::new();
+    let run = || recognize_pf_network(&pascal_rows(5), &options).unwrap();
+    // A flag without a request changes nothing.
+    let certified = with_interruption_flag(&flag, run);
+    assert!(certified.is_certified(), "{certified}");
+    assert_eq!(certified, run());
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, run);
+    assert!(
+        matches!(interrupted, PfNetworkRecognition::Inconclusive { .. }),
+        "{interrupted}"
+    );
+}
+
+#[test]
 fn search_finds_every_random_valid_network() {
     // Completeness check against the independent validator: build random
     // networks, keep the planar ones, and recognize their rows.

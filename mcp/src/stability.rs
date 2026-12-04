@@ -63,7 +63,10 @@ pub(crate) fn response(
     store: &ReportStore,
 ) -> Result<Value, ErrorData> {
     let start = Instant::now();
-    compute(input, store, || start.elapsed() >= Duration::from_secs(50))
+    // The time guard also stops a cancelled call (`crate::tool_execution`).
+    compute(input, store, || {
+        start.elapsed() >= Duration::from_secs(50) || polytool::parallel::interruption_requested()
+    })
 }
 
 fn compute(

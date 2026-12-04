@@ -12,8 +12,15 @@ const CONTACT: &str = "Per Alexandersson (@PerAlexandersson, <per.w.alexandersso
 /// What the server binary does for its command-line arguments.
 #[derive(Debug, Eq, PartialEq)]
 pub enum StartupMode {
-    /// Report-store configuration and the `--threads` value, if given.
-    Serve(ReportStoreConfig, Option<String>),
+    /// Serve over stdio.
+    Serve {
+        /// Report-store configuration.
+        report_store: ReportStoreConfig,
+        /// The `--threads` value, if given.
+        threads: Option<String>,
+        /// The `--max-concurrent-tool-calls` value, if given.
+        max_concurrent_tool_calls: Option<String>,
+    },
     Help,
     Version,
 }
@@ -30,6 +37,7 @@ pub fn parse_args(args: &[String]) -> Result<StartupMode, String> {
     let mut config = ReportStoreConfig::from_env()?;
     let mut no_store = false;
     let mut threads = None;
+    let mut max_concurrent_tool_calls = None;
     let mut arguments = args.iter().skip(1);
     while let Some(flag) = arguments.next() {
         if flag == "--no-report-store" {
@@ -42,6 +50,7 @@ pub fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             "--report-max-age-seconds",
             "--report-cache-max-bytes",
             "--threads",
+            "--max-concurrent-tool-calls",
         ]
         .contains(&flag.as_str())
         {
@@ -54,6 +63,10 @@ pub fn parse_args(args: &[String]) -> Result<StartupMode, String> {
             "--threads" => {
                 crate::parallel_setting::parse_thread_count(value)?;
                 threads = Some(value.clone());
+            }
+            "--max-concurrent-tool-calls" => {
+                crate::tool_execution::parse_max_concurrent_tool_calls(value)?;
+                max_concurrent_tool_calls = Some(value.clone());
             }
             "--report-dir" if value.is_empty() => {
                 return Err("report directory must not be empty".into())
@@ -82,7 +95,11 @@ pub fn parse_args(args: &[String]) -> Result<StartupMode, String> {
     if no_store {
         config.directory = None;
     }
-    Ok(StartupMode::Serve(config, threads))
+    Ok(StartupMode::Serve {
+        report_store: config,
+        threads,
+        max_concurrent_tool_calls,
+    })
 }
 
 /// The `--help` text.
@@ -94,6 +111,7 @@ pub fn help_text() -> String {
 
 Usage:
   {name} [--report-dir DIR] [--no-report-store] [--threads N|auto]
+  {blank:width$} [--max-concurrent-tool-calls N]
   {name} --help
   {name} --version
 
@@ -109,12 +127,15 @@ Options:
                                 results never depend on it)
   --threads N|auto              Threads for parallel regions (default 1; results never
                                 depend on it; a request can lower it with parallel:false)
+  --max-concurrent-tool-calls N Tool computations running at once, 1..256 (default: the
+                                number of CPUs); later calls wait, tool_help never waits
 
 Environment:
   POLYTOOL_MCP_REPORT_DIR, POLYTOOL_MCP_REPORT_MAX_BYTES,
   POLYTOOL_MCP_REPORT_MAX_AGE_SECONDS, POLYTOOL_MCP_REPORT_CACHE_MAX_BYTES.
   No directory is chosen implicitly.
   POLYTOOL_MCP_THREADS (N or auto; --threads wins; then POLYTOOL_THREADS).
+  POLYTOOL_MCP_MAX_CONCURRENT_TOOL_CALLS (--max-concurrent-tool-calls wins).
 
 MCP usage:
   Run without arguments from an MCP client. The server uses stdio transport and
@@ -143,10 +164,18 @@ Parallelism:
   parallel:false to run that request on one thread; it can only lower the server's thread
   count, never raise it. Results, counters and budgets do not depend on the thread count.
 
+Concurrency and cancellation:
+  Tool computations run off the protocol loop, at most --max-concurrent-tool-calls at a
+  time, so tools/list, tool_help and cancellations are always answered. A cancelled call
+  (notifications/cancelled) stops at the next budget point of its search; a panicking
+  tool returns an internal error and the server keeps serving.
+
 Contact:
   Report issues in the Git repository, or contact {contact}.
 ",
         name = BIN_NAME,
+        blank = "",
+        width = BIN_NAME.len(),
         version = env!("CARGO_PKG_VERSION"),
         description = env!("CARGO_PKG_DESCRIPTION"),
         contact = CONTACT,
@@ -165,7 +194,7 @@ mod tests {
     fn parses_cli_flags() {
         assert!(matches!(
             parse_args(&args(&["polytool-mcp"])),
-            Ok(StartupMode::Serve(_, _))
+            Ok(StartupMode::Serve { .. })
         ));
         assert_eq!(
             parse_args(&args(&["polytool-mcp", "--help"])),
@@ -185,7 +214,7 @@ mod tests {
 
     #[test]
     fn threads_flag_is_validated() {
-        let Ok(StartupMode::Serve(_, threads)) =
+        let Ok(StartupMode::Serve { threads, .. }) =
             parse_args(&args(&["polytool-mcp", "--threads", "4"]))
         else {
             panic!("valid thread count");
@@ -193,12 +222,34 @@ mod tests {
         assert_eq!(threads.as_deref(), Some("4"));
         assert!(matches!(
             parse_args(&args(&["polytool-mcp", "--threads", "auto"])),
-            Ok(StartupMode::Serve(_, Some(_)))
+            Ok(StartupMode::Serve {
+                threads: Some(_),
+                ..
+            })
         ));
         for bad in ["0", "lots", "1025"] {
             assert!(parse_args(&args(&["polytool-mcp", "--threads", bad])).is_err());
         }
         assert!(parse_args(&args(&["polytool-mcp", "--threads"])).is_err());
+    }
+
+    #[test]
+    fn max_concurrent_tool_calls_flag_is_validated() {
+        let Ok(StartupMode::Serve {
+            max_concurrent_tool_calls,
+            ..
+        }) = parse_args(&args(&["polytool-mcp", "--max-concurrent-tool-calls", "2"]))
+        else {
+            panic!("valid bound");
+        };
+        assert_eq!(max_concurrent_tool_calls.as_deref(), Some("2"));
+        for bad in ["0", "257", "many"] {
+            assert!(
+                parse_args(&args(&["polytool-mcp", "--max-concurrent-tool-calls", bad])).is_err()
+            );
+        }
+        assert!(parse_args(&args(&["polytool-mcp", "--max-concurrent-tool-calls"])).is_err());
+        assert!(help_text().contains("--max-concurrent-tool-calls N"));
     }
 
     #[test]
@@ -213,7 +264,10 @@ mod tests {
 
     #[test]
     fn report_flags_override_defaults_and_no_store_wins() {
-        let Ok(StartupMode::Serve(config, _)) = parse_args(&args(&[
+        let Ok(StartupMode::Serve {
+            report_store: config,
+            ..
+        }) = parse_args(&args(&[
             "polytool-mcp",
             "--report-dir",
             "reports",
@@ -223,19 +277,24 @@ mod tests {
             "60",
             "--report-cache-max-bytes",
             "0",
-        ])) else {
+        ]))
+        else {
             panic!("valid report flags");
         };
         assert_eq!(config.directory, Some("reports".into()));
         assert_eq!(config.max_bytes, 1024);
         assert_eq!(config.max_age, std::time::Duration::from_secs(60));
         assert_eq!(config.cache_max_bytes, 0);
-        let Ok(StartupMode::Serve(config, _)) = parse_args(&args(&[
+        let Ok(StartupMode::Serve {
+            report_store: config,
+            ..
+        }) = parse_args(&args(&[
             "polytool-mcp",
             "--no-report-store",
             "--report-dir",
             "reports",
-        ])) else {
+        ]))
+        else {
             panic!("valid disable flag");
         };
         assert!(config.directory.is_none());

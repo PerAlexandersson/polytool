@@ -79,8 +79,12 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone)]
 pub struct PolynomialToolsServer {
-    tool_router: ToolRouter<Self>,
+    pub(crate) tool_router: std::sync::Arc<ToolRouter<Self>>,
     report_store: crate::report_store::ReportStore,
+    /// One permit per concurrently running tool computation (`crate::tool_execution`).
+    pub(crate) tool_call_slots: std::sync::Arc<tokio::sync::Semaphore>,
+    /// Whether the test-only tools of `crate::tool_execution` are enabled.
+    pub(crate) test_hooks: bool,
 }
 
 #[tool_router(router = tool_router)]
@@ -96,11 +100,24 @@ impl PolynomialToolsServer {
         Self::with_report_store(config)
     }
 
+    /// Builds a server with this report store, at most one tool computation per available
+    /// CPU at a time, and the test-only tools enabled when `POLYTOOL_MCP_TEST_HOOKS=1`.
     pub fn with_report_store(config: crate::ReportStoreConfig) -> Self {
         Self {
-            tool_router: Self::tool_router(),
+            tool_router: std::sync::Arc::new(Self::tool_router()),
             report_store: crate::report_store::ReportStore::new(config),
+            tool_call_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(
+                crate::tool_execution::default_max_concurrent_tool_calls(),
+            )),
+            test_hooks: crate::tool_execution::test_hooks_enabled(),
         }
+    }
+
+    /// This server with at most `count` tool computations running at once (at least one);
+    /// later calls wait for a slot. `tool_help` never waits.
+    pub fn with_max_concurrent_tool_calls(mut self, count: usize) -> Self {
+        self.tool_call_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(count.max(1)));
+        self
     }
 
     #[tool(
@@ -1141,7 +1158,10 @@ impl PolynomialToolsServer {
         };
         options.limits.maximum_terms = maximum_terms;
         let start = std::time::Instant::now();
-        let expired = || start.elapsed() >= std::time::Duration::from_secs(50);
+        let expired = || {
+            start.elapsed() >= std::time::Duration::from_secs(50)
+                || polytool::parallel::interruption_requested()
+        };
         Ok(Json(
             match analyze_dominance(&polynomial, &options, &expired) {
                 Ok(analysis) => analysis_json(
@@ -2203,6 +2223,16 @@ impl PolynomialToolsServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for PolynomialToolsServer {
+    /// Every tool but `tool_help` runs on the blocking pool, bounded and cancellable
+    /// (`crate::tool_execution`).
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::CallToolResponse, McpError> {
+        crate::tool_execution::call_tool(self, request, context).await
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(

@@ -2,14 +2,16 @@ use polytool_mcp::command_line::{help_text, parse_args, StartupMode, BIN_NAME};
 use polytool_mcp::PolynomialToolsServer;
 use rmcp::{transport::stdio, ServiceExt};
 
+/// How long the process waits, after the client has gone, for tool computations to stop.
+const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
+
 fn version_text() -> String {
     format!("{} {}", BIN_NAME, polytool_mcp::build_version())
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let (config, threads) = match parse_args(&args) {
+    let (config, threads, max_concurrent_tool_calls) = match parse_args(&args) {
         Ok(StartupMode::Help) => {
             print!("{}", help_text());
             return Ok(());
@@ -18,7 +20,11 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", version_text());
             return Ok(());
         }
-        Ok(StartupMode::Serve(config, threads)) => (config, threads),
+        Ok(StartupMode::Serve {
+            report_store,
+            threads,
+            max_concurrent_tool_calls,
+        }) => (report_store, threads, max_concurrent_tool_calls),
         Err(message) => {
             eprintln!("error: {message}");
             eprintln!("Try '{BIN_NAME} --help' for usage.");
@@ -31,9 +37,29 @@ async fn main() -> anyhow::Result<()> {
         eprintln!("error: {message}");
         std::process::exit(2);
     }
-    let service = PolynomialToolsServer::with_report_store(config)
-        .serve(stdio())
-        .await?;
-    service.waiting().await?;
-    Ok(())
+    let max_concurrent_tool_calls =
+        match polytool_mcp::tool_execution::configured_max_concurrent_tool_calls(
+            max_concurrent_tool_calls.as_deref(),
+        ) {
+            Ok(count) => count,
+            Err(message) => {
+                eprintln!("error: {message}");
+                std::process::exit(2);
+            }
+        };
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    let result = runtime.block_on(async {
+        let service = PolynomialToolsServer::with_report_store(config)
+            .with_max_concurrent_tool_calls(max_concurrent_tool_calls)
+            .serve(stdio())
+            .await?;
+        service.waiting().await?;
+        anyhow::Ok(())
+    });
+    // Ending the session interrupts the running computations; one without budget points
+    // must not keep the process alive after the client has gone.
+    runtime.shutdown_timeout(SHUTDOWN_GRACE);
+    result
 }
