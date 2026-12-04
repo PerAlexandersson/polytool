@@ -154,8 +154,6 @@ pub use region::{has_real_roots_below, has_real_roots_in, has_real_roots_in_clos
 pub use resultants::{
     discriminant, discriminant_bigint_coeffs, resultant, resultant_bigint_coeffs, sylvester_matrix,
 };
-#[allow(deprecated)]
-pub use sturm_fallback::real_roots;
 pub use sturm_fallback::{approximate_real_roots, approximate_real_roots_bigint_coeffs};
 pub use sturm_fallback::{
     check_interlacing_sturm, has_simple_roots, has_simple_roots_bigint_coeffs,
