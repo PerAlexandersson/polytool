@@ -125,14 +125,10 @@ pub use coefficients::{
     stapledon_decomposition, stapledon_decomposition_bigint_coeffs, strip_initial_zeros,
     strip_initial_zeros_bigint_coeffs,
 };
-#[allow(deprecated)]
-pub use ehrhart::ehrhart_to_hstar_with_denom;
 pub use ehrhart::{
     ehrhart_to_hstar, ehrhart_to_hstar_bigint, ehrhart_to_hstar_with_denominator, hstar_to_ehrhart,
     hstar_to_ehrhart_bigint_coeffs, EhrhartToHstarError,
 };
-#[allow(deprecated)]
-pub use enclosures::isolate_real_roots_exact;
 pub use enclosures::{
     isolate_real_roots_rational_coeffs, RealInterval, RealRootEnclosure, RealRootIsolation,
 };

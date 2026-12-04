@@ -591,15 +591,6 @@ pub fn isolate_real_roots_rational_coeffs(coeffs: &[BigRational]) -> RealRootIso
     isolation
 }
 
-/// Deprecated name of [`isolate_real_roots_rational_coeffs`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `isolate_real_roots_rational_coeffs`"
-)]
-pub fn isolate_real_roots_exact(coeffs: &[BigRational]) -> RealRootIsolation {
-    isolate_real_roots_rational_coeffs(coeffs)
-}
-
 /// The rational with the smallest denominator in `[lower, upper]` (`lower <= upper`),
 /// by continued fractions.
 ///

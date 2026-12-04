@@ -759,6 +759,38 @@
   multiplier-symbol and one-free-factor pencil evidence. Finite certificates
   make no all-rank claim. See [the guide](doc/cli-exp-rows.md).
 
+### Removed
+
+Paths in this table are relative to the `polytool` crate.
+
+| Removed name | Replacement |
+| --- | --- |
+| `sparse_modular_linear_system_consistent` | `is_sparse_modular_linear_system_consistent` |
+| `BrentiError` | `BrentiCertificateError` |
+| `cyclic_sieving_check_orbit_sizes` | `check_cyclic_sieving_orbit_sizes` (returns a typed error) |
+| `check_lace_sequence_total_nonnegative_i64` | `check_lace_sequence_totally_nonnegative_by_minors_i64` (returns a typed error) |
+| `is_lace_totally_nonnegative_i64` | `is_lace_totally_nonnegative_by_minors_i64` |
+| `is_lace_sequence_totally_nonnegative_i64` | `is_lace_sequence_totally_nonnegative_by_minors_i64` |
+| `check_lace_tnn_neville_i64` | `check_lace_totally_nonnegative_neville_i64` |
+| `left_production::ProductionTnnFailure` | `left_production::ProductionTotallyNonnegativeFailure` |
+| `left_production::check_production_tnn` | `left_production::check_production_totally_nonnegative` |
+| `CanonicalTnnProof` | `CanonicalTotallyNonnegativeProof` |
+| `check_lower_unitriangular_tnn` | `check_lower_unitriangular_totally_nonnegative` |
+| `reconstruct_canonical_tnn_network` | `reconstruct_canonical_totally_nonnegative_network` |
+| `build_tnn_certificate_from_monic_polynomials` | `build_totally_nonnegative_certificate_from_monic_polynomials` |
+| `ChainPolynomialReport::is_tnn` | `ChainPolynomialReport::is_totally_nonnegative` |
+| `SymmetricDecompositionAnalysisBigInt` | `SymmetricDecompositionAnalysis<BigInt>` |
+| `is_tnn` | `is_totally_nonnegative_neville` |
+| `ehrhart_to_hstar_with_denom` | `ehrhart_to_hstar_with_denominator` |
+| `real_rootedness::isolate_real_roots_exact` | `real_rootedness::isolate_real_roots_rational_coeffs` |
+| `recurrence::SharedDenominatorVectorRecurrenceOptions` | `recurrence::VectorRecurrenceDenominatorOptions` |
+| `recurrence::VectorRecurrenceWithDenominator` | `recurrence::SharedDenominatorVectorRecurrence` |
+| `recurrence::VectorRecurrenceWithDenominatorFit` | `recurrence::SharedDenominatorVectorRecurrenceFit` |
+| `sequences::deco::polynomials_bigint` | `sequences::deco::deco_polynomials_bigint` |
+| `sequences::deco::polynomials` | `sequences::deco::deco_polynomials` |
+| `oeis::OeisRecurrencePresentation::displayed_recurrence` | No direct replacement. Use `oeis::OeisRecurrencePresentation::oeis_text` for rendered text. |
+| `recurrence::LeadingCoefficientCertificate::degree_steps_from` | No direct replacement. Use `degree_at` and `sign_at` for individual indices. |
+
 ## 0.9.0 — 2026-11-24
 
 First release after 0.7.0. The development version 0.8.0 was never tagged; its changes are listed here.

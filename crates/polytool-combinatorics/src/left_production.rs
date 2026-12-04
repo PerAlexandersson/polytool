@@ -405,24 +405,6 @@ pub fn check_production_totally_nonnegative(
     })
 }
 
-/// Deprecated name of [`ProductionTotallyNonnegativeFailure`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `ProductionTotallyNonnegativeFailure`"
-)]
-pub type ProductionTnnFailure = ProductionTotallyNonnegativeFailure;
-
-/// Deprecated name of [`check_production_totally_nonnegative`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_production_totally_nonnegative`"
-)]
-pub fn check_production_tnn(
-    production: &[Vec<BigRational>],
-) -> Result<(), ProductionTotallyNonnegativeFailure> {
-    check_production_totally_nonnegative(production)
-}
-
 /// A claimed left-production certificate: the triangle and its production
 /// matrix.  [`LeftProductionCertificate::verify`] re-checks everything.
 #[derive(Debug, Clone, PartialEq, Eq)]
