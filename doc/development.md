@@ -110,19 +110,24 @@ operating system and the sdist) are built only for a release tag (`v*` for
   `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
   as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
   smoke test in debug mode on every push and pull request.
-- `web`: `cargo check --target wasm32-unknown-unknown`, the release
-  no-modules bundle by `web/build.sh` with a pinned `wasm-pack`, the complete
-  static site staged by `web/stage-site.sh`, the CLI, then
-  `web/tests/string_safety.mjs` and `node --test web/tests/*.test.cjs` with
-  `POLYTOOL_WASM_DIR`, `POLYTOOL_SITE_DIR` and `POLYTOOL_CLI` set (the real
-  WASM exports, browser/CLI parity and the staged site are tested), and the
-  Chromium smoke test `web/tests/recurrence_browser.cjs` (Playwright) served
-  from the staged site. The job runs on `ubuntu-24.04` because the pinned
-  Playwright cannot install Chromium on newer runners. Screenshots are kept when it fails. For release tags
-  and manual runs the staged site is uploaded as `polytool-web-site`.
+- `web-native` builds the default CLI for parity tests and runs the native
+  `polytool-web` wrapper tests. It disables native debug symbols to keep the
+  CLI transfer small.
+- `web-wasm` runs in parallel. It checks the wasm32 target, builds the
+  no-modules bundle with pinned wasm-pack, stages the site once and runs the
+  Chromium smoke test against it on Ubuntu 24.04 with Playwright 1.55.0.
+  It saves screenshots on failure. Branch pushes and pull requests use
+  `bash web/build.sh --no-opt`, which keeps Rust's release profile and skips
+  wasm-opt. Release tags and manual runs use the fully optimized default.
+- `web` downloads the CLI, the browser-tested site and the web crate’s
+  `Cargo.lock`. The Node suite checks the same wasm32 dependency graph. It runs
+  `web/tests/string_safety.mjs` and every `web/tests/*.test.cjs` with the real
+  WASM exports, CLI parity and site provenance checks enabled. The two
+  intermediate artifacts expire after one day. On tags and manual runs,
+  this job uploads the tested site as `polytool-web-site` for 14 days.
 
-All Rust jobs use `Swatinem/rust-cache`. The same commands run locally (see
-"Web application" below).
+The Rust build jobs use `Swatinem/rust-cache`. See “Web application” below
+for the local commands.
 
 `fuzz.yml` runs weekly (and on demand): each fuzz target in `fuzz/` for five
 minutes on nightly with `cargo fuzz`, keeping crashing inputs as artifacts.
@@ -321,13 +326,17 @@ application serves: `index.html`, `favicon.svg`, `app.css`, `js/*.js`,
 `rustc` and `wasm-pack` versions, and the SHA-256 of every file). Without
 `WASM_DIR` it builds the bundle first with `web/build.sh`. It refuses a bundle
 whose package version differs from the web crate. Serve `OUTPUT_DIR` as is.
-The CI web job runs these commands:
+With Playwright and Chromium installed, run the CLI parity and browser checks
+from the repository root.
 
 ```sh
-POLYTOOL_WASM_DIR=/tmp/web-pkg bash web/build.sh
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/polytool/target}"
+cargo build --manifest-path crates/polytool-cli/Cargo.toml --bin polytool
+POLYTOOL_WASM_DIR=/tmp/web-pkg bash web/build.sh --no-opt
 bash web/stage-site.sh /tmp/polytool-web-site /tmp/web-pkg
-POLYTOOL_WASM_DIR=/tmp/web-pkg POLYTOOL_SITE_DIR=/tmp/polytool-web-site \
-  POLYTOOL_CLI=<target directory>/debug/polytool node --test web/tests/*.test.cjs
+node web/tests/string_safety.mjs
+POLYTOOL_WASM_DIR=/tmp/polytool-web-site/pkg POLYTOOL_SITE_DIR=/tmp/polytool-web-site \
+  POLYTOOL_CLI="$CARGO_TARGET_DIR/debug/polytool" node --test web/tests/*.test.cjs
 POLYTOOL_SITE_DIR=/tmp/polytool-web-site node web/tests/recurrence_browser.cjs
 ```
 

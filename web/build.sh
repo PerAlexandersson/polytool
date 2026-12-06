@@ -10,6 +10,6 @@ output_dir="${POLYTOOL_WASM_DIR:-$CARGO_TARGET_DIR/web-pkg}"
 [[ $output_dir == /* ]] || output_dir="$PWD/$output_dir"
 wasm_pack="${WASM_PACK:-wasm-pack}"
 cd "$script_dir"
-"$wasm_pack" build --target no-modules --release --out-dir "$output_dir"
+"$wasm_pack" build --target no-modules --release --out-dir "$output_dir" "$@"
 printf '\nBuild complete: %s\n' "$output_dir"
 printf 'Stage this bundle as pkg/ beside index.html to serve the application.\n'
