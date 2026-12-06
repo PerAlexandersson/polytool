@@ -212,25 +212,19 @@ source checkout. Avoid concurrent builds from different source checkouts in
 the same target directory.
 
 The dense rational solver and its independent differential tests live in
-`exact-algebra`. Run its tests, including the optional fallback hook, explicitly:
-
-```sh
-cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
-```
-
-Consumer tests engage that guard as
-`exact_algebra::integer_elimination::ForcedFallback` through a dev-dependency on
-`exact-algebra` with the `test-hooks` feature. The library crates of Polytool
-have no test features of their own: every test build of a layer enables the
-hooks through such a dev-dependency, so all of them share one `exact-algebra`.
+`exact-algebra`. Consumer tests force its rational fallback paths with the
+thread-local guard `exact_algebra::integer_elimination::ForcedFallback`. The
+test hooks are ordinary public items, not a feature: test builds and normal
+builds share one `exact-algebra`, so building and then testing a crate does not
+compile the whole stack a second time.
 
 The parallel facade (`exact_algebra::parallel`) is off by default in
 `exact-algebra`; test its parallel paths (order, first success under adversarial
 durations, cancellation, panic propagation, hook-forced sequential execution,
-thread-count control) with both features, and its sequential fallback without:
+thread-count control) with the `parallel` feature, and its sequential fallback without:
 
 ```sh
-cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel,test-hooks
+cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel
 cargo test --manifest-path crates/exact-algebra/Cargo.toml
 ```
 
@@ -241,15 +235,14 @@ byte-identical output for every thread count. `tests/integration/parallel_determ
 holds the gate (its CLI half is the module of the same name in
 `crates/polytool-cli/tests/integration/`): `assert_deterministic_across_thread_counts(label, closure)` runs
 the closure under 1, 2 and 8 threads (scoped thread counts of the
-`exact-algebra` test hooks, which polytool's dev-dependency enables in test
-builds), plainly, and at 2 and 8 threads also under one seed each of the stress
+`exact-algebra` test hooks), plainly, and at 2 and 8 threads also under one seed each of the stress
 schedule that delays every task by a seeded pseudo-random amount, and compares the serialized
 outputs byte for byte after removing the documented timing fields (JSON keys
 and `Debug` fields ending in `_ms` or `_seconds`). The default tier applies it to
 the adaptive recurrence search on small fixtures, to a work-budget ladder (five
 work limits around each fixture's exhaustion point and a candidate limit), and,
 through the CLI, to every quick `bench kernels` case at `--jobs 1/4` (also with
-`POLYTOOL_TEST_PARALLEL_STRESS_SEED`, honoured by test-hooks builds), to
+`POLYTOOL_TEST_PARALLEL_STRESS_SEED`), to
 `--emit-cases`/`--check-results` with `--jobs` and to a recurrence-fixture run at
 `--threads 1/4`. Since the adaptive search evaluates candidates speculatively
 (issue #91), the gate also runs work ladders one unit below, at and above the

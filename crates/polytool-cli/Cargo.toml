@@ -55,6 +55,3 @@ num-traits = "0.2"
 serde_json = "1"
 
 [dev-dependencies]
-# The determinism gate (tests/integration/parallel_determinism.rs) runs the CLI under
-# the seeded stress schedule of the test hooks.
-exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }

@@ -279,8 +279,7 @@ bounds require `modulus > bound`. These certify uniqueness under the supplied
 bound and modular congruences. Callers must justify those mathematical premises.
 The rational reconstruction API checks its bounds, coprimality and congruence.
 
-The optional `test-hooks` feature of `exact-algebra` exposes
-`exact_algebra::integer_elimination::ForcedFallback`, a thread-local guard for
+`exact_algebra::integer_elimination::ForcedFallback` is a thread-local guard for
 exercising rational fallback paths in consumer tests.
 
 ## Deterministic parallelism
@@ -343,10 +342,10 @@ profiling (`set_candidate_profiling`) on, and one-thread runs use the
 sequential loop. Speculation costs extra work after the winning candidate (at
 most one window), and memory grows with the number of concurrent exact solves.
 
-The `test-hooks` feature adds `exact_algebra::parallel::test_hooks`: scoped
+`exact_algebra::parallel::test_hooks` provides scoped
 thread counts (`with_thread_count`, one cached pool per size) and a seeded
 stress schedule (`with_stress_schedule`, or the variable
-`POLYTOOL_TEST_PARALLEL_STRESS_SEED` in test-hooks builds) that delays tasks to
+`POLYTOOL_TEST_PARALLEL_STRESS_SEED`) that delays tasks to
 force out-of-order completion. See the determinism gate in
 [development.md](development.md#determinism-gate).
 

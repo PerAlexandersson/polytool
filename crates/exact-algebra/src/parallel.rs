@@ -44,7 +44,7 @@
 //!
 //! # Test hooks
 //!
-//! With the `test-hooks` feature, `test_hooks` runs a closure under a scoped thread
+//! `test_hooks` runs a closure under a scoped thread
 //! count (one cached pool per size, for determinism gates) and a seeded stress schedule
 //! that delays every task of a parallel region by a pseudo-random amount, forcing
 //! out-of-order completion.
@@ -879,11 +879,7 @@ mod backend {
 // ---------------------------------------------------------------------------
 // Test hooks.
 
-#[cfg(all(
-    feature = "parallel",
-    not(target_arch = "wasm32"),
-    any(test, feature = "test-hooks")
-))]
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
 mod hooks {
     use std::cell::Cell;
     use std::sync::{Mutex, OnceLock, PoisonError};
@@ -953,39 +949,13 @@ mod hooks {
     }
 }
 
-#[cfg(all(
-    feature = "parallel",
-    not(target_arch = "wasm32"),
-    not(any(test, feature = "test-hooks"))
-))]
-mod hooks {
-    pub(super) fn scoped_thread_count() -> Option<usize> {
-        None
-    }
-
-    pub(super) fn scoped_pool(_threads: usize) -> Option<&'static rayon::ThreadPool> {
-        None
-    }
-
-    pub(super) fn stress_seed() -> Option<u64> {
-        None
-    }
-
-    pub(super) fn delay_task(_seed: Option<u64>, _item_index: usize) {}
-
-    pub(super) fn with_task_stress_seed<R>(_seed: Option<u64>, task: impl FnOnce() -> R) -> R {
-        task()
-    }
-}
-
-/// Thread-local controls for determinism gates (feature `test-hooks`).
+/// Thread-local controls for determinism gates.
 ///
 /// Both controls apply to regions entered on the calling thread and to regions nested in
 /// their tasks; without parallel support they only run the closure.
-#[cfg(any(test, feature = "test-hooks"))]
 pub mod test_hooks {
     /// Environment variable with a stress seed (a decimal `u64`) for every region of the
-    /// process, read once; for end-to-end gates of executables built with `test-hooks`.
+    /// process, read once; for end-to-end determinism gates of executables.
     pub const STRESS_SEED_ENVIRONMENT_VARIABLE: &str = "POLYTOOL_TEST_PARALLEL_STRESS_SEED";
 
     /// Run `operation` with regions entered on this thread using `threads` threads (one

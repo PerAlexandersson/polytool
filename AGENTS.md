@@ -245,7 +245,7 @@
   to choose another external destination. Avoid concurrent builds from different
   source checkouts in the same target directory.
 - Run focused library and CLI tests before broader checks. Include
-  `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks`
+  `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel`
   when changing the shared exact kernels.
 - Before finishing a change run `cargo fmt --all -- --check` (in the standalone
   repository also `cargo fmt --manifest-path crates/polytool-<layer>/Cargo.toml

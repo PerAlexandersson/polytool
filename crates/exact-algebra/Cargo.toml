@@ -21,9 +21,6 @@ unsafe_code = "forbid"
 needless_range_loop = "allow"
 
 [features]
-# Thread-local test hooks: forced rational fallbacks, scoped thread counts and the
-# seeded stress schedule of the parallel facade.
-test-hooks = []
 # Thread-level parallelism in the `parallel` facade (a dedicated rayon pool). Off by
 # default; without it, and always on wasm32, every parallel region is a plain loop.
 parallel = ["dep:rayon"]

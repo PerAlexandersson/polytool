@@ -1,5 +1,4 @@
-//! The optional test hook is usable by consumers, including nested guards.
-#![cfg(feature = "test-hooks")]
+//! The test hook is usable by consumers, including nested guards.
 use exact_algebra::integer_elimination::ForcedFallback;
 use exact_algebra::solve_linear_system;
 use num_rational::BigRational;

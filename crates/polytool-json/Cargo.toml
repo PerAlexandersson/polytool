@@ -38,5 +38,3 @@ schemars = { version = "1", optional = true }
 num-bigint = "0.4"
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
-# One `exact-algebra` feature set (with the test hooks) in every test build of the layers.
-exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }

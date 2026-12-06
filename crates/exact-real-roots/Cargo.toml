@@ -24,8 +24,6 @@ needless_range_loop = "allow"
 # Thread-level parallelism of the multimodular Sturm--Habicht count on the shared pool of
 # `exact_algebra::parallel`. Off by default; always sequential on wasm32.
 parallel = ["exact-algebra/parallel"]
-# Thread-local scoped thread count and stress schedule for determinism gates.
-test-hooks = ["exact-algebra/test-hooks"]
 
 [dependencies]
 # Shared exact kernels (modular integer gcd, content, exact quotients).
