@@ -395,26 +395,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Build the real WebAssembly bundle with web/build.sh (pinned wasm-pack),
-  # stage the complete static site with web/stage-site.sh, and test both: the
-  # Node tests against the bundle, the CLI (browser/CLI report parity) and the
-  # staged site, then the Chromium smoke test (web/tests/recurrence_browser.cjs)
-  # served from the staged site.  The site is uploaded as an artifact only for
-  # release tags and manual runs.
-  web:
-    name: Web app (wasm, Node and browser tests, static site)
+  # Native CLI parity and wasm/browser builds can start on separate runners.
+  web-native:
+    name: Web native wrapper tests and parity CLI
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: web-native
+
+      - name: Build the CLI for browser/CLI parity tests
+        run: cargo build --manifest-path crates/polytool-cli/Cargo.toml --bin polytool
+
+      - name: Run web wrapper tests
+        run: cargo test --manifest-path web/Cargo.toml
+
+      - name: Share the parity CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-test-cli
+          path: target/debug/polytool
+          if-no-files-found: error
+          retention-days: 1
+
+  web-wasm:
+    name: WebAssembly build and staged-site browser test
     # Pinned: Playwright 1.55.0 cannot install Chromium on ubuntu-latest
-    # (26.04).  Move both pins together.
+    # (26.04). Move both pins together.
     runs-on: ubuntu-24.04
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      # The runner context is not available in job-level env.
-      - name: Set bundle and site directories
-        run: |
-          echo "POLYTOOL_WASM_DIR=$RUNNER_TEMP/web-pkg" >> "$GITHUB_ENV"
-          echo "POLYTOOL_SITE_DIR=$RUNNER_TEMP/polytool-web-site" >> "$GITHUB_ENV"
-
       - name: Checkout
         uses: actions/checkout@v5
 
@@ -442,23 +463,19 @@ jobs:
         run: cargo check --manifest-path web/Cargo.toml --target wasm32-unknown-unknown
 
       - name: Build the wasm bundle
-        run: bash web/build.sh
+        env:
+          POLYTOOL_WASM_DIR: ${{ runner.temp }}/web-pkg
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            bash web/build.sh
+          else
+            bash web/build.sh --no-opt
+          fi
 
       - name: Stage the static site
-        run: bash web/stage-site.sh "$POLYTOOL_SITE_DIR" "$POLYTOOL_WASM_DIR"
-
-      - name: Build the CLI for browser/CLI parity tests
-        run: cargo build --manifest-path crates/polytool-cli/Cargo.toml --bin polytool
-
-      - name: Run web wrapper tests
-        run: cargo test --manifest-path web/Cargo.toml
-
-      - name: Run Node tests
-        env:
-          POLYTOOL_CLI: ${{ github.workspace }}/target/debug/polytool
         run: |
-          node web/tests/string_safety.mjs
-          node --test web/tests/*.test.cjs
+          bash web/stage-site.sh "$RUNNER_TEMP/web-test/site" "$RUNNER_TEMP/web-pkg"
+          cp web/Cargo.lock "$RUNNER_TEMP/web-test/Cargo.lock"
 
       - name: Install Playwright and Chromium
         run: |
@@ -467,6 +484,7 @@ jobs:
 
       - name: Browser smoke test on the staged site
         env:
+          POLYTOOL_SITE_DIR: ${{ runner.temp }}/web-test/site
           POLYTOOL_PLAYWRIGHT: ${{ runner.temp }}/playwright/node_modules/playwright
           POLYTOOL_BROWSER_ARTIFACTS: ${{ runner.temp }}/browser-screenshots
         run: node web/tests/recurrence_browser.cjs
@@ -480,12 +498,66 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Share the browser-tested site
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-test-site
+          path: ${{ runner.temp }}/web-test
+          if-no-files-found: error
+          retention-days: 1
+
+  web:
+    name: Web app (wasm, Node and browser tests, static site)
+    needs: [web-native, web-wasm]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      # Preserve the web check's failure status when a prerequisite fails.
+      - name: Check both prerequisite jobs
+        if: needs.web-native.result != 'success' || needs.web-wasm.result != 'success'
+        run: exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # The Node suite checks the wasm32 dependency tree with cargo tree.
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download the parity CLI
+        uses: actions/download-artifact@v4
+        with:
+          name: web-test-cli
+          path: ${{ runner.temp }}/web-cli
+
+      - name: Download the browser-tested site
+        uses: actions/download-artifact@v4
+        with:
+          name: web-test-site
+          path: ${{ runner.temp }}/web-test
+
+      - name: Run Node tests
+        env:
+          POLYTOOL_CLI: ${{ runner.temp }}/web-cli/polytool
+          POLYTOOL_SITE_DIR: ${{ runner.temp }}/web-test/site
+          POLYTOOL_WASM_DIR: ${{ runner.temp }}/web-test/site/pkg
+        run: |
+          cp "$RUNNER_TEMP/web-test/Cargo.lock" web/Cargo.lock
+          chmod +x "$POLYTOOL_CLI"
+          node web/tests/string_safety.mjs
+          node --test web/tests/*.test.cjs
+
       - name: Upload the static site
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: polytool-web-site
-          path: ${{ runner.temp }}/polytool-web-site
+          path: ${{ runner.temp }}/web-test/site
           if-no-files-found: error
           retention-days: 14
 
