@@ -268,7 +268,7 @@
   and benchmark output, while retaining `data/oeis-catalog.jsonl` and the
   recurrence fixtures that `polytool bench recurrence-fixtures` reads by
   default (from this directory, two levels above `crates/polytool-cli`).
-- The standalone repository commits `Cargo.lock`, `crates/polytool-cli/Cargo.lock`
-  and `fuzz/Cargo.lock`; a dependency change refreshes all three (see
-  `doc/development.md`).
+- After a dependency change, refresh the six standalone lockfiles for the
+  library, CLI, fuzz targets, MCP server, web app and Python bindings as
+  described in `doc/development.md`.
 - Preserve unrelated changes when editing.
