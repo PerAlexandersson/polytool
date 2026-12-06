@@ -29,6 +29,7 @@
 //! (so the outer pool is never starved), and the per-entry limit is wall-clock time under
 //! that load. With one thread (the default) the sweep is the plain loop.
 
+use crate::common::fingerprint;
 use polytool::oeis::{by_id, catalog, OeisSequenceDefinition};
 use polytool::recurrence::{
     discover_recurrence_proofs, prove_parent_real_rootedness, ParentRecurrenceRecord,
@@ -54,16 +55,6 @@ const SAMPLE: [&str; 48] = [
     "A130595", "A132200", "A133081", "A134309", "A136158", "A136394", "A147644", "A152828",
     "A159854", "A163936", "A172185", "A180047", "A193726", "A201972", "A249247", "A298668",
 ];
-
-/// 64-bit FNV-1a of the text (stable across platforms and toolchains).
-fn fingerprint(text: &str) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    format!("{hash:016x}:{}", text.len())
-}
 
 /// Hashes and reviewable verdicts of one discovery/parent pair.
 struct EntryFingerprints {

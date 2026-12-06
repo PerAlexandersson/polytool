@@ -169,6 +169,7 @@ const LEAN_ROUTE_SIGN: &str = "sign";
 /// Lean named tactic of the derivative-lag rows with `W_n < 0`.
 const LEAN_ROUTE_LIU_WANG: &str = "LiuWang";
 
+theorem_entry_point! {
 /// Check the Liu--Wang derivative-lag theorem (module documentation of the
 /// `derivative_lag` submodule, summarized here) for the family given by
 /// `rule`, `first_index` and the seed rows `seeds` (the rule applies from
@@ -265,32 +266,12 @@ const LEAN_ROUTE_LIU_WANG: &str = "LiuWang";
 /// assert_eq!(conclusion.root_region.as_ref().unwrap().to_string(), "(-inf, 0)");
 /// report.verify().unwrap();
 /// ```
-pub fn check_liu_wang_derivative_lag_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::LiuWangDerivativeLag,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_liu_wang_derivative_lag_theorem, LiuWangDerivativeLag
 }
 
 /// The registry entry of the derivative-lag theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: derivative_lag_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -300,6 +281,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: false,
     },
+    ..RoutePolicy::direct(REFERENCE, derivative_lag_report)
 };
 
 /// The check with the induction at the given (normalized) seeds.

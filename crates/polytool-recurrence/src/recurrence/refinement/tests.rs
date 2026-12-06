@@ -1,9 +1,7 @@
 //! Refinement discovery and exact rejection regressions.
 use super::*;
 
-fn q(n: i64) -> Q {
-    Q::from_integer(n.into())
-}
+use polytool_core::recurrence::algebra::q;
 fn biv(rows: &[&[i64]]) -> BivarPolyJson {
     BivarPolyJson {
         coeffs: rows

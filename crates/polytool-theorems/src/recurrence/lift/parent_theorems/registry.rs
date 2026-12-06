@@ -385,6 +385,34 @@ pub struct RoutePolicy {
     pub parent: ParentPolicy,
 }
 
+impl RoutePolicy {
+    pub(super) const fn direct(
+        reference: &'static str,
+        check_at_supplied_seeds: TheoremCheck,
+    ) -> Self {
+        Self {
+            reference,
+            check_at_supplied_seeds,
+            phase: DiscoveryPhase::Direct,
+            after_direct_eligible: None,
+            replay: ParentReplayPolicy::RecordedRoute,
+            discovery_replay: DiscoveryReplayPolicy::Direct,
+            is_preferred: any_proof,
+            certificate_name: None,
+            start_policy: StartPolicy::OwnStarts,
+            discovery: DiscoveryPolicy::WhenStronger,
+            in_residue_class_menu: false,
+            in_index_section_menu: false,
+            in_degree_law_reversal_menu: false,
+            parent: ParentPolicy {
+                stage: ParentStage::WhileUnproved,
+                region: ParentRegion::OpenNonpositiveRay,
+                record_only_if_applicable: true,
+            },
+        }
+    }
+}
+
 /// [`RoutePolicy::is_preferred`] of a route without weaker proofs.
 pub fn any_proof(_: &RealRootednessTheoremReport) -> bool {
     true

@@ -416,9 +416,7 @@ mod tests {
         BigInt::from(v)
     }
 
-    fn br(v: i64) -> BigRational {
-        BigRational::from_integer(bi(v))
-    }
+    use crate::recurrence::algebra::q as br;
 
     #[test]
     fn test_coordinates_in_monomial_basis() {

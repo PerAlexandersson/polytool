@@ -201,27 +201,17 @@ pub fn r_decomposition_i64(coeffs: &[i64], degree: usize) -> Option<(Vec<i64>, V
 /// 0 <= p_0 <= p_d <= p_1 <= p_{d-1} <= ...
 /// ```
 pub fn is_alternatingly_increasing(coeffs: &[i64]) -> bool {
-    let d = match coeffs.iter().rposition(|&c| c != 0) {
-        Some(d) => d,
-        None => return true,
-    };
-
-    let mut zigzag = Vec::with_capacity(d + 1);
-    for j in 0..=d / 2 {
-        zigzag.push(coeffs[j]);
-        let mirror = d - j;
-        if mirror != j {
-            zigzag.push(coeffs[mirror]);
-        }
-    }
-
-    zigzag.windows(2).all(|w| w[0] <= w[1])
+    alternatingly_increasing(coeffs)
 }
 
 /// Check whether arbitrary-precision integer coefficients are alternatingly
 /// increasing.
 pub fn is_alternatingly_increasing_bigint(coeffs: &[BigInt]) -> bool {
-    let d = match coeffs.iter().rposition(|c| c != &BigInt::from(0)) {
+    alternatingly_increasing(coeffs)
+}
+
+fn alternatingly_increasing<T: CoeffRing + PartialOrd>(coeffs: &[T]) -> bool {
+    let d = match coeffs.iter().rposition(|c| !c.is_zero()) {
         Some(d) => d,
         None => return true,
     };

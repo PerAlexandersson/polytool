@@ -339,16 +339,8 @@ pub fn check_rational_pf_riordan_theorem(
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: rational_pf_riordan_report,
     // Adding generated seed rows leaves the all-seed rational GF unchanged.
     // There is no new induction start to search for this all-index theorem.
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("rational PF Riordan"),
     discovery: DiscoveryPolicy::WhenApplicable,
     in_residue_class_menu: true,
@@ -359,6 +351,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, rational_pf_riordan_report)
 };
 
 pub(super) fn verify_certificate_in_report(

@@ -250,9 +250,7 @@ impl RecurrenceRescalingBound {
 mod tests {
     use super::*;
 
-    fn q(n: i64, d: i64) -> Q {
-        Q::new(n.into(), d.into())
-    }
+    use polytool_core::recurrence::algebra::ratio as q;
 
     #[test]
     fn factorial_maps_are_mutually_inverse() {

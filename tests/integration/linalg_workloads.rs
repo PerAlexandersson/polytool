@@ -15,6 +15,7 @@
 //! (`LINALG_WORKLOAD_REPEAT` sets the number of runs, `LINALG_WORKLOAD_ONLY` a
 //! name filter).
 
+use crate::common::{q, rational_rows, Workload};
 use num_bigint::BigInt;
 use polytool::linalg::{
     rational_kernel_with_certificate, solve_full_rank_square_linear_system, solve_linear_system,
@@ -27,8 +28,6 @@ use polytool::recurrence::{
 };
 use polytool::sequences;
 use polytool::BigRational;
-use std::collections::BTreeMap;
-use std::time::Instant;
 
 type Q = BigRational;
 
@@ -37,27 +36,9 @@ const FINGERPRINTS: &str = concat!(
     "/tests/fixtures/linalg-workload-fingerprints.tsv"
 );
 
-use crate::common::q;
-
-/// 64-bit FNV-1a of the text (stable across platforms and toolchains).
-fn fingerprint(text: &str) -> String {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    format!("{hash:016x}:{}", text.len())
-}
-
 // ---------------------------------------------------------------------------
 // Adaptive recurrence searches
 // ---------------------------------------------------------------------------
-
-fn rational_rows(rows: &[Vec<BigInt>]) -> Vec<Vec<Q>> {
-    rows.iter()
-        .map(|row| row.iter().cloned().map(Q::from_integer).collect())
-        .collect()
-}
 
 /// Every deterministic part of the outcome (no timings).
 fn adaptive_workload(rows: &[Vec<Q>], options: &AdaptiveSearchOptions) -> String {
@@ -173,10 +154,7 @@ struct Lcg(u64);
 
 impl Lcg {
     fn next(&mut self, modulus: i64) -> i64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
+        self.0 = exact_algebra::test_random::lcg64(self.0);
         ((self.0 >> 33) % modulus as u64) as i64
     }
 }
@@ -383,8 +361,6 @@ fn hankel_kernel_workload(rows: &[Vec<BigInt>], order: usize, width: usize) -> S
 // The workload table
 // ---------------------------------------------------------------------------
 
-type Workload = (String, Box<dyn Fn() -> String>);
-
 fn workloads() -> Vec<Workload> {
     let mut out: Vec<Workload> = Vec::new();
     let add = |out: &mut Vec<Workload>, name: &str, run: Box<dyn Fn() -> String>| {
@@ -553,18 +529,6 @@ fn workloads() -> Vec<Workload> {
     out
 }
 
-fn recorded() -> BTreeMap<String, String> {
-    std::fs::read_to_string(FINGERPRINTS)
-        .unwrap_or_default()
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter_map(|line| {
-            let (name, value) = line.split_once('\t')?;
-            Some((name.to_string(), value.to_string()))
-        })
-        .collect()
-}
-
 /// Workloads that take seconds in a release build; checked by the ignored
 /// full comparison only.
 fn is_slow(name: &str) -> bool {
@@ -572,27 +536,15 @@ fn is_slow(name: &str) -> bool {
 }
 
 fn compare_fingerprints(include_slow: bool) {
-    let computed: BTreeMap<String, String> = workloads()
-        .into_iter()
-        .filter(|(name, _)| include_slow || !is_slow(name))
-        .map(|(name, run)| (name, fingerprint(&run())))
-        .collect();
-    if include_slow && std::env::var_os("POLYTOOL_BLESS_LINALG_WORKLOADS").is_some() {
-        let mut text = String::from(
-            "# Fingerprints (FNV-1a 64 of the Debug output, and its length) of\n\
+    crate::common::compare_workloads(
+        workloads(),
+        FINGERPRINTS,
+        "POLYTOOL_BLESS_LINALG_WORKLOADS",
+        "# Fingerprints (FNV-1a 64 of the Debug output, and its length) of\n\
              # tests/linalg_workloads.rs; re-bless only for intentional changes.\n",
-        );
-        for (name, value) in &computed {
-            text.push_str(&format!("{name}\t{value}\n"));
-        }
-        std::fs::write(FINGERPRINTS, text).unwrap();
-        return;
-    }
-    let expected: BTreeMap<String, String> = recorded()
-        .into_iter()
-        .filter(|(name, _)| include_slow || !is_slow(name))
-        .collect();
-    assert_eq!(computed, expected);
+        include_slow,
+        is_slow,
+    );
 }
 
 /// The full test tier: `cargo test -- --ignored full_tests` runs these.
@@ -616,29 +568,9 @@ fn every_linalg_workload_output_is_unchanged() {
 #[test]
 #[ignore = "timing run: cargo test --release --test integration linalg_workloads:: -- --ignored --nocapture"]
 fn time_linalg_workloads() {
-    let repeat: usize = std::env::var("LINALG_WORKLOAD_REPEAT")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(3)
-        .max(1);
-    let only = std::env::var("LINALG_WORKLOAD_ONLY").unwrap_or_default();
-    let mut total = 0.0;
-    println!("workload\tmedian_ms\tmin_ms\tfingerprint");
-    for (name, run) in workloads() {
-        if !name.contains(&only) {
-            continue;
-        }
-        let mut times = Vec::with_capacity(repeat);
-        let mut print = String::new();
-        for _ in 0..repeat {
-            let start = Instant::now();
-            print = fingerprint(&run());
-            times.push(start.elapsed().as_secs_f64() * 1000.0);
-        }
-        times.sort_by(f64::total_cmp);
-        let median = times[times.len() / 2];
-        total += median;
-        println!("{name}\t{median:.1}\t{:.1}\t{print}", times[0]);
-    }
-    println!("total\t{total:.1}");
+    crate::common::time_workloads(
+        workloads(),
+        "LINALG_WORKLOAD_REPEAT",
+        "LINALG_WORKLOAD_ONLY",
+    );
 }

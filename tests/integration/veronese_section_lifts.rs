@@ -5,22 +5,13 @@
 //! that need a successful factorization are marked
 //! is unit-tested in the library.
 
+use crate::common::{q, row, rows};
 use polytool::recurrence::{
     find_veronese_section_lifts, format_characteristic_polynomial, BigRational, BivarPoly,
     Recurrence, RecurrenceError, RecurrenceJson, RecurrenceSign, RecurrenceTerm,
     VeroneseParentProofRoute, VeroneseSectionLift, VeroneseSectionLiftOptions,
     VeroneseSectionLiftRejectionReason, VeroneseSectionLiftReport, VeroneseSectionLiftStatus,
 };
-
-use crate::common::q;
-
-fn row(values: &[i64]) -> Vec<BigRational> {
-    values.iter().map(|&value| q(value)).collect()
-}
-
-fn rows(values: &[&[i64]]) -> Vec<Vec<BigRational>> {
-    values.iter().map(|values| row(values)).collect()
-}
 
 /// `Q_n = sum_k c_k(y) Q_(n-k)` from `(k, ascending coefficients of c_k)`.
 fn recurrence(terms: &[(usize, &[i64])]) -> Recurrence {

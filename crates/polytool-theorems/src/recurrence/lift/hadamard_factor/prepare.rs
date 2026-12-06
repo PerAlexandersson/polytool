@@ -13,7 +13,8 @@
 //! recorded rule and so re-derives the normalization.
 
 use crate::recurrence::implicit::algebra::DOp;
-use crate::recurrence::implicit::{biv_from_json, biv_json};
+use crate::recurrence::implicit::decode_shift_free_terms;
+pub use crate::recurrence::implicit::shift_free_to_json as shift_free_json;
 use crate::recurrence::root_domain::bivariate_leader_nonvanishing;
 use crate::recurrence::rule_with_x_free_left_hand_factor;
 use crate::recurrence::LeftHandFactorNormalization;
@@ -127,6 +128,39 @@ pub fn prepare_lift_rule(
     first_index: usize,
     name: &str,
 ) -> Result<PreparedLiftRule, RecurrenceError> {
+    prepare_lift_rule_with(
+        rule,
+        rows,
+        first_index,
+        name,
+        MAX_LIFT_DERIVATIVE_ORDER,
+        MAX_LIFT_IDENTIFYING_ROWS,
+        |denominator, from| {
+            let leader = denominator.cloned().unwrap_or(BivarPoly {
+                coeffs: vec![vec![Q::from_integer(1.into())]],
+            });
+            if !bivariate_leader_nonvanishing(&leader, from) {
+                return Err(RecurrenceError::Unsupported(format!(
+                    "the {name} leader is not proved to be a nonzero polynomial at every target index \
+                     >= {from}, so the identifying rows need not determine the sequence"
+                )));
+            }
+            Ok(())
+        },
+    )
+}
+
+/// Prepare a lift rule with the calling route's size limits and leader check.
+#[doc(hidden)]
+pub fn prepare_lift_rule_with(
+    rule: &Recurrence,
+    rows: &[Vec<Q>],
+    first_index: usize,
+    name: &str,
+    max_derivative_order: usize,
+    max_identifying_rows: usize,
+    check_leader: impl FnOnce(Option<&BivarPoly>, usize) -> Result<(), RecurrenceError>,
+) -> Result<PreparedLiftRule, RecurrenceError> {
     let (rule, _) = x_free_left_hand_factor_rule(rule, name)?;
     let rule = &rule;
     if rule.terms.is_empty() {
@@ -152,10 +186,10 @@ pub fn prepare_lift_rule(
     if let Some(term) = rule
         .terms
         .iter()
-        .find(|t| t.deriv_order > MAX_LIFT_DERIVATIVE_ORDER)
+        .find(|t| t.deriv_order > max_derivative_order)
     {
         return Err(RecurrenceError::LimitExceeded(format!(
-            "the {name} recurrence has derivative order {} > {MAX_LIFT_DERIVATIVE_ORDER}",
+            "the {name} recurrence has derivative order {} > {max_derivative_order}",
             term.deriv_order
         )));
     }
@@ -172,10 +206,10 @@ pub fn prepare_lift_rule(
         )));
     }
     let count = rule.generation_initial_count(first_index, rows.len());
-    if count > MAX_LIFT_IDENTIFYING_ROWS {
+    if count > max_identifying_rows {
         return Err(RecurrenceError::LimitExceeded(format!(
             "the {name} recurrence needs {count} identifying rows, more than \
-             {MAX_LIFT_IDENTIFYING_ROWS}"
+             {max_identifying_rows}"
         )));
     }
     let normalized: Vec<Vec<Q>> = rows.iter().map(|row| vec_poly::trim(row)).collect();
@@ -195,16 +229,7 @@ pub fn prepare_lift_rule(
             )));
         }
     }
-    let leader = rule.denominator.clone().unwrap_or(BivarPoly {
-        coeffs: vec![vec![Q::from_integer(1.into())]],
-    });
-    if !bivariate_leader_nonvanishing(&leader, first_index + count) {
-        return Err(RecurrenceError::Unsupported(format!(
-            "the {name} leader is not proved to be a nonzero polynomial at every target index \
-             >= {}, so the identifying rows need not determine the sequence",
-            first_index + count
-        )));
-    }
+    check_leader(rule.denominator.as_ref(), first_index + count)?;
     let (relation, leader_shift) = ImplicitRelation::from_recurrence(rule)?;
     Ok(PreparedLiftRule {
         rule: rule.clone(),
@@ -215,26 +240,7 @@ pub fn prepare_lift_rule(
     })
 }
 
-/// JSON form of a shift-free operator.
-pub fn shift_free_json(op: &DOp) -> Vec<OperatorTermJson> {
-    op.0.iter()
-        .map(|((_, d), c)| OperatorTermJson {
-            deriv_order: *d,
-            coeff: biv_json(c),
-        })
-        .collect()
-}
-
 /// The shift-free operator of its JSON form.
 pub fn shift_free_from_json(terms: &[OperatorTermJson]) -> Result<DOp, RecurrenceError> {
-    let mut op = DOp::default();
-    for term in terms {
-        if term.deriv_order > MAX_LIFT_DERIVATIVE_ORDER * 4 {
-            return Err(RecurrenceError::LimitExceeded(
-                "an operator term exceeds the derivative-order bound".into(),
-            ));
-        }
-        op.add_term((0, term.deriv_order), biv_from_json(&term.coeff)?);
-    }
-    Ok(op)
+    decode_shift_free_terms(terms, MAX_LIFT_DERIVATIVE_ORDER * 4)
 }

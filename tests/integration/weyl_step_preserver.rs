@@ -5,55 +5,15 @@
 //! `P_n = T(P_(n-2))`, the coordinates (power gauge, translation, reversal),
 //! the Corollary 2.5 interlacing, refusals and tampered certificates.
 
+use crate::common::{catalog, first_order, iterated_preserver_mut, q, region_text, row};
 use num_bigint::BigInt;
-use polytool::oeis;
 use polytool::recurrence::{
     check_iterated_preserver_theorem, check_recorded_parent_proof, check_weyl_step_preserver,
-    prove_parent_real_rootedness, BigRational, BivarPoly, IteratedPreserverCertificate,
-    IteratedPreserverCoordinates, LiftHypothesisStatus, ParentRecurrenceRecord, PreserverOperator,
-    RealRootednessTheoremOptions, RealRootednessTheoremReport, Recurrence, RecurrenceTerm,
-    RouteCertificate, RowInterlacing, VeroneseParentProof, VeroneseParentProofRoute,
-    VeroneseParentProofStatus, WeylStepPreserverVerdict,
+    prove_parent_real_rootedness, BigRational, IteratedPreserverCoordinates, LiftHypothesisStatus,
+    ParentRecurrenceRecord, PreserverOperator, RealRootednessTheoremOptions,
+    RealRootednessTheoremReport, Recurrence, RowInterlacing, VeroneseParentProof,
+    VeroneseParentProofRoute, VeroneseParentProofStatus, WeylStepPreserverVerdict,
 };
-
-use crate::common::q;
-
-/// The iterated-preserver certificate of a report, for tampering.
-fn iterated_preserver_mut(
-    report: &mut RealRootednessTheoremReport,
-) -> &mut IteratedPreserverCertificate {
-    match report.certificate.as_mut() {
-        Some(RouteCertificate::IteratedPreserver(certificate)) => certificate,
-        _ => panic!("the report has no iterated-preserver certificate"),
-    }
-}
-
-fn row(values: &[i64]) -> Vec<BigRational> {
-    values.iter().map(|&v| q(v)).collect()
-}
-
-/// `coeffs[i][j]` = coefficient of `n^i x^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(coeffs.iter().map(|r| row(r)).collect())
-}
-
-/// `P_n = sum_d c_d(n, x) D^d P_(n-1)` from `(d, c_d)`.
-fn first_order(terms: &[(usize, &[&[i64]])]) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(order, coeffs)| RecurrenceTerm::new(1, *order, bivar(coeffs)))
-            .collect(),
-        denominator: None,
-        inhomogeneous: None,
-    }
-}
-
-fn catalog(id: &str) -> (Recurrence, usize, Vec<Vec<BigRational>>) {
-    let entry = oeis::by_id(id).expect("catalog entry");
-    let (rule, seeds) = entry.recurrence_parts().expect("catalog recurrence");
-    (rule, entry.recurrence_first_index, seeds)
-}
 
 /// The check with default options, replayed (also through JSON).
 fn check(
@@ -73,14 +33,6 @@ fn check(
     let back: RealRootednessTheoremReport = serde_json::from_str(&json).unwrap();
     assert_eq!(back, report);
     report
-}
-
-fn region_text(report: &RealRootednessTheoremReport) -> Option<String> {
-    report
-        .conclusion
-        .as_ref()
-        .and_then(|c| c.root_region.as_ref())
-        .map(ToString::to_string)
 }
 
 fn parent_proof(

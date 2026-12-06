@@ -753,9 +753,7 @@ mod tests {
     use super::*;
     use crate::recurrence::{BivarPoly, RecurrenceTerm};
 
-    fn q(n: i64) -> BigRational {
-        BigRational::from_integer(n.into())
-    }
+    use crate::recurrence::algebra::q;
     fn renewal(ell: usize, seed: &[i64]) -> Recurrence {
         Recurrence {
             denominator: None,

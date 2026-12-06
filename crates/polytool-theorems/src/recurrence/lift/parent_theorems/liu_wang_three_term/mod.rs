@@ -230,6 +230,7 @@ const LEAN_ROUTE_SIGN: &str = "sign";
 /// Lean route of the full-growth rows in a root window (RealRooted).
 const LEAN_ROUTE_WINDOW: &str = "window";
 
+theorem_entry_point! {
 /// Check Liu and Wang's three-term theorem (module documentation of the
 /// `liu_wang_three_term` submodule, summarized here) for the family given by
 /// `rule`, `first_index` and the seed rows `seeds` (the rule applies from
@@ -308,19 +309,7 @@ const LEAN_ROUTE_WINDOW: &str = "window";
 /// assert_eq!(conclusion.root_region.as_ref().unwrap().to_string(), "(-inf, 0)");
 /// report.verify().unwrap();
 /// ```
-pub fn check_liu_wang_three_term_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::LiuWangThreeTerm,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_liu_wang_three_term_theorem, LiuWangThreeTerm
 }
 
 /// How the sign condition `B_n(r) <= 0` at the roots of `P_(n-1)` holds.
@@ -607,15 +596,8 @@ fn proof_with_root_region(report: &RealRootednessTheoremReport) -> bool {
 
 /// The registry entry of the Liu--Wang three-term theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: liu_wang_three_term_report,
     start_policy: StartPolicy::MovesStart,
     is_preferred: proof_with_root_region,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -625,6 +607,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: false,
     },
+    ..RoutePolicy::direct(REFERENCE, liu_wang_three_term_report)
 };
 
 /// The check with the induction at the given (normalized) seeds: the

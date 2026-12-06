@@ -9,13 +9,7 @@ fn q(value: i64) -> Q {
 
 /// `c(n, x)` from `(n power, x power, value)` triples.
 fn bivariate(entries: &[(usize, usize, i64)]) -> BivarPoly {
-    let rows = entries.iter().map(|e| e.0).max().unwrap_or(0) + 1;
-    let width = entries.iter().map(|e| e.1).max().unwrap_or(0) + 1;
-    let mut coefficients = vec![vec![Q::zero(); width]; rows];
-    for &(i, j, value) in entries {
-        coefficients[i][j] += q(value);
-    }
-    BivarPoly::from_coefficients_normalized(coefficients)
+    BivarPoly::from_integer_monomials(entries)
 }
 
 /// `(n power, x power, value)` entries of a coefficient.
@@ -33,12 +27,7 @@ fn rule(terms: &[(usize, usize, Entries<'_>)]) -> Recurrence {
     }
 }
 
-fn rows(values: &[&[i64]]) -> Vec<Vec<Q>> {
-    values
-        .iter()
-        .map(|row| row.iter().map(|&v| q(v)).collect())
-        .collect()
-}
+use polytool_core::recurrence::rational_rows_from_integers as rows;
 
 fn certify(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> LeadingCoefficientCertificate {
     let certificate =

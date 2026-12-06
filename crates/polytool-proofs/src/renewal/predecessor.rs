@@ -708,12 +708,8 @@ mod tests {
     use crate::check_weak_interlacing_bigint_coeffs;
     use crate::recurrence::RecurrenceTerm;
 
-    fn q(n: i64) -> BigRational {
-        BigRational::from_integer(n.into())
-    }
-    fn qq(n: i64, d: i64) -> BigRational {
-        BigRational::new(n.into(), d.into())
-    }
+    use crate::recurrence::algebra::q;
+    use crate::recurrence::algebra::ratio as qq;
     fn poly(coefficients: &[BigRational]) -> PredecessorWeight {
         PredecessorWeight::Polynomial {
             coefficients: coefficients.to_vec(),

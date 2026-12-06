@@ -321,6 +321,7 @@ impl FactorGaugeCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Check the factor-gauge theorem (RealRooted routes `powerForm`,
 /// `closedForm`, `factorPower`) for the family given by `rule`,
 /// `first_index` and the seed rows `seeds` (the rule applies from
@@ -394,41 +395,21 @@ impl FactorGaugeCertificate {
 /// assert_eq!(certificate.residual_shape, FactorGaugeResidualShape::PalindromicQuartic);
 /// report.verify().unwrap();
 /// ```
-pub fn check_factor_gauge_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::FactorGauge,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_factor_gauge_theorem, FactorGauge
 }
 
 /// The registry entry of the factor gauge ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: factor_gauge_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
     certificate_name: Some("factor-gauge"),
     discovery: DiscoveryPolicy::WhenApplicable,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
     in_degree_law_reversal_menu: true,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         region: ParentRegion::OpenNonpositiveRayThenUnrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, factor_gauge_report)
 };
 
 /// Replay the certificate of a recomputed factor-gauge report: every

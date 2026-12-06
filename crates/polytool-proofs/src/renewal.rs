@@ -448,10 +448,8 @@ pub fn recognize_weighted_renewal(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::recurrence::algebra::q;
     use crate::recurrence::RecurrenceTerm;
-    fn q(n: i64) -> BigRational {
-        BigRational::from_integer(n.into())
-    }
     fn recurrence(ell: usize, seed: &[i64]) -> Recurrence {
         Recurrence {
             denominator: None,

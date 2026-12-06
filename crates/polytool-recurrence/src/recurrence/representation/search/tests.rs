@@ -1,8 +1,6 @@
 use super::*;
 
-fn q(n: i64) -> Q {
-    Q::from_integer(BigInt::from(n))
-}
+use polytool_core::recurrence::algebra::q;
 
 fn constant_condition() -> CoefficientCondition {
     CoefficientCondition {
@@ -59,11 +57,7 @@ fn pascal_source(rule: &Recurrence) -> RecurrenceJson {
 }
 
 fn bivar(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&c| q(c)).collect())
-            .collect(),
-    )
+    BivarPoly::from_integer_rows(rows)
 }
 
 fn gamma_step(rule: &Recurrence, source: usize) -> RepresentationStep {

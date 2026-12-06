@@ -6,17 +6,11 @@ use super::veronese_search::*;
 use super::*;
 use crate::factorization::MonicBivariateFactor;
 
-fn q(value: i64) -> BigRational {
-    BigRational::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q;
 
-fn row(values: &[i64]) -> Vec<BigRational> {
-    values.iter().map(|&value| q(value)).collect()
-}
+use crate::recurrence::i64_poly_to_rational as row;
 
-fn rows(values: &[&[i64]]) -> Vec<Vec<BigRational>> {
-    values.iter().map(|values| row(values)).collect()
-}
+use crate::recurrence::rational_rows_from_integers as rows;
 
 /// `Q_n = sum_k c_k(y) Q_(n-k)` from `(k, ascending coefficients of c_k)`.
 fn recurrence(terms: &[(usize, &[i64])]) -> Recurrence {

@@ -2,9 +2,7 @@
 
 use super::*;
 
-fn q(n: i64, d: i64) -> Q {
-    Q::new(n.into(), d.into())
-}
+use crate::recurrence::algebra::ratio as q;
 
 fn ratio() -> Ratio {
     Ratio {

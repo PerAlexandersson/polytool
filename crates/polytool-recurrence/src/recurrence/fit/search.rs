@@ -86,7 +86,7 @@ pub(super) fn find_polynomial_recurrence_rational_with_derivs_and_rows(
 /// left-hand factors whose constant term is zero, such as `x g(n)` or
 /// `n g(n, x)` (module documentation of `adaptive`, "Left-hand charts").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) struct LeaderChart {
+pub(in crate::recurrence) struct LeaderChart {
     /// The power of the search index `n` of the fixed monomial.
     pub(super) index_power: usize,
     /// The power of `x` of the fixed monomial.
@@ -95,7 +95,7 @@ pub(super) struct LeaderChart {
 
 impl LeaderChart {
     /// The historical chart: the constant term of `f` is 1.
-    pub(super) const CONSTANT: Self = Self {
+    pub(in crate::recurrence) const CONSTANT: Self = Self {
         index_power: 0,
         x_power: 0,
     };
@@ -150,6 +150,78 @@ pub(super) fn find_polynomial_recurrence_in_leader_chart(
     }
 }
 
+/// Column order shared by the exact fit, modular fit and solution decoder.
+pub(in crate::recurrence) struct ScalarFitLayout {
+    denominator_width: usize,
+    pinned: usize,
+    derivative_count: usize,
+    pub(in crate::recurrence) sign_family_count: usize,
+    coefficient_width: usize,
+    coefficient_size: usize,
+    pub(in crate::recurrence) coefficient_start: usize,
+    forcing_start: usize,
+    forcing_width: usize,
+    pub(in crate::recurrence) num_vars: usize,
+}
+
+impl ScalarFitLayout {
+    pub(in crate::recurrence) fn new(opts: &RecurrenceOptions, chart: LeaderChart) -> Self {
+        let denominator_width = opts.denom_var_deg + 1;
+        let coefficient_start = (opts.denom_idx_deg + 1) * denominator_width - 1;
+        let derivative_count = opts.diff_deg + 1;
+        let sign_family_count = if opts.alternating_sign { 2 } else { 1 };
+        let coefficient_width = opts.var_deg + 1;
+        let coefficient_size = (opts.idx_deg + 1) * coefficient_width;
+        let forcing_start = coefficient_start
+            + opts.rec_len * derivative_count * sign_family_count * coefficient_size;
+        let forcing_width = opts.inhomo_var_deg + 1;
+        let num_vars = forcing_start
+            + if opts.homogeneous {
+                0
+            } else {
+                (opts.inhomo_idx_deg + 1) * forcing_width
+            };
+        Self {
+            denominator_width,
+            pinned: chart.flat(denominator_width),
+            derivative_count,
+            sign_family_count,
+            coefficient_width,
+            coefficient_size,
+            coefficient_start,
+            forcing_start,
+            forcing_width,
+            num_vars,
+        }
+    }
+
+    pub(in crate::recurrence) fn denom_col(&self, i: usize, j: usize) -> usize {
+        let flat = i * self.denominator_width + j;
+        if flat < self.pinned {
+            flat
+        } else {
+            flat - 1
+        }
+    }
+    pub(in crate::recurrence) fn coeff_col(
+        &self,
+        r: usize,
+        d: usize,
+        sign: usize,
+        i: usize,
+        j: usize,
+    ) -> usize {
+        self.coefficient_start
+            + (((r - 1) * self.derivative_count + d) * self.sign_family_count + sign)
+                * self.coefficient_size
+            + i * self.coefficient_width
+            + j
+    }
+    pub(in crate::recurrence) fn inhomo_col(&self, i: usize, j: usize) -> usize {
+        self.forcing_start + i * self.forcing_width + j
+    }
+}
+
 fn fit_in_leader_chart<C: FitEntry>(
     polys: &[Vec<BigRational>],
     derivs: &[Vec<Vec<BigRational>>],
@@ -176,47 +248,8 @@ fn fit_in_leader_chart<C: FitEntry>(
         &shifted_rows
     };
 
-    // --- Assign column indices to unknowns ---
-
-    // 1) Denominator unknowns d[i][j], skipping the chart monomial (the
-    //    constant term (0,0) for the historical chart), which is fixed to 1.
-    let denom_start: usize = 0;
-    let denom_w = opts.denom_var_deg + 1; // width in j
-                                          // Total slots minus 1 for the fixed chart monomial.
-    let num_denom_vars = (opts.denom_idx_deg + 1) * denom_w - 1;
-    let pinned = chart.flat(denom_w);
-
-    let denom_col = |i: usize, j: usize| -> usize {
-        let flat = i * denom_w + j;
-        // Skip the pinned slot.
-        denom_start + if flat < pinned { flat } else { flat - 1 }
-    };
-
-    // 2) Recurrence coefficient unknowns c[r][d][sign][i][j].
-    let coeff_start = denom_start + num_denom_vars;
-    let vars_per_coeff = (opts.idx_deg + 1) * (opts.var_deg + 1);
-    let sign_family_count = if opts.alternating_sign { 2 } else { 1 };
-    let num_coeff_vars = opts.rec_len * (opts.diff_deg + 1) * sign_family_count * vars_per_coeff;
-
-    let coeff_col = |r: usize, d: usize, sign_idx: usize, i: usize, j: usize| -> usize {
-        coeff_start
-            + (((r - 1) * (opts.diff_deg + 1) + d) * sign_family_count + sign_idx) * vars_per_coeff
-            + i * (opts.var_deg + 1)
-            + j
-    };
-
-    // 3) Inhomogeneous unknowns (if needed).
-    let inhomo_start = coeff_start + num_coeff_vars;
-    let inhomo_w = opts.inhomo_var_deg + 1;
-    let num_inhomo_vars = if opts.homogeneous {
-        0
-    } else {
-        (opts.inhomo_idx_deg + 1) * inhomo_w
-    };
-
-    let inhomo_col = |i: usize, j: usize| -> usize { inhomo_start + i * inhomo_w + j };
-
-    let num_vars = inhomo_start + num_inhomo_vars;
+    let layout = ScalarFitLayout::new(opts, chart);
+    let num_vars = layout.num_vars;
     if num_vars == 0 {
         return None;
     }
@@ -295,7 +328,7 @@ fn fit_in_leader_chart<C: FitEntry>(
         };
 
         // Denominator unknowns: d[i][j] * nn^i * (coeff of t^{l-j} in P_nn).
-        if num_denom_vars > 0 {
+        if layout.coefficient_start > 0 {
             for i in 0..=opts.denom_idx_deg {
                 for j in 0..=opts.denom_var_deg {
                     if i == chart.index_power && j == chart.x_power {
@@ -307,7 +340,7 @@ fn fit_in_leader_chart<C: FitEntry>(
                     let Some(pc) = current.get(l - j).filter(|pc| !pc.is_zero()) else {
                         continue;
                     };
-                    matrix[row][denom_col(i, j)] = C::product(pc, &n_powers[i]);
+                    matrix[row][layout.denom_col(i, j)] = C::product(pc, &n_powers[i]);
                 }
             }
         }
@@ -318,7 +351,7 @@ fn fit_in_leader_chart<C: FitEntry>(
         for r in 1..=opts.rec_len {
             for d in 0..=opts.diff_deg {
                 let ref_poly = &derivs[nn - 1 - r][d];
-                for sign_idx in 0..sign_family_count {
+                for sign_idx in 0..layout.sign_family_count {
                     for i in 0..=opts.idx_deg {
                         let flip = sign_idx == 1 && nn % 2 == 1;
                         for j in 0..=opts.var_deg {
@@ -329,7 +362,7 @@ fn fit_in_leader_chart<C: FitEntry>(
                                 continue;
                             };
                             // -(rc * ni), with ni = (-1)^flip n^i.
-                            matrix[row][coeff_col(r, d, sign_idx, i, j)] = if flip {
+                            matrix[row][layout.coeff_col(r, d, sign_idx, i, j)] = if flip {
                                 C::product(rc, &n_powers[i])
                             } else {
                                 -C::product(rc, &n_powers[i])
@@ -345,7 +378,7 @@ fn fit_in_leader_chart<C: FitEntry>(
             for i in 0..=opts.inhomo_idx_deg {
                 if l <= opts.inhomo_var_deg {
                     let val = -C::product(&BigRational::one(), &n_powers[i]);
-                    matrix[row][inhomo_col(i, l)] += val;
+                    matrix[row][layout.inhomo_col(i, l)] += val;
                 }
             }
         }
@@ -403,41 +436,13 @@ fn recurrence_from_solution_vector_in_chart(
     opts: &RecurrenceOptions,
     chart: LeaderChart,
 ) -> Option<Recurrence> {
-    let denom_start: usize = 0;
-    let denom_w = opts.denom_var_deg + 1;
-    let num_denom_vars = (opts.denom_idx_deg + 1) * denom_w - 1;
-    let pinned = chart.flat(denom_w);
-    let denom_col = |i: usize, j: usize| -> usize {
-        let flat = i * denom_w + j;
-        denom_start + if flat < pinned { flat } else { flat - 1 }
-    };
-
-    let coeff_start = denom_start + num_denom_vars;
-    let vars_per_coeff = (opts.idx_deg + 1) * (opts.var_deg + 1);
-    let sign_family_count = if opts.alternating_sign { 2 } else { 1 };
-    let num_coeff_vars = opts.rec_len * (opts.diff_deg + 1) * sign_family_count * vars_per_coeff;
-    let coeff_col = |r: usize, d: usize, sign_idx: usize, i: usize, j: usize| -> usize {
-        coeff_start
-            + (((r - 1) * (opts.diff_deg + 1) + d) * sign_family_count + sign_idx) * vars_per_coeff
-            + i * (opts.var_deg + 1)
-            + j
-    };
-
-    let inhomo_start = coeff_start + num_coeff_vars;
-    let inhomo_w = opts.inhomo_var_deg + 1;
-    let num_inhomo_vars = if opts.homogeneous {
-        0
-    } else {
-        (opts.inhomo_idx_deg + 1) * inhomo_w
-    };
-    let inhomo_col = |i: usize, j: usize| -> usize { inhomo_start + i * inhomo_w + j };
-
-    let num_vars = inhomo_start + num_inhomo_vars;
+    let layout = ScalarFitLayout::new(opts, chart);
+    let num_vars = layout.num_vars;
     if solution.len() != num_vars {
         return None;
     }
 
-    let all_zero = (coeff_start..coeff_start + num_coeff_vars).all(|c| solution[c].is_zero());
+    let all_zero = (layout.coefficient_start..layout.forcing_start).all(|c| solution[c].is_zero());
     if all_zero {
         return None;
     }
@@ -445,10 +450,10 @@ fn recurrence_from_solution_vector_in_chart(
     let mut terms = Vec::new();
     for r in 1..=opts.rec_len {
         for d in 0..=opts.diff_deg {
-            for sign_idx in 0..sign_family_count {
+            for sign_idx in 0..layout.sign_family_count {
                 let bv = extract_bivar(
                     solution,
-                    |i, j| coeff_col(r, d, sign_idx, i, j),
+                    |i, j| layout.coeff_col(r, d, sign_idx, i, j),
                     opts.idx_deg,
                     opts.var_deg,
                 );
@@ -464,14 +469,14 @@ fn recurrence_from_solution_vector_in_chart(
         }
     }
 
-    let denominator = if num_denom_vars > 0 {
+    let denominator = if layout.coefficient_start > 0 {
         let mut bv = extract_bivar(
             solution,
             |i, j| {
                 if i == chart.index_power && j == chart.x_power {
                     0
                 } else {
-                    denom_col(i, j)
+                    layout.denom_col(i, j)
                 }
             },
             opts.denom_idx_deg,
@@ -490,7 +495,7 @@ fn recurrence_from_solution_vector_in_chart(
     let inhomogeneous = if !opts.homogeneous {
         let bv = extract_bivar(
             solution,
-            inhomo_col,
+            |i, j| layout.inhomo_col(i, j),
             opts.inhomo_idx_deg,
             opts.inhomo_var_deg,
         );

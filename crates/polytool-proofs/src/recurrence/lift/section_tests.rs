@@ -10,11 +10,8 @@ use super::section_certify::{
 };
 use super::section_operators::transport_to_sections;
 use super::*;
-use num_bigint::BigInt;
 
-fn q(value: i64) -> BigRational {
-    BigRational::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q;
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|s| s.to_string()).collect()

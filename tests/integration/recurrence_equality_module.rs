@@ -17,10 +17,7 @@ use polytool::recurrence::{
 /// `coeffs[i][j]` is the coefficient of `n^i x^j`.
 fn poly(coeffs: &[&[i64]]) -> BivarPoly {
     BivarPoly {
-        coeffs: coeffs
-            .iter()
-            .map(|row| row.iter().map(|c| q(*c)).collect())
-            .collect(),
+        coeffs: crate::common::rows(coeffs),
     }
 }
 

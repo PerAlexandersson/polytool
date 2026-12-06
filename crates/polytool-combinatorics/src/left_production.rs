@@ -617,9 +617,7 @@ mod tests {
     use super::*;
     use crate::numeric::binomial_bigint;
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(BigInt::from(v))
-    }
+    use polytool_core::recurrence::algebra::q;
 
     fn triangle(rows: &[&[i64]]) -> Vec<Vec<BigInt>> {
         rows.iter()

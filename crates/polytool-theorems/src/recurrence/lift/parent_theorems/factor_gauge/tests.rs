@@ -2,9 +2,7 @@
 
 use super::*;
 
-fn q(v: i64) -> Q {
-    Q::from_integer(BigInt::from(v))
-}
+use crate::recurrence::algebra::q;
 
 #[test]
 fn polynomial_roots_are_exact() {

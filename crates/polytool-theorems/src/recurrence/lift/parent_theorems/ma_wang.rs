@@ -161,6 +161,7 @@ const LEAN_DECLARATIONS: [&str; 7] = [
     "RealRooted.normalizedAffineEndpointSequence_roots_mem_Icc_iff",
 ];
 
+theorem_entry_point! {
 /// Check the Ma--Wang interval theorem (module documentation of the
 /// `ma_wang` submodule, summarized here) for the family given by `rule`,
 /// `first_index` and the seed rows `seeds` (the rule applies from
@@ -229,19 +230,7 @@ const LEAN_DECLARATIONS: [&str; 7] = [
 /// assert_eq!(region.to_string(), "(-1, 0]");
 /// report.verify().unwrap();
 /// ```
-pub fn check_ma_wang_interval_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::MaWangInterval,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_ma_wang_interval_theorem, MaWangInterval
 }
 
 /// The rational square root of `value >= 0`, when it exists.
@@ -494,15 +483,7 @@ fn endpoint_threshold(
 
 /// The registry entry of the Ma--Wang interval theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: ma_wang_interval_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -512,6 +493,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: false,
     },
+    ..RoutePolicy::direct(REFERENCE, ma_wang_interval_report)
 };
 
 /// The check with the induction at the given (normalized) seeds.

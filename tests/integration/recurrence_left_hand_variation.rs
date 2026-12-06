@@ -4,7 +4,7 @@
 //! left-hand monomial `x^e` (`RecurrenceOptions::leader_x_power`), with the
 //! historical results left unchanged.
 
-use num_bigint::BigInt;
+use crate::common::{q, rational_rows};
 use polytool::recurrence::{
     find_polynomial_recurrence_rational, find_recurrence_adaptive_rational_with_budget,
     AdaptiveSearchBudget, AdaptiveSearchOptions, AdaptiveSearchOutcome, AdaptiveSearchResult,
@@ -14,14 +14,6 @@ use polytool::recurrence::{
 use polytool::sequences;
 
 type Q = BigRational;
-
-use crate::common::q;
-
-fn rational_rows(rows: &[Vec<BigInt>]) -> Vec<Vec<Q>> {
-    rows.iter()
-        .map(|row| row.iter().cloned().map(Q::from_integer).collect())
-        .collect()
-}
 
 fn search(rows: &[Vec<Q>], options: &AdaptiveSearchOptions) -> Option<AdaptiveSearchResult> {
     match find_recurrence_adaptive_rational_with_budget(

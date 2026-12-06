@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add integer row and monomial constructors for `BivarPoly`.
+
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command

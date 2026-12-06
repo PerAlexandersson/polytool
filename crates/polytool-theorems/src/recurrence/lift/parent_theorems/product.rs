@@ -8,6 +8,7 @@
 
 use super::*;
 
+theorem_entry_point! {
 /// Check product induction for `B(n) P_n = A(n,x) P_(n-k)`, `k >= 1`.
 ///
 /// Supported multipliers are separable `g(n) h(x)` of arbitrary degree,
@@ -26,19 +27,7 @@ use super::*;
 /// # Errors
 ///
 /// Errors parsing or normalizing the recurrence and seeds.
-pub fn check_product_recurrence_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::ProductRecurrence,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_product_recurrence_theorem, ProductRecurrence
 }
 
 /// Whether the sequence defined by `rule` and `seeds` is *trivially*
@@ -123,16 +112,7 @@ pub fn classify_product_recurrence(
 
 /// The registry entry of the product theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: "Product induction: products of real-rooted polynomials are real-rooted; \
-         RealRooted.productSequence_splits (scalar normalization and residue classes)",
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: product_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -142,6 +122,11 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::OpenNonpositiveRay,
         record_only_if_applicable: false,
     },
+    ..RoutePolicy::direct(
+        "Product induction: products of real-rooted polynomials are real-rooted; \
+         RealRooted.productSequence_splits (scalar normalization and residue classes)",
+        product_report,
+    )
 };
 
 fn product_report(

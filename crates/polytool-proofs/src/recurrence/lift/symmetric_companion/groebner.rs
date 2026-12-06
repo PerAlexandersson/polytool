@@ -176,11 +176,8 @@ fn solve_from(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use num_bigint::BigInt;
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(BigInt::from(v))
-    }
+    use crate::recurrence::algebra::q;
 
     fn poly(variables: usize, terms: &[(&[u32], i64)]) -> MultivariatePolynomial {
         let mut p = MultivariatePolynomial::zero(variables);

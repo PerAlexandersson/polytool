@@ -81,6 +81,7 @@ pub struct ResidueClassCertificate {
     pub classes: Vec<ResidueClassProof>,
 }
 
+theorem_entry_point! {
 /// Check the residue-class decomposition (RealRooted route `subseq`) for
 /// the family given by `rule`, `first_index` and the seed rows `seeds` (the
 /// rule applies from `N = first_index + seeds.len()` on).
@@ -150,19 +151,7 @@ pub struct ResidueClassCertificate {
 /// assert_eq!(report.residue_class_certificate().unwrap().period, 2);
 /// report.verify().unwrap();
 /// ```
-pub fn check_residue_class_subsequence_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::ResidueClassSubsequences,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_residue_class_subsequence_theorem, ResidueClassSubsequences
 }
 
 /// `p(first + period m)` for `p` ascending in `n`; the result is ascending
@@ -268,24 +257,15 @@ fn zero_class_declaration(class: &Recurrence) -> Option<&'static str> {
 
 /// The registry entry of the residue-class theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: residue_class_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("residue-class"),
     discovery: DiscoveryPolicy::WhenApplicable,
-    in_residue_class_menu: false,
     in_index_section_menu: true,
-    in_degree_law_reversal_menu: false,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         region: ParentRegion::OpenNonpositiveRayThenUnrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, residue_class_report)
 };
 
 /// Replay the certificate of a recomputed residue-class report: the selected

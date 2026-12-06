@@ -315,6 +315,7 @@ impl IndexSectionCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Check the index-section lift (module documentation) for the family given
 /// by `rule`, `first_index` and the seed rows `seeds` (the rule applies from
 /// `N = first_index + seeds.len()` on).
@@ -372,19 +373,7 @@ impl IndexSectionCertificate {
 /// assert_eq!(report.index_section_certificate().unwrap().period, 3);
 /// report.verify().unwrap();
 /// ```
-pub fn check_index_section_lift_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::IndexSectionLift,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_index_section_lift_theorem, IndexSectionLift
 }
 
 mod subsequence;
@@ -865,24 +854,14 @@ fn polynomial_text(p: &UnivariatePolynomial) -> String {
 
 /// The registry entry of the index-section lift ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: index_section_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("index-section"),
     discovery: DiscoveryPolicy::WhenApplicable,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
-    in_degree_law_reversal_menu: false,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         region: ParentRegion::OpenNonpositiveRayThenUnrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, index_section_report)
 };
 
 /// Replay the certificate of a recomputed index-section report: the
@@ -1144,9 +1123,7 @@ fn index_section_report(
 mod tests {
     use super::*;
 
-    fn q(n: i64) -> Q {
-        Q::from_integer(n.into())
-    }
+    use crate::recurrence::algebra::q;
 
     fn x_polynomial(coefficients: &[i64]) -> UnivariatePolynomial {
         Polynomial::new(coefficients.iter().map(|&c| q(c)).collect())

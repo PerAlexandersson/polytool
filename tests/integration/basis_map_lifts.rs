@@ -4,6 +4,7 @@
 //! backward lift with a near miss, and replay and tampering of the
 //! certificates.
 
+use crate::common::{q, row as poly};
 use num_bigint::BigInt;
 use polytool::recurrence::{
     apply_basis_map_to_family, certify_basis_map_lift, check_basis_map_preserves_pf,
@@ -19,14 +20,8 @@ use std::sync::Arc;
 
 type Q = BigRational;
 
-use crate::common::q;
-
 fn qq(numerator: i64, denominator: i64) -> Q {
     Q::new(BigInt::from(numerator), BigInt::from(denominator))
-}
-
-fn poly(coefficients: &[i64]) -> Vec<Q> {
-    coefficients.iter().map(|&c| q(c)).collect()
 }
 
 /// `sum_(i, j) c n^i x^j` from `(i, j, c)` triples.

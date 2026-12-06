@@ -655,16 +655,10 @@ mod tests {
     use super::*;
     use crate::recurrence::{BivarPoly, RecurrenceTerm};
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(BigInt::from(v))
-    }
+    use crate::recurrence::algebra::q;
 
     fn bivar(rows: Vec<Vec<i64>>) -> BivarPoly {
-        BivarPoly::from_coefficients_normalized(
-            rows.into_iter()
-                .map(|r| r.into_iter().map(q).collect())
-                .collect(),
-        )
+        BivarPoly::from_coefficients_normalized(crate::recurrence::i64_polys_to_rational(&rows))
     }
 
     /// A035607: P_0 = 1, P_1 = 1 + 2t, P_(n+2) = (1 + t) P_(n+1) + t P_n.

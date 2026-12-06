@@ -2,41 +2,15 @@
 //! certificates for index-dependent and gauged inputs, the parent provers,
 //! near misses, budgets and certificate replay.
 
+use crate::common::{q, row, rows, rule};
 use polytool::recurrence::{
-    certify_veronese_section_lift, find_veronese_section_lifts, BigRational, BivarPoly,
-    LiftParentProof, LiftVerdict, Recurrence, RecurrenceError, RecurrenceJson, RecurrenceTerm,
-    VeroneseParentAttestation, VeroneseParentProofRoute, VeroneseParentProofStatus,
-    VeroneseSectionCandidate, VeroneseSectionCertification, VeroneseSectionCertifyOptions,
-    VeroneseSectionGauge, VeroneseSectionIdentityStatus, VeroneseSectionLiftOptions,
-    VeroneseSectionRecurrenceOptions, VeroneseSectionVerdict,
+    certify_veronese_section_lift, find_veronese_section_lifts, BigRational, LiftParentProof,
+    LiftVerdict, Recurrence, RecurrenceError, RecurrenceJson, VeroneseParentAttestation,
+    VeroneseParentProofRoute, VeroneseParentProofStatus, VeroneseSectionCandidate,
+    VeroneseSectionCertification, VeroneseSectionCertifyOptions, VeroneseSectionGauge,
+    VeroneseSectionIdentityStatus, VeroneseSectionLiftOptions, VeroneseSectionRecurrenceOptions,
+    VeroneseSectionVerdict,
 };
-
-use crate::common::q;
-
-fn row(values: &[i64]) -> Vec<BigRational> {
-    values.iter().map(|&value| q(value)).collect()
-}
-
-fn rows(values: &[&[i64]]) -> Vec<Vec<BigRational>> {
-    values.iter().map(|values| row(values)).collect()
-}
-
-/// `coeffs[i][j]` = coefficient of `n^i t^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(coeffs.iter().map(|r| row(r)).collect())
-}
-
-/// `f(n, t) P_n = sum c_k(n, t) D^d P_(n-k)` from `(k, d, c_k)`.
-fn rule(terms: &[(usize, usize, &[&[i64]])], denominator: Option<&[&[i64]]>) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(offset, order, coeffs)| RecurrenceTerm::new(*offset, *order, bivar(coeffs)))
-            .collect(),
-        denominator: denominator.map(bivar),
-        inhomogeneous: None,
-    }
-}
 
 /// `P_n = c(x) P_(n-1)`, `P_0 = 1`.
 fn product_parent(c: &[i64]) -> RecurrenceJson {

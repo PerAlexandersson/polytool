@@ -31,6 +31,10 @@ pub mod rational_reconstruction;
 pub mod sparse_modular;
 pub mod vec_poly;
 
+#[cfg(any(test, feature = "test-hooks"))]
+#[doc(hidden)]
+pub mod test_random;
+
 pub use dense_modular::modular_leading_principal_minors_bigint;
 pub use linear_systems::{
     rational_kernel_with_certificate, solve_full_rank_square_linear_system, solve_linear_system,

@@ -7,6 +7,7 @@
 //! step, compare against a naive full-history reference loop written here, and
 //! pin a few independently known values (OEIS A-numbers cited inline).
 
+use crate::common::{q, row};
 use num_bigint::BigInt;
 use polytool::oeis::{
     by_id, catalog, OeisLayout, OeisSequenceDefinition, OeisSequenceError, SparseCoefficient,
@@ -16,12 +17,6 @@ use polytool::recurrence::{
     BigRational, BivarPoly, Recurrence, RecurrenceEvaluationError, RecurrenceSign, RecurrenceTerm,
 };
 use polytool::sequences::{self, literature};
-
-use crate::common::q;
-
-fn row(values: &[i64]) -> Vec<BigRational> {
-    values.iter().map(|&value| q(value)).collect()
-}
 
 fn ints(values: &[i64]) -> Vec<BigInt> {
     values.iter().map(|&value| BigInt::from(value)).collect()

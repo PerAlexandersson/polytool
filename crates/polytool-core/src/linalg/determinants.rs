@@ -692,9 +692,7 @@ mod tests {
     // Multimodular determinant: differential tests and threshold timing
 
     fn next_random(state: &mut u64) -> u64 {
-        *state ^= *state << 13;
-        *state ^= *state >> 7;
-        *state ^= *state << 17;
+        *state = exact_algebra::test_random::xorshift64(*state);
         state.wrapping_mul(0x2545_f491_4f6c_dd1d)
     }
 
@@ -911,9 +909,7 @@ mod tests {
             .map(|_| {
                 (0..n)
                     .map(|_| {
-                        *seed = seed
-                            .wrapping_mul(6364136223846793005)
-                            .wrapping_add(1442695040888963407);
+                        *seed = exact_algebra::test_random::lcg64(*seed);
                         bi(((*seed >> 33) as i64) % (2 * bound + 1) - bound)
                     })
                     .collect()

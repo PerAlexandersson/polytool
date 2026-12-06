@@ -125,6 +125,39 @@ pub fn add_bivariate_rows(
 }
 
 impl BivarPoly {
+    /// Construct from integer rows, with entry `[i][j]` the coefficient of `n^i x^j`.
+    pub fn from_integer_rows(rows: &[&[i64]]) -> Self {
+        Self::from_coefficients_normalized(rational_rows_from_integers(rows))
+    }
+
+    /// Construct the sum of the monomials `(index power, variable power, coefficient)`.
+    /// Repeated powers add. The result retains the largest supplied powers in each variable.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the powers require a coefficient matrix too large to represent.
+    pub fn from_integer_monomials(monomials: &[(usize, usize, i64)]) -> Self {
+        let height = monomials
+            .iter()
+            .map(|m| m.0)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .expect("index power too large for a coefficient matrix");
+        let width = monomials
+            .iter()
+            .map(|m| m.1)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .expect("variable power too large for a coefficient matrix");
+        let mut rows = vec![vec![BigRational::zero(); width]; height];
+        for &(i, j, coefficient) in monomials {
+            rows[i][j] += BigInt::from(coefficient);
+        }
+        Self { coeffs: rows }
+    }
+
     /// Construct a rectangular coefficient matrix, padding ragged rows with
     /// exact zeros. Empty input is normalized to the zero polynomial.
     pub fn from_coefficients_normalized(mut coeffs: Vec<Vec<BigRational>>) -> Self {
@@ -437,9 +470,7 @@ mod tests {
     fn index_shifts_match_the_rational_oracle() {
         let mut state = 0x5EED_B501u64;
         let mut next = |bound: u64| {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
+            state = exact_algebra::test_random::lcg64(state);
             (state >> 33) % bound
         };
         for round in 0..300 {
@@ -497,6 +528,17 @@ mod tests {
 #[cfg(test)]
 mod bivariate_shape_tests {
     use super::*;
+
+    #[test]
+    fn integer_constructors_combine_duplicates_and_preserve_dimensions() {
+        let polynomial = BivarPoly::from_integer_monomials(&[(1, 0, 3), (0, 1, 5), (1, 0, -3)]);
+        assert_eq!(polynomial, BivarPoly::from_integer_rows(&[&[0, 5], &[]]));
+        assert_eq!(
+            BivarPoly::from_integer_monomials(&[]),
+            BivarPoly::from_integer_rows(&[])
+        );
+    }
+
     #[test]
     fn ragged_rows_and_zero_shapes() {
         let q = crate::recurrence::algebra::q;

@@ -4,6 +4,7 @@
 //! derivative families, near misses with the failing index as witness,
 //! wrong seeds, and replay.
 
+use crate::common::{q, rows, rule};
 use num_bigint::BigInt;
 use polytool::real_rootedness::RealInterval;
 use polytool::recurrence::{
@@ -11,25 +12,6 @@ use polytool::recurrence::{
     LiftHypothesisStatus, RealRootednessTheoremOptions, RealRootednessTheoremReport,
     RealRootednessTheoremStatus, Recurrence, RecurrenceTerm, RowInterlacing,
 };
-
-use crate::common::{q, rows};
-
-/// `coeffs[i][j]` = coefficient of `n^i x^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(rows(coeffs))
-}
-
-/// `f(n) P_n = sum c_k(n, x) D^d P_(n-k)` from `(k, d, c_k)`.
-fn rule(terms: &[(usize, usize, &[&[i64]])], denominator: Option<&[&[i64]]>) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(offset, order, coeffs)| RecurrenceTerm::new(*offset, *order, bivar(coeffs)))
-            .collect(),
-        denominator: denominator.map(bivar),
-        inhomogeneous: None,
-    }
-}
 
 fn region(lower: Option<i64>, upper: Option<i64>) -> RealRootednessTheoremOptions {
     RealRootednessTheoremOptions {
@@ -597,7 +579,6 @@ fn library_documentation_example() -> Result<(), polytool::recurrence::Recurrenc
 
 mod derivative_lag {
     use super::*;
-    use polytool::oeis;
     use polytool::recurrence::check_liu_wang_derivative_lag_theorem;
 
     fn derivative_lag(
@@ -617,11 +598,7 @@ mod derivative_lag {
     }
 
     /// The catalog record `id`: rule, first index and seeds.
-    fn catalog(id: &str) -> (Recurrence, usize, Vec<Vec<BigRational>>) {
-        let entry = oeis::by_id(id).expect("catalog entry");
-        let (rule, seeds) = entry.recurrence_parts().expect("catalog recurrence");
-        (rule, entry.recurrence_first_index, seeds)
-    }
+    use crate::common::catalog;
 
     fn catalog_report(id: &str) -> RealRootednessTheoremReport {
         let (rule, first_index, seeds) = catalog(id);

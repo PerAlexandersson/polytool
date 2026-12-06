@@ -1,8 +1,6 @@
 use super::*;
 
-fn q(v: i64) -> Q {
-    Q::from_integer(BigInt::from(v))
-}
+use polytool_core::recurrence::algebra::q;
 
 fn binomial(n: i64, k: i64) -> Q {
     if k < 0 || k > n {

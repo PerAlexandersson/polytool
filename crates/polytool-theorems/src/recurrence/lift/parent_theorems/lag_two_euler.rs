@@ -145,6 +145,7 @@ impl LagTwoEulerCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Check RealRooted's positive lag-two Euler recurrence theorem.
 ///
 /// With `m = n - first_index` and `theta = x D`, the homogeneous rule must
@@ -163,40 +164,17 @@ impl LagTwoEulerCertificate {
 /// # Errors
 ///
 /// Invalid recurrence records, seed normalization or moved row generation.
-pub fn check_lag_two_euler_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::LagTwoEuler,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_lag_two_euler_theorem, LagTwoEuler
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: lag_two_euler_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
     certificate_name: Some("lag-two Euler"),
     discovery: DiscoveryPolicy::WhenApplicable,
     in_residue_class_menu: true,
     in_index_section_menu: true,
     in_degree_law_reversal_menu: true,
-    parent: ParentPolicy {
-        stage: ParentStage::WhileUnproved,
-        region: ParentRegion::OpenNonpositiveRay,
-        record_only_if_applicable: true,
-    },
+    ..RoutePolicy::direct(REFERENCE, lag_two_euler_report)
 };
 
 /// Theta coefficients keyed by `(lag, x power, theta power)`, polynomial in n.

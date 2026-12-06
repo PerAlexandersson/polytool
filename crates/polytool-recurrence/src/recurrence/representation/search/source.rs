@@ -1,6 +1,7 @@
 //! Source resolution: validation of a request and construction of the source rows.
 
 use super::*;
+use crate::recurrence::source::{resolve_defining_source, validate_source_seeds};
 
 pub(super) struct Source {
     pub(super) kind: &'static str,
@@ -20,30 +21,9 @@ pub(super) fn validate(request: &RepresentationSearchRequest) -> Result<(), Recu
         t.validate()
             .map_err(|e| RecurrenceError::from(e).with_context(format!("transformations[{i}]")))?;
     }
-    let bounds = &request.search;
-    let degree = [
-        bounds.max_rec_len,
-        bounds.max_var_deg,
-        bounds.max_idx_deg,
-        bounds.max_diff_deg,
-        bounds.vector_denominator_var_deg,
-        bounds.vector_denominator_idx_deg,
-    ]
-    .into_iter()
-    .max()
-    .unwrap_or(0);
-    if degree > limits.max_search_degree {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "search bound {degree} exceeds max_search_degree = {}",
-            limits.max_search_degree
-        )));
-    }
-    if bounds.max_candidates > limits.max_search_candidates {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_candidates {} exceeds max_search_candidates = {}",
-            bounds.max_candidates, limits.max_search_candidates
-        )));
-    }
+    request
+        .search
+        .check_limits(limits.max_search_degree, limits.max_search_candidates, true)?;
     if limits.max_depth > 16 || limits.max_representations > 4096 {
         return Err(RecurrenceError::LimitExceeded(
             "max_depth is at most 16 and max_representations at most 4096".into(),
@@ -62,30 +42,11 @@ pub(super) fn validate(request: &RepresentationSearchRequest) -> Result<(), Recu
 
 pub(super) fn resolve(request: &RepresentationSearchRequest) -> Result<Source, RecurrenceError> {
     let limits = &request.limits;
-    let defining = match (&request.source_recurrence, &request.oeis_id) {
-        (Some(_), Some(_)) => {
-            return Err(RecurrenceError::InvalidInput(
-                "give at most one of source_recurrence and oeis_id".into(),
-            ))
-        }
-        (Some(json), None) => {
-            let (rule, first, seeds) = json.to_recurrence_parts()?;
-            Some(("defining_rule", rule, first, seeds))
-        }
-        (None, Some(id)) => {
-            let definition = crate::oeis::by_id(id).ok_or_else(|| {
-                RecurrenceError::InvalidInput(format!("unknown OEIS family `{id}`"))
-            })?;
-            let (rule, seeds, first_row) = definition.recurrence_export_parts()?;
-            let first = usize::try_from(first_row).map_err(|_| {
-                RecurrenceError::InvalidInput(format!(
-                    "OEIS family `{id}` starts at a negative row index"
-                ))
-            })?;
-            Some(("oeis", rule, first, seeds))
-        }
-        (None, None) => None,
-    };
+    let defining = resolve_defining_source(
+        request.source_recurrence.as_ref(),
+        request.oeis_id.as_deref(),
+        "give at most one of source_recurrence and oeis_id",
+    )?;
     let explicit = request
         .rows
         .as_ref()
@@ -97,16 +58,7 @@ pub(super) fn resolve(request: &RepresentationSearchRequest) -> Result<Source, R
         .transpose()?;
     let (kind, rule, origin, rows) = match defining {
         Some((kind, rule, first, seeds)) => {
-            if rule.terms.iter().any(|t| t.offset == 0) {
-                return Err(RecurrenceError::InvalidInput(
-                    "source rule terms need positive offsets".into(),
-                ));
-            }
-            if seeds.is_empty() || rule.max_offset() > seeds.len() {
-                return Err(RecurrenceError::InvalidInput(
-                    "source rule needs at least max-offset seeds".into(),
-                ));
-            }
+            validate_source_seeds(&rule, &seeds)?;
             if rule
                 .terms
                 .iter()

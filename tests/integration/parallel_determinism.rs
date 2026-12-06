@@ -427,15 +427,7 @@ fn budget_ladders_around_candidate_boundaries_are_identical_for_every_thread_cou
     }
 }
 
-fn integer_rows(rows: &[Vec<i64>]) -> Vec<Vec<BigRational>> {
-    rows.iter()
-        .map(|row| {
-            row.iter()
-                .map(|&c| BigRational::from_integer(c.into()))
-                .collect()
-        })
-        .collect()
-}
+use polytool::recurrence::i64_polys_to_rational as integer_rows;
 
 #[test]
 fn escalation_left_hand_and_failing_searches_are_identical_for_every_thread_count() {
@@ -534,9 +526,7 @@ fn representation_search_is_identical_for_every_thread_count() {
 fn gate_matrix(n: usize, bits: u32, seed: u64) -> Vec<Vec<num_bigint::BigInt>> {
     let mut state = seed | 1;
     let mut next = move || {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
+        state = exact_algebra::test_random::xorshift64(state);
         state
     };
     (0..n)

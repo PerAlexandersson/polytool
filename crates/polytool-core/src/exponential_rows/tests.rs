@@ -23,9 +23,7 @@ fn request(
         finite_rank: vec![],
     }
 }
-fn q(v: i64) -> Q {
-    Q::from_integer(v.into())
-}
+use crate::recurrence::algebra::q;
 #[test]
 fn touchard_bell_and_big_block_catalogue() {
     let touchard = ExponentialFamily {

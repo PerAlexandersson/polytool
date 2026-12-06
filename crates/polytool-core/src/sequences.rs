@@ -1412,9 +1412,7 @@ mod tests {
         use num_rational::BigRational;
         use num_traits::{One, Zero};
 
-        fn q(n: i64, d: i64) -> BigRational {
-            BigRational::new(BigInt::from(n), BigInt::from(d))
-        }
+        use crate::recurrence::algebra::ratio as q;
 
         fn to_q(p: &[BigInt]) -> Vec<BigRational> {
             p.iter()

@@ -1188,14 +1188,30 @@ pub struct ReconstructionCertificate {
 type CertificateParts = (DOp, DOp, DOp, Vec<(usize, DOp)>);
 
 fn shift_free_from_json(terms: &[OperatorTermJson]) -> Result<DOp, RecurrenceError> {
+    decode_shift_free_terms(terms, usize::MAX)
+}
+
+/// Decode shift-free terms, checking each derivative order before its coefficient.
+#[doc(hidden)]
+pub fn decode_shift_free_terms(
+    terms: &[OperatorTermJson],
+    max_derivative_order: usize,
+) -> Result<DOp, RecurrenceError> {
     let mut op = DOp::default();
     for term in terms {
+        if term.deriv_order > max_derivative_order {
+            return Err(RecurrenceError::LimitExceeded(
+                "an operator term exceeds the derivative-order bound".into(),
+            ));
+        }
         op.add_term((0, term.deriv_order), biv_from_json(&term.coeff)?);
     }
     Ok(op)
 }
 
-fn shift_free_to_json(op: &DOp) -> Vec<OperatorTermJson> {
+/// Encode the terms of a shift-free operator.
+#[doc(hidden)]
+pub fn shift_free_to_json(op: &DOp) -> Vec<OperatorTermJson> {
     op.0.iter()
         .map(|((_, d), c)| OperatorTermJson {
             deriv_order: *d,
@@ -1367,14 +1383,7 @@ mod tests {
 
     fn bivar(rows: &[&[i64]]) -> BivarPoly {
         BivarPoly {
-            coeffs: rows
-                .iter()
-                .map(|row| {
-                    row.iter()
-                        .map(|&c| Q::from_integer(BigInt::from(c)))
-                        .collect()
-                })
-                .collect(),
+            coeffs: crate::recurrence::rational_rows_from_integers(rows),
         }
     }
 

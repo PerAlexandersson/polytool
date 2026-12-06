@@ -437,9 +437,7 @@ mod tests {
         BigInt::from(v)
     }
 
-    fn br(v: i64) -> BigRational {
-        BigRational::from_integer(bi(v))
-    }
+    use polytool_core::recurrence::algebra::q as br;
 
     fn bi_poly(coeffs: &[i64]) -> Polynomial<BigInt> {
         Polynomial::new(coeffs.iter().map(|&v| bi(v)).collect())

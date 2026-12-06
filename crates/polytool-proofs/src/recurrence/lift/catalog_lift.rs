@@ -1538,9 +1538,7 @@ impl CatalogIndex {
 mod tests {
     use super::*;
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(v.into())
-    }
+    use crate::recurrence::algebra::q;
 
     #[test]
     fn fingerprints_ignore_scalars_and_powers_of_x() {

@@ -3,31 +3,12 @@
 //! `recurrence::find_bounded_root_region_report` and
 //! `PreserverParentLibrary::add_parent_record`.
 
+use crate::common::{rows, rule};
 use polytool::recurrence::{
-    find_bounded_root_region_report, prepare_lift_rule, prove_parent_real_rootedness, BivarPoly,
+    find_bounded_root_region_report, prepare_lift_rule, prove_parent_real_rootedness,
     ParentRecurrenceRecord, PreserverParentLibrary, PreserverParentLibraryOptions,
-    PreserverParentRegion, Recurrence, RecurrenceError, RecurrenceJson, RecurrenceTerm,
-    VeroneseParentProofStatus,
+    PreserverParentRegion, Recurrence, RecurrenceError, RecurrenceJson, VeroneseParentProofStatus,
 };
-
-use crate::common::rows;
-
-/// `coeffs[i][j]` = coefficient of `n^i x^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(rows(coeffs))
-}
-
-/// `f(n) P_n = sum c_k(n, x) D^d P_(n-k)` from `(k, d, c_k)`.
-fn rule(terms: &[(usize, usize, &[&[i64]])], denominator: Option<&[&[i64]]>) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(offset, order, coeffs)| RecurrenceTerm::new(*offset, *order, bivar(coeffs)))
-            .collect(),
-        denominator: denominator.map(bivar),
-        inhomogeneous: None,
-    }
-}
 
 /// Eulerian: `A_n = (1 + (n - 1) x) A_(n-1) + x (1 - x) A'_(n-1)`.
 fn eulerian() -> Recurrence {

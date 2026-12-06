@@ -2,14 +2,13 @@
 //! brute-force comparisons on pseudo-random rational functions, the
 //! certificate replay from JSON, and the documented conventions.
 
+use crate::common::q;
 use num_bigint::BigInt;
 use num_traits::{One, Signed, Zero};
 use polytool::{
     decide_index_polynomial_sign, decide_index_rational_function_sign, BigRational, IndexSign,
     IndexSignCertificate, IndexSignCondition, IndexSignDecision, IndexSignMethod, IntegerRange,
 };
-
-use crate::common::q;
 
 fn qr(numerator: i64, denominator: i64) -> BigRational {
     BigRational::new(BigInt::from(numerator), BigInt::from(denominator))
@@ -29,10 +28,7 @@ struct Generator(u64);
 
 impl Generator {
     fn between(&mut self, low: i64, high: i64) -> i64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
+        self.0 = exact_algebra::test_random::lcg64(self.0);
         low + ((self.0 >> 33) % (high - low + 1) as u64) as i64
     }
 }

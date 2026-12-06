@@ -13,6 +13,9 @@
 
 use super::diagonal::{observed_multiplier_zeros, weight_regularity};
 use super::*;
+use crate::recurrence::source::{
+    checked_transform_source, resolve_defining_source, ResolvedSource,
+};
 use crate::vec_poly;
 use serde::{Deserialize, Serialize};
 
@@ -176,93 +179,18 @@ pub struct ImplicitTransformReport {
     pub root_domain: Option<ImplicitRootDomainReport>,
 }
 
-struct Source {
-    rule: Recurrence,
-    first_index: usize,
-    seeds: Vec<Vec<Q>>,
-    json: RecurrenceJson,
-}
-
-fn resolve(request: &ImplicitTransformRequest) -> Result<Source, RecurrenceError> {
-    let (rule, first_index, seeds) = match (&request.source_recurrence, &request.oeis_id) {
-        (Some(_), Some(_)) => {
-            return Err(RecurrenceError::InvalidInput(
-                "give only one of source_recurrence and oeis_id".into(),
-            ))
-        }
-        (None, None) => {
-            return Err(RecurrenceError::InvalidInput(
-                "implicit transport needs a defining rule: source_recurrence or oeis_id".into(),
-            ))
-        }
-        (Some(json), None) => json.to_recurrence_parts()?,
-        (None, Some(id)) => {
-            let definition = crate::oeis::by_id(id).ok_or_else(|| {
-                RecurrenceError::InvalidInput(format!("unknown OEIS family `{id}`"))
-            })?;
-            let (rule, seeds, first_row) = definition.recurrence_export_parts()?;
-            let first = usize::try_from(first_row).map_err(|_| {
-                RecurrenceError::InvalidInput(format!(
-                    "OEIS family `{id}` starts at a negative row index"
-                ))
-            })?;
-            (rule, first, seeds)
-        }
-    };
-    if rule.terms.iter().any(|t| t.offset == 0) {
-        return Err(RecurrenceError::InvalidInput(
-            "source rule terms need positive offsets".into(),
-        ));
-    }
-    if seeds.is_empty() || rule.max_offset() > seeds.len() {
-        return Err(RecurrenceError::InvalidInput(
-            "source rule needs at least max-offset seeds".into(),
-        ));
-    }
-    if rule
-        .terms
-        .iter()
-        .any(|t| t.deriv_order > request.limits.max_rule_derivative_order)
-    {
-        return Err(RecurrenceError::LimitExceeded(
-            "source rule derivative order exceeds max_rule_derivative_order".into(),
-        ));
-    }
-    let json = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);
-    Ok(Source {
-        rule,
-        first_index,
-        seeds,
-        json,
-    })
-}
-
-fn check_search_bounds(
-    bounds: &TransformSearchBounds,
-    limits: &TransformLimits,
-) -> Result<(), RecurrenceError> {
-    let degree = [
-        bounds.max_rec_len,
-        bounds.max_var_deg,
-        bounds.max_idx_deg,
-        bounds.max_diff_deg,
-    ]
-    .into_iter()
-    .max()
-    .unwrap_or(0);
-    if degree > limits.max_search_degree {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "search bound {degree} exceeds max_search_degree = {}",
-            limits.max_search_degree
-        )));
-    }
-    if bounds.max_candidates > limits.max_search_candidates {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_candidates {} exceeds max_search_candidates = {}",
-            bounds.max_candidates, limits.max_search_candidates
-        )));
-    }
-    Ok(())
+fn resolve(request: &ImplicitTransformRequest) -> Result<ResolvedSource, RecurrenceError> {
+    let source = resolve_defining_source(
+        request.source_recurrence.as_ref(),
+        request.oeis_id.as_deref(),
+        "give only one of source_recurrence and oeis_id",
+    )?
+    .ok_or_else(|| {
+        RecurrenceError::InvalidInput(
+            "implicit transport needs a defining rule: source_recurrence or oeis_id".into(),
+        )
+    })?;
+    checked_transform_source(source, request.limits.max_rule_derivative_order)
 }
 
 fn encode_rows(rows: &[Vec<Q>]) -> Vec<Vec<String>> {
@@ -302,7 +230,11 @@ pub fn implicit_transform_recurrence(
         )));
     }
     if let Some(bounds) = &request.search {
-        check_search_bounds(bounds, &request.limits)?;
+        bounds.check_limits(
+            request.limits.max_search_degree,
+            request.limits.max_search_candidates,
+            false,
+        )?;
     }
     let source = resolve(request)?;
     let origin = source.first_index;
@@ -620,7 +552,7 @@ fn transport_report(
 }
 
 struct SearchContext<'a> {
-    source: &'a Source,
+    source: &'a ResolvedSource,
     defining: &'a ImplicitRelation,
     defining_first_base: usize,
     map_certified: bool,

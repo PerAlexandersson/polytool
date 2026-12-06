@@ -692,13 +692,9 @@ fn overall_status(
 mod tests {
     use super::*;
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(v.into())
-    }
+    use crate::recurrence::algebra::q;
 
-    fn qr(num: i64, den: i64) -> Q {
-        Q::new(num.into(), den.into())
-    }
+    use crate::recurrence::algebra::ratio as qr;
 
     /// The coefficients in `z` of `prod (z + r_i(n))` with `r_i` affine in `n`.
     fn product_of_linear(roots: &[(i64, i64)]) -> Vec<Vec<Q>> {
