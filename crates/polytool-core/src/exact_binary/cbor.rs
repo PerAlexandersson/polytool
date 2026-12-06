@@ -180,6 +180,37 @@ pub fn decode_value(
     Ok(value)
 }
 
+/// Validate and skip the first canonical CBOR value in a slice.
+///
+/// On success, advance `input` to the remaining bytes. On error, leave the
+/// slice unchanged. This function validates a bare value. For container records use
+/// [`super::ExactBinaryReader`] to verify the header, count, and digest.
+///
+/// ```
+/// use polytool::exact_binary::{skip_value, ExactBinaryLimits};
+///
+/// let mut bytes = &[0x82, 0x01, 0x02, 0xf6][..]; // [1, 2], then null
+/// skip_value(&mut bytes, ExactBinaryLimits::default())?;
+/// assert_eq!(bytes, &[0xf6]);
+/// # Ok::<(), polytool::exact_binary::ExactBinaryError>(())
+/// ```
+///
+/// # Errors
+///
+/// The same encoding and limit errors as [`decode_value`] for the first
+/// value, including [`ExactBinaryError::Truncated`] for empty input.
+pub fn skip_value(input: &mut &[u8], limits: ExactBinaryLimits) -> Result<(), ExactBinaryError> {
+    let mut source = SliceSource {
+        bytes: input,
+        position: 0,
+    };
+    let mut decoder = Decoder::new(&mut source, limits);
+    let head = decoder.read_head()?;
+    decoder.decode_with_head::<false>(head, 0)?;
+    *input = &input[source.position..];
+    Ok(())
+}
+
 /// Decode an integer polynomial encoded by [`encode_integer_polynomial`].
 ///
 /// # Errors
@@ -211,9 +242,17 @@ pub fn decode_rational_polynomial(
 pub(super) trait Source {
     /// The next byte, or `None` at the end of the input.
     fn next_byte(&mut self) -> Result<Option<u8>, ExactBinaryError>;
+    /// Deliver exactly `length` bytes in nonempty chunks.
+    fn read_chunks(
+        &mut self,
+        length: usize,
+        visit: impl FnMut(&[u8]),
+    ) -> Result<(), ExactBinaryError>;
     /// Append exactly `length` bytes to `out`, growing `out` only as bytes
     /// arrive; [`ExactBinaryError::Truncated`] if the input ends first.
-    fn read_into(&mut self, length: usize, out: &mut Vec<u8>) -> Result<(), ExactBinaryError>;
+    fn read_into(&mut self, length: usize, out: &mut Vec<u8>) -> Result<(), ExactBinaryError> {
+        self.read_chunks(length, |bytes| out.extend_from_slice(bytes))
+    }
     /// Bytes consumed so far.
     fn offset(&self) -> u64;
     /// Bytes left, when known (slices).
@@ -234,7 +273,11 @@ impl Source for SliceSource<'_> {
         Ok(byte)
     }
 
-    fn read_into(&mut self, length: usize, out: &mut Vec<u8>) -> Result<(), ExactBinaryError> {
+    fn read_chunks(
+        &mut self,
+        length: usize,
+        mut visit: impl FnMut(&[u8]),
+    ) -> Result<(), ExactBinaryError> {
         let end = self
             .position
             .checked_add(length)
@@ -242,7 +285,9 @@ impl Source for SliceSource<'_> {
             .ok_or(ExactBinaryError::Truncated {
                 offset: self.bytes.len() as u64,
             })?;
-        out.extend_from_slice(&self.bytes[self.position..end]);
+        if length != 0 {
+            visit(&self.bytes[self.position..end]);
+        }
         self.position = end;
         Ok(())
     }
@@ -264,6 +309,10 @@ struct Head {
     argument: u64,
 }
 
+/// Decide whether to retain a top-level map field's array elements.
+pub(super) type ArrayFilter<'a> =
+    dyn FnMut(&BTreeMap<String, ExactValue>, &str, usize) -> bool + 'a;
+
 pub(super) struct Decoder<'s, S: Source> {
     source: &'s mut S,
     limits: ExactBinaryLimits,
@@ -284,12 +333,23 @@ impl<'s, S: Source> Decoder<'s, S> {
 
     /// Decode one value, or `None` if the input is at its end.
     pub(super) fn decode_top(&mut self) -> Result<Option<ExactValue>, ExactBinaryError> {
+        self.decode_top_with_array_filter(None)
+    }
+
+    pub(super) fn decode_top_with_array_filter(
+        &mut self,
+        filter: Option<&mut ArrayFilter<'_>>,
+    ) -> Result<Option<ExactValue>, ExactBinaryError> {
         self.item_start = self.source.offset();
         let Some(initial) = self.source.next_byte()? else {
             return Ok(None);
         };
         let head = self.finish_head(self.item_start, initial)?;
-        self.decode_with_head(head, 0).map(Some)
+        if head.major == MAJOR_MAP {
+            self.decode_map::<true>(head, 0, filter).map(Some)
+        } else {
+            self.decode_with_head::<true>(head, 0).map(Some)
+        }
     }
 
     fn truncated(&self) -> ExactBinaryError {
@@ -355,6 +415,12 @@ impl<'s, S: Source> Decoder<'s, S> {
             28..=30 => return Err(unsupported(UnsupportedItem::ReservedHead)),
             _ => return Err(unsupported(UnsupportedItem::IndefiniteLength)),
         };
+        if width > self.budget() {
+            return Err(ExactBinaryError::ItemTooLarge {
+                offset,
+                max_item_bytes: self.limits.max_item_bytes,
+            });
+        }
         let mut argument = 0u64;
         for _ in 0..width {
             argument = (argument << 8) | u64::from(self.byte()?);
@@ -406,7 +472,8 @@ impl<'s, S: Source> Decoder<'s, S> {
         }
     }
 
-    fn decode_with_head(
+    /// In validation-only mode the return value is discarded by the caller.
+    fn decode_with_head<const RETAIN: bool>(
         &mut self,
         head: Head,
         depth: usize,
@@ -417,70 +484,113 @@ impl<'s, S: Source> Decoder<'s, S> {
                     head.offset,
                     u64::from(64 - head.argument.leading_zeros()),
                 )?;
-                Ok(ExactValue::Integer(BigInt::from(head.argument)))
+                Ok(if RETAIN {
+                    ExactValue::Integer(BigInt::from(head.argument))
+                } else {
+                    ExactValue::Null
+                })
             }
             MAJOR_NEGATIVE => {
                 let magnitude = u128::from(head.argument) + 1;
                 self.check_integer_bits(head.offset, u64::from(128 - magnitude.leading_zeros()))?;
-                Ok(ExactValue::Integer(-BigInt::from(magnitude)))
+                Ok(if RETAIN {
+                    ExactValue::Integer(-BigInt::from(magnitude))
+                } else {
+                    ExactValue::Null
+                })
             }
             MAJOR_BYTES => Err(ExactBinaryError::Unsupported {
                 offset: head.offset,
                 item: UnsupportedItem::ByteString,
             }),
+            MAJOR_TEXT if !RETAIN => {
+                self.skip_text(&head)?;
+                Ok(ExactValue::Null)
+            }
             MAJOR_TEXT => self.decode_text(&head).map(ExactValue::Text),
-            MAJOR_ARRAY => {
-                let depth = self.enter(&head, depth)?;
-                let count = self.check_length(&head, head.argument)?;
-                let mut values = Vec::with_capacity(count.min(MAX_PREALLOCATED_ELEMENTS));
-                for _ in 0..count {
-                    let element = self.read_head()?;
-                    values.push(self.decode_with_head(element, depth)?);
-                }
-                Ok(ExactValue::Array(values))
-            }
-            MAJOR_MAP => {
-                let depth = self.enter(&head, depth)?;
-                let count = self.check_length(&head, head.argument.saturating_mul(2))? / 2;
-                let mut entries = BTreeMap::new();
-                let mut previous: Option<String> = None;
-                for _ in 0..count {
-                    let key_head = self.read_head()?;
-                    if key_head.major != MAJOR_TEXT {
-                        return Err(ExactBinaryError::Unsupported {
-                            offset: key_head.offset,
-                            item: UnsupportedItem::NonTextMapKey,
-                        });
-                    }
-                    let key_offset = key_head.offset;
-                    let key = self.decode_text(&key_head)?;
-                    if let Some(previous) = &previous {
-                        let reason = match canonical_key_order(previous, &key) {
-                            Ordering::Less => None,
-                            Ordering::Equal => Some(NonCanonicalReason::DuplicateMapKey),
-                            Ordering::Greater => Some(NonCanonicalReason::UnsortedMapKeys),
-                        };
-                        if let Some(reason) = reason {
-                            return Err(ExactBinaryError::NonCanonical {
-                                offset: key_offset,
-                                reason,
-                            });
-                        }
-                    }
-                    let value_head = self.read_head()?;
-                    let value = self.decode_with_head(value_head, depth)?;
-                    entries.insert(key.clone(), value);
-                    previous = Some(key);
-                }
-                Ok(ExactValue::Map(entries))
-            }
-            MAJOR_TAG => self.decode_bignum(&head).map(ExactValue::Integer),
+            MAJOR_ARRAY => self.decode_array(head, depth, |_| RETAIN),
+            MAJOR_MAP => self.decode_map::<RETAIN>(head, depth, None),
+            MAJOR_TAG => self.decode_bignum::<RETAIN>(&head),
             _ => Ok(match head.additional {
                 20 => ExactValue::Boolean(false),
                 21 => ExactValue::Boolean(true),
                 _ => ExactValue::Null,
             }),
         }
+    }
+
+    fn decode_array(
+        &mut self,
+        head: Head,
+        depth: usize,
+        retain: impl FnOnce(usize) -> bool,
+    ) -> Result<ExactValue, ExactBinaryError> {
+        let depth = self.enter(&head, depth)?;
+        let count = self.check_length(&head, head.argument)?;
+        let mut values = Vec::new();
+        if retain(count) {
+            values.reserve(count.min(MAX_PREALLOCATED_ELEMENTS));
+            for _ in 0..count {
+                let element = self.read_head()?;
+                values.push(self.decode_with_head::<true>(element, depth)?);
+            }
+        } else {
+            for _ in 0..count {
+                let element = self.read_head()?;
+                self.decode_with_head::<false>(element, depth)?;
+            }
+        }
+        Ok(ExactValue::Array(values))
+    }
+
+    fn decode_map<const RETAIN: bool>(
+        &mut self,
+        head: Head,
+        depth: usize,
+        mut filter: Option<&mut ArrayFilter<'_>>,
+    ) -> Result<ExactValue, ExactBinaryError> {
+        let depth = self.enter(&head, depth)?;
+        let count = self.check_length(&head, head.argument.saturating_mul(2))? / 2;
+        let mut entries = BTreeMap::new();
+        let mut previous: Option<String> = None;
+        for _ in 0..count {
+            let key_head = self.read_head()?;
+            if key_head.major != MAJOR_TEXT {
+                return Err(ExactBinaryError::Unsupported {
+                    offset: key_head.offset,
+                    item: UnsupportedItem::NonTextMapKey,
+                });
+            }
+            let key_offset = key_head.offset;
+            let key = self.decode_text(&key_head)?;
+            if let Some(previous) = &previous {
+                let reason = match canonical_key_order(previous, &key) {
+                    Ordering::Less => None,
+                    Ordering::Equal => Some(NonCanonicalReason::DuplicateMapKey),
+                    Ordering::Greater => Some(NonCanonicalReason::UnsortedMapKeys),
+                };
+                if let Some(reason) = reason {
+                    return Err(ExactBinaryError::NonCanonical {
+                        offset: key_offset,
+                        reason,
+                    });
+                }
+            }
+            let value_head = self.read_head()?;
+            if RETAIN {
+                let value = match filter.as_deref_mut() {
+                    Some(retain) if value_head.major == MAJOR_ARRAY => {
+                        self.decode_array(value_head, depth, |count| retain(&entries, &key, count))?
+                    }
+                    _ => self.decode_with_head::<true>(value_head, depth)?,
+                };
+                entries.insert(key.clone(), value);
+            } else {
+                self.decode_with_head::<false>(value_head, depth)?;
+            }
+            previous = Some(key);
+        }
+        Ok(ExactValue::Map(entries))
     }
 
     fn enter(&self, head: &Head, depth: usize) -> Result<usize, ExactBinaryError> {
@@ -502,7 +612,39 @@ impl<'s, S: Source> Decoder<'s, S> {
         })
     }
 
-    fn decode_bignum(&mut self, head: &Head) -> Result<BigInt, ExactBinaryError> {
+    fn skip_text(&mut self, head: &Head) -> Result<(), ExactBinaryError> {
+        let mut remaining = self.check_length(head, head.argument)?;
+        self.scratch.clear();
+        // Keep only an incomplete UTF-8 suffix (at most three bytes) between chunks.
+        let mut valid = true;
+        while remaining != 0 {
+            let count = remaining.min(8192);
+            self.source.read_into(count, &mut self.scratch)?;
+            remaining -= count;
+            if valid {
+                if let Err(error) = std::str::from_utf8(&self.scratch) {
+                    if error.error_len().is_none() && remaining != 0 {
+                        self.scratch.drain(..error.valid_up_to());
+                        continue;
+                    }
+                    valid = false;
+                }
+            }
+            self.scratch.clear();
+        }
+        if valid {
+            Ok(())
+        } else {
+            Err(ExactBinaryError::InvalidUtf8 {
+                offset: head.offset,
+            })
+        }
+    }
+
+    fn decode_bignum<const RETAIN: bool>(
+        &mut self,
+        head: &Head,
+    ) -> Result<ExactValue, ExactBinaryError> {
         let negative = match head.additional {
             2 => false,
             3 => true,
@@ -533,19 +675,41 @@ impl<'s, S: Source> Decoder<'s, S> {
         )?;
         let length = self.check_length(&content, content.argument)?;
         self.scratch.clear();
-        self.source.read_into(length, &mut self.scratch)?;
-        if self.scratch[0] == 0 {
+        let mut leading_byte = None;
+        let mut carry = negative;
+        self.source.read_chunks(length, |bytes| {
+            if RETAIN {
+                self.scratch.extend_from_slice(bytes);
+            }
+            // Adding one to the argument of a negative bignum gains a bit
+            // exactly when every significant bit of the argument is one.
+            let tail = if leading_byte.is_none() {
+                let first = bytes[0];
+                leading_byte = Some(first);
+                carry &= first & first.wrapping_add(1) == 0;
+                &bytes[1..]
+            } else {
+                bytes
+            };
+            carry = carry && tail.iter().all(|&b| b == 0xff);
+        })?;
+        let first = leading_byte.expect("bignum length was checked above");
+        if first == 0 {
             return Err(ExactBinaryError::NonCanonical {
                 offset: head.offset,
                 reason: NonCanonicalReason::BignumLeadingZero,
             });
         }
+        let bits = content.argument * 8 - u64::from(first.leading_zeros()) + u64::from(carry);
+        self.check_integer_bits(head.offset, bits)?;
+        if !RETAIN {
+            return Ok(ExactValue::Null);
+        }
         let mut magnitude = BigUint::from_bytes_be(&self.scratch);
         if negative {
             magnitude += BigUint::one();
         }
-        self.check_integer_bits(head.offset, magnitude.bits())?;
         let sign = if negative { Sign::Minus } else { Sign::Plus };
-        Ok(BigInt::from_biguint(sign, magnitude))
+        Ok(ExactValue::Integer(BigInt::from_biguint(sign, magnitude)))
     }
 }

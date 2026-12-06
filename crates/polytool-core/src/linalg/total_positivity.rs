@@ -270,15 +270,6 @@ pub fn is_totally_nonnegative_by_minors(mat: &[Vec<i64>], max_minor_size: usize)
     check_total_positivity(mat, max_minor_size, false).is_ok()
 }
 
-/// Deprecated name of [`is_totally_nonnegative_by_minors`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `is_totally_nonnegative_by_minors`"
-)]
-pub fn is_totally_nonnegative(mat: &[Vec<i64>], max_minor_size: usize) -> bool {
-    is_totally_nonnegative_by_minors(mat, max_minor_size)
-}
-
 // Neville elimination on the rows of an exact rational matrix: the shared
 // kernel of the `i64` and `BigInt` entry points, which also apply it to the transpose.
 fn check_totally_nonnegative_neville_rational_rows(
@@ -407,15 +398,6 @@ pub fn check_totally_nonnegative_neville(mat: &[Vec<i64>]) -> Result<(), TotalPo
     check_totally_nonnegative_neville_rational_rows(&mut transpose)
 }
 
-/// Deprecated name of [`check_totally_nonnegative_neville`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_totally_nonnegative_neville`"
-)]
-pub fn check_tnn_neville(mat: &[Vec<i64>]) -> Result<(), TotalPositivityError> {
-    check_totally_nonnegative_neville(mat)
-}
-
 /// Fast TNN check via Neville elimination. Returns bool.
 /// Equivalent to `check_totally_nonnegative_neville(mat).is_ok()`.
 pub fn is_totally_nonnegative_neville(mat: &[Vec<i64>]) -> bool {
@@ -465,15 +447,6 @@ pub fn check_totally_nonnegative_neville_bigint(
         })
         .collect::<Vec<_>>();
     check_totally_nonnegative_neville_rational_rows(&mut transpose)
-}
-
-/// Deprecated name of [`check_totally_nonnegative_neville_bigint`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_totally_nonnegative_neville_bigint`"
-)]
-pub fn check_tnn_neville_bigint(mat: &[Vec<BigInt>]) -> Result<(), TotalPositivityError> {
-    check_totally_nonnegative_neville_bigint(mat)
 }
 
 fn extract_submatrix<T: Clone + Into<BigInt>>(

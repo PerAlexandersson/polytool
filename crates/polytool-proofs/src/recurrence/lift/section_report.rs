@@ -831,7 +831,9 @@ impl VeroneseSectionCandidate {
 /// `x`); [`RecurrenceError::LimitExceeded`] for options or candidates beyond
 /// the documented bounds (including [`MAX_VERONESE_PARENT_OFFSET`]);
 /// [`RecurrenceError::BudgetExhausted`] when the operator-term or checked-row
-/// budget runs out;
+/// budget runs out, or when the computation is interrupted
+/// (`polytool::parallel::interruption_requested`, checked between the steps
+/// and before the certification is returned);
 /// [`RecurrenceError::VerificationFailed`] if an internal self-check fails.
 ///
 /// # Example
@@ -933,6 +935,7 @@ pub fn certify_veronese_section_lift(
 
     let mut notes = Vec::new();
     let mut rows_compared = options.checked_rows.max(identifying);
+    crate::recurrence::check_interruption()?;
     let mut rows = compare(rows_compared)?;
     if let Some(offset) = rows.first_mismatch() {
         return finish(
@@ -946,6 +949,7 @@ pub fn certify_veronese_section_lift(
     }
 
     // Step 2: pseudo-division of e_j^T M by phi(L~).
+    crate::recurrence::check_interruption()?;
     let gauged = gauge_parent_relation(&parent.relation, shift, &gauge)?;
     let (k, leader) = x_free_leader(&gauged)?;
     let system = transport_to_sections(&gauged, modulus, options.max_operator_terms)?;
@@ -979,6 +983,7 @@ pub fn certify_veronese_section_lift(
     }
 
     // Step 3: the exceptional bases.
+    crate::recurrence::check_interruption()?;
     let input_from = n0 + identifying - input.leader_shift;
     let parent_from = {
         let base = i64::try_from(parent.first_index + parent.seeds.len() - parent_k)
@@ -1082,6 +1087,7 @@ fn finish(
     notes: Vec<String>,
 ) -> Result<VeroneseSectionCertification, RecurrenceError> {
     let needed_from = (n0 as i64 + candidate.index_shift) as usize;
+    crate::recurrence::check_interruption()?;
     let parent_proof = prove_parent_real_rootedness(
         &ParentRecurrenceRecord {
             rule: &parent.rule,
@@ -1116,6 +1122,9 @@ fn finish(
         lift_summary: None,
     };
     certification.lift_summary = Some(certification.recompute_lift_summary());
+    // An interrupted parent route may have failed only because of the
+    // interruption; the run ends with the budget error instead.
+    crate::recurrence::check_interruption()?;
     Ok(certification)
 }
 

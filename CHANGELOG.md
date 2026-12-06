@@ -91,6 +91,22 @@
     1 -> 3 (other unproved reports stay 1).
   `matrix-orbit` keeps 1 for `not_proved`: its search menu is fixed, not a
   user budget.
+- `parse::parse_polynomial_bigint_with` accepts a caller's decimal integer
+  reader and a tighter dense coefficient limit for bounded polynomial inputs.
+- `exact_binary::skip_value` validates and advances over a canonical value.
+  `ExactBinaryReader::read_value_with_array_filter` can skip array elements
+  based on earlier map fields while verifying the complete container. CBOR
+  argument bytes in a multibyte head now also respect the item byte limit.
+- Removed the last deprecated aliases. Replacements:
+  `satisfies_newton_inequalities_bigint` → `satisfies_newton_inequalities_bigint_coeffs`,
+  `satisfies_kurtz_condition_bigint` → `satisfies_kurtz_condition_bigint_coeffs`,
+  `check_lace_total_nonnegative_i64` → `check_lace_totally_nonnegative_by_minors_i64`
+  (returns `InterlacingMatrixError`; use `.map_err(|e| e.to_string())` for the old
+  string), `check_lace_tnn_neville_bigint` → `check_lace_totally_nonnegative_neville_bigint`,
+  `is_totally_nonnegative` → `is_totally_nonnegative_by_minors`,
+  `check_tnn_neville` → `check_totally_nonnegative_neville`,
+  `check_tnn_neville_bigint` → `check_totally_nonnegative_neville_bigint`,
+  `real_roots` → `approximate_real_roots`. Polytool has no deprecated items left.
 - Breaking (build): the command-line program moved out of the `polytool`
   crate into its own package, `crates/polytool-cli`; the binary is still
   called `polytool` and every command, help page, JSON output and exit
@@ -132,6 +148,22 @@
   recognition (nodes), representation search (steps) and proof discovery
   (stages) stop at their next budget point once interrupted and report an
   exhausted budget; results without an interruption are unchanged.
+- The searches without a work meter are interruptible too:
+  `find_recurrence_spaces` (before each shape), `search_implicit_relations`
+  (each support, representative and condition search),
+  `implicit_transform_recurrence` and `..._with_root_domain` (each stage),
+  `discover_interlacing_refinements` (each candidate),
+  `bkw::certified::certify_recurrence` (each stage and checked row),
+  `find_veronese_section_lifts` (each modulus and candidate) and
+  `certify_veronese_section_lift` (each step), and the replays built on them.
+  Once interrupted they return `RecurrenceError::BudgetExhausted("the
+  computation was interrupted")`, also when an inner fit stopped early, so an
+  interrupted run never returns a report. A cancelled MCP call of
+  `find_recurrence_spaces`, `search_implicit_relations`,
+  `transform_recurrence_implicit`, `discover_interlacing_refinements`,
+  `bkw_certify`, `find_veronese_section_lifts` or
+  `certify_veronese_section_lift` therefore stops promptly instead of running
+  to its end.
 - `digest::Sha256::finalize_hex` (and `sha256_hex`) writes the hexadecimal
   digest without one allocation per byte; the digests are unchanged.
 - The reciprocal-parameter dominance certificate carries the explicit

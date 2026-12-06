@@ -471,6 +471,7 @@ fn rejects_everything_outside_the_canonical_subset() {
         let error = decode_value(&bytes, limits()).expect_err(input);
         assert!(expected(&error), "{input}: {error:?}");
         assert!(!error.to_string().is_empty());
+        assert!(projection_parity(&container_with_array_element(&bytes), limits()).is_err());
     }
 }
 
@@ -990,7 +991,20 @@ fn seeded_mutations_never_panic_and_accepted_input_re_encodes_identically() {
         let value = rng.value(4);
         let bytes = encode_value(&value);
         assert_eq!(decode_value(&bytes, limits()).unwrap(), value);
+        let mut suffix = bytes.as_slice();
+        skip_value(&mut suffix, small).unwrap();
+        assert!(suffix.is_empty());
         let mutated = mutate(&mut rng, &bytes);
+        let mut suffix = mutated.as_slice();
+        let skipped = skip_value(&mut suffix, small);
+        assert_eq!(
+            skipped.is_ok() && suffix.is_empty(),
+            decode_value(&mutated, small).is_ok()
+        );
+        if skipped.is_err() {
+            assert_eq!(suffix, mutated);
+        }
+        let _ = projection_parity(&container_with_array_element(&mutated), small);
         if let Ok(decoded) = decode_value(&mutated, small) {
             assert_eq!(encode_value(&decoded), mutated);
             accepted_values += 1;
@@ -1000,6 +1014,7 @@ fn seeded_mutations_never_panic_and_accepted_input_re_encodes_identically() {
     let mut accepted_containers = 0;
     for _ in 0..3000 {
         let mutated = mutate(&mut rng, &container);
+        let _ = projection_parity(&mutated, small);
         if mutated == container {
             continue;
         }
@@ -1096,4 +1111,193 @@ fn records_container_for_a_lookup_table() {
     }
     assert_eq!(keys, [key.to_vec()]);
     assert_eq!(reader.header().metadata["shard"], ExactValue::from(0));
+}
+
+#[test]
+fn array_projection_uses_preceding_fields_and_verifies_the_trailer() {
+    let header = ExactBinaryHeader::new("example", ExactValueKind::Records);
+    let mut writer = ExactBinaryWriter::new(Vec::new(), &header).unwrap();
+    let mut rng = SplitMix64(0x5eed_cb01);
+    let mut expected = Vec::new();
+    for key in 0..128 {
+        let values = (0..5).map(|_| rng.value(4)).collect();
+        let mut map = BTreeMap::from([
+            ("key".into(), ExactValue::from(key)),
+            ("values".into(), ExactValue::Array(values)),
+        ]);
+        writer.write_value(&ExactValue::Map(map.clone())).unwrap();
+        if key % 2 == 0 {
+            map.insert("values".into(), ExactValue::Array(vec![]));
+        }
+        expected.push(ExactValue::Map(map));
+    }
+    let (bytes, trailer) = writer.finish().unwrap();
+    let mut reader = ExactBinaryReader::new(&bytes[..], limits()).unwrap();
+    for (key, record) in expected.iter().enumerate() {
+        let actual = reader
+            .read_value_with_array_filter(|prefix, field, count| {
+                assert_eq!(field, "values");
+                assert_eq!(count, 5);
+                assert_eq!(prefix["key"], ExactValue::from(key));
+                key % 2 == 1
+            })
+            .unwrap();
+        assert_eq!(actual.as_ref(), Some(record));
+    }
+    assert!(reader
+        .read_value_with_array_filter(|_, _, _| false)
+        .unwrap()
+        .is_none());
+    assert_eq!(reader.trailer(), Some(&trailer));
+}
+
+/// Sign even malformed records so a digest mismatch cannot hide a missed validation.
+fn container_with_array_element(element: &[u8]) -> Vec<u8> {
+    let mut bytes = encode_value(&sample_header().to_value());
+    bytes.extend_from_slice(&[0xa1, 0x61, b'a', 0x81]); // {"a": [<element>]}
+    bytes.extend_from_slice(element);
+    let trailer = ExactBinaryTrailer {
+        item_count: 1,
+        sha256: crate::digest::sha256_hex(&bytes),
+    };
+    encode_value_into(&trailer.to_value(), &mut bytes);
+    bytes
+}
+
+/// Compare the first failing step and diagnostic, or the verified trailer.
+fn projection_parity(bytes: &[u8], limits: ExactBinaryLimits) -> Result<u64, String> {
+    let drain = |skip| {
+        let mut reader = ExactBinaryReader::new(bytes, limits).map_err(|e| e.to_string())?;
+        loop {
+            let item = if skip {
+                reader.read_value_with_array_filter(|_, _, _| false)
+            } else {
+                reader.read_value()
+            };
+            match item {
+                Ok(Some(_)) => {}
+                Ok(None) => return Ok(reader.trailer().unwrap().clone()),
+                Err(e) => {
+                    assert!(matches!(
+                        reader.read_value(),
+                        Err(ExactBinaryError::ReaderFailed)
+                    ));
+                    return Err(format!("after {} records: {e:?}", reader.items_read()));
+                }
+            }
+        }
+    };
+    let full = drain(false);
+    assert_eq!(drain(true), full);
+    full.map(|trailer| trailer.item_count)
+}
+
+#[test]
+fn skipped_elements_enforce_limits_utf8_and_integer_carries() {
+    let valid = format!("{}💡{}", "x".repeat(8191), "é".repeat(5000));
+    let text = encode_value(&ExactValue::from(valid));
+    let bytes = container_with_array_element(&text);
+    assert_eq!(projection_parity(&bytes, limits()), Ok(1));
+    let mut invalid_utf8 = text.clone();
+    invalid_utf8[8192 + 3] = 0xff;
+    assert!(projection_parity(&container_with_array_element(&invalid_utf8), limits()).is_err());
+    let small = ExactBinaryLimits {
+        max_item_bytes: 8192,
+        ..limits()
+    };
+    assert!(projection_parity(&bytes, small)
+        .unwrap_err()
+        .contains("ItemTooLarge"));
+    let shallow = ExactBinaryLimits {
+        max_depth: 2,
+        ..limits()
+    };
+    assert!(
+        projection_parity(&container_with_array_element(&[0x80]), shallow)
+            .unwrap_err()
+            .contains("DepthLimit")
+    );
+    for bits in [65u32, 69, 72, 128] {
+        let power: BigInt = BigInt::one() << bits;
+        for value in [
+            -&power - 1u32,
+            -&power,
+            -&power + 1u32,
+            &power - 1u32,
+            power.clone(),
+            &power + 1u32,
+        ] {
+            let bytes =
+                container_with_array_element(&encode_value(&ExactValue::Integer(value.clone())));
+            for bound in [value.bits() - 1, value.bits()] {
+                let limits = ExactBinaryLimits {
+                    max_integer_bits: bound,
+                    ..limits()
+                };
+                assert_eq!(
+                    projection_parity(&bytes, limits).is_ok(),
+                    bound >= value.bits()
+                );
+            }
+        }
+    }
+    let bytes = container_with_array_element(&encode_value(&ExactValue::map([("nested", 1)])));
+    for cut in 0..bytes.len() {
+        assert!(projection_parity(&bytes[..cut], limits()).is_err());
+    }
+}
+
+#[test]
+fn skipped_array_bytes_are_hashed_and_counted() {
+    let bytes = container_with_array_element(&[1]);
+    let mut altered = bytes.clone();
+    let element = encode_value(&sample_header().to_value()).len() + 4;
+    altered[element] = 2;
+    assert!(projection_parity(&altered, limits())
+        .unwrap_err()
+        .contains("DigestMismatch"));
+    let mut wrong_count = bytes.clone();
+    *wrong_count.last_mut().unwrap() = 0;
+    assert!(projection_parity(&wrong_count, limits())
+        .unwrap_err()
+        .contains("ItemCountMismatch"));
+    let mut trailing = bytes;
+    trailing.push(0);
+    assert!(projection_parity(&trailing, limits())
+        .unwrap_err()
+        .contains("TrailingData"));
+}
+
+#[test]
+fn integer_head_must_fit_the_remaining_item_budget() {
+    let tiny = ExactBinaryLimits {
+        max_item_bytes: 1,
+        ..limits()
+    };
+    let bytes = [0x18, 24];
+    let mut suffix = &bytes[..];
+    assert!(matches!(
+        decode_value(&bytes, tiny),
+        Err(ExactBinaryError::ItemTooLarge { .. })
+    ));
+    assert!(matches!(
+        skip_value(&mut suffix, tiny),
+        Err(ExactBinaryError::ItemTooLarge { .. })
+    ));
+    assert_eq!(suffix, bytes);
+
+    // The final integer straddles the boundary inside a filtered map field.
+    let element = ExactValue::Array(vec![
+        ExactValue::from("x".repeat(247)),
+        ExactValue::from(24),
+    ]);
+    let container = container_with_array_element(&encode_value(&element));
+    let limit = |max_item_bytes| ExactBinaryLimits {
+        max_item_bytes,
+        ..limits()
+    };
+    assert_eq!(projection_parity(&container, limit(256)), Ok(1));
+    assert!(projection_parity(&container, limit(255))
+        .unwrap_err()
+        .contains("ItemTooLarge"));
 }

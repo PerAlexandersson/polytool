@@ -60,8 +60,6 @@ pub use sparse_modular::{
     sparse_modular_linear_system_consistency_prime_unchecked_with_solution_mode,
     SparseModSolutionMode,
 };
-#[allow(deprecated)]
-pub use total_positivity::{check_tnn_neville, check_tnn_neville_bigint, is_totally_nonnegative};
 pub use total_positivity::{
     check_total_positivity, check_total_positivity_bigint, check_totally_nonnegative_neville,
     check_totally_nonnegative_neville_bigint, is_totally_nonnegative_by_minors,

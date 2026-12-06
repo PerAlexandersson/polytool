@@ -530,7 +530,10 @@ pub struct ImplicitRelationSearchReport {
 ///
 /// Errors are returned for invalid requests (sources, maps, supports,
 /// limits, contradictory rows); a limit reached inside one support makes
-/// that result `incomplete_budget`, never absence.
+/// that result `incomplete_budget`, never absence. An interrupted computation
+/// (`polytool::parallel::interruption_requested`) stops before its next
+/// support, representative or condition search with a
+/// [`RecurrenceError::BudgetExhausted`] error.
 ///
 /// ```
 /// use polytool::recurrence::*;
@@ -596,8 +599,10 @@ pub fn search_implicit_relations(
     }
     let mut results = Vec::new();
     for support in &supports {
+        crate::recurrence::check_interruption()?;
         results.push(run_support(&mut context, support)?);
     }
+    crate::recurrence::check_interruption()?;
     Ok(ImplicitRelationSearchReport {
         schema: RECURRENCE_IMPLICIT_SEARCH_SCHEMA.to_string(),
         request: request.clone(),

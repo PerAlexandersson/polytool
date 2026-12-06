@@ -263,22 +263,6 @@ pub fn check_lace_totally_nonnegative_by_minors_i64(
         .map_err(InterlacingMatrixError::NotTotallyNonnegative)
 }
 
-/// Deprecated name of [`check_lace_totally_nonnegative_by_minors_i64`]; it
-/// keeps the former `String` error (the `Display` text of the new error).
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_lace_totally_nonnegative_by_minors_i64`, which returns `InterlacingMatrixError`"
-)]
-pub fn check_lace_total_nonnegative_i64(
-    matrix: &[Vec<Vec<i64>>],
-    block_rows: usize,
-    block_cols: usize,
-    max_minor_size: usize,
-) -> Result<(), String> {
-    check_lace_totally_nonnegative_by_minors_i64(matrix, block_rows, block_cols, max_minor_size)
-        .map_err(|err| err.to_string())
-}
-
 /// Brute-force finite total-nonnegativity check for a polynomial sequence.
 pub fn check_lace_sequence_totally_nonnegative_by_minors_i64(
     polynomials: &[Vec<i64>],
@@ -338,19 +322,6 @@ pub fn check_lace_totally_nonnegative_neville_bigint(
     let lace = lace_matrix_bigint(matrix, block_rows, block_cols)?;
     check_totally_nonnegative_neville_bigint(&lace)
         .map_err(InterlacingMatrixError::NotTotallyNonnegative)
-}
-
-/// Deprecated name of [`check_lace_totally_nonnegative_neville_bigint`].
-#[deprecated(
-    since = "0.6.0",
-    note = "renamed to `check_lace_totally_nonnegative_neville_bigint`"
-)]
-pub fn check_lace_tnn_neville_bigint(
-    matrix: &[Vec<Vec<BigInt>>],
-    block_rows: usize,
-    block_cols: usize,
-) -> Result<(), InterlacingMatrixError> {
-    check_lace_totally_nonnegative_neville_bigint(matrix, block_rows, block_cols)
 }
 
 fn validate_rectangular_matrix<C>(

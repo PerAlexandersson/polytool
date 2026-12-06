@@ -10,6 +10,11 @@
 //! verdict uses rational arithmetic and exact Sturm counts. Report replay
 //! recomputes the decision from the embedded recurrence and options.
 //!
+//! An interrupted computation (`polytool::parallel::interruption_requested`)
+//! stops at its next stage (pencil, circle, region, each checked row, endpoint
+//! screen) with a [`RecurrenceError::BudgetExhausted`] error, never with a
+//! partial report.
+//!
 //! For standard quadratic seeds, the identity
 //! `P_n=A^(n mod 2) product_(1<=k<=n/2)(A^2+4cos^2(k*pi/(n+1))*B)`
 //! gives an all-row proof from the pencil. For sparse order r, Tran's
@@ -265,7 +270,9 @@ impl CertificationReport {
 /// family requires a separate all-index identity.
 ///
 /// # Errors
-/// Malformed recurrence/seed data, invalid radius, or row evaluation failure.
+/// Malformed recurrence/seed data, invalid radius, or row evaluation failure;
+/// [`RecurrenceError::BudgetExhausted`] when the computation is interrupted
+/// (module documentation).
 pub fn certify_recurrence(
     record: &RecurrenceJson,
     options: &CertificationOptions,
@@ -318,6 +325,7 @@ pub fn certify_recurrence(
         .map(|p| decode(p))
         .collect::<Result<Vec<_>, _>>()?;
     report.generating_function = Some(gf);
+    crate::recurrence::check_interruption()?;
     let order = d.len().saturating_sub(1);
     let standard = n.len() == 1 && n[0] == P::one();
     let degenerate = if n.is_empty() {
@@ -402,6 +410,7 @@ pub fn certify_recurrence(
                         num_bigint::BigInt::from(order).pow(order as u32),
                         num_bigint::BigInt::from(order - 1).pow((order - 1) as u32),
                     );
+                    crate::recurrence::check_interruption()?;
                     let pencil = pencil::decide(&u, &b, &upper)?;
                     if let Some(witness) = &pencil.witness {
                         let w = decode(&witness.polynomial)?.squarefree_part();
@@ -433,6 +442,7 @@ pub fn certify_recurrence(
                 }
             }
             if standard && report.result != "proved" {
+                crate::recurrence::check_interruption()?;
                 report.circle = toeplitz::recognize_and_certify(&d, options)?;
                 if report.circle.is_some() {
                     report.result = "proved".into();
@@ -444,6 +454,7 @@ pub fn certify_recurrence(
     }
     if standard {
         if let Some(tails) = toeplitz::hessenberg_tails(&d) {
+            crate::recurrence::check_interruption()?;
             report.toeplitz_region = certify_toeplitz_regions(&tails)?;
             if let Some(geometry) = &report.toeplitz_region {
                 if let Some(real) = geometry.limit_real {
@@ -481,6 +492,7 @@ pub fn certify_recurrence(
                 .take(count)
                 .enumerate()
             {
+                crate::recurrence::check_interruption()?;
                 let index = first + position;
                 let p = P::new(row.map_err(|e| RecurrenceError::InvalidInput(e.to_string()))?);
                 report.checked_through = Some(index);
@@ -500,6 +512,7 @@ pub fn certify_recurrence(
                 }
             }
         }
+        crate::recurrence::check_interruption()?;
         if let Some(screen) = endpoint::certify_from_denominator(&d)? {
             if screen.is_refuted() {
                 let chart_verdict = report
@@ -545,6 +558,7 @@ pub fn certify_recurrence(
             report.reason="general-order or unsupported amplitude geometry: exact limit-set decision inconclusive; finite rows are separate evidence; use the floating scout only as evidence".into();
         }
     }
+    crate::recurrence::check_interruption()?;
     Ok(report)
 }
 
@@ -565,3 +579,6 @@ fn scalar_monomial_symbol(d: &[P]) -> bool {
                 && p.coeffs().iter().filter(|c| !c.is_zero()).count() == 1)
     })
 }
+
+#[cfg(test)]
+mod tests;

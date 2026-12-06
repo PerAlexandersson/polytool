@@ -22,6 +22,10 @@
 //!
 //! With the opt-in `coefficient_rescaling` field the same machinery runs on
 //! rescaled rows; the `fit::rescaling` module documents its residual bound.
+//!
+//! An interrupted search (`polytool::parallel::interruption_requested`) stops
+//! before its next shape and returns a
+//! [`RecurrenceError::BudgetExhausted`] error instead of a report.
 
 use super::{
     parse_rational_coeff, BigRational as Q, BivarPoly, Recurrence, RecurrenceCoefficientRescaling,
@@ -63,6 +67,10 @@ pub(in crate::recurrence) fn encode_matrix(matrix: &[Vec<Q>]) -> ExactRows {
 /// Return every identity in each requested finite coefficient support.
 /// Positive certificates are conditional on the source if supplied; otherwise
 /// they describe finite fits. Negative dual certificates need only the rows.
+///
+/// An interrupted computation (`polytool::parallel::interruption_requested`)
+/// stops before its next shape with a [`RecurrenceError::BudgetExhausted`]
+/// error.
 pub fn find_recurrence_spaces(
     request: &RecurrenceSpaceRequest,
 ) -> Result<RecurrenceSpaces, RecurrenceError> {
@@ -72,6 +80,7 @@ pub fn find_recurrence_spaces(
     source_rows(&input, input.rows.len(), &request.limits)?;
     let mut results = Vec::new();
     for shape in &request.shapes {
+        crate::recurrence::check_interruption()?;
         let data = match prepare_shape(shape, &input, request, None, false) {
             Ok(data) => data,
             Err(error @ RecurrenceError::BudgetExhausted(_)) => {
@@ -216,6 +225,7 @@ pub fn find_recurrence_spaces(
         }
         results.push(result);
     }
+    crate::recurrence::check_interruption()?;
     let frontier = frontier(request, &results);
     Ok(RecurrenceSpaces {
         schema: "polytool.recurrence-spaces.v1".into(),

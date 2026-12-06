@@ -62,3 +62,27 @@ fn two_singular_identities_combine_to_a_regular_one() {
     );
     // The backward target index is m=n+1: n^2+(n-1)^2 becomes 2m^2-6m+5.
 }
+
+#[test]
+fn an_interrupted_space_search_returns_the_budget_error() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let request: RecurrenceSpaceRequest = serde_json::from_value(serde_json::json!({
+        "source": {"coefficients": [["0", "1"]], "seeds": [["1"]]},
+        "shapes": [{"kind": "box", "length": 1, "derivative_order": 1, "index_degree": 1,
+                    "variable_degree": 1, "leading_index_degree": 1}],
+    }))
+    .unwrap();
+    let reference = find_recurrence_spaces(&request).unwrap();
+    assert_eq!(reference.results[0].status, "successor_exists");
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    let idle = with_interruption_flag(&flag, || find_recurrence_spaces(&request));
+    assert_eq!(idle.unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, || find_recurrence_spaces(&request));
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+}

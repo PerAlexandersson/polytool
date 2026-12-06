@@ -667,3 +667,25 @@ fn lift_summaries_of_proved_open_and_failing_parents() {
     let back: LiftSummary = serde_json::from_value(json["lift_summary"].clone()).unwrap();
     assert_eq!(back, summary);
 }
+
+#[test]
+fn an_interrupted_lift_search_returns_the_budget_error() {
+    use crate::parallel::{with_interruption_flag, InterruptionFlag};
+    let rule = worked_recurrence();
+    let seeds = rows(&[&[1], &[1]]);
+    let options = VeroneseSectionLiftOptions::default();
+    let run = || find_veronese_section_lifts(&rule, &seeds, 0, &options);
+    let reference = serde_json::to_value(run().unwrap()).unwrap();
+    assert!(!reference["lifts"].as_array().unwrap().is_empty());
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    let idle = with_interruption_flag(&flag, run).unwrap();
+    assert_eq!(serde_json::to_value(idle).unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, run);
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+}

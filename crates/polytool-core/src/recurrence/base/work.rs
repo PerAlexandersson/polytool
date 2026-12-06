@@ -49,6 +49,13 @@
 //! Every meter also refuses every charge once the computation is interrupted
 //! ([`crate::parallel::interruption_requested`]): the search then stops as if
 //! its limit were reached, and its caller discards the result.
+//!
+//! Computations without a meter (the complete-space and implicit-relation
+//! searches, the implicit transport, the interlacing refinements, the BKW
+//! certification and the Veronese lifts) call [`check_interruption`] at their
+//! loop boundaries and before they return, so an interrupted run ends with a
+//! [`RecurrenceError::BudgetExhausted`](crate::recurrence::RecurrenceError::BudgetExhausted)
+//! error, never with a report.
 
 use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -190,6 +197,26 @@ impl CancellationWatermark {
     }
 }
 
+/// Stop an interrupted computation: an error
+/// ([`RecurrenceError::BudgetExhausted`](crate::recurrence::RecurrenceError::BudgetExhausted),
+/// message `the computation was interrupted`) once
+/// [`crate::parallel::interruption_requested`] is true, and `Ok(())` otherwise, in
+/// particular always outside [`crate::parallel::with_interruption_flag`].
+///
+/// A search without a [`WorkMeter`] calls it at its candidate, shape, row or stage
+/// boundaries and once more before it returns its report, so an interrupted run never
+/// returns a report (module documentation).
+#[doc(hidden)]
+pub fn check_interruption() -> Result<(), crate::recurrence::RecurrenceError> {
+    if crate::parallel::interruption_requested() {
+        Err(crate::recurrence::RecurrenceError::BudgetExhausted(
+            "the computation was interrupted".into(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 /// Work units of one dense linear solve of `rows x columns` (see the module
 /// documentation).
 #[doc(hidden)]
@@ -268,6 +295,23 @@ mod tests {
         });
         assert!(meter.is_exhausted() && !meter.was_cancelled());
         assert_eq!(meter.used(), 3);
+    }
+
+    #[test]
+    fn an_interruption_check_fails_only_after_a_request() {
+        use crate::parallel::{with_interruption_flag, InterruptionFlag};
+        use crate::recurrence::RecurrenceError;
+        let flag = InterruptionFlag::new();
+        assert_eq!(check_interruption(), Ok(()));
+        with_interruption_flag(&flag, || assert_eq!(check_interruption(), Ok(())));
+        flag.request_interruption();
+        assert_eq!(check_interruption(), Ok(()));
+        let interrupted = with_interruption_flag(&flag, check_interruption);
+        assert!(
+            matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+                if message.contains("interrupted")),
+            "{interrupted:?}"
+        );
     }
 
     #[test]

@@ -49,8 +49,6 @@ pub use interlacing_matrix::{
     lace_matrix_sequence, lace_matrix_sequence_bigint, lace_matrix_sequence_i64,
     InterlacingMatrixError, MAX_LACE_DIMENSION,
 };
-#[allow(deprecated)]
-pub use interlacing_matrix::{check_lace_tnn_neville_bigint, check_lace_total_nonnegative_i64};
 pub use left_production::{
     check_left_production_matrix, left_production_matrix, LeftProductionCertificate,
     LeftProductionError, LeftProductionReport,
