@@ -62,9 +62,9 @@ jobs:
       - name: Check formatting
         run: cargo fmt --manifest-path python/Cargo.toml --all -- --check
       - name: Check lints
-        run: cargo clippy --manifest-path python/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked --manifest-path python/Cargo.toml --all-targets -- -D warnings
       - name: Rust unit tests
-        run: cargo test --manifest-path python/Cargo.toml
+        run: cargo test --locked --manifest-path python/Cargo.toml
 
   msrv:
     name: MSRV (Rust 1.85)
@@ -79,7 +79,7 @@ jobs:
         # Resolve dependencies to versions that support the declared MSRV.
         env:
           CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
-        run: cargo check --manifest-path python/Cargo.toml
+        run: cargo check --locked --manifest-path python/Cargo.toml
 
   # The abi3 wheel serves every CPython >= 3.10, so it and the CLI are built once and
   # the pytest legs install the same files.
@@ -101,7 +101,7 @@ jobs:
         run: python -m pip install "maturin>=1.9.4,<2"
       - name: Build the abi3 wheel
         working-directory: python
-        run: maturin build --release --out dist
+        run: maturin build --locked --release --out dist
       # The parity tests compare the Python results with the CLI's JSON.
       - name: Build the CLI
         run: cargo build --locked --release --manifest-path crates/polytool-cli/Cargo.toml --target-dir target
@@ -164,7 +164,7 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           working-directory: python
-          args: --release --out dist
+          args: --locked --release --out dist
           manylinux: auto
       - name: Smoke test
         shell: bash

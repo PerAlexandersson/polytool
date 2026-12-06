@@ -105,7 +105,7 @@ if [[ "$skip_build" -eq 0 ]]; then
   # Overflow checks as in .cargo/config.toml, which Cargo reads only for
   # builds started inside the repository.
   CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true "$cargo_bin" build \
-    --release \
+    --locked --release \
     --manifest-path "$manifest" \
     --target-dir "$build_dir" \
     --bin polytool-mcp

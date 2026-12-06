@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Standalone MCP, web and Python builds now pin their dependencies. The MCP
+  installer uses the same locked versions as the release build.
+
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command
