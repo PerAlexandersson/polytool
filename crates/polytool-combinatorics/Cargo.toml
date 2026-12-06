@@ -31,3 +31,5 @@ num-integer = "0.1"
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
+# Shared deterministic word generators of the randomized tests.
+exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
