@@ -12,6 +12,7 @@ pub mod chinese_remainder;
 pub mod coefficient_ring;
 pub mod denominators;
 pub mod dense_modular;
+mod error;
 pub mod factorial;
 pub mod groebner;
 pub mod inertia;
@@ -35,6 +36,7 @@ pub mod vec_poly;
 pub mod test_random;
 
 pub use dense_modular::modular_leading_principal_minors_bigint;
+pub use error::LimitExceededError;
 pub use linear_systems::{
     rational_kernel_with_certificate, solve_full_rank_square_linear_system, solve_linear_system,
     solve_linear_system_with_rank, LinearSystemSolution, RationalKernel, RationalKernelError,

@@ -2,7 +2,6 @@
 use super::*;
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Zero};
 
 type P = Polynomial<RationalField>;
 fn polynomial(variables: usize, terms: &[(Vec<u32>, i64)]) -> P {

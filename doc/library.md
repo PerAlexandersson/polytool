@@ -367,7 +367,8 @@ Lehmer's algorithm otherwise.
 Conversions to and from `BigRational`/`BigInt` are exact, and `Display`,
 `Debug` and `FromStr` match `BigRational` character for character, so a module
 can compute with `Rational` and convert at its boundary without changing any
-output. `Rational` implements `CoeffRing` and `FieldRing`, so `vec_poly` and
+output. Polytool re-exports `CoeffRing` and `FieldRing` from
+`exact_algebra::coefficient_ring`. `Rational` implements both, so `vec_poly` and
 `Polynomial<Rational>` work with it (polynomial gcd and division go through the
 `BigRational` integer kernels). `clear_denominators_with_scale` returns the
 same scale and integers as `vec_poly::clear_denominators_with_scale`.

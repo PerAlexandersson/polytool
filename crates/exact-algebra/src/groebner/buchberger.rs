@@ -178,11 +178,11 @@ pub fn s_polynomial<P: SparsePolynomial<Field: ExactField>>(
     multiply_by_monomial(
         f,
         &exp_f,
-        P::Field::divide(P::Field::one(), lt_f.coefficient),
+        P::Field::field_div(P::Field::one(), lt_f.coefficient),
     ) - multiply_by_monomial(
         g,
         &exp_g,
-        P::Field::divide(P::Field::one(), lt_g.coefficient),
+        P::Field::field_div(P::Field::one(), lt_g.coefficient),
     )
 }
 
@@ -204,11 +204,11 @@ fn s_polynomial_with_leading_terms<P: SparsePolynomial<Field: ExactField>>(
     multiply_by_monomial(
         f,
         &exp_f,
-        P::Field::divide(P::Field::one(), lt_f.coefficient.clone()),
+        P::Field::field_div(P::Field::one(), lt_f.coefficient.clone()),
     ) - multiply_by_monomial(
         g,
         &exp_g,
-        P::Field::divide(P::Field::one(), lt_g.coefficient.clone()),
+        P::Field::field_div(P::Field::one(), lt_g.coefficient.clone()),
     )
 }
 
@@ -606,7 +606,7 @@ pub fn make_monic<P: SparsePolynomial<Field: ExactField>>(
     order: MonomialOrder,
 ) -> P {
     let lt = leading_term(polynomial, order).expect("zero polynomial has no monic form");
-    polynomial.scale(&(P::Field::divide(P::Field::one(), lt.coefficient)))
+    polynomial.scale(&(P::Field::field_div(P::Field::one(), lt.coefficient)))
 }
 
 fn monomial_lcm(a: &[u32], b: &[u32]) -> Vec<u32> {

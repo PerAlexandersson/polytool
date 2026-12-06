@@ -70,6 +70,7 @@ pub use decomposition::{
     r_decomposition, r_decomposition_i64, r_transform, r_transform_i64,
     SymmetricDecompositionAnalysis,
 };
+pub use exact_algebra::LimitExceededError;
 pub use hurwitz::{hurwitz_leading_minors_bigint, hurwitz_matrix_bigint, is_hurwitz_stable_bigint};
 pub use integer_range_sign::{
     decide_index_polynomial_sign, decide_index_rational_function_sign,

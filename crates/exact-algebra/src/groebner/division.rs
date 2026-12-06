@@ -94,7 +94,7 @@ pub fn divide_by_polynomials<P: SparsePolynomial<Field: ExactField>>(
                 continue;
             };
             let coeff_quotient =
-                P::Field::divide(current_lt.coefficient.clone(), divisor_lt.coefficient);
+                P::Field::field_div(current_lt.coefficient.clone(), divisor_lt.coefficient);
             let quotient_term = P::monomial(num_vars, exp_quotient.clone(), coeff_quotient.clone());
 
             quotients[i] = quotients[i].clone() + quotient_term.clone();
@@ -191,7 +191,7 @@ pub(super) fn normal_form_observed<
             else {
                 continue;
             };
-            let coeff_quotient = P::Field::divide(
+            let coeff_quotient = P::Field::field_div(
                 current_lt.coefficient.clone(),
                 divisor_lt.coefficient.clone(),
             );
@@ -334,7 +334,7 @@ fn symbolic_reduction_rows<P: SparsePolynomial<Field: ExactField>>(
         let row = multiply_by_monomial(
             &divisors[divisor_index],
             &exponent_quotient,
-            P::Field::divide(P::Field::one(), divisor_lt.coefficient.clone()),
+            P::Field::field_div(P::Field::one(), divisor_lt.coefficient.clone()),
         );
         for new_monomial in row.terms().keys() {
             if monomial_set.insert(new_monomial.clone()) {

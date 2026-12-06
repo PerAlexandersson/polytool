@@ -13,7 +13,7 @@ use num_rational::BigRational;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod coefficients;
-use coefficients::{WordPrimeCoefficient, WordPrimeField};
+use coefficients::WordPrimeCoefficient;
 type RationalPolynomial = Polynomial<RationalField>;
 type ModularBasis = Vec<BTreeMap<Vec<u32>, u64>>;
 type Profile = Vec<Vec<u32>>;
@@ -357,7 +357,7 @@ fn modular_basis(
         .iter()
         .zip(reduced)
         .map(|(p, terms)| {
-            Polynomial::<WordPrimeField>::from_terms(
+            Polynomial::<WordPrimeCoefficient>::from_terms(
                 p.num_vars(),
                 terms
                     .into_iter()

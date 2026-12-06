@@ -227,8 +227,8 @@ jobs:
             --exclude exact-real-roots --exclude exact-stability --exclude ore-algebra \
             --exclude polytool-mcp --exclude polytool-python --exclude polytool-web
 
-  companions:
-    name: Companion packages
+  mcp:
+    name: MCP checks and tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -250,12 +250,41 @@ jobs:
           cargo test --locked -p polytool-mcp --all-targets
           cargo test --locked -p polytool-mcp --all-targets -- --ignored full_tests
 
+  web-fuzz:
+    name: Web lints and fuzz targets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            fuzz
+
       - name: Check web package
         run: cargo clippy --locked -p polytool-web --all-targets -- -D warnings
 
       # The fuzz targets run weekly on nightly (fuzz.yml); keep them compiling.
       - name: Check fuzz targets
         run: cargo check --manifest-path fuzz/Cargo.toml --locked --bins
+
+  # Keep the existing status check for both halves of the companion suite.
+  companions:
+    name: Companion packages
+    needs: [mcp, web-fuzz]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both companion jobs to pass
+        run: test "${{ needs.mcp.result }}" = success && test "${{ needs.web-fuzz.result }}" = success
 
   # The MSRV of each package is its declared `rust-version`; the jobs read it
   # from the manifest, so raising it there is enough.  Only the shipped targets
@@ -298,7 +327,7 @@ jobs:
 
   # The MCP server is the shipped binary: build it in release mode and keep it
   # as an artifact, then run its stdio smoke test against that build profile.
-  # Release tags and manual runs only; the `companions` job runs the MCP tests
+  # Release tags and manual runs only; the `mcp` job runs the MCP tests
   # (including the stdio smoke test) on every push and pull request.
   mcp-release:
     name: MCP release build

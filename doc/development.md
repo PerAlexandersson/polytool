@@ -87,15 +87,18 @@ operating system and the sdist) are built only for a release tag (`v*` for
   features and the thread pool disabled.
 - `threads`: the default tier of the facade, CLI and layers, with
   `POLYTOOL_THREADS=4`.
-- `companions`: MCP clippy, tests and full test tier, web clippy and `cargo check`
-  of the fuzz targets in `fuzz/`.
+- `mcp` runs all-target clippy, the default tests and the full test tier of
+  `polytool-mcp`. In parallel, `web-fuzz` runs all-target clippy for the
+  native web crate and checks every fuzz binary (the fuzz root has its own
+  lockfile). Each job caches its target directories. The `Companion packages`
+  status check requires both jobs to pass.
 - `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `exact-stability`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
   and 1.89 for `mcp`) and runs `cargo check --lib --bins` on that toolchain.
 - `mcp-release` (release tags and manual runs only): `cargo build --release` of
   `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
-  as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
+  as artifact `polytool-mcp-linux-x86_64`. The `mcp` job runs the same
   smoke test in debug mode on every push and pull request.
 - `web-native` builds the default CLI for parity tests and runs the native
   `polytool-web` wrapper tests. It disables native debug symbols to keep the

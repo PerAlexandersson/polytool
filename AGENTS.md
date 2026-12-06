@@ -153,6 +153,9 @@
 
 ## Mathematical and API conventions
 
+- Define coefficient-ring and field operations in `exact_algebra::coefficient_ring`.
+  Use the same traits for sparse
+  Gröbner coefficients. Numeric resource limits can use `exact_algebra::LimitExceededError`.
 - Preserve exact arithmetic.  Do not replace exact PRS, Bézout, rational, or
   `BigInt` routines with floating-point heuristics.  Use the documented `BigInt`
   APIs when `i64` coefficients can overflow, and keep explicit overflow and

@@ -7,6 +7,8 @@
 //! `Polynomial<C>` type and the field extension `FieldRing`); crates below
 //! Polytool use it from here.
 
+use num_bigint::BigInt;
+use num_traits::ToPrimitive;
 use std::fmt;
 use std::ops::{Add, Mul, Neg, Sub};
 
@@ -23,7 +25,8 @@ use std::ops::{Add, Mul, Neg, Sub};
 /// `Ratio<i64>` use checked arithmetic in these hooks and **panic on
 /// overflow** (in both debug and release builds) instead of wrapping.  Use
 /// `BigInt` or `Ratio<BigInt>` coefficients when values may grow without
-/// bound.
+/// bound. Direct uses of the by-value operators retain the type's own semantics:
+/// for primitive integers, their overflow behavior depends on the build profile.
 pub trait CoeffRing:
     Clone
     + Eq
@@ -43,6 +46,53 @@ pub trait CoeffRing:
     fn is_zero(&self) -> bool;
     /// Embed an integer.
     fn from_i64(n: i64) -> Self;
+
+    /// Embed an arbitrary-precision integer into this ring.
+    ///
+    /// Bounded coefficient rings use the checked default conversion. Exact
+    /// arbitrary-precision rings override this method.
+    ///
+    /// # Panics
+    ///
+    /// The default implementation panics if `n` does not fit in an `i64`.
+    fn from_bigint(n: &BigInt) -> Self {
+        Self::from_i64(
+            n.to_i64()
+                .expect("integer coefficient does not fit in this coefficient ring"),
+        )
+    }
+
+    /// The element `-1`, computed as `0 - 1`.
+    fn minus_one() -> Self {
+        Self::zero() - Self::one()
+    }
+
+    /// Exact division by a nonzero integer. Required for power-sum basis
+    /// conversions which involve 1/z_μ factors.
+    ///
+    /// For integer types (i64, BigInt) the division must be exact; rational types
+    /// always represent the quotient.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `divisor` is zero, or, for the integer rings, if the division is
+    /// not exact.
+    fn exact_div_i64(&self, divisor: i64) -> Self;
+
+    /// Exact division by an arbitrary-precision integer. The default converts
+    /// the divisor to `i64` (see [`CoeffRing::exact_div_i64`]).
+    ///
+    /// # Panics
+    ///
+    /// Panics if `divisor` does not fit in an `i64` (default implementation), is
+    /// zero, or, for the integer rings, does not divide `self` exactly.
+    fn exact_div_bigint(&self, divisor: &BigInt) -> Self {
+        self.exact_div_i64(
+            divisor
+                .to_i64()
+                .expect("integer divisor does not fit in this coefficient ring"),
+        )
+    }
 
     // -- Borrowing arithmetic hooks --
     //
@@ -129,6 +179,21 @@ macro_rules! impl_checked_int_coeff_ring {
             fn from_i64(n: i64) -> Self {
                 n.into()
             }
+            fn from_bigint(n: &BigInt) -> Self {
+                Self::try_from(n)
+                    .ok()
+                    .expect("integer coefficient does not fit in this coefficient ring")
+            }
+            fn exact_div_i64(&self, divisor: i64) -> Self {
+                let d = Self::from(divisor);
+                assert!(d != 0, "division by zero");
+                assert!(
+                    self % d == 0,
+                    "inexact division: {} / {} (power-sum conversions require rational coefficients)",
+                    self, divisor
+                );
+                self / d
+            }
             fn add_ref(&self, other: &Self) -> Self {
                 self.checked_add(*other)
                     .unwrap_or_else(|| overflow_panic(stringify!($t), "addition"))
@@ -171,6 +236,25 @@ impl CoeffRing for num_bigint::BigInt {
     fn from_i64(n: i64) -> Self {
         num_bigint::BigInt::from(n)
     }
+    fn from_bigint(n: &BigInt) -> Self {
+        n.clone()
+    }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        let d = BigInt::from(divisor);
+        let (q, r) = num_integer::Integer::div_rem(self, &d);
+        assert!(
+            r == BigInt::from(0),
+            "inexact division: {} / {} (power-sum conversions require rational coefficients)",
+            self,
+            divisor
+        );
+        q
+    }
+    fn exact_div_bigint(&self, divisor: &BigInt) -> Self {
+        let (q, r) = num_integer::Integer::div_rem(self, divisor);
+        assert!(r == BigInt::from(0), "inexact arbitrary-precision division");
+        q
+    }
     fn add_ref(&self, other: &Self) -> Self {
         self + other
     }
@@ -209,6 +293,15 @@ impl CoeffRing for num_rational::Ratio<num_bigint::BigInt> {
     }
     fn from_i64(n: i64) -> Self {
         num_rational::Ratio::from_integer(num_bigint::BigInt::from(n))
+    }
+    fn from_bigint(n: &BigInt) -> Self {
+        num_rational::Ratio::from_integer(n.clone())
+    }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        self.clone() / num_rational::Ratio::from_integer(BigInt::from(divisor))
+    }
+    fn exact_div_bigint(&self, divisor: &BigInt) -> Self {
+        self.clone() / num_rational::Ratio::from_integer(divisor.clone())
     }
     // Sums, differences and products of word-size operands use the
     // word-size kernels of `crate::rational` (native gcds); the
@@ -255,6 +348,15 @@ impl CoeffRing for crate::rational::Rational {
     fn from_i64(n: i64) -> Self {
         crate::rational::Rational::from_i64(n)
     }
+    fn from_bigint(n: &BigInt) -> Self {
+        Self::from(n)
+    }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        self / &Self::from_i64(divisor)
+    }
+    fn exact_div_bigint(&self, divisor: &BigInt) -> Self {
+        self / &Self::from(divisor)
+    }
     fn add_ref(&self, other: &Self) -> Self {
         self + other
     }
@@ -291,6 +393,9 @@ impl CoeffRing for num_rational::Ratio<i64> {
     fn from_i64(n: i64) -> Self {
         num_rational::Ratio::from_integer(n)
     }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        *self / num_rational::Ratio::from_integer(divisor)
+    }
     fn add_ref(&self, other: &Self) -> Self {
         num_traits::CheckedAdd::checked_add(self, other)
             .unwrap_or_else(|| overflow_panic("Ratio<i64>", "addition"))
@@ -310,4 +415,75 @@ impl CoeffRing for num_rational::Ratio<i64> {
             .unwrap_or_else(|| overflow_panic("Ratio<i64>", "negation"));
         num_rational::Ratio::new_raw(numer, *self.denom())
     }
+}
+
+/// Coefficients forming a field under exact division by nonzero elements.
+/// Implement explicitly for fields; truncating integer division is unsuitable.
+pub trait FieldRing: CoeffRing + std::ops::Div<Output = Self> {
+    /// Divide by a nonzero field element.
+    fn field_div(self, other: Self) -> Self {
+        self / other
+    }
+
+    /// Monic gcd of ascending coefficient slices, when a specialized kernel is available.
+    /// The caller uses the field Euclidean algorithm for `None`.
+    fn specialized_polynomial_gcd(_a: &[Self], _b: &[Self]) -> Option<Vec<Self>> {
+        None
+    }
+
+    /// Quotient and remainder for ascending coefficient slices and a nonzero divisor.
+    /// The caller uses field long division for `None`.
+    fn specialized_polynomial_div_rem(_a: &[Self], _b: &[Self]) -> Option<(Vec<Self>, Vec<Self>)> {
+        None
+    }
+
+    /// Integer coefficients proportional to the input for a specialized squarefree test.
+    /// The caller uses the field gcd with the derivative for `None`.
+    fn clear_denominators_for_root_test(_a: &[Self]) -> Option<Vec<BigInt>> {
+        None
+    }
+}
+
+impl FieldRing for num_rational::Ratio<i64> {}
+
+impl FieldRing for num_rational::BigRational {
+    fn field_div(self, other: Self) -> Self {
+        crate::rational::divide_big_rationals(&self, &other)
+    }
+    fn specialized_polynomial_gcd(a: &[Self], b: &[Self]) -> Option<Vec<Self>> {
+        Some(crate::integer_polynomial::rational_gcd(a, b))
+    }
+    fn specialized_polynomial_div_rem(a: &[Self], b: &[Self]) -> Option<(Vec<Self>, Vec<Self>)> {
+        Some(crate::integer_polynomial::rational_division_with_remainder(
+            a, b,
+        ))
+    }
+    fn clear_denominators_for_root_test(a: &[Self]) -> Option<Vec<BigInt>> {
+        Some(crate::vec_poly::clear_denominators(a))
+    }
+}
+
+impl FieldRing for crate::rational::Rational {
+    fn specialized_polynomial_gcd(a: &[Self], b: &[Self]) -> Option<Vec<Self>> {
+        let gcd =
+            crate::integer_polynomial::rational_gcd(&to_big_rationals(a), &to_big_rationals(b));
+        Some(gcd.into_iter().map(Self::from).collect())
+    }
+    fn specialized_polynomial_div_rem(a: &[Self], b: &[Self]) -> Option<(Vec<Self>, Vec<Self>)> {
+        let (q, r) = crate::integer_polynomial::rational_division_with_remainder(
+            &to_big_rationals(a),
+            &to_big_rationals(b),
+        );
+        Some((
+            q.into_iter().map(Self::from).collect(),
+            r.into_iter().map(Self::from).collect(),
+        ))
+    }
+    fn clear_denominators_for_root_test(a: &[Self]) -> Option<Vec<BigInt>> {
+        Some(crate::rational::clear_denominators(a))
+    }
+}
+
+fn to_big_rationals(values: &[crate::rational::Rational]) -> Vec<num_rational::BigRational> {
+    values.iter().map(Into::into).collect()
 }

@@ -1,17 +1,14 @@
 //! Private word-prime coefficients with context-free field identities.
 //!
-//! Every input coefficient is tagged with its validated prime. Only the field's
-//! zero and one lack a prime; arithmetic binds them to the other operand's field.
+//! Every input coefficient is tagged with its validated prime. Embedded integers and their
+//! quotients are untagged until arithmetic binds them to an operand's field.
 //! A rational value is retained for operations involving only these identities.
 //! Tagging is never erased by arithmetic, including for residues zero and one.
 
 use super::*;
 use crate::modular_arithmetic::{add_modulo_u64, multiply_modulo_u64, subtract_modulo_u64};
-use num_traits::{One, Zero};
 use std::ops::{Add, Mul, Sub};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct WordPrimeField;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum WordPrimeCoefficient {
     Identity(BigRational),
@@ -97,23 +94,50 @@ impl Mul for WordPrimeCoefficient {
         self.apply(rhs, Operation::Multiply)
     }
 }
-impl CoefficientRing for WordPrimeField {
-    type Element = WordPrimeCoefficient;
-    fn zero() -> Self::Element {
-        WordPrimeCoefficient::Identity(BigRational::zero())
-    }
-    fn one() -> Self::Element {
-        WordPrimeCoefficient::Identity(BigRational::one())
-    }
-    fn is_zero(coefficient: &Self::Element) -> bool {
-        match coefficient {
-            WordPrimeCoefficient::Identity(value) => value.is_zero(),
-            WordPrimeCoefficient::Residue { value, .. } => *value == 0,
+impl std::fmt::Display for WordPrimeCoefficient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Identity(value) => write!(f, "{value}"),
+            Self::Residue { value, prime } => write!(f, "{value} (mod {})", prime.get()),
         }
     }
 }
-impl ExactField for WordPrimeField {
-    fn divide(a: Self::Element, b: Self::Element) -> Self::Element {
-        a.apply(b, Operation::Divide)
+impl std::ops::Neg for WordPrimeCoefficient {
+    type Output = Self;
+    fn neg(self) -> Self {
+        Self::zero() - self
     }
 }
+impl std::ops::Div for WordPrimeCoefficient {
+    type Output = Self;
+    fn div(self, rhs: Self) -> Self {
+        self.apply(rhs, Operation::Divide)
+    }
+}
+impl CoefficientRing for WordPrimeCoefficient {
+    fn zero() -> Self {
+        Self::from_i64(0)
+    }
+    fn one() -> Self {
+        Self::from_i64(1)
+    }
+    fn is_zero(&self) -> bool {
+        match self {
+            Self::Identity(value) => value.is_zero(),
+            Self::Residue { value, .. } => *value == 0,
+        }
+    }
+    fn from_i64(n: i64) -> Self {
+        Self::Identity(BigRational::from_i64(n))
+    }
+    fn from_bigint(n: &BigInt) -> Self {
+        Self::Identity(BigRational::from_bigint(n))
+    }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        self.clone() / Self::from_i64(divisor)
+    }
+    fn exact_div_bigint(&self, divisor: &BigInt) -> Self {
+        self.clone() / Self::from_bigint(divisor)
+    }
+}
+impl ExactField for WordPrimeCoefficient {}
