@@ -11,136 +11,7 @@ use crate::vec_poly;
 use std::fmt;
 use std::ops::{Add, Mul, Neg, Sub};
 
-pub use exact_algebra::coefficient_ring::CoeffRing;
-
-// -- FieldRing trait and impls --
-
-/// Trait for coefficient types that form a field (supports exact division).
-///
-/// Extends [`CoeffRing`] with division, enabling polynomial GCD, exact division,
-/// and related algorithms that require inverting leading coefficients.
-pub trait FieldRing: CoeffRing {
-    /// Exact division.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `other` is zero.
-    fn field_div(self, other: Self) -> Self;
-
-    /// The monic greatest common divisor of two polynomials; zero only when
-    /// both inputs are zero.  [`Polynomial::gcd`] calls it.  The default is
-    /// the Euclidean algorithm ([`Polynomial::euclidean_gcd`]);
-    /// arbitrary-precision rationals override it with the modular integer
-    /// gcd, which returns the same polynomial without the coefficient growth
-    /// of rational remainders.
-    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
-        a.euclidean_gcd(b)
-    }
-
-    /// Division with remainder, `a = q b + r` with `deg r < deg b`, called by
-    /// [`Polynomial::div_rem`] (`b` nonzero).  The default is long division
-    /// ([`Polynomial::long_division`]); arbitrary-precision rationals override
-    /// it with integer pseudo-division over one common denominator
-    /// (`exact_algebra::integer_polynomial::rational_division_with_remainder`),
-    /// which returns the same quotient and remainder.
-    fn polynomial_div_rem(
-        a: &Polynomial<Self>,
-        b: &Polynomial<Self>,
-    ) -> (Polynomial<Self>, Polynomial<Self>) {
-        a.long_division(b)
-    }
-
-    /// Test simple roots of ascending coefficients, with a field-specific backend.
-    /// Zero returns false; nonzero constants return true. The default uses
-    /// a Euclidean gcd; arbitrary-precision rationals use integer subresultants.
-    fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
-        let p = Polynomial::new(coefficients.to_vec());
-        if p.is_zero() {
-            return false;
-        }
-        let derivative = p.derivative();
-        derivative.is_zero() || p.gcd(&derivative).degree() == Some(0)
-    }
-}
-
-impl FieldRing for num_rational::Ratio<num_bigint::BigInt> {
-    fn field_div(self, other: Self) -> Self {
-        exact_algebra::rational::divide_big_rationals(&self, &other)
-    }
-
-    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
-        Polynomial::new(exact_algebra::integer_polynomial::rational_gcd(
-            a.coeffs(),
-            b.coeffs(),
-        ))
-    }
-
-    fn polynomial_div_rem(
-        a: &Polynomial<Self>,
-        b: &Polynomial<Self>,
-    ) -> (Polynomial<Self>, Polynomial<Self>) {
-        let (q, r) = exact_algebra::integer_polynomial::rational_division_with_remainder(
-            a.coeffs(),
-            b.coeffs(),
-        );
-        (Polynomial::new(q), Polynomial::new(r))
-    }
-
-    fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
-        crate::real_rootedness::has_simple_roots_bigint_coeffs(
-            &crate::vec_poly::clear_denominators(coefficients),
-        )
-    }
-}
-
-impl FieldRing for num_rational::Ratio<i64> {
-    fn field_div(self, other: Self) -> Self {
-        self / other
-    }
-}
-
-/// Polynomial gcd, division and the simple-roots test go through the
-/// `Ratio<BigInt>` routes (integer kernels without rational coefficient
-/// growth) and return the same polynomials.
-impl FieldRing for exact_algebra::rational::Rational {
-    fn field_div(self, other: Self) -> Self {
-        self / other
-    }
-
-    fn polynomial_gcd(a: &Polynomial<Self>, b: &Polynomial<Self>) -> Polynomial<Self> {
-        let gcd = exact_algebra::integer_polynomial::rational_gcd(
-            &to_big_rationals(a.coeffs()),
-            &to_big_rationals(b.coeffs()),
-        );
-        Polynomial::new(gcd.into_iter().map(Self::from).collect())
-    }
-
-    fn polynomial_div_rem(
-        a: &Polynomial<Self>,
-        b: &Polynomial<Self>,
-    ) -> (Polynomial<Self>, Polynomial<Self>) {
-        let (q, r) = exact_algebra::integer_polynomial::rational_division_with_remainder(
-            &to_big_rationals(a.coeffs()),
-            &to_big_rationals(b.coeffs()),
-        );
-        (
-            Polynomial::new(q.into_iter().map(Self::from).collect()),
-            Polynomial::new(r.into_iter().map(Self::from).collect()),
-        )
-    }
-
-    fn polynomial_has_simple_roots(coefficients: &[Self]) -> bool {
-        crate::real_rootedness::has_simple_roots_bigint_coeffs(
-            &exact_algebra::rational::clear_denominators(coefficients),
-        )
-    }
-}
-
-fn to_big_rationals(
-    values: &[exact_algebra::rational::Rational],
-) -> Vec<num_rational::BigRational> {
-    values.iter().map(Into::into).collect()
-}
+pub use exact_algebra::coefficient_ring::{CoeffRing, FieldRing};
 
 // ---------------------------------------------------------------------------
 // Polynomial type
@@ -531,6 +402,27 @@ impl<C: CoeffRing> CoeffRing for Polynomial<C> {
     fn from_i64(n: i64) -> Self {
         Polynomial::constant(C::from_i64(n))
     }
+    fn from_bigint(n: &num_bigint::BigInt) -> Self {
+        Self::constant(C::from_bigint(n))
+    }
+    fn exact_div_i64(&self, divisor: i64) -> Self {
+        assert_ne!(divisor, 0, "division by zero");
+        Self::new(
+            self.coeffs
+                .iter()
+                .map(|c| c.exact_div_i64(divisor))
+                .collect(),
+        )
+    }
+    fn exact_div_bigint(&self, divisor: &num_bigint::BigInt) -> Self {
+        assert!(!divisor.is_zero(), "division by zero");
+        Self::new(
+            self.coeffs
+                .iter()
+                .map(|c| c.exact_div_bigint(divisor))
+                .collect(),
+        )
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -546,11 +438,13 @@ impl<C: FieldRing> Polynomial<C> {
     /// Panics if `divisor` is zero.
     pub fn div_rem(&self, divisor: &Self) -> (Self, Self) {
         assert!(!divisor.is_zero(), "division by zero polynomial");
-        C::polynomial_div_rem(self, divisor)
+        C::specialized_polynomial_div_rem(self.coeffs(), divisor.coeffs())
+            .map(|(q, r)| (Self::new(q), Self::new(r)))
+            .unwrap_or_else(|| self.long_division(divisor))
     }
 
-    /// Schoolbook long division over the field, the default of
-    /// [`FieldRing::polynomial_div_rem`]; same contract as [`Self::div_rem`].
+    /// Schoolbook long division over the field, the fallback for
+    /// [`Self::div_rem`] when the field has no specialized kernel.
     ///
     /// # Panics
     ///
@@ -594,15 +488,16 @@ impl<C: FieldRing> Polynomial<C> {
     /// Polynomial GCD. Returns a monic polynomial.
     ///
     /// Returns zero only if both inputs are zero.  The algorithm is chosen by
-    /// the coefficient field ([`FieldRing::polynomial_gcd`]): Euclid in
+    /// the coefficient field ([`FieldRing::specialized_polynomial_gcd`]): Euclid in
     /// general, the modular integer gcd over `Ratio<BigInt>`.
     pub fn gcd(&self, other: &Self) -> Self {
-        C::polynomial_gcd(self, other)
+        C::specialized_polynomial_gcd(self.coeffs(), other.coeffs())
+            .map(Self::new)
+            .unwrap_or_else(|| self.euclidean_gcd(other))
     }
 
     /// The monic gcd by the Euclidean algorithm over the coefficient field
-    /// (the default of [`FieldRing::polynomial_gcd`] and the test oracle for
-    /// its overrides).
+    /// (the fallback for [`Self::gcd`] and a test oracle for specialized kernels).
     pub fn euclidean_gcd(&self, other: &Self) -> Self {
         let mut a = self.clone();
         let mut b = other.clone();
@@ -643,7 +538,15 @@ impl<C: FieldRing> Polynomial<C> {
     ///
     /// Returns `false` for the zero polynomial, and `true` for nonzero constants.
     pub fn has_simple_roots(&self) -> bool {
-        C::polynomial_has_simple_roots(&self.coeffs)
+        if let Some(integer) = C::clear_denominators_for_root_test(self.coeffs()) {
+            crate::real_rootedness::has_simple_roots_bigint_coeffs(&integer)
+        } else {
+            match self.degree() {
+                None => false,
+                Some(0) => true,
+                Some(_) => self.gcd(&self.derivative()).degree() == Some(0),
+            }
+        }
     }
 
     /// Check whether the polynomial has a repeated root.
@@ -947,6 +850,21 @@ mod tests {
         let inner = Polynomial::<i64>::from_i64_coeffs(&[1, 1]); // 1 + t
         let outer = Polynomial::constant(inner); // constant polynomial whose value is (1+t)
         assert_eq!(outer.degree(), Some(0));
+    }
+
+    #[test]
+    fn exact_integer_division_acts_on_each_coefficient() {
+        let n = num_bigint::BigInt::from(1) << 100_usize;
+        let p = Polynomial::new(vec![n.clone(), -&n]);
+        assert_eq!(
+            p.exact_div_bigint(&n),
+            Polynomial::from_i64_coeffs(&[1, -1])
+        );
+        assert_eq!(Polynomial::from_bigint(&n), Polynomial::constant(n));
+        assert_eq!(
+            Polynomial::<i64>::from_i64_coeffs(&[2, -4]).exact_div_i64(2),
+            Polynomial::from_i64_coeffs(&[1, -2])
+        );
     }
 
     #[test]

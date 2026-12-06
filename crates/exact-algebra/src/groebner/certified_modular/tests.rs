@@ -1,7 +1,6 @@
 //! Positive and negative certification, support alignment and rational differential tests.
 use super::*;
 use crate::primes::DescendingPrimes;
-use num_traits::One;
 fn q(value: i64) -> BigRational {
     BigRational::from_integer(value.into())
 }
@@ -177,17 +176,17 @@ fn arbitrary_size_moduli_and_word_prime_arithmetic() {
         value: prime.get() - 1,
         prime,
     };
-    let one = WordPrimeField::one();
-    assert!(WordPrimeField::is_zero(&(a.clone() + one.clone())));
+    let one = WordPrimeCoefficient::one();
+    assert!(WordPrimeCoefficient::is_zero(&(a.clone() + one.clone())));
     assert_eq!((a.clone() * a.clone()).residue(prime), 1);
     assert_eq!(
-        WordPrimeField::divide(one, a).residue(prime),
+        WordPrimeCoefficient::field_div(one, a).residue(prime),
         prime.get() - 1
     );
-    assert!(WordPrimeField::is_zero(&WordPrimeField::zero()));
+    assert!(WordPrimeCoefficient::is_zero(&WordPrimeCoefficient::zero()));
     // Context-free identities remain exact before being bound to a prime.
     assert_eq!(
-        (WordPrimeField::one() + WordPrimeField::one()).residue(prime),
+        (WordPrimeCoefficient::one() + WordPrimeCoefficient::one()).residue(prime),
         2
     );
 }

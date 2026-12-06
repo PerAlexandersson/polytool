@@ -11,10 +11,9 @@
 //! it is not a full F4 implementation.
 
 use num_rational::BigRational;
-use num_traits::{One, Zero};
 use std::collections::BTreeMap;
 use std::fmt::Debug;
-use std::ops::{Add, Mul, Sub};
+use std::ops::{Add, Sub};
 
 mod buchberger;
 mod budget;
@@ -28,37 +27,10 @@ pub use certified_modular::*;
 pub use division::*;
 pub use monomial_order::*;
 
-/// Arithmetic provider for a coefficient ring, independent of consumer traits.
-pub trait CoefficientRing: Clone + Debug + Eq {
-    /// Exact coefficient type. Bounded types may panic on overflow.
-    type Element: Clone
-        + Debug
-        + Eq
-        + Add<Output = Self::Element>
-        + Sub<Output = Self::Element>
-        + Mul<Output = Self::Element>;
-    /// Additive identity.
-    fn zero() -> Self::Element;
-    /// Multiplicative identity.
-    fn one() -> Self::Element;
-    /// Whether a coefficient is zero.
-    fn is_zero(value: &Self::Element) -> bool;
-}
-
-/// Exact division by nonzero coefficients, satisfying the field laws.
-///
-/// Implementors must not use integer truncation or approximate division.
-pub trait ExactField: CoefficientRing {
-    /// Divide two coefficients exactly.
-    ///
-    /// # Panics
-    ///
-    /// May panic for zero denominator or overflow of bounded coefficient types.
-    fn divide(numerator: Self::Element, denominator: Self::Element) -> Self::Element;
-}
+pub use crate::coefficient_ring::{CoeffRing as CoefficientRing, FieldRing as ExactField};
 
 /// Coefficient type associated with a sparse polynomial representation.
-pub type Coefficient<P> = <<P as SparsePolynomial>::Field as CoefficientRing>::Element;
+pub type Coefficient<P> = <P as SparsePolynomial>::Field;
 
 /// Representation contract for sparse polynomials without arithmetic adapters.
 ///
@@ -66,7 +38,7 @@ pub type Coefficient<P> = <<P as SparsePolynomial>::Field as CoefficientRing>::E
 /// map iteration is ascending lexicographic order. Implementations of `Add` and
 /// `Sub` must preserve those invariants and reject mismatched variable counts.
 pub trait SparsePolynomial: Clone + Debug + Eq + Add<Output = Self> + Sub<Output = Self> {
-    /// Coefficient arithmetic provider; field algorithms additionally require [`ExactField`].
+    /// Coefficient type; field algorithms additionally require [`ExactField`].
     type Field: CoefficientRing;
     /// Number of variables, including for zero polynomials.
     fn num_vars(&self) -> usize;
@@ -104,28 +76,10 @@ pub trait SparsePolynomial: Clone + Debug + Eq + Add<Output = Self> + Sub<Output
     }
 }
 
-/// Arbitrary-precision rational coefficient arithmetic.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RationalField;
-impl CoefficientRing for RationalField {
-    type Element = BigRational;
-    fn zero() -> BigRational {
-        BigRational::zero()
-    }
-    fn one() -> BigRational {
-        BigRational::one()
-    }
-    fn is_zero(value: &BigRational) -> bool {
-        value.is_zero()
-    }
-}
-impl ExactField for RationalField {
-    fn divide(numerator: BigRational, denominator: BigRational) -> BigRational {
-        numerator / denominator
-    }
-}
+/// Arbitrary-precision rational coefficients for an owned sparse polynomial.
+pub type RationalField = BigRational;
 
-/// An owned sparse polynomial over a coefficient provider.
+/// An owned sparse polynomial over a coefficient ring.
 ///
 /// Use the [`SparsePolynomial`] constructors and accessors. For example:
 /// ```
@@ -137,7 +91,7 @@ impl ExactField for RationalField {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Polynomial<F: CoefficientRing> {
     num_vars: usize,
-    terms: BTreeMap<Vec<u32>, F::Element>,
+    terms: BTreeMap<Vec<u32>, F>,
 }
 impl<F: CoefficientRing> Polynomial<F> {
     /// Add one term, removing its entry if coefficients cancel.
@@ -145,7 +99,7 @@ impl<F: CoefficientRing> Polynomial<F> {
     /// # Panics
     ///
     /// Panics if the exponent vector has the wrong length or bounded coefficients overflow.
-    pub fn add_term(&mut self, monomial: Vec<u32>, coefficient: &F::Element) {
+    pub fn add_term(&mut self, monomial: Vec<u32>, coefficient: &F) {
         assert_eq!(
             monomial.len(),
             self.num_vars,
@@ -165,7 +119,7 @@ impl<F: CoefficientRing> SparsePolynomial for Polynomial<F> {
     fn num_vars(&self) -> usize {
         self.num_vars
     }
-    fn terms(&self) -> &BTreeMap<Vec<u32>, F::Element> {
+    fn terms(&self) -> &BTreeMap<Vec<u32>, F> {
         &self.terms
     }
     fn zero(num_vars: usize) -> Self {
@@ -174,7 +128,7 @@ impl<F: CoefficientRing> SparsePolynomial for Polynomial<F> {
             terms: BTreeMap::new(),
         }
     }
-    fn from_terms(num_vars: usize, mut terms: BTreeMap<Vec<u32>, F::Element>) -> Self {
+    fn from_terms(num_vars: usize, mut terms: BTreeMap<Vec<u32>, F>) -> Self {
         assert!(
             terms.keys().all(|e| e.len() == num_vars),
             "all exponent vectors must have length num_vars"

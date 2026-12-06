@@ -19,6 +19,13 @@ commands are aliases for the family commands and return the same output.
 | OEIS JSON Lines with repeated `id` | Each JSON line is the same indexed row object used inside `rows`. The catalog ID is supplied by the request. |
 | Proof discovery `oeis_id` | `id` accepts either catalog ID format; `oeis_id` remains an input alias. |
 
+- Breaking (Rust library): `CoeffRing` and `FieldRing` now cover sparse Gröbner
+  coefficients directly. Implement `CoeffRing::exact_div_i64` for custom rings
+  and `Div` for fields. Set `SparsePolynomial::Field` to the coefficient type.
+  `groebner::RationalField` aliases `BigRational`. Use `field_div` for the
+  former provider's `divide`. Call `Polynomial::{gcd, div_rem, has_simple_roots}`
+  for the former polynomial-valued field hooks. `LimitExceededError` is
+  available from `exact-algebra` and Polytool.
 - Breaking (features): the `test-hooks` features of `exact-algebra` and
   `exact-real-roots` are removed. `integer_elimination::ForcedFallback`,
   `integer_elimination::ForcedFractionFreeRoute` and `parallel::test_hooks`

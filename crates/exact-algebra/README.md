@@ -19,11 +19,13 @@ It is available in-tree and is not currently published to crates.io.
 | `sparse_modular` | Sparse consistency, rank and solution with selectable fill-reducing row orders |
 | `multimodular` | Two-profile agreement, bounded CRT and independent spare-prime verification |
 | `nonnegative_matrix_product` | Division-free products with inclusive column bounds, nonnegative CRT and an unused verification prime |
-| `coefficient_ring` | `CoeffRing`, the coefficient-ring contract of `vec_poly` (borrowing arithmetic hooks; checked, panicking `i64`/`i128`/`Ratio<i64>`; fast `BigInt` and `BigRational` products), implemented for `i64`, `i128`, `BigInt`, `Ratio<BigInt>`, `Ratio<i64>` and `Rational` |
+| `coefficient_ring` | `CoeffRing` for `vec_poly` and sparse Gröbner coefficients, with `FieldRing` for exact field division (borrowing arithmetic hooks; checked, panicking `i64`/`i128`/`Ratio<i64>`; fast `BigInt` and `BigRational` products), implemented for `i64`, `i128`, `BigInt`, `Ratio<BigInt>`, `Ratio<i64>` and `Rational` |
 | `vec_poly` | Dense coefficient-vector arithmetic (ascending degree; zero is `[0]` after `trim`, empty after `strip_trailing_zeros`): ring operations, powers, composition, derivative, Wronskian, exact division by `t - a`, linear-factor products, evaluation at fractions, clearing denominators, permanents. Polytool re-exports it as `polytool::vec_poly` |
 | `integer_polynomial` | Content, primitive part, exact division, subresultant resultant, modular gcd over `Z[x]` and the monic rational gcd `rational_gcd` |
 | `dense_modular` | Prime-field row reduction and CRT reconstruction of leading principal minors |
 | `parallel` | Deterministic parallel regions (`ordered_map`, `ordered_first_success`) on one dedicated pool; thread-count control, `sequential` scopes; feature `parallel` (off by default; never on wasm32) |
+
+`LimitExceededError { what, limit }` reports an exceeded numeric resource limit.
 
 Matrices are row-major `Vec<Vec<_>>`; kernel basis vectors are stored separately.
 All indices are zero-based. Reconstruction requires a justified bound on the true
