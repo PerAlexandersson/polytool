@@ -266,6 +266,61 @@ pub enum NetworkError {
     ReconstructionMismatch,
 }
 
+impl NetworkError {
+    /// Stable snake-case name of a [`NetworkError`] variant.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::EmptyMatrix => "empty_matrix",
+            Self::EmptyPolynomialSequence => "empty_polynomial_sequence",
+            Self::NotSquare { .. } => "not_square",
+            Self::NonzeroAboveDiagonal { .. } => "nonzero_above_diagonal",
+            Self::UnsupportedStartingDegree { .. } => "unsupported_starting_degree",
+            Self::UnexpectedPolynomialDegree { .. } => "unexpected_polynomial_degree",
+            Self::NonMonicPolynomial { .. } => "non_monic_polynomial",
+            Self::InvalidRowLength { .. } => "invalid_row_length",
+            Self::NegativeEntry { .. } => "negative_entry",
+            Self::NonUnitDiagonal { .. } => "non_unit_diagonal",
+            Self::NotTotallyNonnegative { .. } => "not_tnn",
+            Self::ZeroTailViolation { .. } => "zero_tail_violation",
+            Self::NegativeReducedEntry { .. } => "negative_reduced_entry",
+            Self::ReconstructionMismatch => "reconstruction_mismatch",
+        }
+    }
+
+    /// Zero-based row and column of the error and its exact value as text, when available.
+    pub fn location(&self) -> (Option<usize>, Option<usize>, Option<String>) {
+        match self {
+            Self::NotSquare { row, .. } | Self::InvalidRowLength { row, .. } => {
+                (Some(*row), None, None)
+            }
+            Self::UnexpectedPolynomialDegree { index, .. } => (Some(*index), None, None),
+            Self::NonMonicPolynomial { index, leading } => (
+                Some(*index),
+                None,
+                Some(
+                    leading
+                        .as_ref()
+                        .map_or("0".to_string(), ToString::to_string),
+                ),
+            ),
+            Self::NonzeroAboveDiagonal { row, col, value }
+            | Self::NegativeEntry { row, col, value } => {
+                (Some(*row), Some(*col), Some(value.to_string()))
+            }
+            Self::NonUnitDiagonal { row, value } => {
+                (Some(*row), Some(*row), Some(value.to_string()))
+            }
+            Self::ZeroTailViolation { row, value } => {
+                (Some(*row), Some(0), Some(value.to_string()))
+            }
+            Self::NegativeReducedEntry { row, col, value } => {
+                (Some(*row), Some(*col), Some(value.to_string()))
+            }
+            _ => (None, None, None),
+        }
+    }
+}
+
 impl fmt::Display for NetworkError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

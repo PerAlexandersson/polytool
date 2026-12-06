@@ -47,89 +47,99 @@ pub struct BkwDominanceToolRequest {
     pub include_smtlib: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(untagged)]
-pub enum BigIntCoefficientInput {
-    Integer(i64),
-    Text(String),
-}
+// Distinct wire types share exact integer decoding and differ in accepted text.
+macro_rules! coefficient_input {
+    ($name:ident, $expecting:literal, $float_error:literal, $description:literal $(,)?) => {
+        #[derive(Debug, Clone, Serialize)]
+        #[serde(untagged)]
+        pub enum $name {
+            Integer(i64),
+            Text(String),
+        }
 
-impl<'de> Deserialize<'de> for BigIntCoefficientInput {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct BigIntCoefficientVisitor;
-
-        impl de::Visitor<'_> for BigIntCoefficientVisitor {
-            type Value = BigIntCoefficientInput;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("an integer or an exact integer encoded as a decimal string")
-            }
-
-            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
-                Ok(BigIntCoefficientInput::Integer(value))
-            }
-
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
-                Ok(i64::try_from(value).map_or_else(
-                    |_| BigIntCoefficientInput::Text(value.to_string()),
-                    BigIntCoefficientInput::Integer,
-                ))
-            }
-
-            fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
             where
-                E: de::Error,
+                D: Deserializer<'de>,
             {
-                Err(E::custom(format!(
-                    "integer coefficient was received as the floating-point JSON number {value}; \
-                     send exact coefficients as quoted decimal strings, especially outside the \
-                     JavaScript safe-integer range [-9007199254740991, 9007199254740991]"
-                )))
-            }
+                struct CoefficientVisitor;
 
-            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Ok(BigIntCoefficientInput::Text(value.to_string()))
-            }
+                impl de::Visitor<'_> for CoefficientVisitor {
+                    type Value = $name;
 
-            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
-                Ok(BigIntCoefficientInput::Text(value))
+                    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        formatter.write_str($expecting)
+                    }
+
+                    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+                        Ok($name::Integer(value))
+                    }
+
+                    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+                        Ok(i64::try_from(value).map_or_else(
+                            |_| $name::Text(value.to_string()),
+                            $name::Integer,
+                        ))
+                    }
+
+                    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
+                    where
+                        E: de::Error,
+                    {
+                        Err(E::custom(format!($float_error, value)))
+                    }
+
+                    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E>
+                    where
+                        E: de::Error,
+                    {
+                        Ok($name::Text(value.to_string()))
+                    }
+
+                    fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+                        Ok($name::Text(value))
+                    }
+                }
+
+                deserializer.deserialize_any(CoefficientVisitor)
             }
         }
 
-        deserializer.deserialize_any(BigIntCoefficientVisitor)
-    }
+        impl From<i64> for $name {
+            fn from(value: i64) -> Self {
+                Self::Integer(value)
+            }
+        }
+
+        impl JsonSchema for $name {
+            fn schema_name() -> Cow<'static, str> {
+                stringify!($name).into()
+            }
+
+            fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+                Schema::try_from(json!({
+                    "anyOf": [
+                        { "type": "integer" },
+                        {
+                            "type": "string",
+                            "description": $description
+                        }
+                    ]
+                }))
+                .expect("valid exact coefficient schema")
+            }
+        }
+    };
 }
 
-impl From<i64> for BigIntCoefficientInput {
-    fn from(value: i64) -> Self {
-        Self::Integer(value)
-    }
-}
-
-impl JsonSchema for BigIntCoefficientInput {
-    fn schema_name() -> Cow<'static, str> {
-        "BigIntCoefficientInput".into()
-    }
-
-    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
-        Schema::try_from(json!({
-            "anyOf": [
-                { "type": "integer" },
-                {
-                    "type": "string",
-                    "description": "Exact integer coefficient. Use decimal strings for values outside a client's safe integer range, e.g. \"42\" or \"1267650600228229401496703205376\"."
-                }
-            ]
-        }))
-        .expect("valid BigIntCoefficientInput schema")
-    }
-}
+coefficient_input!(
+    BigIntCoefficientInput,
+    "an integer or an exact integer encoded as a decimal string",
+    "integer coefficient was received as the floating-point JSON number {}; \
+     send exact coefficients as quoted decimal strings, especially outside the \
+     JavaScript safe-integer range [-9007199254740991, 9007199254740991]",
+    "Exact integer coefficient. Use decimal strings for values outside a client's safe integer range, e.g. \"42\" or \"1267650600228229401496703205376\".",
+);
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -275,200 +285,51 @@ pub struct BigIntPolynomialPairRequest {
     pub q: BigIntPolynomialInput,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct RecurrenceSearchOptionsInput {
-    /// Ignore this many leading polynomial rows before searching.
-    pub skip_prefix: Option<usize>,
-    /// Minimum recurrence length (largest lag).
-    #[serde(rename = "min_recurrence_length", alias = "min_rec_len")]
-    pub min_rec_len: Option<usize>,
-    /// Maximum recurrence length (largest lag).
-    #[serde(rename = "max_recurrence_length", alias = "max_rec_len")]
-    pub max_rec_len: Option<usize>,
-    /// Minimum degree in the polynomial variable.
-    #[serde(rename = "min_variable_degree", alias = "min_var_deg")]
-    pub min_var_deg: Option<usize>,
-    /// Maximum degree in the polynomial variable.
-    #[serde(rename = "max_variable_degree", alias = "max_var_deg")]
-    pub max_var_deg: Option<usize>,
-    /// Minimum degree in the recurrence index.
-    #[serde(rename = "min_index_degree", alias = "min_idx_deg")]
-    pub min_idx_deg: Option<usize>,
-    /// Maximum degree in the recurrence index.
-    #[serde(rename = "max_index_degree", alias = "max_idx_deg")]
-    pub max_idx_deg: Option<usize>,
-    /// Minimum derivative order allowed in recurrence terms.
-    #[serde(rename = "min_derivative_order", alias = "min_diff_deg")]
-    pub min_diff_deg: Option<usize>,
-    /// Maximum derivative order allowed in recurrence terms.
-    #[serde(rename = "max_derivative_order", alias = "max_diff_deg")]
-    pub max_diff_deg: Option<usize>,
-    /// Search for an additive inhomogeneous term.
-    pub try_inhomogeneous: Option<bool>,
-    /// Minimum polynomial-variable degree of the inhomogeneous term.
-    #[serde(
-        rename = "min_inhomogeneous_variable_degree",
-        alias = "min_inhomo_var_deg"
-    )]
-    pub min_inhomo_var_deg: Option<usize>,
-    /// Maximum polynomial-variable degree of the inhomogeneous term.
-    #[serde(
-        rename = "max_inhomogeneous_variable_degree",
-        alias = "max_inhomo_var_deg"
-    )]
-    pub max_inhomo_var_deg: Option<usize>,
-    /// Minimum recurrence-index degree of the inhomogeneous term.
-    #[serde(
-        rename = "min_inhomogeneous_index_degree",
-        alias = "min_inhomo_idx_deg"
-    )]
-    pub min_inhomo_idx_deg: Option<usize>,
-    /// Maximum recurrence-index degree of the inhomogeneous term.
-    #[serde(
-        rename = "max_inhomogeneous_index_degree",
-        alias = "max_inhomo_idx_deg"
-    )]
-    pub max_inhomo_idx_deg: Option<usize>,
-    /// Search for a nonconstant denominator on the left-hand side.
-    pub try_denominator: Option<bool>,
-    /// Search recurrence terms multiplied by `(-1)^n`.
-    pub try_alternating_sign: Option<bool>,
-    /// Vary the left-hand side after the historical passes: a leading power
-    /// `x^e`, `n`-dependent factors and normalization charts (default true).
-    pub try_laurent: Option<bool>,
-    /// Largest power `e` of the left-hand monomial `x^e` (default 2).
-    #[serde(rename = "max_laurent_power", alias = "max_laurent_x_power")]
-    pub max_laurent_x_power: Option<usize>,
-    /// Maximum polynomial-variable degree of the denominator.
-    #[serde(
-        rename = "max_denominator_variable_degree",
-        alias = "max_denom_var_deg"
-    )]
-    pub max_denom_var_deg: Option<usize>,
-    /// Maximum recurrence-index degree of the denominator.
-    #[serde(rename = "max_denominator_index_degree", alias = "max_denom_idx_deg")]
-    pub max_denom_idx_deg: Option<usize>,
-    /// Minimum excess of equations over unknowns.
-    #[serde(rename = "min_equation_margin", alias = "min_margin")]
-    pub min_margin: Option<usize>,
-    /// Disable holdout verification of fitted recurrences.
-    #[serde(rename = "no_held_out_rows", alias = "no_verify")]
-    pub no_verify: Option<bool>,
-    /// Add this many rows to the fit before holdout verification.
-    pub fit_extra_rows: Option<usize>,
-    /// Use the modular inconsistency prefilter (default `true`).
-    pub modular_prefilter: Option<bool>,
-    /// Inspect at most this many adaptive candidate configurations. Zero
-    /// returns budget exhaustion before the first candidate.
-    pub max_candidates: Option<usize>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(untagged)]
-pub enum RationalCoefficientInput {
-    Integer(i64),
-    Text(String),
-}
-
-impl<'de> Deserialize<'de> for RationalCoefficientInput {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct RationalCoefficientVisitor;
-
-        impl de::Visitor<'_> for RationalCoefficientVisitor {
-            type Value = RationalCoefficientInput;
-
-            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("an integer or an exact rational encoded as a string")
-            }
-
-            fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
-                Ok(RationalCoefficientInput::Integer(value))
-            }
-
-            // JSON integers above `i64::MAX` are kept exactly, as text.
-            fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
-                Ok(i64::try_from(value).map_or_else(
-                    |_| RationalCoefficientInput::Text(value.to_string()),
-                    RationalCoefficientInput::Integer,
-                ))
-            }
-
-            fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
-            where
-                E: de::Error,
-            {
-                Err(E::custom(format!(
-                    "rational coefficient was received as the floating-point JSON number {value}; \
-                     send exact coefficients as quoted strings, especially outside the \
-                     JavaScript safe-integer range [-9007199254740991, 9007199254740991]"
-                )))
-            }
-
-            fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(RationalCoefficientInput::Text(value.to_string()))
-            }
-
-            fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
-                Ok(RationalCoefficientInput::Text(value))
-            }
+// Both input objects reject unknown keys and expose each control directly in
+// their schemas. Generate their common fields and the projection together.
+macro_rules! recurrence_search_requests {
+    ($($(#[$attr:meta])* pub $field:ident: Option<$ty:ty>,)*) => {
+        #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
+        #[serde(deny_unknown_fields)]
+        pub struct RecurrenceSearchOptionsInput {
+            $($(#[$attr])* pub $field: Option<$ty>,)*
         }
 
-        deserializer.deserialize_any(RationalCoefficientVisitor)
-    }
+        #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+        #[serde(deny_unknown_fields)]
+        pub struct FindRecurrenceRequest {
+            /// False runs this request on one thread; results never depend on it.
+            pub parallel: Option<bool>,
+            /// Request checked Lean metadata with this simple ASCII definition name.
+            /// Without a name, both `lean` and `lean_reason` are omitted.
+            pub lean_name: Option<String>,
+            /// Polynomial objects (integer coefficients, as numbers or exact decimal
+            /// strings, or an expression); provide exactly one polynomial input form.
+            pub polynomials: Option<Vec<BigIntPolynomialInput>>,
+            /// Dense exact rational coefficient rows; integers or rational strings.
+            pub coefficients: Option<Vec<Vec<RationalCoefficientInput>>>,
+            /// Polynomial expressions, one expression per sequence row.
+            pub expressions: Option<Vec<String>>,
+            /// Newline-separated polynomial expressions or coefficient rows.
+            pub text: Option<String>,
+            /// Add generated Mathematica, Python and Sage code (default false);
+            /// `recurrence_json` is always returned.
+            pub include_code: Option<bool>,
+            /// Return several representations (polytool.recurrence-representations.v1):
+            /// one exact fit per lag/derivative-order bound pair (default false).
+            pub representations: Option<bool>,
+            $($(#[$attr])* pub $field: Option<$ty>,)*
+        }
+
+        impl From<&FindRecurrenceRequest> for RecurrenceSearchOptionsInput {
+            fn from(request: &FindRecurrenceRequest) -> Self {
+                Self { $($field: request.$field,)* }
+            }
+        }
+    };
 }
 
-impl From<i64> for RationalCoefficientInput {
-    fn from(value: i64) -> Self {
-        Self::Integer(value)
-    }
-}
-
-impl JsonSchema for RationalCoefficientInput {
-    fn schema_name() -> Cow<'static, str> {
-        "RationalCoefficientInput".into()
-    }
-
-    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
-        Schema::try_from(json!({
-            "anyOf": [
-                { "type": "integer" },
-                {
-                    "type": "string",
-                    "description": "Exact rational coefficient, e.g. \"42\", \"-17\", or \"3/7\"."
-                }
-            ]
-        }))
-        .expect("valid RationalCoefficientInput schema")
-    }
-}
-
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct FindRecurrenceRequest {
-    /// False runs this request on one thread; results never depend on it.
-    pub parallel: Option<bool>,
-    /// Request checked Lean metadata with this simple ASCII definition name.
-    /// Without a name, both `lean` and `lean_reason` are omitted.
-    pub lean_name: Option<String>,
-    /// Polynomial objects (integer coefficients, as numbers or exact decimal
-    /// strings, or an expression); provide exactly one polynomial input form.
-    pub polynomials: Option<Vec<BigIntPolynomialInput>>,
-    /// Dense exact rational coefficient rows; integers or rational strings.
-    pub coefficients: Option<Vec<Vec<RationalCoefficientInput>>>,
-    /// Polynomial expressions, one expression per sequence row.
-    pub expressions: Option<Vec<String>>,
-    /// Newline-separated polynomial expressions or coefficient rows.
-    pub text: Option<String>,
-    /// Add generated Mathematica, Python and Sage code (default false);
-    /// `recurrence_json` is always returned.
-    pub include_code: Option<bool>,
-    /// Return several representations (polytool.recurrence-representations.v1):
-    /// one exact fit per lag/derivative-order bound pair (default false).
-    pub representations: Option<bool>,
+recurrence_search_requests! {
     /// Ignore this many leading polynomial rows before searching.
     pub skip_prefix: Option<usize>,
     /// Minimum recurrence length (largest lag).
@@ -554,48 +415,14 @@ pub struct FindRecurrenceRequest {
     pub max_candidates: Option<usize>,
 }
 
-impl FindRecurrenceRequest {
-    /// The search controls of this request, or `None` when none is given
-    /// (the defaults apply).
-    pub(crate) fn effective_options(&self) -> Option<RecurrenceSearchOptionsInput> {
-        let mut options = RecurrenceSearchOptionsInput::default();
-        let mut present = false;
-        macro_rules! copy_control {
-            ($field:ident) => {
-                if let Some(value) = self.$field {
-                    options.$field = Some(value);
-                    present = true;
-                }
-            };
-        }
-        copy_control!(skip_prefix);
-        copy_control!(min_rec_len);
-        copy_control!(max_rec_len);
-        copy_control!(min_var_deg);
-        copy_control!(max_var_deg);
-        copy_control!(min_idx_deg);
-        copy_control!(max_idx_deg);
-        copy_control!(min_diff_deg);
-        copy_control!(max_diff_deg);
-        copy_control!(try_inhomogeneous);
-        copy_control!(min_inhomo_var_deg);
-        copy_control!(max_inhomo_var_deg);
-        copy_control!(min_inhomo_idx_deg);
-        copy_control!(max_inhomo_idx_deg);
-        copy_control!(try_denominator);
-        copy_control!(try_alternating_sign);
-        copy_control!(try_laurent);
-        copy_control!(max_laurent_x_power);
-        copy_control!(max_denom_var_deg);
-        copy_control!(max_denom_idx_deg);
-        copy_control!(min_margin);
-        copy_control!(no_verify);
-        copy_control!(fit_extra_rows);
-        copy_control!(modular_prefilter);
-        copy_control!(max_candidates);
-        present.then_some(options)
-    }
-}
+coefficient_input!(
+    RationalCoefficientInput,
+    "an integer or an exact rational encoded as a string",
+    "rational coefficient was received as the floating-point JSON number {}; \
+     send exact coefficients as quoted strings, especially outside the \
+     JavaScript safe-integer range [-9007199254740991, 9007199254740991]",
+    "Exact rational coefficient, e.g. \"42\", \"-17\", or \"3/7\".",
+);
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -720,6 +547,19 @@ pub enum SequenceKind {
     ChebyshevT,
     ChebyshevU,
     Hermite,
+}
+
+impl From<&SequenceKind> for polytool::sequences::StandardSequence {
+    fn from(kind: &SequenceKind) -> Self {
+        match kind {
+            SequenceKind::Eulerian => Self::Eulerian,
+            SequenceKind::Narayana => Self::Narayana,
+            SequenceKind::TypeBEulerian => Self::TypeBEulerian,
+            SequenceKind::ChebyshevT => Self::ChebyshevT,
+            SequenceKind::ChebyshevU => Self::ChebyshevU,
+            SequenceKind::Hermite => Self::Hermite,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

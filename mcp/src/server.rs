@@ -25,9 +25,9 @@ use crate::recurrence_options::{
 };
 use crate::report_items::{
     bigint_matrix_strings, coefficient_tests_item, cyclic_sequence_item_response,
-    cyclic_sieving_report_item, displayed, format_rational, hstar_inequalities_item,
-    interlacing_pair_item, interlacing_result, oeis_sequence_summary, orbit_decomposition_item,
-    orbit_sizes_check_item, parse_bigint_items, parse_items, polynomial_properties_item_bigint,
+    cyclic_sieving_report_item, format_rational, hstar_inequalities_item, interlacing_pair_item,
+    interlacing_result, oeis_sequence_summary, orbit_decomposition_item, orbit_sizes_check_item,
+    parse_bigint_items, parse_items, polynomial_properties_item_bigint,
 };
 use crate::requests::ImplicitRelationSearchToolRequest;
 use crate::requests::RecurrenceRepresentationSearchToolRequest;
@@ -49,7 +49,7 @@ use crate::responses::{
     GenerateRecurrenceRowsResponse, GenerateSequenceResponse, GetOeisSequenceResponse,
     HStarInequalitiesResponse, InterlacingPairResult, InterlacingProfileItem,
     InterlacingProfileResponse, InterlacingSequenceResponse, ListOeisSequencesResponse,
-    MagicBasisReport, OeisPolynomialRow, ParsePolynomialsResponse, PolynomialPropertiesItem,
+    OeisPolynomialRow, ParsePolynomialsResponse, PolynomialPropertiesItem,
     PolynomialPropertiesResponse, RealRootsItem, RealRootsResponse, RecurrenceSearchStatus,
     ResultantResponse, TotallyNonnegativeNetworkResponse,
 };
@@ -1477,60 +1477,15 @@ impl PolynomialToolsServer {
             .map(|(index, item)| match item {
                 Ok(polynomial) => {
                     match analyze_symmetric_decomposition_bigint(&polynomial.coefficients) {
-                        Ok(analysis) => {
-                            let partial_sum_checks = analysis
-                                .magic
-                                .left_partial_sums
-                                .iter()
-                                .zip(analysis.magic.right_partial_sums.iter())
-                                .map(|(left, right)| left <= right)
-                                .collect();
-                            DecompositionItem {
-                                index,
-                                ok: true,
-                                report: Some(DecompositionReport {
-                                    polynomial: polynomial.display,
-                                    reciprocal: displayed(&analysis.reciprocal),
-                                    a: displayed(&analysis.a),
-                                    b: displayed(&analysis.b),
-                                    a_real_rooted: analysis.a_real_rooted,
-                                    b_real_rooted: analysis.b_real_rooted,
-                                    b_interlaces_a: analysis.b_interlaces_a,
-                                    reciprocal_interlaces_input: analysis
-                                        .reciprocal_interlaces_input,
-                                    alternatingly_increasing: analysis.alternatingly_increasing,
-                                    f_polynomial: displayed(&analysis.f_polynomial),
-                                    r_transform_of_f: displayed(&analysis.r_transform_of_f),
-                                    r_a: displayed(&analysis.r_a),
-                                    r_b: displayed(&analysis.r_b),
-                                    r_interlaces_f: analysis.r_interlaces_f,
-                                    magic: MagicBasisReport {
-                                        coordinates: analysis
-                                            .magic
-                                            .coordinates
-                                            .iter()
-                                            .map(ToString::to_string)
-                                            .collect(),
-                                        left_partial_sums: analysis
-                                            .magic
-                                            .left_partial_sums
-                                            .iter()
-                                            .map(ToString::to_string)
-                                            .collect(),
-                                        right_partial_sums: analysis
-                                            .magic
-                                            .right_partial_sums
-                                            .iter()
-                                            .map(ToString::to_string)
-                                            .collect(),
-                                        partial_sum_checks,
-                                        all_nonnegative: analysis.magic.all_nonnegative,
-                                        left_leq_right: analysis.magic.left_leq_right,
-                                    },
-                                }),
-                                error: None,
-                            }
-                        }
+                        Ok(analysis) => DecompositionItem {
+                            index,
+                            ok: true,
+                            report: Some(DecompositionReport::from_analysis(
+                                polynomial.display,
+                                &analysis,
+                            )),
+                            error: None,
+                        },
                         Err(error) => DecompositionItem {
                             index,
                             ok: false,
@@ -1885,7 +1840,6 @@ impl PolynomialToolsServer {
         input: FindRecurrenceRequest,
     ) -> Result<Json<FindRecurrenceResponse>, McpError> {
         crate::parallel_setting::run(input.parallel, || {
-            let recurrence_options = input.effective_options();
             let include_code = input.include_code.unwrap_or(false);
             let lean_name = input.lean_name.as_deref();
             if let Some(name) = lean_name {
@@ -1912,14 +1866,13 @@ impl PolynomialToolsServer {
                     Vec::new(),
                 )));
             }
-            let (search, budget) = apply_recurrence_options(recurrence_options)?;
+            let (search, budget) = apply_recurrence_options(Some((&input).into()))?;
             match find_recurrence_adaptive_rational_with_budget(&polynomials, &search, budget) {
                 AdaptiveSearchOutcome::Found(result) => {
                     let mut record = crate::recurrence_options::recurrence_json_record(
                         &result,
                         &polynomials,
                         &search,
-                        polynomials.len(),
                     );
                     if let Some(name) = lean_name {
                         record = record.with_lean(name, &polynomials[search.skip_prefix..]);
@@ -1999,7 +1952,7 @@ impl PolynomialToolsServer {
         input: FindRecurrenceRequest,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
         crate::parallel_setting::run(input.parallel, || {
-            let (search, budget) = apply_recurrence_options(input.effective_options())?;
+            let (search, budget) = apply_recurrence_options(Some((&input).into()))?;
             let batch = parse_recurrence_batch_rational(&input)?;
             let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
                 invalid_params(format!(

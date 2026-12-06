@@ -7,9 +7,9 @@ use crate::cli::arguments::Arguments;
 use crate::input::{polynomial_degree_bigint, strip_trailing_zeros_bigint};
 use crate::json_out::json_bool_option;
 use crate::search_arguments::search_options_from_text;
-use crate::sequence::SequenceKind;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
+use polytool::sequences::StandardSequence;
 use polytool::*;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1226,7 +1226,7 @@ fn cmd_bench_recurrence_fixtures(args: &[String]) {
 
 #[derive(Debug)]
 struct BenchInterlacingOptions {
-    sequence: SequenceKind,
+    sequence: StandardSequence,
     max_n: usize,
     repeat: usize,
 }
@@ -1234,7 +1234,7 @@ struct BenchInterlacingOptions {
 impl Default for BenchInterlacingOptions {
     fn default() -> Self {
         Self {
-            sequence: SequenceKind::Eulerian,
+            sequence: StandardSequence::Eulerian,
             max_n: 20,
             repeat: 3,
         }
@@ -1246,7 +1246,7 @@ fn parse_bench_interlacing_options(args: &[String]) -> Result<BenchInterlacingOp
     let mut options = BenchInterlacingOptions::default();
     if let Some(name) = arguments.text("sequence") {
         options.sequence =
-            SequenceKind::parse(name).ok_or_else(|| format!("unknown sequence: {name}"))?;
+            StandardSequence::from_name(name).ok_or_else(|| format!("unknown sequence: {name}"))?;
     }
     arguments.set("max-index", &mut options.max_n);
     if let Some(repeat) = arguments.value::<usize>("repeat") {
@@ -1262,7 +1262,7 @@ fn cmd_bench_interlacing(args: &[String]) {
             crate::input::usage_error("bench", &error);
         }
     };
-    let polynomials = options.sequence.polynomials(options.max_n);
+    let polynomials = options.sequence.classical_polynomials_bigint(options.max_n);
     println!("sequence\tleft_index\tright_index\tdegree\trepeat\tavg_us\tresult");
     for right in 1..polynomials.len() {
         let left = right - 1;

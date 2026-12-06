@@ -34,3 +34,8 @@ pub use section_certify::{
 };
 pub mod section_operators;
 pub mod veronese_algebra;
+
+#[cfg(test)]
+fn biv(rows: &[&[i64]]) -> crate::recurrence::implicit::algebra::Biv {
+    crate::recurrence::implicit::algebra::Biv::new(crate::recurrence::rational_rows_from_integers(rows))
+}

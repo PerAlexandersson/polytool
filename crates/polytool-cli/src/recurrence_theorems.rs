@@ -4,10 +4,7 @@
 use crate::cli::arguments::Arguments;
 use crate::input::error_text;
 use crate::recurrence_input::read_recurrence_json;
-use polytool::recurrence::{
-    AdaptiveSearchOptions, AdaptiveSearchResult, BigRational, RecurrenceJson, RecurrenceJsonSearch,
-    RecurrenceOptionsJson,
-};
+use polytool::recurrence::{AdaptiveSearchOptions, AdaptiveSearchResult, BigRational};
 use polytool::renewal::RecurrenceTheoremReport;
 use polytool_json::ToJson;
 
@@ -20,29 +17,11 @@ pub(crate) fn search_theorem_report(
     first_index: usize,
 ) -> RecurrenceTheoremReport {
     let searched = polys.get(search.skip_prefix..).unwrap_or(&[]);
-    let initial_count = result.export_initial_count(searched.len());
-    let recurrence_json = RecurrenceJson::from_recurrence_rational(
-        &result.recurrence,
-        1,
-        &searched[..initial_count],
-        Some(RecurrenceJsonSearch {
-            recurrence_text: result.recurrence.to_string(),
-            source_rows: polys.len(),
-            skip_prefix: search.skip_prefix,
-            unknowns: result.num_unknowns,
-            weighted_unknowns: result.weighted_unknowns,
-            equations: result.num_equations,
-            fit_polynomials: result.fit_polynomials,
-            verification_polynomials: result.verification_polynomials,
-            verification_equations: result.verification_equations,
-            candidates_tried: result.candidates_tried,
-            work_units: None,
-            options: RecurrenceOptionsJson::from(&result.opts),
-        }),
-    )
-    .reindexed(first_index)
-    .and_then(|record| record.with_checked_presentation(searched))
-    .expect("CLI index shift was validated");
+    let recurrence_json = result
+        .recurrence_json(polys, search.skip_prefix)
+        .reindexed(first_index)
+        .and_then(|record| record.with_checked_presentation(searched))
+        .expect("CLI index shift was validated");
     let mut shifted_result = result.clone();
     shifted_result.recurrence = result.recurrence.shift_index(1 - first_index as i64);
     RecurrenceTheoremReport::for_search(&shifted_result, recurrence_json, searched)

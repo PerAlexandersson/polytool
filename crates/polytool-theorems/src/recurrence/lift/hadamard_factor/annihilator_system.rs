@@ -486,10 +486,7 @@ fn decompose(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn biv(rows: &[&[i64]]) -> Biv {
-        Biv::new(crate::recurrence::rational_rows_from_integers(rows))
-    }
+    use crate::recurrence::lift::biv;
 
     #[test]
     fn an_invariant_system_of_a_second_order_parent() {

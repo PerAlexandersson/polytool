@@ -848,17 +848,6 @@ The abbreviated names used up to version 0.6.0 (`min_rec_len`, `max_var_deg`,
 `max_laurent_x_power`, `min_margin`, `no_verify`, ...) are still accepted as
 aliases; see "Renamed request fields" in `doc/mcp.md`.
 
-For compatibility, the same search controls may still be nested under
-`options`. If a field is supplied in both places, its top-level value wins:
-
-```json
-{
-  "coefficients": [[1], [2], [4], [8], [16]],
-  "options": { "max_recurrence_length": 3, "max_variable_degree": 0 },
-  "max_recurrence_length": 1
-}
-```
-
 `verbose` is intentionally not exposed through MCP, so the server never writes
 search traces into the stdio protocol stream.
 `modular_prefilter` defaults to `true`; set it to `false` only when comparing

@@ -384,13 +384,5 @@ impl From<std::io::Error> for ExactBinaryError {
     }
 }
 
-impl ExactBinaryError {
-    /// True for an I/O error of kind [`std::io::ErrorKind::BrokenPipe`]
-    /// (the consumer closed the output early).
-    pub fn is_broken_pipe(&self) -> bool {
-        matches!(self, Self::Io(error) if error.kind() == std::io::ErrorKind::BrokenPipe)
-    }
-}
-
 #[cfg(test)]
 mod tests;

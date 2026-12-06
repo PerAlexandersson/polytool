@@ -23,13 +23,26 @@ function syncExamplePicker(workflow, name) {
   if (picker) picker.value = Array.from(picker.options).some(o => o.value === name) ? name : '';
 }
 
-function loadExample(name) {
-  const ex = EXAMPLES[name] || SEQUENCE_CATALOG[name];
-  if (!ex) return;
-  setInputText(ex.lines.join('\n'));
-  syncExamplePicker('polynomial-sequence', name);
-  setStatus('Loaded: ' + ex.label);
-  runInstantaneousTool();
+async function loadExample(name) {
+  const builtin = EXAMPLES[name];
+  const example = SEQUENCE_CATALOG[name];
+  if (!builtin && !example) return;
+  if (!builtin && !wasmReady) {
+    const input = document.getElementById('input');
+    const previousText = input.value;
+    await wasmInitialization;
+    if (!wasmReady || activeWorkflow !== 'polynomial-sequence' ||
+        document.getElementById('sequencePicker').value !== name || input.value !== previousText) return;
+  }
+  try {
+    const lines = builtin ? builtin.lines : catalogExampleLines(name, example);
+    setInputText(lines.join('\n'));
+    syncExamplePicker('polynomial-sequence', name);
+    setStatus('Loaded: ' + (builtin ? builtin.label : name + ' — ' + example.title));
+    runInstantaneousTool();
+  } catch (error) {
+    setStatus('Error loading ' + name + ': ' + error.message);
+  }
 }
 
 function loadWorkflowExample(workflow, name) {

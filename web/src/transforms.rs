@@ -96,6 +96,23 @@ pub fn oeis_catalog_index() -> String {
     serde_json::Value::Array(entries).to_string()
 }
 
+/// Generate up to 64 displayed rows of a bundled family, with exact decimal coefficients.
+#[wasm_bindgen]
+pub fn oeis_rows(id: &str, count: usize) -> String {
+    respond(|| {
+        if count > 64 {
+            return Err("at most 64 example rows may be generated".into());
+        }
+        let entry = polytool::oeis::by_id(id).ok_or_else(|| format!("unknown OEIS id: {id}"))?;
+        let rows = entry.generate_rows(count).map_err(error_text)?;
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|row| super::decimal_coefficients(row))
+            .collect();
+        Ok(serde_json::json!(rows))
+    })
+}
+
 /// Same `polytool.recurrence-transform.v1` contract as the CLI
 /// `recurrence transform` and the MCP tool `transform_recurrence`.
 #[wasm_bindgen]

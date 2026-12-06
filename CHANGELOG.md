@@ -11,6 +11,17 @@
 - Standalone MCP, web and Python builds now pin their dependencies. The MCP
   installer uses the same locked versions as the release build.
 - Add integer row and monomial constructors for `BivarPoly`.
+- Web sequence examples now load rows from the bundled OEIS catalog. The picker
+  preserves each example’s original coefficients and start row.
+- Removed unused Rust APIs: `NormalizedRealRootednessTransfer::{conclusion_record,
+  premise_record}`, `ExactBinaryValue::from_rational_polynomial` and
+  `ExactBinaryError::is_broken_pipe`. Use the source and target of the directed
+  equality, map `ExactBinaryValue::from_rational` into an array, or inspect the
+  wrapped I/O error, respectively. The MCP response types use the shared
+  coefficient, h-star and cyclic-sieving wire types directly.
+- The recurrence fixture benchmark is available as `polytool bench recurrence-fixtures`.
+- Web recurrence exports retain every seed through a vanishing left-hand factor
+  and every row preceding the fit window, so downloaded rules can regenerate the rows.
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command
@@ -32,7 +43,8 @@
   sieving profile's `polynomial: {polynomial, coefficients, degree}` object ->
   those keys flattened, as the CLI writes them; the CLI's profile gains
   `degree`. `hstar-inequalities --json` is unchanged.
-- Breaking (MCP): a smaller tool list. Old -> new:
+- Breaking (MCP): both single-result and representation searches require
+  top-level search controls. The tool-list changes are:
   - `find_recurrence` `options` (the legacy nested search controls) -> the
     same fields at top level, where they already were accepted (a request
     with `options` is now rejected as an unknown field);
@@ -100,7 +112,6 @@
   (`From` in both directions; new `BivariatePolynomial::into_rows`).
 - New `sequences::StandardSequence`: one table of the six standard sequences
   (names and aliases, titles, symbols, first classical index, generators).
-
 - Proof discovery reports “not refuted within budget” when its automatic row scan
   exhausts its work limit. Use `recurrence prove --max-refutation-row-index N`
   for an explicit scan. BKW and exponential first-failure scans now check rows
@@ -118,7 +129,6 @@
   the library as one workspace (`scripts/ci-workspace.py`) in parallel jobs,
   builds the Python wheel and CLI once for both pytest legs and caches the
   documentation build.
-
 - Breaking (MCP): one convention for recurrence records. Every tool returns
   `recurrence_json` as a JSON object, and every tool that takes one
   (`generate_recurrence_rows`, `recurrence_theorems`,
@@ -246,7 +256,6 @@
   `crates/polytool-cli/tests/integration/` (snapshots stay in
   `tests/snapshots/cli/`); `cargo test -p polytool` now runs the library
   integration tests only.
-
 - Removed the MCP library aliases `TnnNetworkRequest`, `TnnNetworkResponse` and
   `TnnFailureItem` (deprecated since 0.6.0); use
   `TotallyNonnegativeNetworkRequest`, `TotallyNonnegativeNetworkResponse` and
@@ -483,7 +492,6 @@
   adds `certificate_failure`, the Brenti and PF recognizers give a failed
   certificate re-check as `reason`, and an invalid report-store environment is
   reported on stderr by `PolynomialToolsServer::new`.
-
 - Typed CLI option values (issue #41): every numeric option carries a value
   kind in the command specification (`natural`, `positive`, `integer` or
   `real`, listed as `value_kind` in `help --json`), and the parser checks it
@@ -491,7 +499,6 @@
   number with the same message, exit status 2 and help pointer (before, the
   wording varied by command, and some commands read their input before
   rejecting an option value). A test checks every typed option.
-
 - Fuzz targets for the text parsers (issue #116): `polynomial_text`
   (`parse_polynomial*`, with a list round trip and `i64`/`BigInt` agreement),
   `stability_text` (`stability::parse`), `recurrence_json`
@@ -499,7 +506,6 @@
   parsing and Durand--Kerner at arbitrary points: finite roots or an error). The
   weekly `fuzz` workflow runs all seven targets. Local runs of three to four
   minutes each (0.5M to 59M inputs) found no crash in the library.
-
 - Spelled-out JSON keys for the recurrence search options (issue #41): the
   serialized `AdaptiveSearchOptions` (the `search` field of representation
   menus, the `search_options` provenance of catalog entries) and
@@ -522,7 +528,6 @@
   `circle_radius`), the lace option `block_columns` (was `block_cols`) and the
   family-check option `require_weak_interlacing` (was
   `require_consecutive_weak_interlacing`).
-
 - `recurrence` is a command tree (issue #41, phase 4): `recurrence find`,
   `generate`, `prove`, `theorems`, `transform`, `implicit`,
   `search-representations`, `veronese-lifts`, `degree`, `spaces` and
@@ -533,7 +538,6 @@
   overview, `help --json` and completion; `help compatibility` lists them.
   Deprecated command names now warn with "`polytool OLD` is deprecated; use
   `polytool NEW`".
-
 - Polynomial products and thread pools (issue #115, step 4):
   - The fast exact products (word accumulation, Kronecker substitution, one
     common denominator) moved from polytool into
@@ -547,7 +551,6 @@
     that facade, and one `set_thread_count` or `POLYTOOL_THREADS` controls
     every region. Breaking: `exact_real_roots::parallel` is gone; use
     `exact_algebra::parallel` (or `polytool::parallel`). Results are unchanged.
-
 - Square-free parts (issue #115, step 3): `exact-real-roots` now depends on
   `exact-algebra`, and its square-free part (used by root isolation, the
   Uspensky route and the PRS Sturm chains) takes the gcd with the derivative by
@@ -565,13 +568,11 @@
   sign, so counts and isolating intervals are unchanged. Chain construction:
   Eulerian `A_12` 397 us -> 30 us, `prod_{i<=30} (x + i)` 448 us -> 114 us, a
   degree-30 polynomial with two real roots 4.2 ms -> 0.17 ms.
-
 - Factorials (issue #115): `exact_algebra::factorial::{factorial_bigint,
   falling_factorial_bigint, multinomial_bigint}` behind the `numeric`
   functions of the same names. Factors are packed into words and multiplied in
   a balanced product tree; falling factorials of a positive machine-word range
   use the same route. Results are unchanged.
-
 - Binomials (issue #115, step 2): one exact kernel,
   `exact_algebra::binomial::{binomial_bigint, binomial_row_bigint,
   binomial_u128}`, behind `numeric::binomial_bigint`, the new
@@ -591,7 +592,6 @@
   `exact_algebra::integer_polynomial::gcd` instead of its own modular test and
   pseudo-remainder sequence; `ore-algebra`'s kernel uses
   `exact_algebra::rational_reconstruction`. Results are unchanged.
-
 - `bkw-scout`, `BkwSymbol::roots_at` and `dominant_tie_at` (issue #43): the
   Durand--Kerner start circle uses Fujiwara's root bound
   `2 max_k |a_{n-k}|^(1/k)` instead of the Cauchy bound `1 + max_k |a_k|`,
@@ -611,7 +611,6 @@
   `Polynomial::div_rem`; the private `usize` gcds use `num_integer`. New
   `vec_poly::trim_in_place`, the in-place form of `vec_poly::trim`. Results are
   unchanged.
-
 - Exact solvers (issue #113): a consistent system with free columns modulo a
   prime now goes straight to the fraction-free elimination; the multimodular
   route could only certify its pivot profile through the whole kernel basis,
@@ -672,7 +671,6 @@
   in `root-enclosures` JSON under the same flag, never in polynomial
   expressions; non-canonical hex is rejected. Commands that write JSON by
   other routes (listed in `doc/cli.md`) do not yet honour the flag.
-
 - In-process paths (issue #101). New `rows_document` module: streaming
   writers `write_oeis_rows_document` and `write_recurrence_rows_document` of
   the `polytool.oeis-rows.v1` and `polytool.recurrence-rows.v1` documents as
@@ -696,7 +694,6 @@
   and `read_report` calls reuse it; a miss reads the stored JSON with the hash
   check. Tool outputs are identical with the cache disabled, enabled and
   evicted.
-
 - Exact data exchange (issues #97, #99, #100). New `exact_encoding` module:
   canonical decimal and hexadecimal (`-0x1f`, lowercase, mandatory prefix, no
   leading zeros) text for integers and rationals (`numerator/denominator`,
@@ -727,7 +724,6 @@
   same bytes as before; a closed pipe exits with status 141, and a row that
   fails to generate now leaves the earlier rows on stdout before status 2
   (previously nothing was printed).
-
 - Per-prime parallelism of the multimodular routes whose prime count is fixed in advance
   (issue #92): the images modulo the primes of `modular_determinant_bigint`,
   `modular_leading_principal_minors_bigint` and of the Sturm--Habicht real-root count are
@@ -741,7 +737,6 @@
   `polytool::parallel` is now a module re-exporting the facade whose `set_thread_count`
   also configures that pool; `POLYTOOL_THREADS` is read by both. The determinism gate
   covers determinants (n = 20..80), leading minors and root counts (degree 16..200).
-
 - `--jobs` for the benchmark harnesses and catalog sweeps (issue #93) and thread control
   in the adapters (issue #94). `bench recurrence-fixtures` and `bench real-rootedness`
   take `--jobs N` and `--concurrent-timing` like `bench kernels` (shared in
@@ -770,7 +765,6 @@
   `web/tests/no-thread-dependencies.test.cjs` asserts that the wasm32 dependency tree
   (and a built module) has no rayon. The determinism gate covers `--jobs` of both
   harnesses, TSV and JSON, and the compare refusal.
-
 - Ordered speculative candidate evaluation (issue #91): with more than one thread
   (`--threads N`, `POLYTOOL_THREADS`, `set_thread_count`) the adaptive recurrence search
   (all three passes) and the representation search evaluate candidates in windows of four
@@ -810,13 +804,11 @@
   `jobs` and `threads` (additive; schema stays `polytool.bench.kernels.v1`). Help
   pages show the new global option; the usage line of commands without options now
   reads `[OPTIONS]`.
-
 - Parallelism measurement (issue #88): `bench recurrence-fixtures --parallelism-profile`
   adds per-run candidate time shares and multimodular reduction statistics (calls, primes
   per call, elimination versus reconstruct-and-verify) to the JSON output, through opt-in
   thread-local recorders (`set_candidate_profiling`, `exact_algebra::set_reduction_profiling`);
   results, counters and output without the flag are unchanged.
-
 - Fast rational normalization, phase 2 (issue #79): `exact_algebra::rational` adds
   `divide_big_rationals`, `reduced_big_rational` (the value and form of
   `BigRational::new`), `lcm_bigint`, `least_common_denominator` and
@@ -840,20 +832,17 @@
   0.55 s -> 0.34 s, A060923 0.42 s -> 0.28 s, A101842 0.33 s -> 0.22 s, A184366
   7.0 s -> 2.2 s; a 150-entry catalog sample 17.4 s -> 14.5 s with identical output;
   num-bigint gcd 0.4-1.8% of instructions (was 20-29%), all gcds 2-10%.
-
 - Modular leading principal minors (issue #110): the Bareiss-mod-p update folds the
   division by the previous pivot into its two multipliers and uses the new
   `PrimeField64::mul_sub_mul` (a*b - c*d with one reduction), so each entry costs one
   Barrett reduction instead of three; identical minors (existing oracle tests, plus
   exhaustive and seeded differential tests of the primitive). Release `bench interlacing`
   on Eulerian, index 38: 72 ms -> 44 ms; index 58: 1.73 s -> 1.58 s.
-
 - Faster big JSON output (issue #109): digit-only strings skip per-character escaping,
   `json_bigint_vec` and the polynomial display write straight into one buffer, and short
   integer coefficients parse through `i64`; byte-identical output. Release,
   `sequence hermite 600 --json` (52 MB) 0.376 s -> 0.292 s; `coefficient-tests --json` on
   400 Hermite rows 0.126 s -> 0.095 s. The remainder is num-bigint decimal conversion.
-
 - Inline-small exact rationals (issue #79, phase 1): new
   `exact_algebra::rational::Rational`, a reduced fraction stored inline as
   `i64`/`u64` when it fits (24 bytes, no heap memory) and as a boxed
@@ -875,7 +864,6 @@
   `recurrence-prove`: A108263 3.03 s -> 0.98 s, A039692 1.88 s -> 0.53 s,
   A060923 1.89 s -> 0.41 s, A101842 1.60 s -> 0.32 s; `bench recurrence-fixtures`
   unchanged (15.2 s).
-
 - Multimodular Sturm--Habicht real-root counting (issue #87): from degree 16,
   `count_real_roots_prs_bigint_coeffs`, `squarefree_degree_bigint_coeffs`,
   `is_real_rooted_prs_bigint_coeffs` and the one-signed fast path read the
@@ -889,12 +877,10 @@
   100 with 64-bit coefficients 183 ms -> 6.7 ms, 256-bit 1.48 s -> 33 ms;
   Eulerian A_101 2.6 s -> 90 ms; `bench kernels` products of 100 linear
   factors (64-bit grid row) 0.78 s -> 0.10 s.
-
 - `RealRootIsolation::refine` bisects with integer endpoints over a common power-of-two
   denominator and exact homogeneous integer Horner sign evaluation instead of
   `Ratio<BigInt>` midpoints (issue #107, part); identical enclosures. Release:
   `recurrence-prove` on A039692 4.07 s -> 2.80 s. The rational version remains as a test oracle.
-
 - Integer row generation (issue #106): a recurrence step (`evaluate_next_rational`,
   `RecurrenceRowIterator`, `generate_rows_rational`) clears the coefficient
   denominators once, keeps rows as integer numerators over one denominator, sums
@@ -906,14 +892,12 @@
   `oeis generate A008292 --count 400` 22.6 s -> 0.31 s, `exp-rows` (sizes 1,2 /
   tail 3, rows 0..=150) 3.4 s -> 16 ms, `recurrence-prove` on catalog entries
   23-43% less wall time.
-
 - Add `exact_algebra::dense_modular::modular_determinant_bigint`, a multimodular
   determinant (pivoting elimination modulo primes just below 2^62, Hadamard-bounded
   CRT, exact by construction). `linalg::determinant` uses it from a measured size
   threshold on (n >= 20, or n >= 16 with entries of at most 32 bits); results are
   unchanged. `bareiss_determinant_bigint` uses it only after a pivot-free modular
   check certifies that no non-final pivot vanishes, so its `None` contract is kept.
-
 - Division with remainder over Q (issue #78, part): `Polynomial::div_rem` for
   `BigRational` coefficients dispatches through the new provided method
   `FieldRing::polynomial_div_rem` to
@@ -922,7 +906,6 @@
   coefficient); long division stays available as `Polynomial::long_division`
   and is the test oracle. Identical results; release: degree 100 by 50 with
   256-bit coefficients 0.89 s -> 22 ms (19-40x).
-
 - The exact solvers (`solve_linear_system_with_rank`, `solve_linear_system`,
   `solve_full_rank_square_linear_system`, `solve_integer_fit_system`) and
   `rational_kernel_with_certificate` first try an output-sensitive multimodular
@@ -935,13 +918,11 @@
   are unchanged (differential tests; `ForcedFractionFreeRoute` test hook). The
   OEIS recurrence-fixture benchmark drops from 100 s to 17 s (A176204: 93 s to
   17 s) with identical recurrences.
-
 - Add `bench kernels`: deterministic seeded micro-benchmarks of the exact arithmetic
   kernels (multiplication, division and gcd over Q, resultant, discriminant, real-root
   counting, determinants, minors over Z[t], rational kernels) with per-case result digests,
   `--emit-cases`/`--check-results` for cross-checking against external tools, and a
   documented neutral JSON case format.
-
 - Add `exact_algebra::modular_arithmetic::PrimeField64`, a word-size prime-field
   context with precomputed Barrett constants (safe Rust, no `u128` division
   outside construction): reduction of `u64`/`u128`/`i64`/`BigInt`, `add`, `sub`,
@@ -953,13 +934,11 @@
   place (no `(i, j, value)` buffer, one `div_rem` per entry, no division at the
   first step); values and `None` conditions are unchanged. A Hadamard-bounded
   multimodular determinant remains a follow-up.
-
 - New module `exact_algebra::integer_polynomial` (issue #71): content,
   primitive part, pseudo-remainder, exact division over Z, the subresultant
   resultant, and the gcd in `Z[x]` by the small-prime modular algorithm
   (word-size primes, CRT, acceptance only after exact division of both
   inputs) with the primitive remainder sequence as fallback and test oracle.
-
 - New `exact_algebra::integer_polynomial::rational_gcd` (issue #73), the monic
   gcd over `Q[x]` via the modular integer gcd. `Polynomial::gcd` over
   `Ratio<BigInt>` (new provided hook `FieldRing::polynomial_gcd`; the Euclidean
@@ -967,7 +946,6 @@
   interlacing, factorization, Riordan-transport and Ore-algebra rational gcds
   now use it. Results and zero conventions are unchanged (differential tests
   against the previous Euclidean implementations).
-
 - `resultant`, `resultant_bigint_coeffs`, `discriminant` and
   `discriminant_bigint_coeffs` use the subresultant algorithm (Collins,
   Brown--Traub) instead of a Bareiss determinant of the Sylvester matrix
@@ -975,7 +953,6 @@
   determinant on 3,000 resultant and 1,500 discriminant cases); measured
   release speed-ups 30-100x at degrees 25-100 (degree 100: 0.018 s instead of
   1.95 s). `sylvester_matrix` is unchanged.
-
 - Faster exact polynomial products (issue #77): `vec_poly::mul` (and so
   `Polynomial` multiplication) dispatches through the new provided method
   `CoeffRing::polynomial_product`. `BigInt` coefficients use an
@@ -986,7 +963,6 @@
   to the schoolbook product (differential tests); measured release speed-ups:
   about 5x for word-size integer products, 2-8x for long integer products,
   and 6-120x for rational products.
-
 - Add `index_real_rootedness::decide_index_polynomial_real_rootedness`: an
   exact decision, for every integer index of a range, that a polynomial with
   index-dependent coefficients is real-rooted (optionally with every root
@@ -1000,7 +976,6 @@
   condition, so it now also proves rules such as
   `P_(n+1) = (n + x)(n + 2x)(n + 3x) P_n` and, by the cascade policy,
   replaces the earlier product-recurrence proof there.
-
 - Upgrade `exp-rows` rational-ODE substitution, powers `B^(2^k)` and nonnegative
   even-quartic substitution `a*B^2+c*B^4` to theorem-backed closure routes,
   with exact declarations and public permalinks pinned to RealRooted commit
@@ -1008,7 +983,6 @@
   and a suitable seed; retain paper evidence for paper-dependent premises.
   General PF outer-polynomial substitution, arbitrary powers such as `B^3`,
   and full quartic substitution remain paper-only, without interlacing claims.
-
 - Add a curated sequence-family catalog over the existing OEIS generators, with
   strict JSON sidecars, public commit-pinned Lean attestations, exact row replay
   and two conjectural complete-graph packing families.
@@ -1017,7 +991,6 @@
   b-files and oeis-contributions TOML skeletons.
 - Build a filterable family overview and per-family submission/proof pages in
   the documentation site, with exact rows generated by Polytool at build time.
-
 - Add `power_series::{TruncatedSeries, SeriesExpression, SeriesExpressionLimits,
   SeriesError}` for exact rational truncated arithmetic, exp/log/inverse,
   composition, differentiation, polynomial truncation, and a bounded parser.
@@ -1026,7 +999,6 @@
   existing seed/substitution routes; optional `coefficient_signs` diagnostics
   distinguish structural nonnegativity, negative witnesses, and unknown signs.
   Generation and finite root checks continue to allow negative coefficients.
-
 - Add exact exponential-family block-weight generators with dense streaming,
   sparse extraction and single-marked-size closed forms; CLI `exp-rows` and
   bounded MCP `generate_exponential_rows` expose in-process roots/interlacing,

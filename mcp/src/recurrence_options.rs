@@ -11,55 +11,21 @@ use crate::requests::RecurrenceSearchOptionsInput;
 use crate::responses::{FindRecurrenceResponse, ParsePolynomialItem, RecurrenceSearchStatus};
 use polytool::recurrence::{
     candidate_complexity, AdaptiveSearchBudget, AdaptiveSearchOptions, AdaptiveSearchResult,
-    AdaptiveSearchSummary, BigRational, BivarPoly, Recurrence, RecurrenceJson,
-    RecurrenceJsonSearch, RecurrenceOptions, RecurrenceOptionsJson,
+    AdaptiveSearchSummary, BigRational, BivarPoly, Recurrence, RecurrenceJson, RecurrenceOptions,
 };
-use polytool_json::ToJson;
 use rmcp::ErrorData as McpError;
 
 pub(crate) fn recurrence_json_record(
     result: &AdaptiveSearchResult,
     polynomials: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    source_rows: usize,
 ) -> RecurrenceJson {
     let searched_polys = polynomials.get(search.skip_prefix..).unwrap_or(&[]);
-    let initial_count = result.export_initial_count(searched_polys.len());
-    let initial_polys = &searched_polys[..initial_count];
-    let recurrence_json = RecurrenceJson::from_recurrence_rational(
-        &result.recurrence,
-        1,
-        initial_polys,
-        Some(RecurrenceJsonSearch {
-            recurrence_text: result.recurrence.to_string(),
-            source_rows,
-            skip_prefix: search.skip_prefix,
-            unknowns: result.num_unknowns,
-            weighted_unknowns: result.weighted_unknowns,
-            equations: result.num_equations,
-            fit_polynomials: result.fit_polynomials,
-            verification_polynomials: result.verification_polynomials,
-            verification_equations: result.verification_equations,
-            candidates_tried: result.candidates_tried,
-            work_units: None,
-            options: RecurrenceOptionsJson::from(&result.opts),
-        }),
-    );
-    recurrence_json
+    result
+        .recurrence_json(polynomials, search.skip_prefix)
         .with_checked_presentation(searched_polys)
         .and_then(RecurrenceJson::with_latex)
         .expect("validated recurrence presentation")
-}
-
-pub(crate) fn recurrence_json_value(
-    result: &AdaptiveSearchResult,
-    polynomials: &[Vec<BigRational>],
-    search: &AdaptiveSearchOptions,
-    source_rows: usize,
-) -> serde_json::Value {
-    recurrence_json_record(result, polynomials, search, source_rows)
-        .to_json_value()
-        .expect("serialize recurrence JSON")
 }
 
 pub(crate) fn recurrence_failure_response(
@@ -351,12 +317,7 @@ pub(crate) fn apply_recurrence_options(
 ) -> Result<(AdaptiveSearchOptions, AdaptiveSearchBudget), McpError> {
     // The MCP recurrence tools vary the left-hand side by default.
     let mut options = AdaptiveSearchOptions::default().with_laurent(true);
-    let Some(input) = input else {
-        options.verbose = false;
-        let budget = AdaptiveSearchBudget::unbounded();
-        validate_recurrence_options(&options, budget)?;
-        return Ok((options, budget));
-    };
+    let input = input.unwrap_or_default();
     let budget = AdaptiveSearchBudget {
         max_candidates: input.max_candidates,
         ..AdaptiveSearchBudget::unbounded()

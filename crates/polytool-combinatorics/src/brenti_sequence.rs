@@ -55,6 +55,7 @@
 use crate::{tnn_network::BigRational, Polynomial};
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
+use polytool_core::basis::polynomial_bigint_to_q;
 use std::fmt;
 
 /// A single transition in a Brenti strip digraph.
@@ -260,11 +261,11 @@ impl BrentiSequenceCertificate {
 
         for (i, (poly, &row_index)) in polys.iter().zip(self.row_indices.iter()).enumerate() {
             let found = self.digraph.row_polynomial(row_index)?;
-            if found != bigint_poly_to_q(poly) {
+            if found != polynomial_bigint_to_q(poly) {
                 return Err(BrentiCertificateError::SequenceMismatch {
                     sequence_index: i,
                     row_index,
-                    expected: bigint_poly_to_q(poly).coeffs().to_vec(),
+                    expected: polynomial_bigint_to_q(poly).coeffs().to_vec(),
                     found: found.coeffs().to_vec(),
                 });
             }
@@ -401,7 +402,7 @@ pub fn build_brenti_sequence_certificate(
     let mut matched_rows = Vec::with_capacity(polys.len());
     for (sequence_index, (poly, &row_index)) in polys.iter().zip(row_indices.iter()).enumerate() {
         let found = digraph.row_polynomial(row_index)?;
-        let expected = bigint_poly_to_q(poly);
+        let expected = polynomial_bigint_to_q(poly);
         if found != expected {
             return Err(BrentiCertificateError::SequenceMismatch {
                 sequence_index,
@@ -418,15 +419,6 @@ pub fn build_brenti_sequence_certificate(
         row_indices: row_indices.to_vec(),
         matched_rows,
     })
-}
-
-fn bigint_poly_to_q(poly: &Polynomial<BigInt>) -> Polynomial<BigRational> {
-    Polynomial::new(
-        poly.coeffs()
-            .iter()
-            .map(|c| BigRational::from_integer(c.clone()))
-            .collect(),
-    )
 }
 
 #[cfg(test)]

@@ -357,7 +357,9 @@ fn polynomial_i64_to_q(poly: &Polynomial<i64>) -> Polynomial<BigRational> {
     )
 }
 
-fn polynomial_bigint_to_q(poly: &Polynomial<BigInt>) -> Polynomial<BigRational> {
+/// Embed an integer polynomial coefficientwise into the rationals.
+#[doc(hidden)]
+pub fn polynomial_bigint_to_q(poly: &Polynomial<BigInt>) -> Polynomial<BigRational> {
     Polynomial::new(
         poly.coeffs()
             .iter()
