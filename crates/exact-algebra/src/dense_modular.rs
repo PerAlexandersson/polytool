@@ -369,6 +369,7 @@ mod tests {
 
 #[cfg(test)]
 mod original_reference {
+    use crate::primes::previous_prime_at_or_below;
     use num_bigint::BigInt;
     use num_traits::{One, Signed, ToPrimitive, Zero};
 
@@ -614,68 +615,6 @@ mod original_reference {
 
     fn mod_inverse_prime(value: u64, prime: u64) -> Option<u64> {
         (value != 0).then(|| pow_mod_u64(value, prime - 2, prime))
-    }
-
-    fn previous_prime_at_or_below(mut n: u64) -> Option<u64> {
-        if n < 2 {
-            return None;
-        }
-        if n == 2 {
-            return Some(2);
-        }
-        if n & 1 == 0 {
-            n -= 1;
-        }
-        while n >= 3 {
-            if is_prime_u64(n) {
-                return Some(n);
-            }
-            n = n.saturating_sub(2);
-        }
-        None
-    }
-
-    fn is_prime_u64(n: u64) -> bool {
-        if n < 2 {
-            return false;
-        }
-        for p in [2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
-            if n == p {
-                return true;
-            }
-            if n % p == 0 {
-                return false;
-            }
-        }
-
-        let mut d = n - 1;
-        let mut s = 0;
-        while d & 1 == 0 {
-            d /= 2;
-            s += 1;
-        }
-
-        for a in [2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37] {
-            if a >= n {
-                continue;
-            }
-            let mut x = pow_mod_u64(a, d, n);
-            if x == 1 || x == n - 1 {
-                continue;
-            }
-            let mut probably_prime_for_base = false;
-            for _ in 1..s {
-                x = mul_mod_u64(x, x, n);
-                if x == n - 1 {
-                    probably_prime_for_base = true;
-                    break;
-                }
-            }
-            if !probably_prime_for_base {
-                return false;
-            }
-        }
-        true
     }
 
     #[test]

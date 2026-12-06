@@ -774,32 +774,38 @@ fn clear_denominators_with_scale_oracle(coefficients: &[BigRational]) -> (BigInt
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::Stream;
 
     #[test]
     fn clear_denominators_matches_the_lcm_oracle() {
-        let mut state = 0x5EED_0E01u64;
-        let mut next = |bound: u64| {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
-            (state >> 33) % bound
-        };
-        for round in 0..2_000 {
-            let length = next(10) as usize;
-            let p: Vec<BigRational> = (0..length)
-                .map(|_| {
-                    let bits = [3, 16, 31][round % 3];
-                    let numerator = BigInt::from(next(1 << 31) as i64 - (1 << 30))
-                        * BigInt::from(next(1 << 31)).pow(round as u32 % 3);
-                    let denominator = BigInt::from(1 + next(1 << bits))
-                        * BigInt::from(1 + next(1 << bits)).pow(round as u32 % 4);
-                    BigRational::new(numerator, denominator)
-                })
-                .collect();
-            assert_eq!(
-                clear_denominators_with_scale(&p),
-                clear_denominators_with_scale_oracle(&p)
-            );
+        for (seed, length_bound, bits, numerator_power) in [
+            (0x5EED_0E01, 10, [3, 16, 31], 3),
+            (0x5EED_0D01, 9, [4, 20, 31], 4),
+        ] {
+            let mut rng = Stream::Lcg(seed);
+            for round in 0..2_000 {
+                let length = rng.below(length_bound) as usize;
+                let p: Vec<BigRational> = (0..length)
+                    .map(|_| {
+                        let bits = bits[round % 3];
+                        let numerator = BigInt::from(rng.below(1 << 31) as i64 - (1 << 30))
+                            * BigInt::from(rng.below(1 << 31)).pow(round as u32 % numerator_power);
+                        let denominator = BigInt::from(1 + rng.below(1 << bits))
+                            * BigInt::from(1 + rng.below(1 << bits))
+                                .pow(round as u32 % (numerator_power + 1));
+                        BigRational::new(numerator, denominator)
+                    })
+                    .collect();
+                let (scale, integers) = clear_denominators_with_scale_oracle(&p);
+                assert_eq!(
+                    clear_denominators_with_scale(&p),
+                    (scale.clone(), integers.clone())
+                );
+                assert_eq!(
+                    crate::denominators::clear_row_denominators(&p),
+                    (integers, scale)
+                );
+            }
         }
     }
 
@@ -1014,17 +1020,7 @@ mod tests {
 
     type Q = Ratio<BigInt>;
 
-    /// Deterministic xorshift generator so the randomized tests are reproducible.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
-        }
-
+    impl Stream {
         fn poly(&mut self, max_len: usize, bound: i64) -> Vec<i64> {
             let len = (self.next() % (max_len as u64 + 1)) as usize;
             (0..len)
@@ -1138,7 +1134,7 @@ mod tests {
 
     #[test]
     fn generic_mul_matches_old_i64_implementation() {
-        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let mut rng = Stream::Xorshift(0x9e37_79b9_7f4a_7c15);
         for _ in 0..500 {
             let a = rng.poly(7, 20);
             let b = rng.poly(7, 20);
@@ -1155,7 +1151,7 @@ mod tests {
 
     #[test]
     fn ring_identities_on_random_inputs() {
-        let mut rng = Rng(12345);
+        let mut rng = Stream::Xorshift(12345);
         for _ in 0..300 {
             let a = rng.poly(6, 9);
             let b = rng.poly(6, 9);
@@ -1190,7 +1186,7 @@ mod tests {
 
     #[test]
     fn compose_matches_evaluation_at_points() {
-        let mut rng = Rng(777);
+        let mut rng = Stream::Xorshift(777);
         for _ in 0..200 {
             let p = rng.poly(5, 6);
             let q = rng.poly(4, 6);
@@ -1214,7 +1210,7 @@ mod tests {
 
     #[test]
     fn pow_matches_repeated_multiplication() {
-        let mut rng = Rng(4242);
+        let mut rng = Stream::Xorshift(4242);
         for _ in 0..100 {
             let p = big(&rng.poly(4, 5));
             let mut expected = vec![BigInt::from(1)];
@@ -1228,7 +1224,7 @@ mod tests {
     #[test]
     fn wronskian_matches_direct_formula() {
         // W(f, g) = sum_{i, j} (i - j) f_i g_j t^{i + j - 1}.
-        let mut rng = Rng(99);
+        let mut rng = Stream::Xorshift(99);
         for _ in 0..300 {
             let f = rng.poly(6, 9);
             let g = rng.poly(6, 9);
@@ -1316,7 +1312,7 @@ mod tests {
 
     #[test]
     fn exact_division_by_linear_factors_inverts_multiplication() {
-        let mut rng = Rng(2026);
+        let mut rng = Stream::Xorshift(2026);
         for _ in 0..300 {
             let q = rng.poly(6, 9);
             let a = (rng.next() % 7) as i64 - 3;
@@ -1360,7 +1356,7 @@ mod tests {
 
     #[test]
     fn sums_and_prefix_sums_match_repeated_addition() {
-        let mut rng = Rng(31337);
+        let mut rng = Stream::Xorshift(31337);
         for len in 0..8 {
             let rows: Vec<Vec<i64>> = (0..len).map(|_| rng.poly(5, 9)).collect();
             let folded = rows.iter().fold(vec![0i64], |acc, p| add(&acc, p));
@@ -1383,7 +1379,7 @@ mod tests {
 
     #[test]
     fn linear_factor_products_match_mul_and_pow() {
-        let mut rng = Rng(8080);
+        let mut rng = Stream::Xorshift(8080);
         for _ in 0..200 {
             let p = rng.poly(5, 9);
             let a = (rng.next() % 9) as i64 - 4;
@@ -1420,7 +1416,7 @@ mod tests {
 
     #[test]
     fn homogeneous_and_rational_evaluation_match_rational_horner() {
-        let mut rng = Rng(5150);
+        let mut rng = Stream::Xorshift(5150);
         for _ in 0..300 {
             let p = rng.poly(6, 9);
             let num = (rng.next() % 11) as i64 - 5;

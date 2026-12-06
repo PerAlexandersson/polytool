@@ -317,45 +317,6 @@ impl SparseModRow {
         self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
     }
 
-    fn subtract_scaled_leading_pivot(
-        &mut self,
-        pivot: &SparseModRow,
-        factor: u64,
-        field: &PrimeField64,
-    ) {
-        let mut merged = Vec::with_capacity(
-            self.entries
-                .len()
-                .saturating_add(pivot.entries.len().saturating_sub(2)),
-        );
-        let mut lhs = 1;
-        let mut rhs = 1;
-        while lhs < self.entries.len() || rhs < pivot.entries.len() {
-            let next_col = match (self.entries.get(lhs), pivot.entries.get(rhs)) {
-                (Some(&(lhs_col, _)), Some(&(rhs_col, _))) => lhs_col.min(rhs_col),
-                (Some(&(lhs_col, _)), None) => lhs_col,
-                (None, Some(&(rhs_col, _))) => rhs_col,
-                (None, None) => break,
-            };
-
-            let mut value = 0;
-            if lhs < self.entries.len() && self.entries[lhs].0 == next_col {
-                value = self.entries[lhs].1;
-                lhs += 1;
-            }
-            if rhs < pivot.entries.len() && pivot.entries[rhs].0 == next_col {
-                value = field.sub(value, field.mul(factor, pivot.entries[rhs].1));
-                rhs += 1;
-            }
-            if value != 0 {
-                merged.push((next_col, value));
-            }
-        }
-
-        self.entries = merged;
-        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
-    }
-
     fn subtract_scaled(&mut self, pivot: &SparseModRow, factor: u64, field: &PrimeField64) {
         let factor = field.reduce_u64(factor);
         if factor == 0 {
@@ -366,7 +327,7 @@ impl SparseModRow {
             .first()
             .is_some_and(|&(col, value)| col == pivot.entries[0].0 && value == factor)
         {
-            self.subtract_scaled_leading_pivot(pivot, factor, field);
+            self.merge_subtract(pivot, factor, field, 1);
             return;
         }
         if pivot.entries.len() <= 4 {
@@ -374,33 +335,7 @@ impl SparseModRow {
             return;
         }
 
-        let mut merged = Vec::with_capacity(self.entries.len() + pivot.entries.len());
-        let mut lhs = 0;
-        let mut rhs = 0;
-        while lhs < self.entries.len() || rhs < pivot.entries.len() {
-            let next_col = match (self.entries.get(lhs), pivot.entries.get(rhs)) {
-                (Some(&(lhs_col, _)), Some(&(rhs_col, _))) => lhs_col.min(rhs_col),
-                (Some(&(lhs_col, _)), None) => lhs_col,
-                (None, Some(&(rhs_col, _))) => rhs_col,
-                (None, None) => break,
-            };
-
-            let mut value = 0;
-            if lhs < self.entries.len() && self.entries[lhs].0 == next_col {
-                value = self.entries[lhs].1;
-                lhs += 1;
-            }
-            if rhs < pivot.entries.len() && pivot.entries[rhs].0 == next_col {
-                value = field.sub(value, field.mul(factor, pivot.entries[rhs].1));
-                rhs += 1;
-            }
-            if value != 0 {
-                merged.push((next_col, value));
-            }
-        }
-
-        self.entries = merged;
-        self.rhs = field.sub(self.rhs, field.mul(factor, pivot.rhs));
+        self.merge_subtract(pivot, factor, field, 0);
     }
 
     fn subtract_scaled_general(&mut self, pivot: &SparseModRow, factor: u64, field: &PrimeField64) {
@@ -409,9 +344,21 @@ impl SparseModRow {
             return;
         }
 
-        let mut merged = Vec::with_capacity(self.entries.len() + pivot.entries.len());
-        let mut lhs = 0;
-        let mut rhs = 0;
+        self.merge_subtract(pivot, factor, field, 0);
+    }
+
+    /// Skip the first entry of each row when their leading terms cancel.
+    #[inline]
+    fn merge_subtract(&mut self, pivot: &Self, factor: u64, field: &PrimeField64, start: usize) {
+        let capacity = if start == 0 {
+            self.entries.len() + pivot.entries.len()
+        } else {
+            self.entries
+                .len()
+                .saturating_add(pivot.entries.len().saturating_sub(2))
+        };
+        let mut merged = Vec::with_capacity(capacity);
+        let (mut lhs, mut rhs) = (start, start);
         while lhs < self.entries.len() || rhs < pivot.entries.len() {
             let next_col = match (self.entries.get(lhs), pivot.entries.get(rhs)) {
                 (Some(&(lhs_col, _)), Some(&(rhs_col, _))) => lhs_col.min(rhs_col),

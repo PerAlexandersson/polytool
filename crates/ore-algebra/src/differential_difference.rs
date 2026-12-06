@@ -48,10 +48,10 @@
 
 use crate::bivariate::BivariatePolynomial;
 use crate::operator::{binomial, rational, OreOperator};
+use crate::terms;
 use crate::univariate as poly;
 use crate::Rational;
 use num_traits::{One, Zero};
-use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 
 /// The key `(shift i, derivative order d, variable shift e)` of a term
@@ -81,65 +81,17 @@ pub(crate) fn translate_polynomial(p: &[Rational], shift: &Rational) -> Vec<Rati
 impl DifferentialDifferenceOperator {
     /// Add `coefficient D^d E^e S^i` for `key = (i, d, e)`.
     pub fn add_term(&mut self, key: DifferentialDifferenceKey, coefficient: BivariatePolynomial) {
-        if coefficient.is_zero() {
-            return;
-        }
-        match self.0.entry(key) {
-            Entry::Vacant(entry) => {
-                entry.insert(coefficient);
-            }
-            Entry::Occupied(mut entry) => {
-                entry.get_mut().add_assign(&coefficient);
-                if entry.get().is_zero() {
-                    entry.remove();
-                }
-            }
-        }
-    }
-
-    /// Add or subtract (`negate`) a borrowed coefficient at `key`.
-    fn combine_term(
-        &mut self,
-        key: DifferentialDifferenceKey,
-        coefficient: &BivariatePolynomial,
-        negate: bool,
-    ) {
-        if coefficient.is_zero() {
-            return;
-        }
-        match self.0.entry(key) {
-            Entry::Vacant(entry) => {
-                entry.insert(if negate {
-                    coefficient.scale(&-Rational::one())
-                } else {
-                    coefficient.clone()
-                });
-            }
-            Entry::Occupied(mut entry) => {
-                if negate {
-                    entry.get_mut().subtract_assign(coefficient);
-                } else {
-                    entry.get_mut().add_assign(coefficient);
-                }
-                if entry.get().is_zero() {
-                    entry.remove();
-                }
-            }
-        }
+        terms::add_term(&mut self.0, key, coefficient);
     }
 
     /// `self += other`, in place.
     pub(crate) fn add_assign(&mut self, other: &Self) {
-        for (key, c) in &other.0 {
-            self.combine_term(*key, c, false);
-        }
+        terms::combine_assign(&mut self.0, &other.0, false);
     }
 
     /// `self -= other`, in place.
     pub(crate) fn subtract_assign(&mut self, other: &Self) {
-        for (key, c) in &other.0 {
-            self.combine_term(*key, c, true);
-        }
+        terms::combine_assign(&mut self.0, &other.0, true);
     }
 
     /// The single term `coefficient D^derivative E^variable_shift S^shift`.
@@ -265,14 +217,7 @@ impl DifferentialDifferenceOperator {
 
     /// The scalar multiple `c self`.
     pub fn scale(&self, c: &Rational) -> Self {
-        if c.is_one() {
-            return self.clone();
-        }
-        let mut out = Self::default();
-        for (key, coefficient) in &self.0 {
-            out.add_term(*key, coefficient.scale(c));
-        }
-        out
+        Self(terms::scale(&self.0, c))
     }
 
     /// The difference `self - other`.
@@ -285,14 +230,7 @@ impl DifferentialDifferenceOperator {
     /// `factor o self` for a coefficient `factor(n, x)` (multiplication on
     /// the left, which is coefficientwise).
     pub fn left_multiply(&self, factor: &BivariatePolynomial) -> Self {
-        if factor.as_constant().is_some_and(|c| c.is_one()) {
-            return self.clone();
-        }
-        let mut out = Self::default();
-        for (key, c) in &self.0 {
-            out.add_term(*key, factor.multiply(c));
-        }
-        out
+        Self(terms::left_multiply(&self.0, factor))
     }
 
     /// The largest shift (zero for the zero operator).
@@ -431,10 +369,7 @@ impl DifferentialDifferenceOperator {
     /// The leading coefficient: the largest key, then the lexicographically
     /// leading coefficient of its polynomial.
     pub fn leading(&self) -> Option<Rational> {
-        self.0
-            .values()
-            .next_back()
-            .and_then(|c| c.leading().cloned())
+        terms::leading(&self.0).cloned()
     }
 
     /// One term `c(n, x) F^((d))(x + e)` at the index value `value`.

@@ -95,7 +95,7 @@ pub trait CoeffRing:
 
 /// The schoolbook product of two nonempty slices (no trimming), the default of
 /// [`CoeffRing::polynomial_product`].
-fn schoolbook_product<C: CoeffRing>(a: &[C], b: &[C]) -> Vec<C> {
+pub(crate) fn schoolbook_product<C: CoeffRing>(a: &[C], b: &[C]) -> Vec<C> {
     let mut r = vec![C::zero(); a.len() + b.len() - 1];
     for (i, x) in a.iter().enumerate() {
         if x.is_zero() {

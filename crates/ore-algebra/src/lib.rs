@@ -66,6 +66,7 @@ mod operator;
 mod row_annihilator;
 mod row_map;
 mod substitution;
+mod terms;
 mod univariate;
 
 pub use bivariate::BivariatePolynomial;

@@ -73,11 +73,9 @@ use crate::kernel::{exact_kernel_vectors_by_group, integer_equation_row};
 use crate::operator::OreOperator;
 use crate::row_annihilator::reduce_by_row_annihilator;
 use crate::row_map::{pull_back, push_forward, PullbackBounds, RowMapError, RowMapStep};
-use crate::univariate as poly;
 use crate::Rational;
 use num_bigint::BigInt;
-use num_integer::Integer;
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Zero};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -353,54 +351,7 @@ pub enum ImageAnnihilatorSearch {
 /// coefficients and scale it to coprime integer coefficients with a positive
 /// leading coefficient.
 pub fn normalize_annihilator(op: &OreOperator) -> OreOperator {
-    if op.is_zero() {
-        return op.clone();
-    }
-    let stripped = op.divide_by_variable_power(op.variable_valuation());
-    // Content in n: the gcd of every x-column of every coefficient.
-    let mut content = vec![Rational::zero()];
-    for c in stripped.0.values() {
-        for j in 0..=c.variable_degree().unwrap_or(0) {
-            content = poly::gcd(&content, &c.variable_coefficient(j));
-        }
-    }
-    let mut out = OreOperator::default();
-    for (key, c) in &stripped.0 {
-        let width = c.variable_degree().map_or(0, |d| d + 1);
-        let columns: Vec<Vec<Rational>> = (0..width)
-            .map(|j| poly::exact_quotient(&c.variable_coefficient(j), &content))
-            .collect();
-        let height = columns.iter().map(Vec::len).max().unwrap_or(0);
-        let rows = (0..height)
-            .map(|i| {
-                columns
-                    .iter()
-                    .map(|column| column.get(i).cloned().unwrap_or_else(Rational::zero))
-                    .collect()
-            })
-            .collect();
-        out.add_term(*key, BivariatePolynomial::new(rows));
-    }
-    // Coprime integer coefficients, positive leading coefficient.
-    let values: Vec<&Rational> = out
-        .0
-        .values()
-        .flat_map(|c| c.rows().iter().flatten())
-        .collect();
-    let denominators = values
-        .iter()
-        .fold(BigInt::one(), |acc, value| acc.lcm(value.denom()));
-    let numerators = values
-        .iter()
-        .filter(|value| !value.is_zero())
-        .fold(BigInt::zero(), |acc, value| {
-            acc.gcd(&(value.numer() * (&denominators / value.denom())))
-        });
-    let mut scale = Rational::new(denominators, numerators);
-    if out.leading().is_some_and(|lead| lead.is_negative()) {
-        scale = -scale;
-    }
-    out.scale(&scale)
+    OreOperator(crate::terms::normalize_coefficients(&op.0))
 }
 
 /// Certify a runnable candidate `M` (module documentation): pull back with

@@ -7,22 +7,9 @@ use num_integer::Integer;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-/// A deterministic SplitMix64 generator.
-struct SplitMix(u64);
+use crate::test_support::Stream;
 
-impl SplitMix {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    fn below(&mut self, bound: u64) -> u64 {
-        self.next() % bound
-    }
-
+impl Stream {
     /// A nonnegative integer with a uniformly chosen bit length up to `bits`.
     fn biguint(&mut self, bits: u64) -> BigUint {
         let length = self.below(bits + 1);
@@ -124,7 +111,7 @@ fn sample_values(seed: u64, random: usize) -> Vec<BigRational> {
             values.push(BigRational::new(numerator.clone(), denominator));
         }
     }
-    let mut rng = SplitMix(seed);
+    let mut rng = Stream::SplitMix(seed);
     for index in 0..random {
         let bits = [8, 32, 63, 64, 65, 100, 130, 300][index % 8];
         let numerator = rng.bigint(bits);
@@ -387,7 +374,7 @@ fn boxed_division_by_zero_panics() {
 
 #[test]
 fn word_gcds_match_num_integer() {
-    let mut rng = SplitMix(0x5EED_0006);
+    let mut rng = Stream::SplitMix(0x5EED_0006);
     let specials = [0u64, 1, 2, 3, 1 << 63, u64::MAX, u64::MAX - 1, 6, 1 << 40];
     for &a in &specials {
         for &b in &specials {
@@ -416,7 +403,7 @@ fn word_gcds_match_num_integer() {
 
 #[test]
 fn big_gcds_match_num_integer() {
-    let mut rng = SplitMix(0x5EED_0007);
+    let mut rng = Stream::SplitMix(0x5EED_0007);
     for round in 0..3_000 {
         let bits = [64, 65, 127, 128, 129, 200, 700, 2_000][round % 8];
         let common = rng.biguint(bits / 2);
@@ -454,7 +441,7 @@ fn clearing_denominators_matches_the_big_rational_formula() {
         (scale, integers)
     }
     let values = sample_values(0x5EED_0008, 64);
-    let mut rng = SplitMix(0x5EED_0009);
+    let mut rng = Stream::SplitMix(0x5EED_0009);
     let mut cases: Vec<Vec<BigRational>> = vec![Vec::new(), vec![BigRational::zero()]];
     for _ in 0..400 {
         let length = rng.below(7) as usize;
@@ -556,7 +543,7 @@ fn division_and_reduction_kernels_match_num_rational() {
             );
         }
     }
-    let mut rng = SplitMix(0x5EED_000C);
+    let mut rng = Stream::SplitMix(0x5EED_000C);
     for round in 0..2_000 {
         let bits = [16, 63, 64, 65, 128, 200][round % 6];
         let (a, b) = (rng.bigint(bits), rng.bigint([8, 64, bits][round % 3]));
@@ -593,7 +580,7 @@ fn clearing_big_rational_denominators_matches_the_lcm_formula() {
         (scale, integers)
     }
     let values = sample_values(0x5EED_000D, 64);
-    let mut rng = SplitMix(0x5EED_000E);
+    let mut rng = Stream::SplitMix(0x5EED_000E);
     let mut cases: Vec<Vec<BigRational>> = vec![Vec::new(), vec![BigRational::zero()]];
     for _ in 0..400 {
         let length = rng.below(7) as usize;

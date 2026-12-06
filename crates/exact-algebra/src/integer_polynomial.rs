@@ -530,38 +530,14 @@ pub fn rational_division_with_remainder(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    struct Stream(u64);
+    use crate::test_support::Stream;
 
     impl Stream {
-        fn next(&mut self) -> u64 {
-            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^ (z >> 31)
-        }
-
-        fn below(&mut self, bound: u64) -> u64 {
-            self.next() % bound
-        }
-
         fn integer(&mut self, bits: u32) -> BigInt {
             if self.below(5) == 0 {
                 return BigInt::zero();
             }
-            let mut value = BigInt::zero();
-            let mut remaining = bits;
-            while remaining > 0 {
-                let take = remaining.min(32);
-                value = (value << take) + BigInt::from(self.next() >> (64 - take));
-                remaining -= take;
-            }
-            if self.below(2) == 0 {
-                -value
-            } else {
-                value
-            }
+            self.signed_bits(bits)
         }
 
         fn polynomial(&mut self, degree: usize, bits: u32) -> Vec<BigInt> {
@@ -639,7 +615,7 @@ mod tests {
 
     #[test]
     fn modular_gcd_matches_the_primitive_remainder_sequence() {
-        let mut stream = Stream(0x0067_6364);
+        let mut stream = Stream::SplitMix(0x0067_6364);
         for round in 0..600 {
             let bits = [2, 10, 40, 100][round % 4];
             let common_degree = stream.below(5) as usize;
@@ -678,7 +654,7 @@ mod tests {
     #[ignore]
     fn timing_modular_against_remainder_sequence() {
         use std::time::Instant;
-        let mut stream = Stream(5);
+        let mut stream = Stream::SplitMix(5);
         for (degree, common_degree, bits) in [(10, 3, 16), (25, 5, 16), (50, 10, 16), (50, 10, 64)]
         {
             let common = stream.polynomial(common_degree, bits);
@@ -786,7 +762,7 @@ mod tests {
 
     #[test]
     fn rational_gcd_matches_plain_euclid() {
-        let mut stream = Stream(77);
+        let mut stream = Stream::SplitMix(77);
         for round in 0..120 {
             let (da, db, dc) = (
                 stream.below(8) as usize,
@@ -830,7 +806,7 @@ mod tests {
 
     #[test]
     fn pseudo_and_rational_division_match_long_division() {
-        let mut stream = Stream(0x0064_6976);
+        let mut stream = Stream::SplitMix(0x0064_6976);
         for round in 0..800 {
             let bits = [3, 20, 90][round % 3];
             let a_degree = stream.below(12) as usize;
@@ -876,7 +852,7 @@ mod tests {
     #[ignore]
     fn timing_division() {
         use std::time::Instant;
-        let mut stream = Stream(9);
+        let mut stream = Stream::SplitMix(9);
         for (a_degree, b_degree, bits) in [(50, 25, 64), (100, 50, 64), (100, 50, 256)] {
             let to_q = |p: Vec<BigInt>| -> Vec<BigRational> {
                 p.into_iter()

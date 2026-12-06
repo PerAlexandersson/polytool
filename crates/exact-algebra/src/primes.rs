@@ -100,7 +100,7 @@ impl CachedDescendingPrimes {
     }
 }
 
-fn previous_prime_at_or_below(mut n: u64) -> Option<u64> {
+pub(crate) fn previous_prime_at_or_below(mut n: u64) -> Option<u64> {
     if n < 2 {
         return None;
     }

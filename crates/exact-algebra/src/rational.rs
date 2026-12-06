@@ -635,15 +635,25 @@ where
     I: IntoIterator<Item = &'a BigRational>,
     I::IntoIter: Clone,
 {
-    let values = values.into_iter();
+    clear_with_unit_scale_policy(values.into_iter(), false)
+}
+
+pub(crate) fn clear_with_unit_scale_policy<'a>(
+    values: impl Iterator<Item = &'a BigRational> + Clone,
+    keep_unit_scale_numerators: bool,
+) -> (BigInt, Vec<BigInt>) {
     let scale = least_common_denominator(values.clone());
-    let integers = scale_to_integers(values, &scale);
+    let integers = if keep_unit_scale_numerators && scale.is_one() {
+        values.map(|value| value.numer().clone()).collect()
+    } else {
+        scale_to_integers(values, &scale)
+    };
     (scale, integers)
 }
 
 /// `scale * value` for every value, for a positive multiple `scale` of
 /// every denominator (word-size arithmetic while `scale` fits).
-pub(crate) fn scale_to_integers<'a>(
+fn scale_to_integers<'a>(
     values: impl Iterator<Item = &'a BigRational>,
     scale: &BigInt,
 ) -> Vec<BigInt> {

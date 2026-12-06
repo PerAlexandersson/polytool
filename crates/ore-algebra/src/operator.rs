@@ -1,10 +1,10 @@
 //! Normal-ordered operators in the Ore algebra of shifts and derivatives.
 
 use crate::bivariate::BivariatePolynomial;
+use crate::terms;
 use crate::univariate as poly;
 use crate::Rational;
 use num_traits::{One, Zero};
-use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 
 /// `binom(a, t)` as an exact rational.
@@ -33,70 +33,17 @@ pub struct OreOperator(pub BTreeMap<(usize, usize), BivariatePolynomial>);
 impl OreOperator {
     /// Add `coefficient D^d S^i` for `key = (i, d)`.
     pub fn add_term(&mut self, key: (usize, usize), coefficient: BivariatePolynomial) {
-        if coefficient.is_zero() {
-            return;
-        }
-        match self.0.entry(key) {
-            Entry::Vacant(entry) => {
-                entry.insert(coefficient);
-            }
-            Entry::Occupied(mut entry) => {
-                entry.get_mut().add_assign(&coefficient);
-                if entry.get().is_zero() {
-                    entry.remove();
-                }
-            }
-        }
-    }
-
-    /// Add `coefficient D^d S^i` for `key = (i, d)`, borrowing it.
-    pub(crate) fn add_term_ref(&mut self, key: (usize, usize), coefficient: &BivariatePolynomial) {
-        if coefficient.is_zero() {
-            return;
-        }
-        match self.0.entry(key) {
-            Entry::Vacant(entry) => {
-                entry.insert(coefficient.clone());
-            }
-            Entry::Occupied(mut entry) => {
-                entry.get_mut().add_assign(coefficient);
-                if entry.get().is_zero() {
-                    entry.remove();
-                }
-            }
-        }
-    }
-
-    /// Subtract `coefficient D^d S^i` for `key = (i, d)`.
-    pub(crate) fn subtract_term(&mut self, key: (usize, usize), coefficient: &BivariatePolynomial) {
-        if coefficient.is_zero() {
-            return;
-        }
-        match self.0.entry(key) {
-            Entry::Vacant(entry) => {
-                entry.insert(coefficient.scale(&-Rational::one()));
-            }
-            Entry::Occupied(mut entry) => {
-                entry.get_mut().subtract_assign(coefficient);
-                if entry.get().is_zero() {
-                    entry.remove();
-                }
-            }
-        }
+        terms::add_term(&mut self.0, key, coefficient);
     }
 
     /// `self += other`, in place.
     pub(crate) fn add_assign(&mut self, other: &Self) {
-        for (key, c) in &other.0 {
-            self.add_term_ref(*key, c);
-        }
+        terms::combine_assign(&mut self.0, &other.0, false);
     }
 
     /// `self -= other`, in place.
     pub(crate) fn subtract_assign(&mut self, other: &Self) {
-        for (key, c) in &other.0 {
-            self.subtract_term(*key, c);
-        }
+        terms::combine_assign(&mut self.0, &other.0, true);
     }
 
     /// The single term `coefficient D^derivative S^shift`.
@@ -130,14 +77,7 @@ impl OreOperator {
 
     /// The scalar multiple `c self`.
     pub fn scale(&self, c: &Rational) -> Self {
-        if c.is_one() {
-            return self.clone();
-        }
-        let mut out = Self::default();
-        for (key, coefficient) in &self.0 {
-            out.add_term(*key, coefficient.scale(c));
-        }
-        out
+        Self(terms::scale(&self.0, c))
     }
 
     /// The difference `self - other`.
@@ -150,14 +90,7 @@ impl OreOperator {
     /// `factor o self` for a coefficient `factor(n, x)` (multiplication on
     /// the left, which is coefficientwise).
     pub fn left_multiply(&self, factor: &BivariatePolynomial) -> Self {
-        if factor.as_constant().is_some_and(|c| c.is_one()) {
-            return self.clone();
-        }
-        let mut out = Self::default();
-        for (key, c) in &self.0 {
-            out.add_term(*key, factor.multiply(c));
-        }
-        out
+        Self(terms::left_multiply(&self.0, factor))
     }
 
     /// The largest shift (zero for the zero operator).
@@ -239,21 +172,15 @@ impl OreOperator {
 
     /// The smallest power of `x` dividing every coefficient.
     pub fn variable_valuation(&self) -> usize {
-        self.0
-            .values()
-            .filter_map(BivariatePolynomial::variable_valuation)
-            .min()
-            .unwrap_or(0)
+        terms::variable_valuation(&self.0)
     }
 
     /// Divide every coefficient by `x^e` (the caller guarantees
     /// divisibility).
     pub fn divide_by_variable_power(&self, e: usize) -> Self {
-        let mut out = Self::default();
-        for (key, c) in &self.0 {
-            out.add_term(*key, c.divide_by_variable_power(e));
-        }
-        out
+        Self(terms::map_coefficients(&self.0, |c| {
+            c.divide_by_variable_power(e)
+        }))
     }
 
     /// Multiply every coefficient by `x^e` (on the left).
@@ -268,10 +195,7 @@ impl OreOperator {
     /// The leading coefficient: the largest `(shift, derivative)` key, then
     /// the lexicographically leading coefficient of its polynomial.
     pub fn leading(&self) -> Option<Rational> {
-        self.0
-            .values()
-            .next_back()
-            .and_then(|c| c.leading().cloned())
+        terms::leading(&self.0).cloned()
     }
 
     /// `(lead, e, N)` with `self = lead x^e N`, `N` having no common power

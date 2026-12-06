@@ -178,49 +178,13 @@ pub fn resultant(a: &[Q], b: &[Q]) -> Q {
     let (Some(m), Some(n)) = (u::degree(a), u::degree(b)) else {
         return Q::zero();
     };
-    let size = m + n;
-    if size == 0 {
-        return Q::one();
-    }
-    let mut matrix = vec![vec![Q::zero(); size]; size];
-    for row in 0..n {
-        for (j, c) in a.iter().enumerate().take(m + 1) {
-            matrix[row][row + m - j] = c.clone();
-        }
-    }
-    for row in 0..m {
-        for (j, c) in b.iter().enumerate().take(n + 1) {
-            matrix[n + row][row + n - j] = c.clone();
-        }
-    }
-    determinant(matrix)
-}
-
-fn determinant(mut matrix: Vec<Vec<Q>>) -> Q {
-    let n = matrix.len();
-    let mut result = Q::one();
-    for column in 0..n {
-        let Some(pivot) = (column..n).find(|&r| !matrix[r][column].is_zero()) else {
-            return Q::zero();
-        };
-        if pivot != column {
-            matrix.swap(pivot, column);
-            result = -result;
-        }
-        let value = matrix[column][column].clone();
-        result *= &value;
-        for row in column + 1..n {
-            let factor = &matrix[row][column] / &value;
-            if factor.is_zero() {
-                continue;
-            }
-            for k in column..n {
-                let delta = &factor * &matrix[column][k];
-                matrix[row][k] -= delta;
-            }
-        }
-    }
-    result
+    let (alpha, a) = exact_algebra::rational::clear_big_rational_denominators_with_scale(&a[..=m]);
+    let (beta, b) = exact_algebra::rational::clear_big_rational_denominators_with_scale(&b[..=n]);
+    // The Sylvester matrix has n rows from a and m rows from b.
+    Q::new(
+        exact_algebra::integer_polynomial::resultant(&a, &b),
+        num_traits::pow(alpha, n) * num_traits::pow(beta, m),
+    )
 }
 
 /// `Res_t(P, P_t)` as a polynomial in `x`, by evaluation at `x = 0, 1, …`
@@ -346,6 +310,82 @@ pub fn recognize_pencil(p: &[Vec<Q>]) -> Option<Pencil> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sylvester_resultant(a: &[Q], b: &[Q]) -> Q {
+        let (Some(m), Some(n)) = (u::degree(a), u::degree(b)) else {
+            return Q::zero();
+        };
+        let size = m + n;
+        if size == 0 {
+            return Q::one();
+        }
+        let mut matrix = vec![vec![Q::zero(); size]; size];
+        for row in 0..n {
+            for (j, c) in a.iter().enumerate().take(m + 1) {
+                matrix[row][row + m - j] = c.clone();
+            }
+        }
+        for row in 0..m {
+            for (j, c) in b.iter().enumerate().take(n + 1) {
+                matrix[n + row][row + n - j] = c.clone();
+            }
+        }
+        determinant(matrix)
+    }
+
+    fn determinant(mut matrix: Vec<Vec<Q>>) -> Q {
+        let n = matrix.len();
+        let mut result = Q::one();
+        for column in 0..n {
+            let Some(pivot) = (column..n).find(|&r| !matrix[r][column].is_zero()) else {
+                return Q::zero();
+            };
+            if pivot != column {
+                matrix.swap(pivot, column);
+                result = -result;
+            }
+            let value = matrix[column][column].clone();
+            result *= &value;
+            for row in column + 1..n {
+                let factor = &matrix[row][column] / &value;
+                if factor.is_zero() {
+                    continue;
+                }
+                for k in column..n {
+                    let delta = &factor * &matrix[column][k];
+                    matrix[row][k] -= delta;
+                }
+            }
+        }
+        result
+    }
+
+    #[test]
+    fn rational_resultants_match_sylvester_determinants() {
+        let mut seed = 0x5eed_u64;
+        let mut coefficient = || {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            let numerator = ((seed >> 32) % 17) as i64 - 8;
+            let denominator = 1 + ((seed >> 48) % 7);
+            Q::new(numerator.into(), denominator.into())
+        };
+        for m in 0..=7 {
+            for n in 0..=7 {
+                let mut a: Vec<_> = (0..m).map(|_| coefficient()).collect();
+                let mut b: Vec<_> = (0..n).map(|_| coefficient()).collect();
+                for _ in 0..2 {
+                    assert_eq!(
+                        resultant(&a, &b),
+                        sylvester_resultant(&a, &b),
+                        "{a:?}, {b:?}"
+                    );
+                    a.push(Q::zero());
+                    b.push(Q::zero());
+                }
+                assert_eq!(resultant(&a, &a), sylvester_resultant(&a, &a));
+            }
+        }
+    }
 
     fn bivariate(rows: &[&[i64]]) -> BivariatePolynomial {
         let mut p: BivariatePolynomial = rows

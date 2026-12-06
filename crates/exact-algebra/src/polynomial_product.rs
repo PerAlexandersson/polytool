@@ -29,7 +29,8 @@
 //! The schoolbook loop stays the default for short factors and is the test oracle
 //! for these routes.
 
-use crate::rational::{add_big_rationals, gcd_bigint, multiply_big_rationals};
+use crate::coefficient_ring::schoolbook_product;
+use crate::rational::{clear_big_rational_denominators_with_scale, gcd_bigint};
 use num_bigint::{BigInt, BigUint, Sign};
 use num_rational::Ratio;
 use num_traits::{One, Signed, ToPrimitive, Zero};
@@ -45,39 +46,6 @@ pub const KRONECKER_SMALL_COEFFICIENT_BITS: u64 = 400;
 /// Shortest factor length from which Kronecker substitution is used for
 /// larger coefficients.
 pub const KRONECKER_LARGE_COEFFICIENT_LENGTH: usize = 48;
-
-/// Coefficients of the schoolbook product: `self += a * b`.
-trait ProductCoefficient: Clone + Zero {
-    fn add_product(&mut self, a: &Self, b: &Self);
-}
-
-impl ProductCoefficient for BigInt {
-    fn add_product(&mut self, a: &Self, b: &Self) {
-        *self += a * b;
-    }
-}
-
-impl ProductCoefficient for Ratio<BigInt> {
-    fn add_product(&mut self, a: &Self, b: &Self) {
-        *self = add_big_rationals(self, &multiply_big_rationals(a, b));
-    }
-}
-
-/// The schoolbook product of two nonempty slices (no trimming).
-fn schoolbook_product<C: ProductCoefficient>(a: &[C], b: &[C]) -> Vec<C> {
-    let mut r = vec![C::zero(); a.len() + b.len() - 1];
-    for (i, x) in a.iter().enumerate() {
-        if x.is_zero() {
-            continue;
-        }
-        for (j, y) in b.iter().enumerate() {
-            if !y.is_zero() {
-                r[i + j].add_product(x, y);
-            }
-        }
-    }
-    r
-}
 
 /// The coefficients as `i64` values with the largest magnitude, when all
 /// fit.
@@ -222,31 +190,18 @@ pub fn integer_polynomial_product(a: &[BigInt], b: &[BigInt]) -> Vec<BigInt> {
     schoolbook_product(a, b)
 }
 
-/// `(A, d)` with `p = A / d`, `d > 0` the lcm of the denominators.
-fn common_denominator(p: &[Ratio<BigInt>]) -> (Vec<BigInt>, BigInt) {
-    let mut d = BigInt::one();
-    for c in p {
-        if !c.denom().is_one() {
-            // lcm(d, denominator) with the word-size and Lehmer gcd routes.
-            let g = gcd_bigint(&d, c.denom());
-            d = if g.is_one() {
-                d * c.denom()
-            } else {
-                d / g * c.denom()
-            };
+/// Keep the historical scale sign for raw factors with negative denominators.
+/// Canonical factors always use the positive common denominator.
+fn clear_product_factor(p: &[Ratio<BigInt>]) -> (BigInt, Vec<BigInt>) {
+    let (scale, mut entries) = clear_big_rational_denominators_with_scale(p);
+    if p.iter().filter(|c| c.denom().is_negative()).count() % 2 == 1 {
+        for entry in &mut entries {
+            *entry = -std::mem::take(entry);
         }
+        (-scale, entries)
+    } else {
+        (scale, entries)
     }
-    let integral = p
-        .iter()
-        .map(|c| {
-            if c.denom() == &d {
-                c.numer().clone()
-            } else {
-                c.numer() * (&d / c.denom())
-            }
-        })
-        .collect();
-    (integral, d)
 }
 
 /// The exact product of two nonempty rational coefficient slices (ascending; not
@@ -260,8 +215,8 @@ pub fn rational_polynomial_product(a: &[Ratio<BigInt>], b: &[Ratio<BigInt>]) -> 
     if a.len().min(b.len()) == 1 {
         return schoolbook_product(a, b);
     }
-    let (a, da) = common_denominator(a);
-    let (b, db) = common_denominator(b);
+    let (da, a) = clear_product_factor(a);
+    let (db, b) = clear_product_factor(b);
     let d = da * db;
     let product = integer_polynomial_product(&a, &b);
     if d.is_one() {
@@ -286,23 +241,10 @@ pub fn rational_polynomial_product(a: &[Ratio<BigInt>], b: &[Ratio<BigInt>]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    struct Stream(u64);
+    use crate::test_support::Stream;
 
     impl Stream {
-        fn next(&mut self) -> u64 {
-            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^ (z >> 31)
-        }
-
-        fn below(&mut self, bound: u64) -> u64 {
-            self.next() % bound
-        }
-
-        fn integer(&mut self, bits: u32) -> BigInt {
+        fn product_coefficient(&mut self, bits: u32) -> BigInt {
             match self.below(8) {
                 0 => return BigInt::zero(),
                 1 => {
@@ -313,34 +255,25 @@ mod tests {
                 }
                 _ => {}
             }
-            let mut value = BigInt::zero();
-            let mut remaining = bits;
-            while remaining > 0 {
-                let take = remaining.min(32);
-                value = (value << take) + BigInt::from(self.next() >> (64 - take));
-                remaining -= take;
-            }
-            if self.below(2) == 0 {
-                -value
-            } else {
-                value
-            }
+            self.signed_bits(bits)
         }
 
-        fn polynomial(&mut self, length: usize, bits: u32) -> Vec<BigInt> {
-            (0..length).map(|_| self.integer(bits)).collect()
+        fn product_factor(&mut self, length: usize, bits: u32) -> Vec<BigInt> {
+            (0..length)
+                .map(|_| self.product_coefficient(bits))
+                .collect()
         }
     }
 
     #[test]
     fn integer_routes_equal_the_schoolbook_product() {
-        let mut stream = Stream(0x006d_756c);
+        let mut stream = Stream::SplitMix(0x006d_756c);
         for round in 0..1200 {
             let bits = [1, 7, 31, 63, 64, 65, 120, 300][round % 8];
             let la = 1 + stream.below(40) as usize;
             let lb = 1 + stream.below(40) as usize;
-            let a = stream.polynomial(la, bits);
-            let b = stream.polynomial(lb, bits);
+            let a = stream.product_factor(la, bits);
+            let b = stream.product_factor(lb, bits);
             let expected = schoolbook_product(&a, &b);
             assert_eq!(
                 integer_polynomial_product(&a, &b),
@@ -362,9 +295,9 @@ mod tests {
         let a = vec![-big.clone(), BigInt::zero(), big.clone(), BigInt::from(-1)];
         let b = vec![big.clone(), -big.clone(), BigInt::zero(), BigInt::from(5)];
         assert_eq!(kronecker_product(&a, &b), schoolbook_product(&a, &b));
-        let mut stream = Stream(7);
-        let a = stream.polynomial(300, 90);
-        let b = stream.polynomial(257, 13);
+        let mut stream = Stream::SplitMix(7);
+        let a = stream.product_factor(300, 90);
+        let b = stream.product_factor(257, 13);
         assert_eq!(
             integer_polynomial_product(&a, &b),
             schoolbook_product(&a, &b)
@@ -376,7 +309,7 @@ mod tests {
 
     #[test]
     fn rational_route_equals_the_schoolbook_product() {
-        let mut stream = Stream(0x0072_6174);
+        let mut stream = Stream::SplitMix(0x0072_6174);
         for round in 0..600 {
             let la = 1 + stream.below(20) as usize;
             let lb = 1 + stream.below(20) as usize;
@@ -384,8 +317,8 @@ mod tests {
             let mut rational = |len: usize| -> Vec<Ratio<BigInt>> {
                 (0..len)
                     .map(|_| {
-                        let numerator = stream.integer(bits);
-                        let mut denominator = stream.integer(6).abs();
+                        let numerator = stream.product_coefficient(bits);
+                        let mut denominator = stream.product_coefficient(6).abs();
                         if denominator.is_zero() || round % 4 == 0 {
                             denominator = BigInt::one();
                         }
@@ -408,11 +341,11 @@ mod tests {
     #[ignore]
     fn timing_table() {
         use std::time::Instant;
-        let mut stream = Stream(99);
+        let mut stream = Stream::SplitMix(99);
         for bits in [8u32, 60, 200, 1000] {
             for length in [4usize, 8, 12, 16, 32, 64, 128] {
-                let a = stream.polynomial(length, bits);
-                let b = stream.polynomial(length, bits);
+                let a = stream.product_factor(length, bits);
+                let b = stream.product_factor(length, bits);
                 let reps = (20_000 / (length * length)).max(3);
                 let time = |f: &dyn Fn() -> Vec<BigInt>| {
                     let start = Instant::now();

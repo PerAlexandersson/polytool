@@ -1074,6 +1074,7 @@ mod tests {
         rational_kernel_with_certificate, solve_full_rank_square_linear_system,
         solve_integer_fit_system, solve_linear_system_with_rank, RationalKernelLimits,
     };
+    use crate::test_support::Stream;
     use std::cell::Cell;
 
     thread_local! {
@@ -1099,7 +1100,7 @@ mod tests {
 
     #[test]
     fn rational_reconstruction_matches_the_num_integer_oracle() {
-        let mut rng = Rng(0x5EED_0F01);
+        let mut rng = Stream::Lcg(0x5EED_0F01);
         let primes = [
             (1u64 << 61) - 1,
             (1u64 << 62) - 57,
@@ -1110,15 +1111,15 @@ mod tests {
             let modulus = primes[..1 + round % 4]
                 .iter()
                 .fold(BigInt::one(), |product, prime| product * prime);
-            let length = 1 + rng.next(8) as usize;
+            let length = 1 + rng.below(8) as usize;
             let residues: Vec<BigInt> = (0..length)
-                .map(|_| match rng.next(4) {
+                .map(|_| match rng.below(4) {
                     // Random residues: usually no bounded reconstruction.
                     0 => rng.big(140).mod_floor(&modulus),
                     1 => BigInt::zero(),
                     _ => {
                         let numerator = rng.big_random_size(1, 40);
-                        let denominator = BigInt::from(1 + rng.next(1 << 20));
+                        let denominator = BigInt::from(1 + rng.below(1 << 20));
                         let inverse = denominator.extended_gcd(&modulus).x;
                         (numerator * inverse).mod_floor(&modulus)
                     }
@@ -1134,25 +1135,10 @@ mod tests {
         }
     }
 
-    /// A small deterministic linear congruential generator.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self, bound: u64) -> u64 {
-            self.0 = self
-                .0
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
-            (self.0 >> 33) % bound.max(1)
-        }
-
-        fn small(&mut self, radius: i64) -> i64 {
-            self.next((2 * radius + 1) as u64) as i64 - radius
-        }
-
+    impl Stream {
         /// A signed integer of `offset + next(range)` bits at most.
         fn big_random_size(&mut self, offset: u64, range: u64) -> BigInt {
-            let bits = offset + self.next(range);
+            let bits = offset + self.below(range);
             self.big(bits)
         }
 
@@ -1162,10 +1148,10 @@ mod tests {
             let mut remaining = bits;
             while remaining > 0 {
                 let chunk = remaining.min(30);
-                value = (value << chunk) + BigInt::from(self.next(1 << chunk));
+                value = (value << chunk) + BigInt::from(self.below(1 << chunk));
                 remaining -= chunk;
             }
-            if self.next(2) == 0 {
+            if self.below(2) == 0 {
                 -value
             } else {
                 value
@@ -1195,34 +1181,39 @@ mod tests {
     }
 
     /// A random matrix with zero rows and columns, repeated, scaled and combined rows.
-    fn random_matrix(rng: &mut Rng, rows: usize, columns: usize, entries: Entries) -> Vec<Vec<Q>> {
-        let zero_column = (columns > 0 && rng.next(4) == 0).then(|| rng.next(columns as u64));
+    fn random_matrix(
+        rng: &mut Stream,
+        rows: usize,
+        columns: usize,
+        entries: Entries,
+    ) -> Vec<Vec<Q>> {
+        let zero_column = (columns > 0 && rng.below(4) == 0).then(|| rng.below(columns as u64));
         let mut matrix: Vec<Vec<Q>> = Vec::new();
         for r in 0..rows {
-            let kind = rng.next(7);
+            let kind = rng.below(7);
             let row: Vec<Q> = if r >= 1 && kind == 0 {
-                let source = rng.next(r as u64) as usize;
-                let factor = Q::new(BigInt::from(rng.small(3) | 1), (1 + rng.next(3)).into());
+                let source = rng.below(r as u64) as usize;
+                let factor = Q::new(BigInt::from(rng.small(3) | 1), (1 + rng.below(3)).into());
                 matrix[source].iter().map(|x| x * &factor).collect()
             } else if r >= 2 && kind == 1 {
-                let (s, t) = (rng.next(r as u64) as usize, rng.next(r as u64) as usize);
+                let (s, t) = (rng.below(r as u64) as usize, rng.below(r as u64) as usize);
                 let (x, y) = (q(rng.small(3)), q(rng.small(3)));
                 (0..columns)
                     .map(|c| &matrix[s][c] * &x + &matrix[t][c] * &y)
                     .collect()
-            } else if kind == 2 && rng.next(3) == 0 {
+            } else if kind == 2 && rng.below(3) == 0 {
                 vec![Q::zero(); columns]
             } else {
                 (0..columns)
                     .map(|c| {
-                        if Some(c as u64) == zero_column || rng.next(5) < 2 {
+                        if Some(c as u64) == zero_column || rng.below(5) < 2 {
                             return Q::zero();
                         }
                         match entries {
                             Entries::Small => q(rng.small(9)),
                             Entries::Fractions => Q::new(
                                 rng.small(9).into(),
-                                BigInt::from(1 + rng.next(6) as i64) * (rng.small(1) | 1),
+                                BigInt::from(1 + rng.below(6) as i64) * (rng.small(1) | 1),
                             ),
                             Entries::Huge => Q::from_integer(rng.big_random_size(1, 220)),
                             Entries::LargeDenominators => {
@@ -1242,8 +1233,8 @@ mod tests {
         matrix
     }
 
-    fn random_entries(rng: &mut Rng) -> Entries {
-        match rng.next(4) {
+    fn random_entries(rng: &mut Stream) -> Entries {
+        match rng.below(4) {
             0 => Entries::Small,
             1 => Entries::Fractions,
             2 => Entries::Huge,
@@ -1258,10 +1249,15 @@ mod tests {
     }
 
     /// A right-hand side in the column space (with a solution of large height) or not.
-    fn random_rhs(rng: &mut Rng, a: &[Vec<Q>], columns: usize) -> Vec<Q> {
-        if rng.next(2) == 0 {
+    fn random_rhs(rng: &mut Stream, a: &[Vec<Q>], columns: usize) -> Vec<Q> {
+        if rng.below(2) == 0 {
             let x: Vec<Q> = (0..columns)
-                .map(|_| Q::new(rng.big_random_size(1, 70), BigInt::from(1 + rng.next(1000))))
+                .map(|_| {
+                    Q::new(
+                        rng.big_random_size(1, 70),
+                        BigInt::from(1 + rng.below(1000)),
+                    )
+                })
                 .collect();
             mat_vec(a, &x)
         } else {
@@ -1395,14 +1391,14 @@ mod tests {
 
     #[test]
     fn solvers_match_the_fraction_free_route_on_random_systems() {
-        let mut rng = Rng(0x6d75_6c74_6900_0001);
+        let mut rng = Stream::Lcg(0x6d75_6c74_6900_0001);
         let mut coverage = Coverage::default();
         for case in 0..3000 {
-            let rows = rng.next(11) as usize;
-            let columns = if rng.next(3) == 0 {
+            let rows = rng.below(11) as usize;
+            let columns = if rng.below(3) == 0 {
                 rows
             } else {
-                rng.next(11) as usize
+                rng.below(11) as usize
             };
             let entries = random_entries(&mut rng);
             let a = random_matrix(&mut rng, rows, columns, entries);
@@ -1423,11 +1419,11 @@ mod tests {
 
     #[test]
     fn kernels_match_the_fraction_free_route_including_budgets() {
-        let mut rng = Rng(0x6b65_726e_656c_0002);
+        let mut rng = Stream::Lcg(0x6b65_726e_656c_0002);
         let (mut fast, mut total) = (0, 0);
         for case in 0..1500 {
-            let rows = rng.next(10) as usize;
-            let columns = rng.next(10) as usize;
+            let rows = rng.below(10) as usize;
+            let columns = rng.below(10) as usize;
             let entries = random_entries(&mut rng);
             let a = random_matrix(&mut rng, rows, columns, entries);
             let tag = format!("case {case} ({entries:?}): a={a:?}");
@@ -1459,10 +1455,10 @@ mod tests {
 
     #[test]
     fn the_kernel_budget_bounds_dominate_the_exact_route() {
-        let mut rng = Rng(0x626f_756e_6400_0003);
+        let mut rng = Stream::Lcg(0x626f_756e_6400_0003);
         for case in 0..250 {
-            let rows = 1 + rng.next(7) as usize;
-            let columns = 1 + rng.next(7) as usize;
+            let rows = 1 + rng.below(7) as usize;
+            let columns = 1 + rng.below(7) as usize;
             let entries = random_entries(&mut rng);
             let a = random_matrix(&mut rng, rows, columns, entries);
             let exact = |limits: RationalKernelLimits| {
@@ -1585,13 +1581,13 @@ mod tests {
 
     #[test]
     fn shoup_multiplication_matches_the_field() {
-        let mut rng = Rng(0x7368_6f75_7000_0005);
+        let mut rng = Stream::Lcg(0x7368_6f75_7000_0005);
         for prime in cached_primes().iter().take(4).copied() {
             let field = PrimeField64::new(prime);
             let p = prime.get();
             for _ in 0..2000 {
-                let w = ((rng.next(1 << 31) << 31) | rng.next(1 << 31)) % p;
-                let v = ((rng.next(1 << 31) << 31) | rng.next(1 << 31)) % p;
+                let w = ((rng.below(1 << 31) << 31) | rng.below(1 << 31)) % p;
+                let v = ((rng.below(1 << 31) << 31) | rng.below(1 << 31)) % p;
                 for (w, v) in [(w, v), (p - 1, v), (w, p - 1), (p - 1, p - 1), (0, v)] {
                     let quotient = shoup_quotient(w, p);
                     assert_eq!(shoup_multiply(w, quotient, v, p), field.mul(w, v));
@@ -1646,13 +1642,13 @@ mod tests {
 
     #[test]
     fn exhausted_prime_budgets_fall_back_to_the_fraction_free_route() {
-        let mut rng = Rng(0x6275_6467_6574_0004);
+        let mut rng = Stream::Lcg(0x6275_6467_6574_0004);
         let mut undecided = 0;
         for case in 0..300 {
-            let limit = rng.next(3) as usize;
+            let limit = rng.below(3) as usize;
             let _limit = PrimeLimit::set(limit);
-            let rows = 1 + rng.next(8) as usize;
-            let columns = 1 + rng.next(8) as usize;
+            let rows = 1 + rng.below(8) as usize;
+            let columns = 1 + rng.below(8) as usize;
             let a = random_matrix(&mut rng, rows, columns, Entries::Huge);
             let b = random_rhs(&mut rng, &a, columns);
             let tag = format!("case {case}, prime limit {limit}");

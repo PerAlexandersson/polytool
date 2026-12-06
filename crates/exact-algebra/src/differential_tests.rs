@@ -13,23 +13,7 @@ use super::*;
 use num_bigint::BigInt;
 use num_traits::{One, Zero};
 
-/// A small deterministic linear congruential generator.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self, bound: u64) -> u64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        (self.0 >> 33) % bound.max(1)
-    }
-
-    /// Uniform in `-radius..=radius`.
-    fn small(&mut self, radius: i64) -> i64 {
-        self.next((2 * radius + 1) as u64) as i64 - radius
-    }
-}
+use crate::test_support::Stream;
 
 /// Reduced row echelon form with normalised pivots (first nonzero entry as pivot, row
 /// swaps), over the first `columns` columns. Returns the rows, the pivot columns and
@@ -103,13 +87,13 @@ fn mat_vec(a: &[Vec<Q>], x: &[Q]) -> Vec<Q> {
 /// negative denominators) and entries scaled by `2^120`; the right-hand side is either
 /// consistent or arbitrary.
 fn random_system(
-    rng: &mut Rng,
+    rng: &mut Stream,
     rows: usize,
     cols: usize,
     fractional: bool,
     big: bool,
 ) -> (Vec<Vec<Q>>, Vec<Q>) {
-    let zero_column = (cols > 0 && rng.next(4) == 0).then(|| rng.next(cols as u64) as usize);
+    let zero_column = (cols > 0 && rng.below(4) == 0).then(|| rng.below(cols as u64) as usize);
     let scale = if big {
         Q::from_integer(BigInt::one() << 120)
     } else {
@@ -117,31 +101,31 @@ fn random_system(
     };
     let mut a: Vec<Vec<Q>> = Vec::new();
     for r in 0..rows {
-        let kind = rng.next(6);
+        let kind = rng.below(6);
         let row: Vec<Q> = if r >= 1 && kind == 0 {
-            let source = rng.next(r as u64) as usize;
+            let source = rng.below(r as u64) as usize;
             let factor = Q::new(
                 BigInt::from(rng.small(3) | 1),
-                BigInt::from(1 + rng.next(3) as i64),
+                BigInt::from(1 + rng.below(3) as i64),
             );
             a[source].iter().map(|x| x * &factor).collect()
         } else if r >= 2 && kind == 1 {
-            let (s, t) = (rng.next(r as u64) as usize, rng.next(r as u64) as usize);
+            let (s, t) = (rng.below(r as u64) as usize, rng.below(r as u64) as usize);
             let (x, y) = (
                 Q::from_integer(rng.small(3).into()),
                 Q::from_integer(rng.small(3).into()),
             );
             (0..cols).map(|c| &a[s][c] * &x + &a[t][c] * &y).collect()
-        } else if kind == 2 && rng.next(3) == 0 {
+        } else if kind == 2 && rng.below(3) == 0 {
             vec![Q::zero(); cols]
         } else {
             (0..cols)
                 .map(|c| {
-                    if Some(c) == zero_column || rng.next(5) < 2 {
+                    if Some(c) == zero_column || rng.below(5) < 2 {
                         Q::zero()
                     } else {
                         let numerator = Q::from_integer(rng.small(9).into()) * &scale;
-                        if fractional && rng.next(3) == 0 {
+                        if fractional && rng.below(3) == 0 {
                             let denominator = match rng.small(7) {
                                 0 => 5,
                                 d => d,
@@ -157,15 +141,15 @@ fn random_system(
         };
         a.push(row);
     }
-    let b: Vec<Q> = if rng.next(2) == 0 {
+    let b: Vec<Q> = if rng.below(2) == 0 {
         let x0: Vec<Q> = (0..cols)
-            .map(|_| Q::new(rng.small(5).into(), BigInt::from(1 + rng.next(3) as i64)))
+            .map(|_| Q::new(rng.small(5).into(), BigInt::from(1 + rng.below(3) as i64)))
             .collect();
         mat_vec(&a, &x0)
     } else {
         (0..rows)
             .map(|_| {
-                if rng.next(3) == 0 {
+                if rng.below(3) == 0 {
                     Q::zero()
                 } else {
                     Q::from_integer(rng.small(7).into()) * &scale
@@ -315,12 +299,12 @@ fn check_system(a: &[Vec<Q>], b: &[Q], cols: usize, tag: &str, counts: &mut Coun
 }
 
 fn run_random_cases(seed: u64, cases: u64, counts: &mut Counts) {
-    let mut rng = Rng(seed);
+    let mut rng = Stream::Lcg(seed);
     for case in 0..cases {
-        let rows = rng.next(8) as usize;
-        let cols = rng.next(8) as usize;
-        let fractional = rng.next(2) == 0;
-        let big = rng.next(10) == 0;
+        let rows = rng.below(8) as usize;
+        let cols = rng.below(8) as usize;
+        let fractional = rng.below(2) == 0;
+        let big = rng.below(10) == 0;
         let (a, b) = random_system(&mut rng, rows, cols, fractional, big);
         let tag = format!("case {case} (seed {seed:#x}): a={a:?} b={b:?}");
         check_system(&a, &b, cols, &tag, counts);
@@ -409,15 +393,15 @@ fn square_inconsistent_singular_systems_have_no_solution_on_every_route() {
 /// inconsistent.
 #[test]
 fn solvers_match_the_naive_rational_elimination_on_sparse_structured_systems() {
-    let mut rng = Rng(42);
+    let mut rng = Stream::Lcg(42);
     for case in 0..120u64 {
-        let n = 1 + rng.next(10) as usize;
-        let m = n + rng.next(4) as usize;
+        let n = 1 + rng.below(10) as usize;
+        let m = n + rng.below(4) as usize;
         let mut a = vec![vec![Q::zero(); n]; m];
         for row in a.iter_mut() {
             for entry in row.iter_mut() {
-                if rng.next(4) == 0 {
-                    let shift = if rng.next(5) == 0 { 90 } else { 0 };
+                if rng.below(4) == 0 {
+                    let shift = if rng.below(5) == 0 { 90 } else { 0 };
                     *entry = Q::from_integer(BigInt::from(rng.small(1_000_000_007)) << shift);
                 }
             }
@@ -426,8 +410,8 @@ fn solvers_match_the_naive_rational_elimination_on_sparse_structured_systems() {
             .map(|_| Q::from_integer(rng.small(50).into()))
             .collect();
         let mut b = mat_vec(&a, &x0);
-        if rng.next(3) == 0 {
-            let i = rng.next(m as u64) as usize;
+        if rng.below(3) == 0 {
+            let i = rng.below(m as u64) as usize;
             b[i] += Q::one();
         }
         let tag = format!("sparse case {case}");
