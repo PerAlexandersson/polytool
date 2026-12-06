@@ -18,7 +18,9 @@
 //! * `multinomial_bigint(&[])` is `1`, and zero parts are allowed.
 
 use num_bigint::BigInt;
-use num_traits::{One, Zero};
+use num_traits::One;
+#[cfg(test)]
+use num_traits::Zero;
 
 /// The binomial coefficient `C(n, k)` as an exact [`BigInt`].
 ///
@@ -125,20 +127,11 @@ fn exact_div_monic(numerator: &[BigInt], denominator: &[BigInt]) -> Vec<BigInt> 
         den[dd].is_one(),
         "q-analogue division needs a monic divisor"
     );
-    let mut rem = crate::vec_poly::trim(numerator);
-    if rem.len() < den.len() {
-        assert!(rem.iter().all(Zero::is_zero), "inexact q-analogue division");
-        return zero_poly();
+    if crate::vec_poly::degree(numerator).is_some_and(|degree| degree < dd) {
+        panic!("inexact q-analogue division");
     }
-    let mut quotient = vec![BigInt::from(0); rem.len() - dd];
-    for i in (0..quotient.len()).rev() {
-        let c = rem[i + dd].clone();
-        for (j, d) in den.iter().enumerate() {
-            rem[i + j] -= &c * d;
-        }
-        quotient[i] = c;
-    }
-    assert!(rem.iter().all(Zero::is_zero), "inexact q-analogue division");
+    let quotient = crate::factorization::exact_div_monic(numerator.to_vec(), &den)
+        .expect("inexact q-analogue division");
     crate::vec_poly::trim(&quotient)
 }
 

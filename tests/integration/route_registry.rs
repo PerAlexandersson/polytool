@@ -2,10 +2,11 @@
 //! order, the parent routes that run a theorem, and the JSON form of the
 //! route certificates of a theorem report.
 
+use crate::common::catalog_identifying_rows as catalog;
 use polytool::recurrence::{
     check_real_rootedness_theorem, check_residue_class_subsequence_theorem,
-    check_variable_delay_theorem, BigRational, RealRootednessTheorem, RealRootednessTheoremOptions,
-    RealRootednessTheoremReport, Recurrence, RouteCertificate, VeroneseParentProofRoute,
+    check_variable_delay_theorem, RealRootednessTheorem, RealRootednessTheoremOptions,
+    RealRootednessTheoremReport, RouteCertificate, VeroneseParentProofRoute,
 };
 use serde_json::Value;
 
@@ -154,14 +155,6 @@ fn every_theorem_has_exactly_one_parent_route_of_the_same_name() {
 // ---------------------------------------------------------------------------
 // Route certificates in JSON
 // ---------------------------------------------------------------------------
-
-/// The catalog family: rule, identifying seeds and first index.
-fn catalog(id: &str) -> (Recurrence, Vec<Vec<BigRational>>, usize) {
-    let entry = polytool::oeis::by_id(id).unwrap();
-    let (rule, rows) = entry.recurrence_parts().unwrap();
-    let count = rule.generation_initial_count(entry.recurrence_first_index, rows.len());
-    (rule, rows[..count].to_vec(), entry.recurrence_first_index)
-}
 
 /// A proved fixed-delay report (certificate key `variable_delay`).
 fn fixed_delay_report() -> RealRootednessTheoremReport {

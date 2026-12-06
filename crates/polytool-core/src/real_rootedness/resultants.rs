@@ -24,30 +24,13 @@ use num_traits::{One, Zero};
 ///
 /// Returns `None` if either polynomial is zero.
 pub fn sylvester_matrix(f: &[i64], g: &[i64]) -> Option<Vec<Vec<BigInt>>> {
-    let n = vec_poly::degree(f)?;
-    let m = vec_poly::degree(g)?;
-    let size = n + m;
-    let zero = BigInt::from(0);
-    let mut mat = vec![vec![zero.clone(); size]; size];
-
-    // First m rows: coefficients of f, shifted right by row index.
-    // Row i has f_n, f_{n-1}, ..., f_0 starting at column i.
-    for i in 0..m {
-        for k in 0..=n {
-            mat[i][i + k] = BigInt::from(vec_poly::coeff(f, n - k));
-        }
-    }
-    // Last n rows: coefficients of g, shifted right by row index.
-    for i in 0..n {
-        for k in 0..=m {
-            mat[m + i][i + k] = BigInt::from(vec_poly::coeff(g, m - k));
-        }
-    }
-    Some(mat)
+    sylvester_matrix_entries(f, g)
 }
 
-#[cfg(test)]
-fn sylvester_matrix_bigint_coeffs(f: &[BigInt], g: &[BigInt]) -> Option<Vec<Vec<BigInt>>> {
+fn sylvester_matrix_entries<T: crate::CoeffRing + Into<BigInt>>(
+    f: &[T],
+    g: &[T],
+) -> Option<Vec<Vec<BigInt>>> {
     let n = vec_poly::degree(f)?;
     let m = vec_poly::degree(g)?;
     let size = n + m;
@@ -56,12 +39,12 @@ fn sylvester_matrix_bigint_coeffs(f: &[BigInt], g: &[BigInt]) -> Option<Vec<Vec<
 
     for i in 0..m {
         for k in 0..=n {
-            mat[i][i + k] = f[n - k].clone();
+            mat[i][i + k] = f[n - k].clone().into();
         }
     }
     for i in 0..n {
         for k in 0..=m {
-            mat[m + i][i + k] = g[m - k].clone();
+            mat[m + i][i + k] = g[m - k].clone().into();
         }
     }
     Some(mat)
@@ -76,7 +59,7 @@ fn determinant_bigint(mat: &[Vec<BigInt>]) -> BigInt {
 /// route).
 #[cfg(test)]
 fn resultant_by_sylvester_determinant(f: &[BigInt], g: &[BigInt]) -> BigInt {
-    match sylvester_matrix_bigint_coeffs(f, g) {
+    match sylvester_matrix_entries(f, g) {
         Some(mat) => determinant_bigint(&mat),
         None => BigInt::zero(),
     }
@@ -166,11 +149,7 @@ mod tests {
 
     impl Stream {
         fn next(&mut self) -> u64 {
-            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = self.0;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^ (z >> 31)
+            exact_algebra::test_random::splitmix64(&mut self.0)
         }
 
         fn below(&mut self, bound: u64) -> u64 {

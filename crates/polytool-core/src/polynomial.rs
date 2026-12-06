@@ -1075,13 +1075,7 @@ mod tests {
         use num_bigint::BigInt;
         use num_rational::BigRational;
         let mut state = 0x6469_7672u64;
-        let mut next = move || {
-            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut z = state;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            z ^ (z >> 31)
-        };
+        let mut next = move || exact_algebra::test_random::splitmix64(&mut state);
         for round in 0..300 {
             let mut poly = |len: usize| -> Polynomial<BigRational> {
                 Polynomial::new(
@@ -1123,9 +1117,7 @@ mod tests {
 
     fn lcg_rational_polynomial(state: &mut u64, degree: usize) -> Polynomial<BigRational> {
         let mut next = |bound: i64| {
-            *state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            *state = exact_algebra::test_random::lcg64(*state);
             ((*state >> 33) as i64) % bound
         };
         let mut coeffs: Vec<BigRational> = (0..=degree)

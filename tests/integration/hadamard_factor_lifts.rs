@@ -1,10 +1,9 @@
 //! Hadamard-factor lifts: catalog families proved end to end, a factor
 //! without a transfer theorem, near misses, budgets and certificate replay.
 
+use crate::common::{q, rows as integer_rows};
 use polytool::oeis;
 use polytool::recurrence::*;
-
-use crate::common::q;
 
 fn catalog_report(id: &str, options: &HadamardFactorLiftOptions) -> HadamardFactorLiftReport {
     let family = oeis::by_id(id).expect("catalog family");
@@ -431,12 +430,6 @@ fn rule_from_json(json: &str) -> (Recurrence, usize, Vec<Vec<BigRational>>) {
         .expect("a recurrence record")
         .to_recurrence_parts()
         .expect("a valid record")
-}
-
-fn integer_rows(rows: &[&[i64]]) -> Vec<Vec<BigRational>> {
-    rows.iter()
-        .map(|row| row.iter().map(|c| q(*c)).collect())
-        .collect()
 }
 
 /// The descent polynomials of 321-avoiding permutations (A091156),

@@ -145,6 +145,7 @@ impl VariableDelayCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Check the fixed-delay window theorem (RealRooted route `variableDelay`)
 /// for the family given by `rule`, `first_index` and the seed rows `seeds`
 /// (the rule applies from `N = first_index + seeds.len()` on).
@@ -212,19 +213,7 @@ impl VariableDelayCertificate {
 /// assert!(report.is_proved());
 /// report.verify().unwrap();
 /// ```
-pub fn check_variable_delay_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::VariableDelay,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_variable_delay_theorem, VariableDelay
 }
 
 /// `x p`.
@@ -249,24 +238,13 @@ fn window_step(seed: &[Q], previous: &[Q], delayed: &[Q]) -> Option<(Q, Q)> {
 
 /// The registry entry of the fixed-delay theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: variable_delay_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
     certificate_name: Some("fixed-delay"),
     discovery: DiscoveryPolicy::WhenApplicable,
     in_residue_class_menu: true,
     in_index_section_menu: true,
     in_degree_law_reversal_menu: true,
-    parent: ParentPolicy {
-        stage: ParentStage::WhileUnproved,
-        region: ParentRegion::OpenNonpositiveRay,
-        record_only_if_applicable: true,
-    },
+    ..RoutePolicy::direct(REFERENCE, variable_delay_report)
 };
 
 /// Replay the certificate of a recomputed fixed-delay report: the seed steps

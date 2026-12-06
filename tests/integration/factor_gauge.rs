@@ -3,23 +3,8 @@
 //! residual shape, negative cases, tampered certificates, discovery and the
 //! parent provers.
 
-use crate::common::q;
+use crate::common::{bivar as b, catalog_rows_and_index as catalog, hypothesis, q, rows, tampered};
 use polytool::recurrence::*;
-
-fn b(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&n| q(n)).collect())
-            .collect(),
-    )
-}
-
-fn rows(seeds: &[&[i64]]) -> Vec<Vec<BigRational>> {
-    seeds
-        .iter()
-        .map(|r| r.iter().map(|&n| q(n)).collect())
-        .collect()
-}
 
 fn options() -> RealRootednessTheoremOptions {
     RealRootednessTheoremOptions::default()
@@ -39,34 +24,13 @@ fn constant_rule(multipliers: &[&[i64]]) -> Recurrence {
     }
 }
 
-fn catalog(id: &str) -> (Recurrence, Vec<Vec<BigRational>>, usize) {
-    let entry = polytool::oeis::by_id(id).unwrap();
-    let (rule, rows) = entry.recurrence_parts().unwrap();
-    (rule, rows, entry.recurrence_first_index)
-}
-
 fn check(id: &str) -> RealRootednessTheoremReport {
     let (rule, seeds, first) = catalog(id);
     check_factor_gauge_theorem(&rule, first, &seeds, &options()).unwrap()
 }
 
-fn hypothesis<'a>(report: &'a RealRootednessTheoremReport, name: &str) -> &'a LiftHypothesis {
-    report
-        .hypotheses
-        .iter()
-        .find(|h| h.name == name)
-        .unwrap_or_else(|| panic!("no hypothesis {name}"))
-}
-
 /// An edit of a report's JSON.
 type Edit = Box<dyn Fn(&mut serde_json::Value)>;
-
-fn tampered(report: &RealRootednessTheoremReport, edit: impl Fn(&mut serde_json::Value)) -> bool {
-    let mut value = serde_json::to_value(report).unwrap();
-    edit(&mut value);
-    let report: RealRootednessTheoremReport = serde_json::from_value(value).unwrap();
-    report.verify().is_err()
-}
 
 // ---------------------------------------------------------------------------
 // Proved families

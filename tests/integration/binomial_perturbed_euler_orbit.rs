@@ -1,19 +1,11 @@
 //! Exact checks of the Euler-orbit reduction and its catalog coordinates.
 
-use crate::common::q;
+use crate::common::{bivar, q};
 use num_bigint::BigInt;
 use num_rational::BigRational as Q;
 use num_traits::One;
 use polytool::recurrence::*;
 use polytool::vec_poly;
-
-fn bivar(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().copied().map(q).collect())
-            .collect(),
-    )
-}
 
 fn orbit_rule(s: i64) -> Recurrence {
     Recurrence {

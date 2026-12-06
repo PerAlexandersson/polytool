@@ -16,13 +16,9 @@ use num_traits::Zero;
 
 type Q = BigRational;
 
-fn q(value: i64) -> Q {
-    Q::from_integer(BigInt::from(value))
-}
+use crate::recurrence::algebra::q;
 
-fn qr(numerator: i64, denominator: i64) -> Q {
-    Q::new(BigInt::from(numerator), BigInt::from(denominator))
-}
+use crate::recurrence::algebra::ratio as qr;
 
 fn row(values: &[Q]) -> Vec<Q> {
     vec_poly::trim(values)

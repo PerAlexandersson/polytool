@@ -239,9 +239,7 @@ mod tests {
     fn integer_chain_signs_match_rational_evaluation() {
         let mut state = 0x5EED_5701u64;
         let mut next = |bound: i64| {
-            state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            state = exact_algebra::test_random::lcg64(state);
             ((state >> 33) as i64) % bound
         };
         for round in 0..60 {

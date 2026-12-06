@@ -1,6 +1,7 @@
 //! Implicit-search sources and finite-theorem context.
 
 use super::*;
+use crate::recurrence::source::{resolve_defining_source, validate_source_seeds};
 
 // ---------------------------------------------------------------------------
 // Context
@@ -315,30 +316,11 @@ pub(super) fn resolve<'a>(
                 .collect::<Result<Vec<_>, _>>()
         })
         .transpose()?;
-    let defining = match (&request.source_recurrence, &request.oeis_id) {
-        (Some(_), Some(_)) => {
-            return Err(RecurrenceError::InvalidInput(
-                "give at most one of source_recurrence and oeis_id".into(),
-            ))
-        }
-        (Some(json), None) => {
-            let (rule, first, seeds) = json.to_recurrence_parts()?;
-            Some(("defining_rule", rule, first, seeds))
-        }
-        (None, Some(id)) => {
-            let definition = crate::oeis::by_id(id).ok_or_else(|| {
-                RecurrenceError::InvalidInput(format!("unknown OEIS family `{id}`"))
-            })?;
-            let (rule, seeds, first_row) = definition.recurrence_export_parts()?;
-            let first = usize::try_from(first_row).map_err(|_| {
-                RecurrenceError::InvalidInput(format!(
-                    "OEIS family `{id}` starts at a negative row index"
-                ))
-            })?;
-            Some(("oeis", rule, first, seeds))
-        }
-        (None, None) => None,
-    };
+    let defining = resolve_defining_source(
+        request.source_recurrence.as_ref(),
+        request.oeis_id.as_deref(),
+        "give at most one of source_recurrence and oeis_id",
+    )?;
     let row_count = request
         .row_count
         .unwrap_or(DEFAULT_IMPLICIT_SEARCH_ROW_COUNT);
@@ -350,16 +332,7 @@ pub(super) fn resolve<'a>(
     }
     let (kind, rule, origin, json) = match defining {
         Some((kind, rule, first, seeds)) => {
-            if rule.terms.iter().any(|t| t.offset == 0) {
-                return Err(RecurrenceError::InvalidInput(
-                    "source rule terms need positive offsets".into(),
-                ));
-            }
-            if seeds.is_empty() || rule.max_offset() > seeds.len() {
-                return Err(RecurrenceError::InvalidInput(
-                    "source rule needs at least max-offset seeds".into(),
-                ));
-            }
+            validate_source_seeds(&rule, &seeds)?;
             if request.row_origin.is_some_and(|o| o != first) {
                 return Err(RecurrenceError::InvalidInput(format!(
                     "row_origin differs from the source first index {first}"

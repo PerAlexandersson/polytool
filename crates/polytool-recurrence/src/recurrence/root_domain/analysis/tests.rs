@@ -3,9 +3,7 @@
 use super::*;
 use crate::real_rootedness::isolate_real_roots_rational_coeffs;
 
-fn r(n: i64, d: i64) -> Q {
-    Q::new(BigInt::from(n), BigInt::from(d))
-}
+use polytool_core::recurrence::algebra::ratio as r;
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|s| s.to_string()).collect()

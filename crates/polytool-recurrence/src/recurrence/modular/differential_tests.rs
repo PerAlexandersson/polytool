@@ -43,9 +43,9 @@ fn shared_residues_match_former_recurrence_arithmetic() {
     for prime in MODULAR_PREFILTER_PRIMES {
         assert!(exact_algebra::primes::ValidatedPrime::new(prime as u64).is_ok());
         for _ in 0..1000 {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            seed = exact_algebra::test_random::lcg64_with_increment(seed, 1);
             let lhs = seed as i64;
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            seed = exact_algebra::test_random::lcg64_with_increment(seed, 1);
             let rhs = seed as i64;
             assert_eq!(mod_mul(lhs, rhs, prime), original_mod_mul(lhs, rhs, prime));
             assert_eq!(mod_inv(lhs, prime), original_mod_inv(lhs, prime));

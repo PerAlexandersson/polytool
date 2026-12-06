@@ -49,22 +49,15 @@ pub fn is_log_concave_bigint_coeffs(coeffs: &[BigInt]) -> bool {
 /// A sequence is unimodal if it is weakly increasing up to some index and
 /// weakly decreasing afterwards.  Plateaus are allowed.
 pub fn is_unimodal(coeffs: &[i64]) -> bool {
-    if coeffs.len() <= 2 {
-        return true;
-    }
-
-    let mut i = 1;
-    while i < coeffs.len() && coeffs[i - 1] <= coeffs[i] {
-        i += 1;
-    }
-    while i < coeffs.len() && coeffs[i - 1] >= coeffs[i] {
-        i += 1;
-    }
-    i == coeffs.len()
+    unimodal(coeffs)
 }
 
 /// Check if a `BigInt` coefficient sequence is unimodal.
 pub fn is_unimodal_bigint_coeffs(coeffs: &[BigInt]) -> bool {
+    unimodal(coeffs)
+}
+
+fn unimodal<T: PartialOrd>(coeffs: &[T]) -> bool {
     if coeffs.len() <= 2 {
         return true;
     }
@@ -221,20 +214,15 @@ pub fn is_ultra_log_concave_of_degree_bigint_coeffs(coeffs: &[BigInt], n: usize)
 /// Returns true for the zero polynomial and constant polynomials.
 /// Trailing zeros are trimmed before checking.
 pub fn is_palindromic(coeffs: &[i64]) -> bool {
-    let d = match coeffs.iter().rposition(|&c| c != 0) {
-        Some(d) => d,
-        None => return true,
-    };
-    for i in 0..=d / 2 {
-        if coeffs[i] != coeffs[d - i] {
-            return false;
-        }
-    }
-    true
+    palindromic(coeffs)
 }
 
 /// Check if a `BigInt` coefficient polynomial is palindromic.
 pub fn is_palindromic_bigint_coeffs(coeffs: &[BigInt]) -> bool {
+    palindromic(coeffs)
+}
+
+fn palindromic<T: Zero + PartialEq>(coeffs: &[T]) -> bool {
     let d = match coeffs.iter().rposition(|c| !c.is_zero()) {
         Some(d) => d,
         None => return true,
@@ -308,31 +296,29 @@ pub fn gamma_coefficients_bigint_coeffs(coeffs: &[BigInt]) -> Option<Vec<BigInt>
 ///
 /// Returns false for non-palindromic polynomials.
 pub fn is_gamma_positive(coeffs: &[i64]) -> bool {
-    match gamma_coefficients(coeffs) {
-        None => false,
-        Some(gammas) => gammas.iter().all(|&g| g >= 0),
-    }
+    nonnegative_gamma_coefficients(gamma_coefficients(coeffs))
 }
 
 /// Check if a `BigInt` coefficient polynomial is gamma-positive.
 pub fn is_gamma_positive_bigint_coeffs(coeffs: &[BigInt]) -> bool {
-    match gamma_coefficients_bigint_coeffs(coeffs) {
-        None => false,
-        Some(gammas) => gammas.iter().all(|g| g >= &BigInt::zero()),
-    }
+    nonnegative_gamma_coefficients(gamma_coefficients_bigint_coeffs(coeffs))
+}
+
+fn nonnegative_gamma_coefficients<T: num_traits::Signed>(coefficients: Option<Vec<T>>) -> bool {
+    coefficients.is_some_and(|gammas| gammas.iter().all(|coefficient| !coefficient.is_negative()))
 }
 
 /// Remove all initial zeros, i.e. divide out the largest power of `t`.
 pub fn strip_initial_zeros(coeffs: &[i64]) -> &[i64] {
-    let start = match coeffs.iter().position(|&c| c != 0) {
-        Some(start) => start,
-        None => return &[],
-    };
-    &coeffs[start..]
+    after_initial_zeros(coeffs)
 }
 
 /// Remove all initial zeros from a `BigInt` coefficient vector.
 pub fn strip_initial_zeros_bigint_coeffs(coeffs: &[BigInt]) -> &[BigInt] {
+    after_initial_zeros(coeffs)
+}
+
+fn after_initial_zeros<T: Zero>(coeffs: &[T]) -> &[T] {
     let start = match coeffs.iter().position(|c| !c.is_zero()) {
         Some(start) => start,
         None => return &[],

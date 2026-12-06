@@ -508,9 +508,7 @@ mod tests {
     fn gcd_matches_euclid() {
         let mut state = 5u64;
         let mut next = |bound: i64| {
-            state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            state = exact_algebra::test_random::lcg64(state);
             ((state >> 33) as i64) % bound
         };
         let mut random = |degree: usize| -> Vec<Q> {
@@ -533,16 +531,10 @@ mod tests {
     use crate::recurrence::lift::hadamard_factor::prepare::prepare_lift_rule;
     use crate::recurrence::{BivarPoly, Recurrence, RecurrenceTerm};
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(v.into())
-    }
+    use crate::recurrence::algebra::q;
 
     fn bivar(rows: Vec<Vec<i64>>) -> BivarPoly {
-        BivarPoly::from_coefficients_normalized(
-            rows.into_iter()
-                .map(|r| r.into_iter().map(q).collect())
-                .collect(),
-        )
+        BivarPoly::from_coefficients_normalized(crate::recurrence::i64_polys_to_rational(&rows))
     }
 
     /// `R_n = (1 + u)^n`.

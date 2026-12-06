@@ -87,6 +87,7 @@ impl BinomialPerturbedEulerOrbitCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Check the exact binomial-perturbed Euler-orbit theorem of RealRooted
 /// issue #2513, in Q coordinates or after the Eulerian Mobius map.
 ///
@@ -99,30 +100,11 @@ impl BinomialPerturbedEulerOrbitCertificate {
 /// # Errors
 ///
 /// Malformed recurrence records or seed normalization failures.
-pub fn check_binomial_perturbed_euler_orbit_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::BinomialPerturbedEulerOrbit,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_binomial_perturbed_euler_orbit_theorem, BinomialPerturbedEulerOrbit
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: theorem_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
     certificate_name: Some("binomial-perturbed Euler-orbit"),
     discovery: DiscoveryPolicy::WhenApplicable,
     in_residue_class_menu: true,
@@ -133,6 +115,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, theorem_report)
 };
 
 use crate::recurrence::algebra::q;

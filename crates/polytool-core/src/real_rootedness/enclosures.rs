@@ -654,13 +654,9 @@ fn simplest_rational_between_oracle(lower: &Q, upper: &Q) -> Q {
 mod tests {
     use super::*;
 
-    fn q(n: i64) -> Q {
-        Q::from_integer(BigInt::from(n))
-    }
+    use crate::recurrence::algebra::q;
 
-    fn r(n: i64, d: i64) -> Q {
-        Q::new(BigInt::from(n), BigInt::from(d))
-    }
+    use crate::recurrence::algebra::ratio as r;
 
     fn poly(coeffs: &[i64]) -> Vec<Q> {
         coeffs.iter().map(|&c| q(c)).collect()
@@ -729,9 +725,7 @@ mod tests {
     fn simplest_rationals_match_the_rational_recursion() {
         let mut state = 0x5EED_E501u64;
         let mut next = |bound: u64| {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
+            state = exact_algebra::test_random::lcg64(state);
             (state >> 33) % bound
         };
         for round in 0..3_000u32 {
@@ -821,9 +815,7 @@ mod tests {
     }
 
     fn next(state: &mut u64) -> u64 {
-        *state = state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        *state = exact_algebra::test_random::lcg64(*state);
         *state >> 33
     }
 
@@ -931,9 +923,7 @@ mod tests {
     fn integer_signs_at_rational_points_match_rational_evaluation() {
         let mut state = 0x5EEDu64;
         let mut next = move |bound: u64| {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
+            state = exact_algebra::test_random::lcg64(state);
             (state >> 33) % bound
         };
         for _ in 0..400 {

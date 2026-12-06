@@ -4,49 +4,14 @@
 //! multipliers decided by the sign checker, menu operators, a multiplier
 //! that is not real-rooted, and replay with tampered certificates.
 
-use polytool::oeis;
+use crate::common::{bivar, catalog, first_order, iterated_preserver_mut, q, region_text, rows};
 use polytool::recurrence::{
-    check_iterated_preserver_theorem, prove_parent_real_rootedness, BigRational, BivarPoly,
-    IteratedPreserverCertificate, LiftHypothesisStatus, ParentRecurrenceRecord, PreserverOperator,
-    RealRootednessTheorem, RealRootednessTheoremOptions, RealRootednessTheoremReport,
-    RealRootednessTheoremStatus, Recurrence, RecurrenceTerm, RouteCertificate, RowInterlacing,
-    VeroneseParentProofRoute, VeroneseParentProofStatus,
+    check_iterated_preserver_theorem, prove_parent_real_rootedness, BigRational,
+    LiftHypothesisStatus, ParentRecurrenceRecord, PreserverOperator, RealRootednessTheorem,
+    RealRootednessTheoremOptions, RealRootednessTheoremReport, RealRootednessTheoremStatus,
+    Recurrence, RecurrenceTerm, RowInterlacing, VeroneseParentProofRoute,
+    VeroneseParentProofStatus,
 };
-
-use crate::common::{q, rows};
-
-/// The iterated-preserver certificate of a report, for tampering.
-fn iterated_preserver_mut(
-    report: &mut RealRootednessTheoremReport,
-) -> &mut IteratedPreserverCertificate {
-    match report.certificate.as_mut() {
-        Some(RouteCertificate::IteratedPreserver(certificate)) => certificate,
-        _ => panic!("the report has no iterated-preserver certificate"),
-    }
-}
-
-/// `coeffs[i][j]` = coefficient of `n^i x^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(rows(coeffs))
-}
-
-/// `P_n = sum_d c_d(n, x) D^d P_(n-1)` from `(d, c_d)`.
-fn first_order(terms: &[(usize, &[&[i64]])]) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(order, coeffs)| RecurrenceTerm::new(1, *order, bivar(coeffs)))
-            .collect(),
-        denominator: None,
-        inhomogeneous: None,
-    }
-}
-
-fn catalog(id: &str) -> (Recurrence, usize, Vec<Vec<BigRational>>) {
-    let entry = oeis::by_id(id).expect("catalog entry");
-    let (rule, seeds) = entry.recurrence_parts().expect("catalog recurrence");
-    (rule, entry.recurrence_first_index, seeds)
-}
 
 /// The check with default options, replayed (also through JSON), with a
 /// tampered status and a tampered certificate refused.
@@ -92,14 +57,6 @@ fn check(
         }
     }
     report
-}
-
-fn region_text(report: &RealRootednessTheoremReport) -> Option<String> {
-    report
-        .conclusion
-        .as_ref()
-        .and_then(|c| c.root_region.as_ref())
-        .map(ToString::to_string)
 }
 
 #[test]

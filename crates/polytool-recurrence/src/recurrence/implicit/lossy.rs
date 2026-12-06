@@ -570,9 +570,7 @@ pub(in crate::recurrence) fn coefficient_conditions_of(
 mod tests {
     use super::*;
 
-    fn q(n: i64) -> Q {
-        Q::from_integer(n.into())
-    }
+    use polytool_core::recurrence::algebra::q;
 
     #[test]
     fn derivative_transport_of_pascal_rows() {

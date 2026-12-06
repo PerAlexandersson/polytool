@@ -17,7 +17,10 @@ pub fn divisors(n: usize) -> Vec<usize> {
     out
 }
 
-fn exact_div_monic(mut numerator: Vec<BigInt>, divisor: &[BigInt]) -> Option<Vec<BigInt>> {
+pub(crate) fn exact_div_monic(
+    mut numerator: Vec<BigInt>,
+    divisor: &[BigInt],
+) -> Option<Vec<BigInt>> {
     strip_trailing_zeros(&mut numerator);
     let dd = degree(divisor)?;
     if divisor[dd] != BigInt::one() {

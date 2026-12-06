@@ -266,9 +266,7 @@ pub fn certify(matrix: &Matrix) -> Option<Vec<MatrixOrbitPencilCheck>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn q(n: i64) -> Q {
-        Q::from_integer(n.into())
-    }
+    use polytool_core::recurrence::algebra::q;
     #[test]
     fn simplex_faces_include_singular_and_interior_cases() {
         assert!(copositivity(vec![vec![q(0); 3]; 3]).is_some());

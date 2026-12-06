@@ -4,9 +4,7 @@ use super::recognition::{SearchOutcome, SupportSearch};
 use super::*;
 use crate::numeric::binomial_bigint;
 
-fn q(v: i64) -> Q {
-    Q::from_integer(BigInt::from(v))
-}
+use polytool_core::recurrence::algebra::q;
 
 fn step(length: usize, rise: usize, weight: i64) -> PfStep {
     PfStep {
@@ -439,9 +437,7 @@ fn search_finds_every_random_valid_network() {
     // networks, keep the planar ones, and recognize their rows.
     let mut state: u64 = 0x9e37_79b9_7f4a_7c15;
     let mut next = |modulus: u64| -> u64 {
-        state = state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
+        state = exact_algebra::test_random::lcg64(state);
         (state >> 33) % modulus
     };
     let types = primitive_step_types(3, 3);

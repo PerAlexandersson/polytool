@@ -50,7 +50,7 @@
 //! `g(n+s) prod_(t=1..k) b(n+t)` is still free of `x`.
 
 use super::super::implicit::algebra::{q, Biv, DOp};
-use super::super::implicit::{biv_from_json, biv_json};
+use super::super::implicit::{decode_shift_free_terms, shift_free_to_json};
 use super::section_operators::{check_term_budget, transport_to_sections, OperatorMatrix};
 use super::*;
 use crate::integer_range_sign::{
@@ -518,23 +518,6 @@ pub struct VeroneseForwardDivisionCertificate {
     pub statement: String,
 }
 
-fn shift_free_to_json(op: &DOp) -> Vec<OperatorTermJson> {
-    op.0.iter()
-        .map(|((_, d), c)| OperatorTermJson {
-            deriv_order: *d,
-            coeff: biv_json(c),
-        })
-        .collect()
-}
-
-fn shift_free_from_json(terms: &[OperatorTermJson]) -> Result<DOp, RecurrenceError> {
-    let mut op = DOp::default();
-    for term in terms {
-        op.add_term((0, term.deriv_order), biv_from_json(&term.coeff)?);
-    }
-    Ok(op)
-}
-
 impl VeroneseForwardDivisionCertificate {
     pub fn quotient_entries(division: &ForwardDivision) -> Vec<VeroneseDivisionQuotient> {
         let mut out = Vec::new();
@@ -604,8 +587,10 @@ impl VeroneseForwardDivisionCertificate {
             let row = quotients
                 .entry(entry.shift)
                 .or_insert_with(|| vec![DOp::default(); self.modulus]);
-            row[entry.component] =
-                row[entry.component].add(&shift_free_from_json(&entry.differentiations)?);
+            row[entry.component] = row[entry.component].add(&decode_shift_free_terms(
+                &entry.differentiations,
+                usize::MAX,
+            )?);
         }
         let division = ForwardDivision {
             multiplier,

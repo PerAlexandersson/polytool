@@ -227,9 +227,7 @@ mod tests {
 
     // -- Ehrhart / h*-vector tests --
 
-    fn q(n: i64, d: i64) -> Q {
-        Q::new(BigInt::from(n), BigInt::from(d))
-    }
+    use crate::recurrence::algebra::ratio as q;
 
     #[test]
     fn test_hstar_to_ehrhart_simplex() {

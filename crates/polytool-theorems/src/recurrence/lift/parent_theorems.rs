@@ -222,12 +222,10 @@ pub use recurrence_equality::{
 #[doc(hidden)]
 pub mod registry;
 use registry::{
-    any_proof, route, DiscoveryPhase, DiscoveryPolicy, DiscoveryReplayPolicy, ParentPolicy,
-    RoutePolicy, StartPolicy,
+    route, DiscoveryPhase, DiscoveryPolicy, DiscoveryReplayPolicy, ParentPolicy, RoutePolicy,
+    StartPolicy,
 };
-pub(in crate::recurrence) use registry::{
-    ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute,
-};
+pub(in crate::recurrence) use registry::{ParentRegion, ParentStage, TheoremRoute};
 // The route certificates and the JSON form of the reports.
 mod certificate;
 mod wire;
@@ -248,6 +246,27 @@ pub const REAL_ROOTEDNESS_THEOREM_SCHEMA: &str = "polytool.recurrence-real-roote
 /// Rows generated beyond the seeds for root-region certificates and the
 /// exact row checks that refute a root region.
 const GENERATED_ROWS: usize = 12;
+
+// Keep each route's mathematical documentation beside its implementation.
+macro_rules! theorem_entry_point {
+    ($(#[$doc:meta])* $name:ident, $variant:ident) => {
+        $(#[$doc])*
+        pub fn $name(
+            rule: &Recurrence,
+            first_index: usize,
+            seeds: &[Vec<BigRational>],
+            options: &RealRootednessTheoremOptions,
+        ) -> Result<RealRootednessTheoremReport, RecurrenceError> {
+            check_real_rootedness_theorem(
+                RealRootednessTheorem::$variant,
+                rule,
+                first_index,
+                seeds,
+                options,
+            )
+        }
+    };
+}
 
 macro_rules! define_theorem_routes {
     ($( $(#[$doc:meta])* $variant:ident, $module:ident, $name:literal,

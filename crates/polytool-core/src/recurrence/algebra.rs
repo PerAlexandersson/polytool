@@ -36,6 +36,12 @@ pub fn q(value: i64) -> Q {
     Q::from_integer(BigInt::from(value))
 }
 
+/// Exact rational with the given numerator and nonzero denominator.
+#[doc(hidden)]
+pub fn ratio(numerator: i64, denominator: i64) -> Q {
+    Q::new(numerator.into(), denominator.into())
+}
+
 pub fn q_usize(value: usize) -> Q {
     Q::from_integer(BigInt::from(value))
 }

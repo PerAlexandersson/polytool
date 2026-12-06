@@ -929,9 +929,7 @@ mod tests {
             .map(|n| {
                 (0..n + 3)
                     .map(|_| {
-                        state = state
-                            .wrapping_mul(6364136223846793005)
-                            .wrapping_add(1442695040888963407);
+                        state = exact_algebra::test_random::lcg64(state);
                         q(((state >> 33) % 7) as i64 - 3)
                     })
                     .collect()

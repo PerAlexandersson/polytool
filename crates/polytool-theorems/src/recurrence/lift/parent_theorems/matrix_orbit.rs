@@ -390,38 +390,15 @@ pub fn verify_matrix_orbit(report: &MatrixOrbitReport) -> Result<(), RecurrenceE
     Ok(())
 }
 
+theorem_entry_point! {
 /// Prove a scalar recurrence by automatic interlacing-matrix orbit recognition.
 ///
 /// # Errors
 /// Returns [`RecurrenceError`] for an invalid recurrence record or seed data.
-pub fn check_matrix_orbit_theorem(
-    rule: &Recurrence,
-    first: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::MatrixOrbit,
-        rule,
-        first,
-        seeds,
-        options,
-    )
+check_matrix_orbit_theorem, MatrixOrbit
 }
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: theorem_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("matrix-orbit"),
-    discovery: DiscoveryPolicy::WhenStronger,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
-    in_degree_law_reversal_menu: false,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         // The PF-parent menu requests a root ray. This splitting-only route
@@ -429,6 +406,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::OpenNonpositiveRay,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, theorem_report)
 };
 fn theorem_report(
     rule: &Recurrence,
@@ -465,7 +443,12 @@ fn theorem_report(
         "matrix annihilation and every prescribed scalar seed agree exactly",
         Ok("identity over Q[x] and recurrence uniqueness".into()),
     ));
-    report.hypotheses.push(exact_hypothesis("interlacing_matrix", "nonnegative affine entries satisfy every quantified pencil, the seed is ordered PF, and projection weights are nonnegative", Ok(format!("{} exact universal pencil checks",c.pencils.len()))));
+    report.hypotheses.push(exact_hypothesis(
+        "interlacing_matrix",
+        "nonnegative affine entries satisfy every quantified pencil, the seed is ordered PF, \
+         and projection weights are nonnegative",
+        Ok(format!("{} exact universal pencil checks", c.pencils.len())),
+    ));
     report.hypotheses.push(exact_hypothesis(
         "nonzero_projection",
         "every projected row is nonzero",
@@ -476,9 +459,16 @@ fn theorem_report(
     ));
     report.certificate = Some(RouteCertificate::MatrixOrbit(Box::new(checked)));
     Ok(report.finish(RealRootednessTheoremConclusion {
-        first_index: first, zero_residue_classes: None, interlacing_from: None, interlacing: None,
-        simple_roots: false, root_region: None,
-        statement: format!("every P_n, n >= {first}, is nonzero and real-rooted by a stationary interlacing-matrix orbit; no consecutive interlacing or simplicity is asserted"),
+        first_index: first,
+        zero_residue_classes: None,
+        interlacing_from: None,
+        interlacing: None,
+        simple_roots: false,
+        root_region: None,
+        statement: format!(
+            "every P_n, n >= {first}, is nonzero and real-rooted by a stationary \
+             interlacing-matrix orbit; no consecutive interlacing or simplicity is asserted"
+        ),
     }))
 }
 pub(super) fn verify_certificate_in_report(

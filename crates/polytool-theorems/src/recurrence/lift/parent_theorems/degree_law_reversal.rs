@@ -245,26 +245,22 @@ pub fn check_degree_law_reversal_theorem(
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: "Polynomial reversal: reciprocal nonzero roots, with possible additional zeros at 0",
     phase: DiscoveryPhase::AfterDirectLifts,
     after_direct_eligible: Some(should_try_after_direct),
-    replay: ParentReplayPolicy::RecordedRoute,
     discovery_replay: DiscoveryReplayPolicy::TrailingClosure {
         premature_error: "reversal is recorded before a direct proof or lift",
     },
-    check_at_supplied_seeds: reversal_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("degree-law reversal"),
     discovery: DiscoveryPolicy::WhenApplicable,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
-    in_degree_law_reversal_menu: false,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(
+        "Polynomial reversal: reciprocal nonzero roots, with possible additional zeros at 0",
+        reversal_report,
+    )
 };
 
 fn reversal_report(

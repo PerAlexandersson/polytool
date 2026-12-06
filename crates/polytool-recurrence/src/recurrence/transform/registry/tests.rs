@@ -2,9 +2,7 @@
 
 use super::*;
 
-fn r(n: i64, d: i64) -> Q {
-    Q::new(BigInt::from(n), BigInt::from(d))
-}
+use polytool_core::recurrence::algebra::ratio as r;
 
 fn row(coefficients: &[i64]) -> Vec<Q> {
     vec_poly::trim(&coefficients.iter().map(|&c| q(c)).collect::<Vec<_>>())
@@ -12,11 +10,7 @@ fn row(coefficients: &[i64]) -> Vec<Q> {
 
 /// `rows[i][j]` is the coefficient of `n^i x^j`.
 fn bivar(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&c| q(c)).collect())
-            .collect(),
-    )
+    BivarPoly::from_integer_rows(rows)
 }
 
 fn term(offset: usize, derivative: usize, coefficient: BivarPoly) -> RecurrenceTerm {

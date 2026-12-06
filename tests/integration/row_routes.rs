@@ -2,29 +2,14 @@
 //! proved upstream by these routes, negative cases, tampered certificates
 //! and the parent provers.
 
+use crate::common::{
+    bivar as b, catalog_identifying_rows as catalog, hypothesis, q, rows, tampered,
+};
 use num_bigint::BigInt;
 use polytool::recurrence::*;
 
-use crate::common::{q, rows};
-
-fn b(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&n| q(n)).collect())
-            .collect(),
-    )
-}
-
 fn options() -> RealRootednessTheoremOptions {
     RealRootednessTheoremOptions::default()
-}
-
-/// The catalog family: rule, identifying seeds and first index.
-fn catalog(id: &str) -> (Recurrence, Vec<Vec<BigRational>>, usize) {
-    let entry = polytool::oeis::by_id(id).unwrap();
-    let (rule, rows) = entry.recurrence_parts().unwrap();
-    let count = rule.generation_initial_count(entry.recurrence_first_index, rows.len());
-    (rule, rows[..count].to_vec(), entry.recurrence_first_index)
 }
 
 fn integer(p: &[BigRational]) -> Vec<BigInt> {
@@ -38,21 +23,6 @@ fn integer(p: &[BigRational]) -> Vec<BigInt> {
     p.iter()
         .map(|c| c.numer() * (&common / c.denom()))
         .collect()
-}
-
-fn hypothesis<'a>(report: &'a RealRootednessTheoremReport, name: &str) -> &'a LiftHypothesis {
-    report
-        .hypotheses
-        .iter()
-        .find(|h| h.name == name)
-        .unwrap_or_else(|| panic!("no hypothesis {name}"))
-}
-
-fn tampered(report: &RealRootednessTheoremReport, edit: impl Fn(&mut serde_json::Value)) -> bool {
-    let mut value = serde_json::to_value(report).unwrap();
-    edit(&mut value);
-    let report: RealRootednessTheoremReport = serde_json::from_value(value).unwrap();
-    report.verify().is_err()
 }
 
 // ---------------------------------------------------------------------------

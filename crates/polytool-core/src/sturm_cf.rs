@@ -21,9 +21,9 @@
 //! [`crate::check_weak_interlacing`]; for the Sturm chain itself see
 //! [`crate::sturm`].
 
-use crate::vec_poly::{coeff, degree, is_zero, neg, scale, sub, trim};
+use crate::vec_poly::{coeff, degree, is_zero, neg, trim};
 use num_rational::BigRational;
-use num_traits::{Signed, Zero};
+use num_traits::Signed;
 use std::error::Error;
 use std::fmt;
 
@@ -282,23 +282,7 @@ pub fn check_sturm_continued_fraction_certificate_with_options(
 }
 
 fn div_rem(a: &[BigRational], b: &[BigRational]) -> (Vec<BigRational>, Vec<BigRational>) {
-    assert!(!is_zero(b), "division by zero polynomial");
-    let mut remainder = trim(a);
-    let b = trim(b);
-    if remainder.len() < b.len() {
-        return (vec![BigRational::zero()], remainder);
-    }
-
-    let mut quotient = vec![BigRational::zero(); remainder.len() - b.len() + 1];
-    let b_lc = b[b.len() - 1].clone();
-    while remainder.len() >= b.len() && !is_zero(&remainder) {
-        let degree_diff = remainder.len() - b.len();
-        let coeff = remainder[remainder.len() - 1].clone() / &b_lc;
-        quotient[degree_diff] += &coeff;
-        let mut subtract = vec![BigRational::zero(); degree_diff];
-        subtract.extend(scale(&b, &coeff));
-        remainder = sub(&remainder, &subtract);
-    }
+    let (quotient, remainder) = crate::factorization::div_rem_q(a, b);
     (trim(&quotient), trim(&remainder))
 }
 
@@ -309,11 +293,8 @@ fn all_coefficients_positive(p: &[BigRational]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use num_bigint::BigInt;
 
-    fn q(n: i64) -> BigRational {
-        BigRational::from_integer(BigInt::from(n))
-    }
+    use crate::recurrence::algebra::q;
 
     #[test]
     fn checks_basic_positive_linear_chain() {

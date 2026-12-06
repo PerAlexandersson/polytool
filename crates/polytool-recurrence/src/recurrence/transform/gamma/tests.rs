@@ -8,11 +8,7 @@ fn row(coefficients: &[i64]) -> Vec<Q> {
 
 /// `rows[i][j]` is the coefficient of `n^i x^j`.
 fn bivar(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&c| q(c)).collect())
-            .collect(),
-    )
+    BivarPoly::from_integer_rows(rows)
 }
 
 fn catalog(id: &str) -> (Recurrence, Vec<Vec<Q>>, usize) {

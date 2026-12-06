@@ -675,9 +675,7 @@ pub use polytool_core::recurrence::algebra::q as integer;
 mod tests {
     use super::*;
 
-    fn q(a: i64, b: i64) -> Q {
-        Q::new(BigInt::from(a), BigInt::from(b))
-    }
+    use polytool_core::recurrence::algebra::ratio as q;
 
     #[test]
     fn signs_and_comparisons_are_exact() {

@@ -1,6 +1,6 @@
 //! Exact row generating functions, including seed corrections and cancellation.
 
-use crate::common::q;
+use crate::common::row;
 use num_traits::One;
 use ore_algebra::BivariatePolynomial as B;
 use polytool::recurrence::{
@@ -9,9 +9,6 @@ use polytool::recurrence::{
 };
 use polytool::vec_poly;
 
-fn row(p: &[i64]) -> Vec<Q> {
-    p.iter().map(|&c| q(c)).collect()
-}
 fn rule(terms: &[(usize, &[i64])]) -> Recurrence {
     Recurrence {
         terms: terms

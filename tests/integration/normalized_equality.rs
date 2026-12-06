@@ -7,7 +7,7 @@
 //! (a scalar that vanishes, a wrong shift), replay and tampering, and the
 //! transfer of a proved root region.
 
-use crate::common::q;
+use crate::common::{bivar, q, rows};
 use num_bigint::BigInt;
 use polytool::oeis;
 use polytool::real_rootedness::RealInterval;
@@ -16,30 +16,13 @@ use polytool::recurrence::{
     certify_recurrence_normalization, find_basis_map_lifts,
     transfer_real_rootedness_along_normalization, BasisMap, BasisMapImageOptions, BasisMapLibrary,
     BasisMapLibraryOptions, BasisMapLiftCertification, BasisMapLiftSearchOptions, BigRational,
-    BivarPoly, NormalizationTransferDirection, NormalizedEqualityOptions,
+    NormalizationTransferDirection, NormalizedEqualityOptions,
     NormalizedRecurrenceEqualityCertificate, Recurrence, RecurrenceJson, RecurrenceNormalization,
     RecurrenceTerm, RootEndpoint, RootInterval, NORMALIZED_RECURRENCE_EQUALITY_SCHEMA,
 };
 use std::sync::Arc;
 
 type Q = BigRational;
-
-/// `coeffs[i][j]` is the coefficient of `n^i x^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        coeffs
-            .iter()
-            .map(|row| row.iter().map(|&c| q(c)).collect())
-            .collect(),
-    )
-}
-
-fn rows(values: &[&[i64]]) -> Vec<Vec<Q>> {
-    values
-        .iter()
-        .map(|row| row.iter().map(|&c| q(c)).collect())
-        .collect()
-}
 
 /// `f(n, x) P_n = c(n, x) P_(n-1)` from the seeds.
 fn first_order(

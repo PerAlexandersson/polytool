@@ -1032,9 +1032,7 @@ mod reference {
 mod tests {
     use super::*;
 
-    fn q(n: i64) -> Q {
-        Q::from_integer(n.into())
-    }
+    use crate::recurrence::algebra::q;
 
     fn frac(n: i64, d: i64) -> Q {
         Q::new(n.into(), d.into())
@@ -1135,9 +1133,7 @@ mod tests {
     fn refinement_matches_the_dyadic_rational_reference() {
         let mut state = 0x5eed_c0de_u64;
         let mut next = || {
-            state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            state = exact_algebra::test_random::lcg64(state);
             (state >> 33) as i64
         };
         let mut compared = 0;

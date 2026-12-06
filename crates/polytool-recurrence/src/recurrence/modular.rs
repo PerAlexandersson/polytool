@@ -307,35 +307,8 @@ fn recurrence_system_consistent_mod_supports(
         };
     }
 
-    let denom_start: usize = 0;
-    let denom_w = opts.denom_var_deg + 1;
-    let num_denom_vars = (opts.denom_idx_deg + 1) * denom_w - 1;
-    let denom_col = |i: usize, j: usize| -> usize {
-        let flat = i * denom_w + j;
-        denom_start + flat - 1
-    };
-
-    let coeff_start = denom_start + num_denom_vars;
-    let vars_per_coeff = (opts.idx_deg + 1) * (opts.var_deg + 1);
-    let sign_family_count = if opts.alternating_sign { 2 } else { 1 };
-    let num_coeff_vars = opts.rec_len * (opts.diff_deg + 1) * sign_family_count * vars_per_coeff;
-    let coeff_col = |r: usize, d: usize, sign_idx: usize, i: usize, j: usize| -> usize {
-        coeff_start
-            + (((r - 1) * (opts.diff_deg + 1) + d) * sign_family_count + sign_idx) * vars_per_coeff
-            + i * (opts.var_deg + 1)
-            + j
-    };
-
-    let inhomo_start = coeff_start + num_coeff_vars;
-    let inhomo_w = opts.inhomo_var_deg + 1;
-    let num_inhomo_vars = if opts.homogeneous {
-        0
-    } else {
-        (opts.inhomo_idx_deg + 1) * inhomo_w
-    };
-    let inhomo_col = |i: usize, j: usize| -> usize { inhomo_start + i * inhomo_w + j };
-
-    let num_vars = inhomo_start + num_inhomo_vars;
+    let layout = ScalarFitLayout::new(opts, LeaderChart::CONSTANT);
+    let num_vars = layout.num_vars;
     if num_vars == 0 {
         return ModularSystemResult {
             consistent: true,
@@ -401,7 +374,7 @@ fn recurrence_system_consistent_mod_supports(
     let row_index = |eq_idx: usize, l: usize| -> usize { eq_idx * eqs_per_nn + l };
     let power_indices = n_power_table.first().map(Vec::as_slice).unwrap_or(&[]);
 
-    if num_denom_vars > 0 {
+    if layout.coefficient_start > 0 {
         for (i, _) in power_indices
             .iter()
             .enumerate()
@@ -411,7 +384,7 @@ fn recurrence_system_consistent_mod_supports(
                 if i == 0 && j == 0 {
                     continue;
                 }
-                let col = denom_col(i, j);
+                let col = layout.denom_col(i, j);
                 for (eq_idx, nn) in (opts.rec_len + 1..=m).enumerate() {
                     let n_power = n_power_table[eq_idx][i];
                     if n_power == 0 {
@@ -443,10 +416,10 @@ fn recurrence_system_consistent_mod_supports(
             .enumerate()
             .take(opts.diff_deg + 1)
         {
-            for sign_idx in 0..sign_family_count {
+            for sign_idx in 0..layout.sign_family_count {
                 for (i, _) in power_indices.iter().enumerate().take(opts.idx_deg + 1) {
                     for j in 0..=opts.var_deg {
-                        let col = coeff_col(r, d, sign_idx, i, j);
+                        let col = layout.coeff_col(r, d, sign_idx, i, j);
                         for (eq_idx, nn) in (opts.rec_len + 1..=m).enumerate() {
                             let n_power = n_power_table[eq_idx][i];
                             let n_factor = if sign_idx == 1 && nn % 2 == 1 {
@@ -484,7 +457,7 @@ fn recurrence_system_consistent_mod_supports(
                 if j > max_t_deg {
                     continue;
                 }
-                let col = inhomo_col(i, j);
+                let col = layout.inhomo_col(i, j);
                 for (eq_idx, n_powers) in n_power_table.iter().enumerate() {
                     let n_power = n_powers[i];
                     if n_power != 0 {
@@ -563,35 +536,8 @@ fn recurrence_solution_holds_from_mod_images(
         return true;
     }
 
-    let denom_start: usize = 0;
-    let denom_w = opts.denom_var_deg + 1;
-    let num_denom_vars = (opts.denom_idx_deg + 1) * denom_w - 1;
-    let denom_col = |i: usize, j: usize| -> usize {
-        let flat = i * denom_w + j;
-        denom_start + flat - 1
-    };
-
-    let coeff_start = denom_start + num_denom_vars;
-    let vars_per_coeff = (opts.idx_deg + 1) * (opts.var_deg + 1);
-    let sign_family_count = if opts.alternating_sign { 2 } else { 1 };
-    let num_coeff_vars = opts.rec_len * (opts.diff_deg + 1) * sign_family_count * vars_per_coeff;
-    let coeff_col = |r: usize, d: usize, sign_idx: usize, i: usize, j: usize| -> usize {
-        coeff_start
-            + (((r - 1) * (opts.diff_deg + 1) + d) * sign_family_count + sign_idx) * vars_per_coeff
-            + i * (opts.var_deg + 1)
-            + j
-    };
-
-    let inhomo_start = coeff_start + num_coeff_vars;
-    let inhomo_w = opts.inhomo_var_deg + 1;
-    let num_inhomo_vars = if opts.homogeneous {
-        0
-    } else {
-        (opts.inhomo_idx_deg + 1) * inhomo_w
-    };
-    let inhomo_col = |i: usize, j: usize| -> usize { inhomo_start + i * inhomo_w + j };
-
-    let num_vars = inhomo_start + num_inhomo_vars;
+    let layout = ScalarFitLayout::new(opts, LeaderChart::CONSTANT);
+    let num_vars = layout.num_vars;
     if solution.len() != num_vars {
         return false;
     }
@@ -638,7 +584,7 @@ fn recurrence_solution_holds_from_mod_images(
             let rhs = mod_neg(cur_l, modulus);
             let mut lhs = 0;
 
-            if num_denom_vars > 0 {
+            if layout.coefficient_start > 0 {
                 for (i, &n_power) in n_powers.iter().enumerate().take(opts.denom_idx_deg + 1) {
                     for j in 0..=opts.denom_var_deg {
                         if i == 0 && j == 0 {
@@ -654,7 +600,7 @@ fn recurrence_solution_holds_from_mod_images(
                         add_modular_solution_term(
                             &mut lhs,
                             solution,
-                            denom_col(i, j),
+                            layout.denom_col(i, j),
                             mod_mul(pc, n_power, modulus),
                             modulus,
                         );
@@ -668,7 +614,7 @@ fn recurrence_solution_holds_from_mod_images(
                     .enumerate()
                     .take(opts.diff_deg + 1)
                 {
-                    for sign_idx in 0..sign_family_count {
+                    for sign_idx in 0..layout.sign_family_count {
                         for (i, &n_power) in n_powers.iter().enumerate().take(opts.idx_deg + 1) {
                             let n_factor = if sign_idx == 1 && nn % 2 == 1 {
                                 mod_neg(n_power, modulus)
@@ -686,7 +632,7 @@ fn recurrence_solution_holds_from_mod_images(
                                 add_modular_solution_term(
                                     &mut lhs,
                                     solution,
-                                    coeff_col(r, d, sign_idx, i, j),
+                                    layout.coeff_col(r, d, sign_idx, i, j),
                                     mod_neg(mod_mul(rc, n_factor, modulus), modulus),
                                     modulus,
                                 );
@@ -701,7 +647,7 @@ fn recurrence_solution_holds_from_mod_images(
                     add_modular_solution_term(
                         &mut lhs,
                         solution,
-                        inhomo_col(i, l),
+                        layout.inhomo_col(i, l),
                         mod_neg(n_power, modulus),
                         modulus,
                     );

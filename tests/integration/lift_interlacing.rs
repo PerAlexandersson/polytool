@@ -5,12 +5,11 @@
 //! rule of row factors with a constant exponent, near misses (`n`-dependent
 //! operators, parents without a proved interlacing) and replay.
 
+use crate::common::{bivar, q};
 use num_bigint::BigInt;
 use polytool::check_weak_interlacing_bigint_coeffs;
 use polytool::oeis;
 use polytool::recurrence::*;
-
-use crate::common::q;
 
 fn integer(row: &[BigRational]) -> Vec<BigInt> {
     row.iter()
@@ -19,16 +18,6 @@ fn integer(row: &[BigRational]) -> Vec<BigInt> {
             c.to_integer()
         })
         .collect()
-}
-
-/// `coeffs[i][j]` = coefficient of `n^i t^j`.
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        coeffs
-            .iter()
-            .map(|r| r.iter().map(|&v| q(v)).collect())
-            .collect(),
-    )
 }
 
 /// `P_n = sum c_k(n, t) D^d P_(n-k)` from `(k, d, c_k)`.

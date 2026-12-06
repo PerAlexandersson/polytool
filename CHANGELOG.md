@@ -10,6 +10,7 @@
   followed by `cargo test` no longer compiles the whole crate stack twice.
 - Standalone MCP, web and Python builds now pin their dependencies. The MCP
   installer uses the same locked versions as the release build.
+- Add integer row and monomial constructors for `BivarPoly`.
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command

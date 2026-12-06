@@ -91,7 +91,7 @@ fn former_finite_field_kernels_agree_on_random_and_adversarial_inputs() {
                     .map(|_| {
                         (0..columns)
                             .map(|_| {
-                                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                                seed = exact_algebra::test_random::lcg64_with_increment(seed, 1);
                                 (seed >> 32) % prime
                             })
                             .collect()

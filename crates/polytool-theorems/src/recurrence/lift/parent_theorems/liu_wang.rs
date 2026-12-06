@@ -67,6 +67,7 @@ const REFERENCE: &str = "L. L. Liu and Y. Wang, A unified approach to polynomial
      their Corollary 2.4), with nonnegativity of the coefficients replaced by an exact \
      induction keeping every root in (-inf, 0)";
 
+theorem_entry_point! {
 /// Check the Liu--Wang theorem (module documentation of the `liu_wang`
 /// submodule, summarized here) for the family given by `rule`,
 /// `first_index` and the seed rows `seeds` (the rule applies from
@@ -130,32 +131,12 @@ const REFERENCE: &str = "L. L. Liu and Y. Wang, A unified approach to polynomial
 /// assert!(report.is_proved());
 /// report.verify().unwrap();
 /// ```
-pub fn check_liu_wang_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<BigRational>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::LiuWang,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_liu_wang_theorem, LiuWang
 }
 
 /// The registry entry of the Liu--Wang theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: liu_wang_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -165,6 +146,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::OpenNonpositiveRay,
         record_only_if_applicable: false,
     },
+    ..RoutePolicy::direct(REFERENCE, liu_wang_report)
 };
 
 /// The check with the induction at the given (normalized) seeds.

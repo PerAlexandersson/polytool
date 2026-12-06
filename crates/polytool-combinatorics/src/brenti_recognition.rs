@@ -757,9 +757,7 @@ fn nonnegative_solution(a: &[Vec<Q>], b: &[Q], num_vars: usize) -> Option<Vec<Q>
 mod tests {
     use super::*;
 
-    fn q(v: i64) -> Q {
-        Q::from_integer(BigInt::from(v))
-    }
+    use polytool_core::recurrence::algebra::q;
 
     fn qm(rows: &[&[i64]]) -> Vec<Vec<Q>> {
         rows.iter()
@@ -840,9 +838,7 @@ mod tests {
     fn simplex_matches_brute_force_on_random_systems() {
         let mut state: u64 = 0x2545_f491_4f6c_dd1d;
         let mut next = |modulus: u64| -> i64 {
-            state = state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
+            state = exact_algebra::test_random::lcg64(state);
             ((state >> 33) % modulus) as i64
         };
         let (mut feasible, mut infeasible) = (0, 0);

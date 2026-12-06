@@ -5,13 +5,13 @@ use super::certify::{
     GammaLiftParent, MAX_GAMMA_LIFT_CHECKED_ROWS, MAX_GAMMA_LIFT_INDEX_SHIFT,
 };
 use crate::recurrence::lift::hadamard_factor::prepare::prepare_lift_rule;
+use crate::recurrence::rational_rows_from_integers as integer_rows;
 use crate::recurrence::{
     format_rational_coeff, BivarPoly, DegreeSchedule, Recurrence, RecurrenceError, RecurrenceJson,
     RecurrenceTerm, RecurrenceTransformation, VeroneseSectionGauge,
 };
 use crate::vec_poly;
 use crate::BigRational;
-use num_bigint::BigInt;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 
@@ -20,33 +20,20 @@ type Q = BigRational;
 /// JSON schema tag of a serialized [`GammaLiftReport`].
 pub const GAMMA_LIFTS_SCHEMA: &str = "polytool.recurrence-gamma-lifts.v1";
 
-/// `sum c n^i x^j` from the monomials `(i, j, c)`.
-fn bivariate(monomials: &[(usize, usize, i64)]) -> BivarPoly {
-    let n_size = monomials.iter().map(|m| m.0 + 1).max().unwrap_or(1);
-    let x_size = monomials.iter().map(|m| m.1 + 1).max().unwrap_or(1);
-    let mut coeffs = vec![vec![Q::zero(); x_size]; n_size];
-    for &(i, j, c) in monomials {
-        coeffs[i][j] += Q::from_integer(BigInt::from(c));
-    }
-    BivarPoly::from_coefficients_normalized(coeffs)
-}
-
-fn integer_rows(rows: &[&[i64]]) -> Vec<Vec<Q>> {
-    rows.iter()
-        .map(|row| {
-            row.iter()
-                .map(|&c| Q::from_integer(BigInt::from(c)))
-                .collect()
-        })
-        .collect()
-}
-
 /// `P_n = (1 + (c (n - 1) + e) x) P_(n-1) + c x (1 - x) P'_(n-1)`.
 fn derivative_rule(c: i64, e: i64) -> Recurrence {
     Recurrence {
         terms: vec![
-            RecurrenceTerm::new(1, 0, bivariate(&[(0, 0, 1), (1, 1, c), (0, 1, e - c)])),
-            RecurrenceTerm::new(1, 1, bivariate(&[(0, 1, c), (0, 2, -c)])),
+            RecurrenceTerm::new(
+                1,
+                0,
+                BivarPoly::from_integer_monomials(&[(0, 0, 1), (1, 1, c), (0, 1, e - c)]),
+            ),
+            RecurrenceTerm::new(
+                1,
+                1,
+                BivarPoly::from_integer_monomials(&[(0, 1, c), (0, 2, -c)]),
+            ),
         ],
         denominator: None,
         inhomogeneous: None,
@@ -98,12 +85,17 @@ impl GammaLiftParent {
                 RecurrenceTerm::new(
                     1,
                     0,
-                    bivariate(&[(0, 0, -1), (0, 1, -1), (1, 0, 2), (1, 1, 2)]),
+                    BivarPoly::from_integer_monomials(&[
+                        (0, 0, -1),
+                        (0, 1, -1),
+                        (1, 0, 2),
+                        (1, 1, 2),
+                    ]),
                 ),
                 RecurrenceTerm::new(
                     2,
                     0,
-                    bivariate(&[
+                    BivarPoly::from_integer_monomials(&[
                         (0, 0, 2),
                         (0, 1, -4),
                         (0, 2, 2),
@@ -113,7 +105,7 @@ impl GammaLiftParent {
                     ]),
                 ),
             ],
-            denominator: Some(bivariate(&[(0, 0, 1), (1, 0, 1)])),
+            denominator: Some(BivarPoly::from_integer_monomials(&[(0, 0, 1), (1, 0, 1)])),
             inhomogeneous: None,
         };
         Self {

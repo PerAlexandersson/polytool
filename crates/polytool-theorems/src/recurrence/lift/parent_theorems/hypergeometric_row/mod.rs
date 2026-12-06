@@ -157,6 +157,7 @@ const MAX_FIRST_COEFFICIENT_DEGREE: usize = 3;
 /// Recombination budget of the bivariate factorizations.
 const FACTORIZATION_BUDGET: usize = 256;
 
+theorem_entry_point! {
 /// Check the row-hypergeometric theorem (module documentation) for the
 /// family of `rule`, `first_index` and `seeds`.
 ///
@@ -181,32 +182,12 @@ const FACTORIZATION_BUDGET: usize = 256;
 /// # Errors
 ///
 /// Errors parsing or normalizing the recurrence and seeds.
-pub fn check_hypergeometric_row_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::HypergeometricRow,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_hypergeometric_row_theorem, HypergeometricRow
 }
 
 /// The registry entry of the row-hypergeometric theorem ([`super::registry::ROUTES`]).
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: hypergeometric_row_report,
     start_policy: StartPolicy::MovesStart,
-    is_preferred: any_proof,
-    certificate_name: None,
     discovery: DiscoveryPolicy::Always,
     in_residue_class_menu: true,
     in_index_section_menu: true,
@@ -216,6 +197,7 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
         region: ParentRegion::Unrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, hypergeometric_row_report)
 };
 
 /// The theorem at the supplied seeds.

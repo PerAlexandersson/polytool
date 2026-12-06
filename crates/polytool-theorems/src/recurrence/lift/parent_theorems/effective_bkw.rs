@@ -7,44 +7,17 @@ use crate::bkw::effective::{
 
 const REFERENCE:&str="Effective dominant-pair sign-grid theorem: exact rational partial fractions, pointwise remainder domination, continuous phase crossings and degree closure";
 
+theorem_entry_point! {
 /// Prove a stationary recurrence by an exact effective-BKW certificate.
 ///
 /// # Errors
 /// Returns [`RecurrenceError`] for malformed recurrence/seed data.
-pub fn check_effective_bkw_theorem(
-    rule: &Recurrence,
-    first: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::EffectiveBkw,
-        rule,
-        first,
-        seeds,
-        options,
-    )
+check_effective_bkw_theorem, EffectiveBkw
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: theorem_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("effective-bkw"),
-    discovery: DiscoveryPolicy::WhenStronger,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
-    in_degree_law_reversal_menu: false,
-    parent: ParentPolicy {
-        stage: ParentStage::WhileUnproved,
-        region: ParentRegion::OpenNonpositiveRay,
-        record_only_if_applicable: true,
-    },
+    ..RoutePolicy::direct(REFERENCE, theorem_report)
 };
 
 fn theorem_report(
@@ -183,8 +156,18 @@ pub(super) fn theorem_report_with_mode(
     }
     let tail_first = checked.request.generating_function.first_index;
     report.certificate = Some(RouteCertificate::EffectiveBkw(Box::new(checked)));
-    Ok(report.finish(RealRootednessTheoremConclusion{first_index:tail_first,zero_residue_classes:None,interlacing_from:None,interlacing:None,simple_roots:true,root_region:root_region.as_ref().map(open_root_interval),
-        statement:format!("every P_n, n >= {tail_first}, is nonzero and has only simple real zeros by an exact effective-BKW sign-grid certificate")}))
+    Ok(report.finish(RealRootednessTheoremConclusion {
+        first_index: tail_first,
+        zero_residue_classes: None,
+        interlacing_from: None,
+        interlacing: None,
+        simple_roots: true,
+        root_region: root_region.as_ref().map(open_root_interval),
+        statement: format!(
+            "every P_n, n >= {tail_first}, is nonzero and has only simple real zeros \
+             by an exact effective-BKW sign-grid certificate"
+        ),
+    }))
 }
 pub(super) fn verify_certificate_in_report(
     c: &EffectiveBkwReport,

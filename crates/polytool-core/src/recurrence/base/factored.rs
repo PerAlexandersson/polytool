@@ -541,10 +541,7 @@ mod tests {
 
     fn poly(rows: &[&[i64]]) -> BivarPoly {
         BivarPoly {
-            coeffs: rows
-                .iter()
-                .map(|row| row.iter().map(|&entry| br(entry, 1)).collect())
-                .collect(),
+            coeffs: crate::recurrence::rational_rows_from_integers(rows),
         }
     }
 

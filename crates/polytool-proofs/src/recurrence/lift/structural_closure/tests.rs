@@ -13,9 +13,7 @@ fn record(id: &str) -> RecurrenceJson {
 fn newton_screen_matches_the_rational_oracle() {
     let mut state = 0x5EED_5C01u64;
     let mut next = |bound: u64| {
-        state = state
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
+        state = exact_algebra::test_random::lcg64(state);
         (state >> 33) % bound
     };
     for round in 0..3_000 {

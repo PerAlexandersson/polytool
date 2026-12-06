@@ -19,6 +19,7 @@ pub struct HalfStepLagCertificate {
     pub seed_weights: Vec<String>,
 }
 
+theorem_entry_point! {
 /// Apply the seeded half-step lag window theorem. Coefficients of the
 /// normalized predecessor are exactly 1 and xD, and the delayed coefficient
 /// is c(n)x with c(n)>0. The first k seeds must be 1. No finite fit is used
@@ -26,40 +27,16 @@ pub struct HalfStepLagCertificate {
 ///
 /// # Errors
 /// Invalid recurrence records or seed normalization.
-pub fn check_half_step_lag_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::HalfStepLag,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_half_step_lag_theorem, HalfStepLag
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: half_step_lag_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("seeded half-step lag window"),
     discovery: DiscoveryPolicy::WhenApplicable,
     in_residue_class_menu: true,
     in_index_section_menu: true,
     in_degree_law_reversal_menu: true,
-    parent: ParentPolicy {
-        stage: ParentStage::WhileUnproved,
-        region: ParentRegion::OpenNonpositiveRay,
-        record_only_if_applicable: true,
-    },
+    ..RoutePolicy::direct(REFERENCE, half_step_lag_report)
 };
 
 fn recognize(rule: &Recurrence) -> Result<(usize, IndexFunction), String> {
@@ -270,9 +247,7 @@ mod tests {
 #[cfg(test)]
 mod boundary_tests {
     use super::*;
-    fn q(n: i64) -> Q {
-        Q::from_integer(n.into())
-    }
+    use crate::recurrence::algebra::q;
     #[test]
     fn lag_one_and_arbitrary_positive_rational_index_weights() {
         let rule = Recurrence {

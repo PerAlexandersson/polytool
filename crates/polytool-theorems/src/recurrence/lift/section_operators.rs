@@ -282,21 +282,14 @@ pub fn section_row(row: &[BigRational], modulus: usize, residue: usize) -> Vec<B
 mod tests {
     use super::super::super::implicit::algebra::{from_theta, ThetaOp};
     use super::*;
-    use num_bigint::BigInt;
 
-    fn q(value: i64) -> BigRational {
-        BigRational::from_integer(BigInt::from(value))
-    }
+    use crate::recurrence::algebra::q;
 
     /// A deterministic pseudo-random operator with `n`-dependent coefficients.
     fn sample_operator(seed: u64, max_shift: usize, max_order: usize) -> DOp {
-        let mut state = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        let mut state = exact_algebra::test_random::lcg64(seed);
         let mut next = move || {
-            state = state
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            state = exact_algebra::test_random::lcg64(state);
             ((state >> 33) % 7) as i64 - 3
         };
         let mut op = DOp::default();

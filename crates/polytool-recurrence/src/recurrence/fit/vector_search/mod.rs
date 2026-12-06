@@ -7,6 +7,60 @@ use exact_algebra::rational::{add_big_rationals, multiply_big_rationals, subtrac
 use num_traits::One;
 use num_traits::Zero;
 
+type VectorStates = Vec<Vec<Vec<BigRational>>>;
+
+fn companion_transitions(
+    states: &[Vec<Vec<BigRational>>],
+    first_index: usize,
+    lag: usize,
+    component_dimension: usize,
+) -> Result<(VectorStates, VectorStates, Vec<usize>), VectorRecurrenceFitError> {
+    let transitions = states.len() - lag;
+    let mut sources = Vec::with_capacity(transitions);
+    let mut targets = Vec::with_capacity(transitions);
+    let mut source_indices = Vec::with_capacity(transitions);
+    for latest in lag - 1..states.len() - 1 {
+        let mut companion = Vec::with_capacity(lag * component_dimension);
+        for state in &states[latest + 1 - lag..=latest] {
+            companion.extend(state.iter().cloned());
+        }
+        sources.push(companion);
+        targets.push(states[latest + 1].clone());
+        source_indices.push(first_index.checked_add(latest).ok_or(
+            VectorRecurrenceFitError::IndexOverflow {
+                first_index,
+                offset: latest,
+            },
+        )?);
+    }
+    Ok((sources, targets, source_indices))
+}
+
+fn vector_equation_degree(
+    target_states: &[Vec<Vec<BigRational>>],
+    derivatives: &[Vec<Vec<Vec<BigRational>>>],
+    output: usize,
+    denominator_degree: usize,
+    coefficient_degree: usize,
+    forcing_degree: usize,
+) -> usize {
+    let target_degree = target_states
+        .iter()
+        .map(|state| poly_degree_rational(&state[output]))
+        .max()
+        .unwrap_or(0)
+        + denominator_degree;
+    let source_degree = derivatives
+        .iter()
+        .flat_map(|state| state.iter())
+        .flat_map(|orders| orders.iter())
+        .map(|poly| poly_degree_rational(poly))
+        .max()
+        .unwrap_or(0)
+        + coefficient_degree;
+    target_degree.max(source_degree).max(forcing_degree)
+}
+
 struct RectangularVectorFit {
     matrix: Vec<Vec<WeylOperator>>,
     forcing: Option<Vec<BivarPoly>>,
@@ -56,25 +110,18 @@ fn fit_rectangular_vector_map_rational(
     let mut diagnostics = Vec::with_capacity(output_dimension);
 
     for output in 0..output_dimension {
-        let target_degree = target_states[..fit_transitions]
-            .iter()
-            .map(|state| poly_degree_rational(&state[output]))
-            .max()
-            .unwrap_or(0);
-        let source_degree = derivatives[..fit_transitions]
-            .iter()
-            .flat_map(|state| state.iter())
-            .flat_map(|orders| orders.iter())
-            .map(|poly| poly_degree_rational(poly))
-            .max()
-            .unwrap_or(0)
-            + opts.var_deg;
-        let forcing_degree = if opts.homogeneous {
-            0
-        } else {
-            opts.forcing_var_deg
-        };
-        let max_degree = target_degree.max(source_degree).max(forcing_degree);
+        let max_degree = vector_equation_degree(
+            &target_states[..fit_transitions],
+            &derivatives[..fit_transitions],
+            output,
+            0,
+            opts.var_deg,
+            if opts.homogeneous {
+                0
+            } else {
+                opts.forcing_var_deg
+            },
+        );
         let equations_per_transition = max_degree + 1;
         let equations = fit_transitions * equations_per_transition;
         let mut matrix = vec![vec![BigRational::zero(); unknowns]; equations];
@@ -272,23 +319,8 @@ pub fn find_companion_vector_recurrence_rational(
         });
     }
     let fit_transitions = transitions - opts.held_out_transitions;
-    let mut sources = Vec::with_capacity(transitions);
-    let mut targets = Vec::with_capacity(transitions);
-    let mut source_indices = Vec::with_capacity(transitions);
-    for latest in lag - 1..states.len() - 1 {
-        let mut companion = Vec::with_capacity(lag * component_dimension);
-        for state in &states[latest + 1 - lag..=latest] {
-            companion.extend(state.iter().cloned());
-        }
-        sources.push(companion);
-        targets.push(states[latest + 1].clone());
-        source_indices.push(first_index.checked_add(latest).ok_or(
-            VectorRecurrenceFitError::IndexOverflow {
-                first_index,
-                offset: latest,
-            },
-        )?);
-    }
+    let (sources, targets, source_indices) =
+        companion_transitions(states, first_index, lag, component_dimension)?;
 
     let output_offset = (lag - 1) * component_dimension;
     let fitted = fit_rectangular_vector_map_rational(
@@ -396,26 +428,18 @@ pub(super) fn fit_shared_denominator_map_rational(
     let mut rhs = Vec::<BigRational>::new();
     let mut equations_by_output = Vec::with_capacity(output_dimension);
     for output in 0..output_dimension {
-        let target_degree = target_states[..fit_transitions]
-            .iter()
-            .map(|state| poly_degree_rational(&state[output]))
-            .max()
-            .unwrap_or(0)
-            + opts.denominator_var_deg;
-        let source_degree = derivatives[..fit_transitions]
-            .iter()
-            .flat_map(|state| state.iter())
-            .flat_map(|orders| orders.iter())
-            .map(|poly| poly_degree_rational(poly))
-            .max()
-            .unwrap_or(0)
-            + opts.var_deg;
-        let forcing_degree = if opts.homogeneous {
-            0
-        } else {
-            opts.forcing_var_deg
-        };
-        let max_degree = target_degree.max(source_degree).max(forcing_degree);
+        let max_degree = vector_equation_degree(
+            &target_states[..fit_transitions],
+            &derivatives[..fit_transitions],
+            output,
+            opts.denominator_var_deg,
+            opts.var_deg,
+            if opts.homogeneous {
+                0
+            } else {
+                opts.forcing_var_deg
+            },
+        );
         let equations_per_transition = max_degree + 1;
         equations_by_output.push(fit_transitions * equations_per_transition);
         for transition in 0..fit_transitions {
@@ -729,23 +753,8 @@ pub fn find_companion_vector_recurrence_with_denominator_rational(
         .into());
     }
     let fit_transitions = transitions - opts.held_out_transitions;
-    let mut sources = Vec::with_capacity(transitions);
-    let mut targets = Vec::with_capacity(transitions);
-    let mut source_indices = Vec::with_capacity(transitions);
-    for latest in lag - 1..states.len() - 1 {
-        let mut companion = Vec::with_capacity(lag * component_dimension);
-        for state in &states[latest + 1 - lag..=latest] {
-            companion.extend(state.iter().cloned());
-        }
-        sources.push(companion);
-        targets.push(states[latest + 1].clone());
-        source_indices.push(first_index.checked_add(latest).ok_or(
-            VectorRecurrenceFitError::IndexOverflow {
-                first_index,
-                offset: latest,
-            },
-        )?);
-    }
+    let (sources, targets, source_indices) =
+        companion_transitions(states, first_index, lag, component_dimension)?;
     let output_offset = (lag - 1) * component_dimension;
     let fitted = fit_shared_denominator_map_rational(
         &sources,

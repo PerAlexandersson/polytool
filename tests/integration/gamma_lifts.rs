@@ -1,7 +1,7 @@
 //! Gamma lifts: peak polynomials proved real-rooted from the Eulerian
 //! polynomials, gamma rows of other palindromic parents, and near misses.
 
-use num_bigint::BigInt;
+use crate::common::{bivar as bivariate, q, rational_rows};
 use polytool::oeis;
 use polytool::recurrence::{
     certify_gamma_lift, find_gamma_lifts, transport_gamma, BigRational, DegreeSchedule,
@@ -13,14 +13,6 @@ use polytool::recurrence::{
 use polytool::sequences::{self, literature};
 
 type Q = BigRational;
-
-use crate::common::q;
-
-fn rational_rows(rows: &[Vec<BigInt>]) -> Vec<Vec<Q>> {
-    rows.iter()
-        .map(|row| row.iter().cloned().map(Q::from_integer).collect())
-        .collect()
-}
 
 fn doubling_gauge() -> VeroneseSectionGauge {
     VeroneseSectionGauge::Ratio {
@@ -493,14 +485,4 @@ fn computed_gamma_rule_keeps_an_exceptional_row_as_a_seed() {
         ),
         "{certification:#?}"
     );
-}
-
-/// `coeffs[i][j]` = coefficient of `n^i x^j`.
-fn bivariate(coeffs: &[&[i64]]) -> polytool::recurrence::BivarPoly {
-    polytool::recurrence::BivarPoly::from_coefficients_normalized(
-        coeffs
-            .iter()
-            .map(|row| row.iter().map(|&c| q(c)).collect())
-            .collect(),
-    )
 }

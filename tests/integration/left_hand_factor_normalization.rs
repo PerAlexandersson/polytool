@@ -5,6 +5,7 @@
 //! the normalization and replay it; a rule whose division by `x^e` happens
 //! only on the rows is rejected with the reason.
 
+use crate::common::{bivar, q, rows, rule};
 use polytool::oeis;
 use polytool::real_rootedness::RealInterval;
 use polytool::recurrence::{
@@ -17,23 +18,6 @@ use polytool::recurrence::{
 };
 
 type Q = BigRational;
-
-use crate::common::{q, rows};
-
-fn bivar(coeffs: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(rows(coeffs))
-}
-
-fn rule(terms: &[(usize, usize, &[&[i64]])], denominator: Option<&[&[i64]]>) -> Recurrence {
-    Recurrence {
-        terms: terms
-            .iter()
-            .map(|(offset, order, coeffs)| RecurrenceTerm::new(*offset, *order, bivar(coeffs)))
-            .collect(),
-        denominator: denominator.map(bivar),
-        inhomogeneous: None,
-    }
-}
 
 /// `x^e c(n, x)`.
 fn times_x_power(polynomial: &BivarPoly, e: usize) -> BivarPoly {

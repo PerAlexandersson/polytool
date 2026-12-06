@@ -10,6 +10,4 @@ pub(super) fn assert_recurrence(polys: &[Vec<i64>], opts: &RecurrenceOptions, ex
     assert_eq!(display, expected, "\npolys: {:?}\nopts: {:?}", polys, opts);
 }
 
-pub(super) fn br(n: i64, d: i64) -> BigRational {
-    BigRational::new(BigInt::from(n), BigInt::from(d))
-}
+pub(super) use polytool_core::recurrence::algebra::ratio as br;

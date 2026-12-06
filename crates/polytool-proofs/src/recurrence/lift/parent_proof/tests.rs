@@ -4,9 +4,7 @@
 mod catalog_flag_tests {
     use super::super::*;
 
-    fn q(value: i64) -> Q {
-        Q::from_integer(value.into())
-    }
+    use crate::recurrence::algebra::q;
 
     /// The catalog rule, identifying seeds and first index of a bundled entry.
     fn catalog_parent(id: &str) -> (Recurrence, Vec<Vec<Q>>, usize) {
@@ -219,9 +217,7 @@ mod catalog_flag_tests {
 mod interlacing_tests {
     use super::super::*;
 
-    fn q(value: i64) -> Q {
-        Q::from_integer(value.into())
-    }
+    use crate::recurrence::algebra::q;
 
     fn prove(rule: &Recurrence, seeds: &[Vec<Q>], first_index: usize) -> VeroneseParentProof {
         let record = ParentRecurrenceRecord {
@@ -329,9 +325,7 @@ mod interlacing_tests {
 mod left_hand_factor_tests {
     use super::super::*;
 
-    fn q(value: i64) -> Q {
-        Q::from_integer(value.into())
-    }
+    use crate::recurrence::algebra::q;
 
     /// Both sides of `rule` multiplied by `x`.
     fn times_x(rule: &Recurrence) -> Recurrence {

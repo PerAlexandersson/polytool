@@ -9,7 +9,8 @@ use num_traits::Signed;
 use num_traits::Zero;
 
 /// Convert an `i64` coefficient vector to exact rational coefficients.
-pub(super) fn i64_poly_to_rational(coeffs: &[i64]) -> Vec<BigRational> {
+#[doc(hidden)]
+pub fn i64_poly_to_rational(coeffs: &[i64]) -> Vec<BigRational> {
     coeffs
         .iter()
         .map(|&c| BigRational::from_integer(BigInt::from(c)))
@@ -18,7 +19,13 @@ pub(super) fn i64_poly_to_rational(coeffs: &[i64]) -> Vec<BigRational> {
 
 #[doc(hidden)]
 pub fn i64_polys_to_rational(polys: &[Vec<i64>]) -> Vec<Vec<BigRational>> {
-    polys.iter().map(|p| i64_poly_to_rational(p)).collect()
+    polys.iter().map(|row| i64_poly_to_rational(row)).collect()
+}
+
+/// Convert integer coefficient rows, preserving every supplied coefficient slot.
+#[doc(hidden)]
+pub fn rational_rows_from_integers(rows: &[&[i64]]) -> Vec<Vec<BigRational>> {
+    rows.iter().map(|row| i64_poly_to_rational(row)).collect()
 }
 
 #[doc(hidden)]
@@ -64,11 +71,7 @@ pub fn poly_derivative_once_rational(coeffs: &[BigRational]) -> Vec<BigRational>
 /// Coefficient of t^k (0 when k is out of range).
 #[doc(hidden)]
 pub fn poly_coeff_rational(coeffs: &[BigRational], k: usize) -> BigRational {
-    if k < coeffs.len() {
-        coeffs[k].clone()
-    } else {
-        BigRational::zero()
-    }
+    crate::vec_poly::coeff(coeffs, k)
 }
 
 #[doc(hidden)]
@@ -89,7 +92,7 @@ pub(super) fn trim_poly_rational(mut coeffs: Vec<BigRational>) -> Vec<BigRationa
 
 #[doc(hidden)]
 pub fn poly_is_zero_rational(coeffs: &[BigRational]) -> bool {
-    coeffs.iter().all(|c| c.is_zero())
+    crate::vec_poly::is_zero(coeffs)
 }
 
 #[doc(hidden)]
@@ -219,59 +222,20 @@ pub(super) fn poly_add_bivar_eval_times_poly_signed_assign(
 
 #[doc(hidden)]
 pub fn poly_mul_rational(lhs: &[BigRational], rhs: &[BigRational]) -> Vec<BigRational> {
-    if poly_is_zero_rational(lhs) || poly_is_zero_rational(rhs) {
-        return rational_zero_poly();
-    }
-    let mut result = vec![BigRational::zero(); lhs.len() + rhs.len() - 1];
-    for (i, a) in lhs.iter().enumerate() {
-        if a.is_zero() {
-            continue;
-        }
-        for (j, b) in rhs.iter().enumerate() {
-            if !b.is_zero() {
-                result[i + j] = add_big_rationals(&result[i + j], &multiply_big_rationals(a, b));
-            }
-        }
-    }
-    trim_poly_rational(result)
+    crate::vec_poly::mul(lhs, rhs)
 }
 
 pub(super) fn poly_div_exact_rational(
     numerator: &[BigRational],
     denominator: &[BigRational],
 ) -> Result<Vec<BigRational>, RecurrenceEvaluationError> {
-    let denominator = trim_poly_rational(denominator.to_vec());
-    if poly_is_zero_rational(&denominator) {
+    let divisor = crate::Polynomial::new(denominator.to_vec());
+    if divisor.is_zero() {
         return Err(RecurrenceEvaluationError::ZeroDenominator);
     }
-
-    let mut remainder = trim_poly_rational(numerator.to_vec());
-    if poly_is_zero_rational(&remainder) {
-        return Ok(rational_zero_poly());
-    }
-
-    let denom_deg = poly_degree_rational(&denominator);
-    let denom_lc = denominator[denom_deg].clone();
-    let mut quotient =
-        vec![BigRational::zero(); poly_degree_rational(&remainder).saturating_sub(denom_deg) + 1];
-
-    while !poly_is_zero_rational(&remainder) && poly_degree_rational(&remainder) >= denom_deg {
-        let rem_deg = poly_degree_rational(&remainder);
-        let shift = rem_deg - denom_deg;
-        let factor = exact_algebra::rational::divide_big_rationals(&remainder[rem_deg], &denom_lc);
-        quotient[shift] = add_big_rationals(&quotient[shift], &factor);
-        for (idx, denom_coeff) in denominator.iter().enumerate().take(denom_deg + 1) {
-            let target = idx + shift;
-            remainder[target] = subtract_big_rationals(
-                &remainder[target],
-                &multiply_big_rationals(&factor, denom_coeff),
-            );
-        }
-        remainder = trim_poly_rational(remainder);
-    }
-
-    if poly_is_zero_rational(&remainder) {
-        Ok(trim_poly_rational(quotient))
+    let (quotient, remainder) = crate::Polynomial::new(numerator.to_vec()).div_rem(&divisor);
+    if remainder.is_zero() {
+        Ok(crate::vec_poly::trim(quotient.coeffs()))
     } else {
         Err(RecurrenceEvaluationError::NonPolynomialQuotient)
     }

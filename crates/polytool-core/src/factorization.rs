@@ -18,9 +18,11 @@
 
 mod cyclotomic;
 pub use cyclotomic::cyclotomic_polynomial_bigint;
+pub(crate) use cyclotomic::exact_div_monic;
 #[doc(hidden)]
 pub use cyclotomic::{cyclotomic_cached, divisors};
 mod arithmetic;
+pub(crate) use arithmetic::div_rem_q;
 mod bivariate;
 mod modular;
 mod univariate;

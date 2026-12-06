@@ -354,9 +354,7 @@ mod tests {
     fn minors_agree_with_direct_determinants_including_zero_pivots() {
         let mut state = 0x5eed_u64;
         let mut next = || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
+            state = exact_algebra::test_random::xorshift64(state);
             state
         };
         for _ in 0..300 {
@@ -395,9 +393,7 @@ mod tests {
     fn agrees_with_routh_array_oracle() {
         let mut state = 0xdead_beef_u64;
         let mut next = || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
+            state = exact_algebra::test_random::xorshift64(state);
             state
         };
         let mut stable_count = 0;
@@ -425,9 +421,7 @@ mod tests {
     fn agrees_with_root_construction() {
         let mut state = 0x0123_4567_u64;
         let mut next = || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
+            state = exact_algebra::test_random::xorshift64(state);
             state
         };
         for _ in 0..300 {

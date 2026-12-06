@@ -9,14 +9,15 @@ use crate::oeis;
 use crate::recurrence::lift::hadamard_factor::prepare::{prepare_lift_rule, PreparedLiftRule};
 use crate::recurrence::lift::parent_proof::{prove_parent_real_rootedness, ParentRecurrenceRecord};
 use crate::recurrence::lift::section_certify::x_free_leader;
+use crate::recurrence::rational_rows_from_integers as integer_rows;
 use crate::recurrence::{
     check_three_term_recurrence_theorem, BivarPoly, GammaLiftParent, RealRootednessTheoremOptions,
     RealRootednessTheoremReport, Recurrence, RecurrenceError, RecurrenceJson, RecurrenceTerm,
     VeroneseParentProof, VeroneseParentProofRoute, VeroneseParentProofStatus,
 };
 use crate::BigRational;
+#[cfg(test)]
 use num_bigint::BigInt;
-use num_traits::Zero;
 
 type Q = BigRational;
 
@@ -119,26 +120,6 @@ pub struct PreserverParentLibrary {
     pub skipped: Vec<(String, String)>,
 }
 
-fn bivariate(monomials: &[(usize, usize, i64)]) -> BivarPoly {
-    let n_size = monomials.iter().map(|m| m.0 + 1).max().unwrap_or(1);
-    let x_size = monomials.iter().map(|m| m.1 + 1).max().unwrap_or(1);
-    let mut coeffs = vec![vec![Q::zero(); x_size]; n_size];
-    for &(i, j, c) in monomials {
-        coeffs[i][j] += Q::from_integer(BigInt::from(c));
-    }
-    BivarPoly::from_coefficients_normalized(coeffs)
-}
-
-fn integer_rows(rows: &[&[i64]]) -> Vec<Vec<Q>> {
-    rows.iter()
-        .map(|row| {
-            row.iter()
-                .map(|&c| Q::from_integer(BigInt::from(c)))
-                .collect()
-        })
-        .collect()
-}
-
 fn record(
     terms: Vec<RecurrenceTerm>,
     denominator: Option<BivarPoly>,
@@ -189,7 +170,7 @@ impl PreserverParentLibrary {
                 vec![RecurrenceTerm::new(
                     1,
                     0,
-                    bivariate(&[(0, 0, 1), (0, 1, 1)]),
+                    BivarPoly::from_integer_monomials(&[(0, 0, 1), (0, 1, 1)]),
                 )],
                 None,
                 0,
@@ -200,8 +181,12 @@ impl PreserverParentLibrary {
             "delannoy".into(),
             record(
                 vec![
-                    RecurrenceTerm::new(1, 0, bivariate(&[(0, 0, 1), (0, 1, 1)])),
-                    RecurrenceTerm::new(2, 0, bivariate(&[(0, 1, 1)])),
+                    RecurrenceTerm::new(
+                        1,
+                        0,
+                        BivarPoly::from_integer_monomials(&[(0, 0, 1), (0, 1, 1)]),
+                    ),
+                    RecurrenceTerm::new(2, 0, BivarPoly::from_integer_monomials(&[(0, 1, 1)])),
                 ],
                 None,
                 0,
@@ -220,8 +205,8 @@ impl PreserverParentLibrary {
             "chebyshev_t".into(),
             record(
                 vec![
-                    RecurrenceTerm::new(1, 0, bivariate(&[(0, 1, 2)])),
-                    RecurrenceTerm::new(2, 0, bivariate(&[(0, 0, -1)])),
+                    RecurrenceTerm::new(1, 0, BivarPoly::from_integer_monomials(&[(0, 1, 2)])),
+                    RecurrenceTerm::new(2, 0, BivarPoly::from_integer_monomials(&[(0, 0, -1)])),
                 ],
                 None,
                 0,
@@ -232,8 +217,8 @@ impl PreserverParentLibrary {
             "chebyshev_u".into(),
             record(
                 vec![
-                    RecurrenceTerm::new(1, 0, bivariate(&[(0, 1, 2)])),
-                    RecurrenceTerm::new(2, 0, bivariate(&[(0, 0, -1)])),
+                    RecurrenceTerm::new(1, 0, BivarPoly::from_integer_monomials(&[(0, 1, 2)])),
+                    RecurrenceTerm::new(2, 0, BivarPoly::from_integer_monomials(&[(0, 0, -1)])),
                 ],
                 None,
                 0,
@@ -244,8 +229,12 @@ impl PreserverParentLibrary {
             "hermite_he".into(),
             record(
                 vec![
-                    RecurrenceTerm::new(1, 0, bivariate(&[(0, 1, 1)])),
-                    RecurrenceTerm::new(2, 0, bivariate(&[(1, 0, -1), (0, 0, 1)])),
+                    RecurrenceTerm::new(1, 0, BivarPoly::from_integer_monomials(&[(0, 1, 1)])),
+                    RecurrenceTerm::new(
+                        2,
+                        0,
+                        BivarPoly::from_integer_monomials(&[(1, 0, -1), (0, 0, 1)]),
+                    ),
                 ],
                 None,
                 0,
@@ -259,11 +248,20 @@ impl PreserverParentLibrary {
                     RecurrenceTerm::new(
                         1,
                         0,
-                        bivariate(&[(1, 1, 4), (1, 0, -2), (0, 1, -2), (0, 0, 1)]),
+                        BivarPoly::from_integer_monomials(&[
+                            (1, 1, 4),
+                            (1, 0, -2),
+                            (0, 1, -2),
+                            (0, 0, 1),
+                        ]),
                     ),
-                    RecurrenceTerm::new(2, 0, bivariate(&[(1, 0, -1), (0, 0, 1)])),
+                    RecurrenceTerm::new(
+                        2,
+                        0,
+                        BivarPoly::from_integer_monomials(&[(1, 0, -1), (0, 0, 1)]),
+                    ),
                 ],
-                Some(bivariate(&[(1, 0, 1)])),
+                Some(BivarPoly::from_integer_monomials(&[(1, 0, 1)])),
                 1,
                 &[&[-1, 2], &[1, -6, 6]],
             ),

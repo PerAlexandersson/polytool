@@ -84,6 +84,7 @@ impl ParityProductCertificate {
     }
 }
 
+theorem_entry_point! {
 /// Prove a stationary cubic family by shared or independent parity products.
 ///
 /// Uses every monic gcd divisor within the 4096-element lattice bound and
@@ -99,40 +100,18 @@ impl ParityProductCertificate {
 ///
 /// # Errors
 /// Returns [`RecurrenceError`] for invalid records or failed exact arithmetic.
-pub fn check_parity_product_theorem(
-    rule: &Recurrence,
-    first_index: usize,
-    seeds: &[Vec<Q>],
-    options: &RealRootednessTheoremOptions,
-) -> Result<RealRootednessTheoremReport, RecurrenceError> {
-    check_real_rootedness_theorem(
-        RealRootednessTheorem::ParityProduct,
-        rule,
-        first_index,
-        seeds,
-        options,
-    )
+check_parity_product_theorem, ParityProduct
 }
 
 pub(super) const ROUTE: RoutePolicy = RoutePolicy {
-    reference: REFERENCE,
-    phase: DiscoveryPhase::Direct,
-    after_direct_eligible: None,
-    replay: ParentReplayPolicy::RecordedRoute,
-    discovery_replay: DiscoveryReplayPolicy::Direct,
-    check_at_supplied_seeds: parity_product_report,
-    start_policy: StartPolicy::OwnStarts,
-    is_preferred: any_proof,
     certificate_name: Some("parity-product"),
-    discovery: DiscoveryPolicy::WhenStronger,
-    in_residue_class_menu: false,
-    in_index_section_menu: false,
     in_degree_law_reversal_menu: true,
     parent: ParentPolicy {
         stage: ParentStage::WhileUnproved,
         region: ParentRegion::OpenNonpositiveRayThenUnrestricted,
         record_only_if_applicable: true,
     },
+    ..RoutePolicy::direct(REFERENCE, parity_product_report)
 };
 
 fn strings(p: &Poly) -> Vec<String> {

@@ -5,9 +5,7 @@ use super::*;
 use crate::recurrence::implicit::algebra::Biv;
 use serde_json::json;
 
-fn q(n: i64) -> Q {
-    Q::from_integer(BigInt::from(n))
-}
+use polytool_core::recurrence::algebra::q;
 
 fn request(value: serde_json::Value) -> ImplicitTransformRequest {
     serde_json::from_value(value).expect("request")

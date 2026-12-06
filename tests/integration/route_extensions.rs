@@ -1,15 +1,7 @@
 //! Closed-endpoint and forward gamma proof regressions.
 
-use crate::common::q;
+use crate::common::{bivar as b, q};
 use polytool::recurrence::*;
-
-fn b(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&n| q(n)).collect())
-            .collect(),
-    )
-}
 
 fn endpoint(a: i64, slope: i64, gamma: i64, upper: i64) -> Recurrence {
     Recurrence {

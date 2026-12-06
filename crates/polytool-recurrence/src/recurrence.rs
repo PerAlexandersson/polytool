@@ -12,6 +12,7 @@ use num_bigint::BigInt;
 pub use polytool_core::recurrence::*;
 
 mod modular;
+mod source;
 use modular::*;
 
 #[doc(hidden)]

@@ -458,16 +458,9 @@ mod tests {
     use super::*;
     use num_bigint::BigInt;
 
-    fn q(value: i64) -> BigRational {
-        BigRational::from_integer(BigInt::from(value))
-    }
+    use crate::recurrence::algebra::q;
 
-    fn rows(values: &[&[i64]]) -> Vec<Vec<BigRational>> {
-        values
-            .iter()
-            .map(|row| row.iter().map(|&value| q(value)).collect())
-            .collect()
-    }
+    use crate::recurrence::rational_rows_from_integers as rows;
 
     #[test]
     fn norm_of_linear_parent_is_product_of_conjugates() {

@@ -702,9 +702,7 @@ fn assert_budget_ladders_match(
     }
 }
 
-fn rational_rows(rows: &[Vec<i64>]) -> Vec<Vec<BigRational>> {
-    i64_polys_to_rational(rows)
-}
+use polytool_core::recurrence::i64_polys_to_rational as rational_rows;
 
 /// The budget ladders of the Eulerian and Chebyshev searches, and the unbounded escalation,
 /// left-hand and failing searches. The budget ladders of the last three (and their

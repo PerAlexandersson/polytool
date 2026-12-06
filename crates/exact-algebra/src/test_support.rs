@@ -69,23 +69,13 @@ pub(crate) enum Stream {
 impl Stream {
     pub(crate) fn next(&mut self) -> u64 {
         match self {
-            Self::SplitMix(state) => {
-                *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-                let mut z = *state;
-                z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-                z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-                z ^ (z >> 31)
-            }
+            Self::SplitMix(state) => crate::test_random::splitmix64(state),
             Self::Lcg(state) => {
-                *state = state
-                    .wrapping_mul(6_364_136_223_846_793_005)
-                    .wrapping_add(1_442_695_040_888_963_407);
+                *state = crate::test_random::lcg64(*state);
                 *state >> 33
             }
             Self::Xorshift(state) => {
-                *state ^= *state << 13;
-                *state ^= *state >> 7;
-                *state ^= *state << 17;
+                *state = crate::test_random::xorshift64(*state);
                 *state
             }
         }

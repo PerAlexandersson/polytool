@@ -1,17 +1,9 @@
 //! General theorem rules: parameter families, late failures, root domains and replay.
 
+use crate::common::{bivar as b, q};
 use polytool::real_rootedness::RealInterval;
 use polytool::recurrence::*;
 
-use crate::common::q;
-
-fn b(rows: &[&[i64]]) -> BivarPoly {
-    BivarPoly::from_coefficients_normalized(
-        rows.iter()
-            .map(|r| r.iter().map(|&n| q(n)).collect())
-            .collect(),
-    )
-}
 fn product(coefficient: &[&[i64]], denominator: Option<&[&[i64]]>, lag: usize) -> Recurrence {
     Recurrence {
         terms: vec![RecurrenceTerm::new(lag, 0, b(coefficient))],

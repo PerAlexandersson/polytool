@@ -788,9 +788,7 @@ impl AffineCoordinateSearch {
 mod tests {
     use super::*;
 
-    fn q(n: i64, d: i64) -> Q {
-        Q::new(n.into(), d.into())
-    }
+    use crate::recurrence::algebra::ratio as q;
 
     /// `n P_n = (1 + 2x + n x^2) P_(n-1) + (x - 3) x P'_(n-1) + (-1)^n x P''_(n-2)`.
     fn rule_with_derivatives() -> RecurrenceJson {

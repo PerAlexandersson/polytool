@@ -3,6 +3,9 @@
 //! condition statuses; transported rules and independent searches; replay.
 
 use super::*;
+use crate::recurrence::source::{
+    checked_transform_source, resolve_defining_source, ResolvedSource,
+};
 use crate::vec_poly;
 use num_traits::Zero;
 use serde::{Deserialize, Serialize};
@@ -493,66 +496,16 @@ pub struct RecurrenceTransformReport {
     pub root_domain: Option<RootDomainReport>,
 }
 
-struct ResolvedSource {
-    rule: Recurrence,
-    first_index: usize,
-    seeds: Vec<Vec<Q>>,
-    json: RecurrenceJson,
-}
-
 fn resolve_source(
     request: &RecurrenceTransformRequest,
 ) -> Result<Option<ResolvedSource>, RecurrenceError> {
-    if request.source_recurrence.is_some() && request.oeis_id.is_some() {
-        return Err(RecurrenceError::InvalidInput(
-            "give at most one of source_recurrence and oeis_id".into(),
-        ));
-    }
-    let resolved = if let Some(json) = &request.source_recurrence {
-        let (rule, first_index, seeds) = json.to_recurrence_parts()?;
-        Some((rule, first_index, seeds))
-    } else if let Some(id) = &request.oeis_id {
-        let definition = crate::oeis::by_id(id)
-            .ok_or_else(|| RecurrenceError::InvalidInput(format!("unknown OEIS family `{id}`")))?;
-        let (rule, seeds, first_row) = definition.recurrence_export_parts()?;
-        let first_index = usize::try_from(first_row).map_err(|_| {
-            RecurrenceError::InvalidInput(format!(
-                "OEIS family `{id}` starts at a negative row index"
-            ))
-        })?;
-        Some((rule, first_index, seeds))
-    } else {
-        None
-    };
-    let Some((rule, first_index, seeds)) = resolved else {
-        return Ok(None);
-    };
-    if rule.terms.iter().any(|t| t.offset == 0) {
-        return Err(RecurrenceError::InvalidInput(
-            "source rule terms need positive offsets".into(),
-        ));
-    }
-    if seeds.is_empty() || rule.max_offset() > seeds.len() {
-        return Err(RecurrenceError::InvalidInput(
-            "source rule needs at least max-offset seeds".into(),
-        ));
-    }
-    if rule
-        .terms
-        .iter()
-        .any(|t| t.deriv_order > request.limits.max_rule_derivative_order)
-    {
-        return Err(RecurrenceError::LimitExceeded(
-            "source rule derivative order exceeds max_rule_derivative_order".into(),
-        ));
-    }
-    let json = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);
-    Ok(Some(ResolvedSource {
-        rule,
-        first_index,
-        seeds,
-        json,
-    }))
+    resolve_defining_source(
+        request.source_recurrence.as_ref(),
+        request.oeis_id.as_deref(),
+        "give at most one of source_recurrence and oeis_id",
+    )?
+    .map(|source| checked_transform_source(source, request.limits.max_rule_derivative_order))
+    .transpose()
 }
 
 fn resolve_rows(
@@ -760,34 +713,43 @@ fn rule_text(rule: &Recurrence) -> String {
     rule.to_string()
 }
 
-fn search_bounds_check(
-    bounds: &TransformSearchBounds,
-    limits: &TransformLimits,
-) -> Result<(), RecurrenceError> {
-    let degree = [
-        bounds.max_rec_len,
-        bounds.max_var_deg,
-        bounds.max_idx_deg,
-        bounds.max_diff_deg,
-        bounds.vector_denominator_var_deg,
-        bounds.vector_denominator_idx_deg,
-    ]
-    .into_iter()
-    .max()
-    .unwrap_or(0);
-    if degree > limits.max_search_degree {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "search bound {degree} exceeds max_search_degree = {}",
-            limits.max_search_degree
-        )));
+impl TransformSearchBounds {
+    pub(in crate::recurrence) fn check_limits(
+        &self,
+        max_search_degree: usize,
+        max_search_candidates: usize,
+        vector_fit: bool,
+    ) -> Result<(), RecurrenceError> {
+        let degree = [
+            self.max_rec_len,
+            self.max_var_deg,
+            self.max_idx_deg,
+            self.max_diff_deg,
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+        let degree = if vector_fit {
+            degree
+                .max(self.vector_denominator_var_deg)
+                .max(self.vector_denominator_idx_deg)
+        } else {
+            degree
+        };
+        if degree > max_search_degree {
+            return Err(RecurrenceError::LimitExceeded(format!(
+                "search bound {degree} exceeds max_search_degree = {}",
+                max_search_degree
+            )));
+        }
+        if self.max_candidates > max_search_candidates {
+            return Err(RecurrenceError::LimitExceeded(format!(
+                "max_candidates {} exceeds max_search_candidates = {}",
+                self.max_candidates, max_search_candidates
+            )));
+        }
+        Ok(())
     }
-    if bounds.max_candidates > limits.max_search_candidates {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_candidates {} exceeds max_search_candidates = {}",
-            bounds.max_candidates, limits.max_search_candidates
-        )));
-    }
-    Ok(())
 }
 
 fn independent_search(
@@ -922,7 +884,11 @@ pub fn transform_recurrence(
     let transformation = &request.transformation;
     transformation.validate()?;
     if let Some(bounds) = &request.search {
-        search_bounds_check(bounds, &request.limits)?;
+        bounds.check_limits(
+            request.limits.max_search_degree,
+            request.limits.max_search_candidates,
+            true,
+        )?;
     }
     let source = resolve_source(request)?;
     let (origin, rows) = resolve_rows(request, source.as_ref())?;
