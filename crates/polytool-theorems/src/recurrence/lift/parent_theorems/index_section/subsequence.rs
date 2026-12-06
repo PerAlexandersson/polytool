@@ -74,7 +74,11 @@ pub fn certify_constant_coefficient_index_subsequence(
         constant_coefficient_multipliers(&normalized).map_err(RecurrenceError::Unsupported)?;
     let order = multipliers.len();
     if order > 24 {
-        return Err(RecurrenceError::request_limit("index_subsequence_order", 24, "index-subsequence order exceeds 24"));
+        return Err(RecurrenceError::request_limit(
+            "index_subsequence_order",
+            24,
+            "index-subsequence order exceeds 24",
+        ));
     }
     if seeds.len() < order {
         return Err(RecurrenceError::InvalidInput(
