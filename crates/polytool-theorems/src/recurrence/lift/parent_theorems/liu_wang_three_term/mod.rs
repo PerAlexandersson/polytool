@@ -512,15 +512,6 @@ fn earlier_rows_in_region(
     )
 }
 
-/// `" + v"` or `" - |v|"`.
-fn signed_rational(value: &Q) -> String {
-    if value.is_negative() {
-        format!(" - {}", format_rational_coeff(&-value.clone()))
-    } else {
-        format!(" + {}", format_rational_coeff(value))
-    }
-}
-
 /// Apply `map` to every `x`-polynomial row `[x^j] c` of each power `n^i`
 /// (zero rows stay zero).
 fn map_x_rows(c: &Bivariate, map: impl Fn(&[Q]) -> Option<Vec<Q>>) -> Option<Bivariate> {

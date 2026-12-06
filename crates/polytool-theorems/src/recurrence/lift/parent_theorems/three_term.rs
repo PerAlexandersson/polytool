@@ -125,7 +125,7 @@ impl Coordinates {
             Err(format!(
                 "the region contains the pole x = {} of the coordinate change y = 1/(x{})",
                 format_rational_coeff(&pole),
-                signed_term(v0)
+                signed_rational(v0)
             ))
         }
     }
@@ -333,8 +333,8 @@ fn three_term_report(
             a.text(),
             b.text(),
             c.text(),
-            plus = signed_term(v0),
-            minus = signed_term(&-v0.clone())
+            plus = signed_rational(v0),
+            minus = signed_rational(&-v0.clone())
         ),
     };
 
@@ -501,15 +501,6 @@ fn three_term_report(
         root_region,
         statement,
     }))
-}
-
-/// `" + v"` or `" - |v|"`.
-fn signed_term(value: &Q) -> String {
-    if value.is_negative() {
-        format!(" - {}", format_rational_coeff(&-value.clone()))
-    } else {
-        format!(" + {}", format_rational_coeff(value))
-    }
 }
 
 /// The seed hypothesis on the transformed seeds.

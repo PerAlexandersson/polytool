@@ -37,5 +37,7 @@ pub mod veronese_algebra;
 
 #[cfg(test)]
 fn biv(rows: &[&[i64]]) -> crate::recurrence::implicit::algebra::Biv {
-    crate::recurrence::implicit::algebra::Biv::new(crate::recurrence::rational_rows_from_integers(rows))
+    crate::recurrence::implicit::algebra::Biv::new(crate::recurrence::rational_rows_from_integers(
+        rows,
+    ))
 }

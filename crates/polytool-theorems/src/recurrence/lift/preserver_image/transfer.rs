@@ -12,6 +12,7 @@ use crate::integer_range_sign::{
 };
 use crate::recurrence::lift::hadamard_factor::factor::POLYA_SCHUR_THEOREM;
 use crate::recurrence::lift::lift_summary::{nonpositive_ray, real_line};
+use crate::recurrence::lift::parent_theorems::unresolved_hypothesis;
 use crate::recurrence::lift::veronese_algebra::classify_row;
 use crate::recurrence::{
     format_rational_coeff, parse_rational_coeff, LiftHypothesis, LiftHypothesisStatus,
@@ -52,16 +53,6 @@ fn verified(name: &str, statement: &str, evidence: String) -> LiftHypothesis {
         name: name.into(),
         statement: statement.into(),
         status: LiftHypothesisStatus::Verified,
-        evidence,
-        sign_decision: None,
-    }
-}
-
-fn unresolved(name: &str, statement: &str, evidence: String) -> LiftHypothesis {
-    LiftHypothesis {
-        name: name.into(),
-        statement: statement.into(),
-        status: LiftHypothesisStatus::Unresolved,
         evidence,
         sign_decision: None,
     }
@@ -225,7 +216,7 @@ pub fn polynomial_hypotheses(
     };
     let Some(coefficients) = parse_coefficients(coefficients) else {
         return (
-            vec![unresolved(
+            vec![unresolved_hypothesis(
                 &name,
                 &statement,
                 "the coefficients do not parse".into(),
@@ -373,7 +364,7 @@ fn hermite_hypotheses(
             IndexRealRootednessStatus::Undecided { reason } => reason.clone(),
             other => format!("{other:?}"),
         };
-        return vec![unresolved(
+        return vec![unresolved_hypothesis(
             &format!("{prefix}_hermite_criterion"),
             &format!("the polynomial in {variable} is real-rooted for every n >= n0"),
             evidence,
@@ -551,7 +542,7 @@ fn euler_step_hypotheses(
         .map(|c| c.parse().ok())
         .collect();
     let Some(parsed) = parsed.filter(|p| p.len() == 5) else {
-        return vec![unresolved(
+        return vec![unresolved_hypothesis(
             "euler_step_parameters",
             "the Euler step has three diagonal and two raising coefficients",
             "the coefficients do not parse".into(),
@@ -678,7 +669,7 @@ fn euler_step_hypotheses(
                 ),
                 sign_decision: None,
             },
-            None => unresolved(
+            None => unresolved_hypothesis(
                 name,
                 statement,
                 "neither B >= 0 nor B^2 < v^2 ((a + b + 1)^2/4 - a b) is proved for every n, and \
@@ -822,7 +813,7 @@ pub fn operator_transfer(operator: &PreserverOperator, n0: usize) -> OperatorTra
             let (hypothesis, justified) = match factor.multiplier_justification() {
                 Some(justification) => (verified(name, statement, justification), true),
                 None => (
-                    unresolved(
+                    unresolved_hypothesis(
                         name,
                         statement,
                         format!(
@@ -884,7 +875,7 @@ pub fn operator_transfer(operator: &PreserverOperator, n0: usize) -> OperatorTra
         PreserverOperator::WeylOperator { .. } => OperatorTransfer {
             theorem: "none: a general Weyl-algebra operator need not preserve real-rootedness"
                 .into(),
-            hypotheses: vec![unresolved(
+            hypotheses: vec![unresolved_hypothesis(
                 "operator_preserves_real_rootedness",
                 "the operator maps every parent row to a real-rooted polynomial or zero",
                 "no transfer theorem is recorded for a general Weyl-algebra operator; finite \

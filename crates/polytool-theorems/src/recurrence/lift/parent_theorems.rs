@@ -1420,7 +1420,19 @@ fn exact_hypothesis(
     }
 }
 
-fn unresolved_hypothesis(name: &str, statement: &str, evidence: String) -> LiftHypothesis {
+fn signed_rational(value: &Q) -> String {
+    if value.is_negative() {
+        format!(" - {}", format_rational_coeff(&-value.clone()))
+    } else {
+        format!(" + {}", format_rational_coeff(value))
+    }
+}
+
+pub(super) fn unresolved_hypothesis(
+    name: &str,
+    statement: &str,
+    evidence: String,
+) -> LiftHypothesis {
     LiftHypothesis {
         name: name.into(),
         statement: statement.into(),
