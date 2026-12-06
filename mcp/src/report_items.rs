@@ -7,10 +7,9 @@ use crate::parsing::{
 use crate::responses::RejectedOrderItem;
 use crate::responses::{
     BigIntParsePolynomialItem, CoefficientTestsItem, CyclicSievingReportItem,
-    CyclicSievingSequenceItemResponse, DisplayedPolynomial, HStarInequalities,
-    HStarInequalitiesItem, InterlacingPairItem, InterlacingPairResult, ItemOutcome,
-    OeisSequenceSummary, OrbitDecompositionItem, OrbitSizesCheckItem, ParsePolynomialItem,
-    PolynomialPropertiesItem,
+    CyclicSievingSequenceItemResponse, HStarInequalities, HStarInequalitiesItem,
+    InterlacingPairItem, InterlacingPairResult, ItemOutcome, OeisSequenceSummary,
+    OrbitDecompositionItem, OrbitSizesCheckItem, ParsePolynomialItem, PolynomialPropertiesItem,
 };
 use num_bigint::BigInt;
 use polytool::wire::{CoefficientTests, PolynomialProperties};
@@ -190,13 +189,6 @@ pub(crate) fn oeis_sequence_summary(
         bfile_available: entry.bfile_prefix_verified,
         source_rows: entry.source_rows,
         verification_rows: entry.verification_rows,
-    }
-}
-
-pub(crate) fn displayed(coefficients: &[BigInt]) -> DisplayedPolynomial {
-    DisplayedPolynomial {
-        polynomial: format_poly_bigint_coeffs(coefficients),
-        coefficients: bigint_strings(coefficients),
     }
 }
 

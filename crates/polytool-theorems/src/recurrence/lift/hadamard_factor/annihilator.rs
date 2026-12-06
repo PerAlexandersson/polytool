@@ -264,15 +264,7 @@ pub fn separated_multiplier(mu: &Biv) -> Option<(Vec<Q>, Vec<Q>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recurrence::implicit::algebra::q;
-
-    fn biv(rows: &[&[i64]]) -> Biv {
-        Biv::new(
-            rows.iter()
-                .map(|row| row.iter().map(|c| q(*c)).collect())
-                .collect(),
-        )
-    }
+    use crate::recurrence::lift::biv;
 
     #[test]
     fn bivariate_gcd_and_exact_quotient() {

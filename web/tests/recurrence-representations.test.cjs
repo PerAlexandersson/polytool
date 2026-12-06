@@ -4,7 +4,53 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
-const pageJs = require('./page_source.cjs').loadPage().js;
+const page = require('./page_source.cjs').loadPage();
+const pageJs = page.js;
+const exampleSource = page.scripts.filter(s => /^js\/(config|sequence-catalog)\.js\?/.test(s.url))
+  .map(s => s.text).join('\n');
+
+test('every catalog picker option has a bundled generator and a bounded row window', () => {
+  const examples = vm.runInNewContext(exampleSource + '\nSEQUENCE_CATALOG');
+  const records = fs.readFileSync(path.join(__dirname, '../../data/oeis-catalog.jsonl'), 'utf8')
+    .trim().split('\n').map(line => JSON.parse(line).id);
+  const picker = page.markup.match(/<select id="sequencePicker".*?<\/select>/s)[0];
+  const ids = [...picker.matchAll(/value="(A\d+)"/g)].map(match => match[1]);
+  assert.deepEqual(Object.keys(examples).sort(), ids.sort());
+  for (const [id, example] of Object.entries(examples)) {
+    assert.ok(records.includes(id), id);
+    assert.ok(example.count > 0 && (example.skip || 0) + example.count <= 64, id);
+  }
+});
+
+test('a pending catalog selection preserves later edits and built-in selections', async () => {
+  const input = {value: 'draft'};
+  const picker = {value: 'A171608'};
+  let finishLoading;
+  const sandbox = vm.createContext({
+    activeWorkflow: 'polynomial-sequence', wasmReady: false,
+    wasmInitialization: new Promise(resolve => { finishLoading = resolve; }),
+    document: {getElementById: id => id === 'input' ? input : picker},
+    wasm_bindgen: {oeis_rows: () => '[["1"],["2","0"]]'},
+    setInputText: text => { input.value = text; },
+    syncExamplePicker: (_, name) => { picker.value = name; },
+    runInstantaneousTool() {}, setStatus() {},
+  });
+  const start = pageJs.indexOf('async function loadExample(');
+  const end = pageJs.indexOf('function loadWorkflowExample(', start);
+  vm.runInContext(exampleSource + '\n' + pageJs.slice(start, end), sandbox);
+  const pending = sandbox.loadExample('A171608');
+  await sandbox.loadExample('eulerian');
+  assert.match(input.value, /Eulerian polynomials/);
+  picker.value = 'A171608';
+  const afterBuiltin = sandbox.loadExample('A171608');
+  input.value = 'edited';
+  sandbox.wasmReady = true;
+  finishLoading();
+  await Promise.all([pending, afterBuiltin]);
+  assert.equal(input.value, 'edited');
+  await sandbox.loadExample('A171608');
+  assert.match(input.value, /\n1\n2$/);
+});
 
 test('comparison selection changes exported formula and preserves checked domain', () => {
   const start = pageJs.indexOf('function renderRecurrenceMenu(');
@@ -94,12 +140,11 @@ test('actual WASM returns a menu and its selection generates exact rows', {
   const bad = JSON.parse(wasm.find_recurrence_representations('1\n2\n???\n4', 2, 0, 0, 0, false, false, false, 10, 0, 0));
   assert.match(bad.error, /invalid polynomial input/);
   // Exercise the actual browser example and the denominator-zero-constant chart.
-  const sampleStart = pageJs.indexOf('  A171608: {');
-  const sampleEnd = pageJs.indexOf('  A001263: {', sampleStart);
-  const sample = vm.runInNewContext('({' + pageJs.slice(sampleStart, sampleEnd) + '})').A171608;
-  assert.equal(sample.lines.length, 41);
+  const lines = vm.runInNewContext(exampleSource +
+    "\ncatalogExampleLines('A171608', SEQUENCE_CATALOG.A171608)", {wasm_bindgen: wasm});
+  assert.equal(lines.length, 41);
   const tradeoffs = JSON.parse(wasm.find_recurrence_representations(
-    sample.lines.slice(1).join('\n'), 3, 3, 1, 2, false, true, false, 2000, 0, 1));
+    lines.slice(1).join('\n'), 3, 3, 1, 2, false, true, false, 2000, 0, 1));
   assert.equal(tradeoffs.status, 'complete');
   for (const [r, d] of [[3, 0], [2, 1], [1, 2]]) {
     assert.ok(tradeoffs.frontier.some(i =>

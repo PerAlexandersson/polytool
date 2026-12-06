@@ -547,7 +547,9 @@ fn parse_term_bigint(
     Ok((coeff, degree))
 }
 
-fn strip_brackets(s: &str) -> &str {
+/// Trim whitespace and remove one matching outer pair of list delimiters.
+#[doc(hidden)]
+pub fn strip_brackets(s: &str) -> &str {
     let s = s.trim();
     if (s.starts_with('[') && s.ends_with(']'))
         || (s.starts_with('{') && s.ends_with('}'))

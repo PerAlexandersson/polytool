@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Web sequence examples now load rows from the bundled OEIS catalog. The picker
+  preserves each example’s original coefficients and start row.
+
+- Removed unused Rust APIs: `NormalizedRealRootednessTransfer::{conclusion_record,
+  premise_record}`, `ExactBinaryValue::from_rational_polynomial` and
+  `ExactBinaryError::is_broken_pipe`. Use the source and target of the directed
+  equality, map `ExactBinaryValue::from_rational` into an array, or inspect the
+  wrapped I/O error, respectively. The MCP response types use the shared
+  coefficient, h-star and cyclic-sieving wire types directly.
+- The recurrence fixture benchmark is available as `polytool bench recurrence-fixtures`.
+
+- Web recurrence exports retain every seed through a vanishing left-hand factor
+  and every row preceding the fit window, so downloaded rules can regenerate the rows.
+
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command
@@ -23,7 +37,8 @@
   sieving profile's `polynomial: {polynomial, coefficients, degree}` object ->
   those keys flattened, as the CLI writes them; the CLI's profile gains
   `degree`. `hstar-inequalities --json` is unchanged.
-- Breaking (MCP): a smaller tool list. Old -> new:
+- Breaking (MCP): both single-result and representation searches require
+  top-level search controls. The tool-list changes are:
   - `find_recurrence` `options` (the legacy nested search controls) -> the
     same fields at top level, where they already were accepted (a request
     with `options` is now rejected as an unknown field);

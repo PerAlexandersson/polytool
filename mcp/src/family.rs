@@ -6,7 +6,7 @@ use crate::parsing::{
     invalid_params, normalize_bigint_polynomial, parse_bigint_batch, BigIntParsedBatch,
     NormalizedBigIntPolynomial,
 };
-use crate::recurrence_options::{recurrence_failure_response, recurrence_json_value};
+use crate::recurrence_options::{recurrence_failure_response, recurrence_json_record};
 use crate::report_items::{bigint_matrix_strings, interlacing_result};
 use crate::requests::{
     BigIntPolynomialBatchInput, CheckPolynomialFamilyRequest, FamilyCheckOptions, LaceCheckRequest,
@@ -22,11 +22,9 @@ use polytool::recurrence::{
     find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, BigRational,
 };
-use polytool::sequences::{
-    chebyshev_polynomials_t_bigint, chebyshev_polynomials_u_bigint, eulerian_polynomials_bigint,
-    hermite_polynomials_bigint, narayana_polynomials_bigint, type_b_eulerian_polynomials_bigint,
-};
+use polytool::sequences::StandardSequence;
 use polytool::*;
+use polytool_json::ToJson;
 use rmcp::ErrorData as McpError;
 
 /// Exact property verdicts of one family member.
@@ -184,16 +182,7 @@ pub(crate) fn generated_sequence_polynomials_bigint(
     sequence: &SequenceKind,
     max_n: usize,
 ) -> Vec<Vec<BigInt>> {
-    match sequence {
-        // The library families start at A_0 = N_0 = 1 (equal to A_1, N_1); the
-        // tool keeps the classical rows A_1..A_max_n and N_1..N_max_n.
-        SequenceKind::Eulerian => eulerian_polynomials_bigint(max_n).split_off(1),
-        SequenceKind::Narayana => narayana_polynomials_bigint(max_n).split_off(1),
-        SequenceKind::TypeBEulerian => type_b_eulerian_polynomials_bigint(max_n),
-        SequenceKind::ChebyshevT => chebyshev_polynomials_t_bigint(max_n),
-        SequenceKind::ChebyshevU => chebyshev_polynomials_u_bigint(max_n),
-        SequenceKind::Hermite => hermite_polynomials_bigint(max_n),
-    }
+    StandardSequence::from(sequence).classical_polynomials_bigint(max_n)
 }
 
 /// The Lace truncation to check, or the reason the request is refused.
@@ -357,8 +346,7 @@ fn family_recurrence_response_rational(
 
     match find_recurrence_adaptive_rational_with_budget(polynomials, search, budget) {
         AdaptiveSearchOutcome::Found(result) => {
-            let record = crate::recurrence_options::recurrence_json_record(
-                &result, polynomials, search, polynomials.len());
+            let record = recurrence_json_record(&result, polynomials, search);
             let (_, first, seeds) = record.to_recurrence_parts().expect("validated recurrence record");
             let first = i64::try_from(first).expect("validated recurrence index");
             FindRecurrenceResponse {
@@ -373,12 +361,7 @@ fn family_recurrence_response_rational(
             ),
             sage: Some(result.recurrence.to_sage_definition_rational_indexed(&seeds, first)),
             python: Some(result.recurrence.to_python_definition_rational_indexed(&seeds, first)),
-            recurrence_json: Some(recurrence_json_value(
-                &result,
-                polynomials,
-                search,
-                polynomials.len(),
-            )),
+            recurrence_json: Some(record.to_json_value().expect("serialize recurrence JSON")),
             unknowns: Some(result.num_unknowns),
             weighted_unknowns: Some(result.weighted_unknowns),
             equations: Some(result.num_equations),

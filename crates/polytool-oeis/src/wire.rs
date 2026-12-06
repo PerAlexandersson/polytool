@@ -50,8 +50,8 @@ use crate::{
 use num_bigint::BigInt;
 use serde::Serialize;
 
-/// Decimal strings of exact integers.
-fn decimal_strings(values: &[BigInt]) -> Vec<String> {
+/// Exact integer or rational coefficients as strings.
+fn exact_strings<T: ToString>(values: &[T]) -> Vec<String> {
     values.iter().map(ToString::to_string).collect()
 }
 
@@ -75,8 +75,138 @@ impl PolynomialSummary {
         let coefficients = strip_trailing_zeros_bigint(coefficients);
         Self {
             polynomial: format_poly_bigint_coeffs(coefficients),
-            coefficients: decimal_strings(coefficients),
+            coefficients: exact_strings(coefficients),
             degree: coefficients.len().checked_sub(1),
+        }
+    }
+}
+
+// Keep the MCP output schema compact. The Rust field documentation is available
+// in rustdoc, and the schema still advertises all wire types and required keys.
+#[cfg(feature = "schemars")]
+fn compact_decomposition_schema(schema: &mut schemars::Schema) {
+    if let Some(fields) = schema
+        .get_mut("properties")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        for (name, field) in fields {
+            // Keep the summary's conventions for the zero polynomial and its coefficients.
+            if !matches!(name.as_str(), "degree" | "polynomial" | "coefficients") {
+                if let Some(property) = field.as_object_mut() {
+                    property.remove("description");
+                }
+            }
+        }
+    }
+}
+
+/// A polynomial as display text and exact ascending coefficients.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schemars", schemars(transform = compact_decomposition_schema))]
+pub struct DisplayedPolynomial {
+    /// The polynomial in display notation.
+    pub polynomial: String,
+    /// Exact coefficients in ascending degree order.
+    pub coefficients: Vec<String>,
+}
+
+/// Magic-basis coordinates and their partial-sum inequalities.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schemars", schemars(transform = compact_decomposition_schema))]
+pub struct MagicBasisReport {
+    /// Exact coordinates in order of increasing basis index.
+    pub coordinates: Vec<String>,
+    /// Left-hand partial sums in index order.
+    pub left_partial_sums: Vec<String>,
+    /// Right-hand partial sums in index order.
+    pub right_partial_sums: Vec<String>,
+    /// Whether the left sum is at most the right sum at each index.
+    pub partial_sum_checks: Vec<bool>,
+    /// Whether every coordinate is nonnegative.
+    pub all_nonnegative: bool,
+    /// Whether all partial-sum inequalities hold.
+    pub left_leq_right: bool,
+}
+
+/// Symmetric decomposition of one polynomial and its reflected f-polynomial.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schemars", schemars(transform = compact_decomposition_schema))]
+pub struct DecompositionReport {
+    /// The input polynomial, flattened into this report.
+    #[serde(flatten)]
+    pub polynomial: PolynomialSummary,
+    /// The input with its coefficients reversed.
+    pub reciprocal: DisplayedPolynomial,
+    /// Symmetric part a of p = a + t b.
+    pub a: DisplayedPolynomial,
+    /// Symmetric part b of p = a + t b.
+    pub b: DisplayedPolynomial,
+    /// Whether a is real-rooted.
+    pub a_real_rooted: bool,
+    /// Whether b is real-rooted.
+    pub b_real_rooted: bool,
+    /// Whether b weakly interlaces a, when defined.
+    pub b_interlaces_a: Option<bool>,
+    /// Whether the reversed input weakly interlaces the input, when defined.
+    pub reciprocal_interlaces_input: Option<bool>,
+    /// Whether the input coefficients are alternatingly increasing.
+    pub alternatingly_increasing: bool,
+    /// The f-polynomial corresponding to the input.
+    pub f_polynomial: DisplayedPolynomial,
+    /// The reflection of the f-polynomial.
+    pub r_transform_of_f: DisplayedPolynomial,
+    /// The first component of the reflection decomposition.
+    pub r_a: DisplayedPolynomial,
+    /// The second component of the reflection decomposition.
+    pub r_b: DisplayedPolynomial,
+    /// Whether the reflected f-polynomial weakly interlaces f, when defined.
+    pub r_interlaces_f: Option<bool>,
+    /// Magic-basis data of the input.
+    pub magic: MagicBasisReport,
+}
+
+impl DecompositionReport {
+    /// Format an exact decomposition together with the summary of its input.
+    pub fn from_analysis(
+        polynomial: PolynomialSummary,
+        analysis: &crate::SymmetricDecompositionAnalysis<BigInt>,
+    ) -> Self {
+        let displayed = |coefficients: &[BigInt]| DisplayedPolynomial {
+            polynomial: format_poly_bigint_coeffs(coefficients),
+            coefficients: exact_strings(coefficients),
+        };
+        Self {
+            polynomial,
+            reciprocal: displayed(&analysis.reciprocal),
+            a: displayed(&analysis.a),
+            b: displayed(&analysis.b),
+            a_real_rooted: analysis.a_real_rooted,
+            b_real_rooted: analysis.b_real_rooted,
+            b_interlaces_a: analysis.b_interlaces_a,
+            reciprocal_interlaces_input: analysis.reciprocal_interlaces_input,
+            alternatingly_increasing: analysis.alternatingly_increasing,
+            f_polynomial: displayed(&analysis.f_polynomial),
+            r_transform_of_f: displayed(&analysis.r_transform_of_f),
+            r_a: displayed(&analysis.r_a),
+            r_b: displayed(&analysis.r_b),
+            r_interlaces_f: analysis.r_interlaces_f,
+            magic: MagicBasisReport {
+                coordinates: exact_strings(&analysis.magic.coordinates),
+                left_partial_sums: exact_strings(&analysis.magic.left_partial_sums),
+                right_partial_sums: exact_strings(&analysis.magic.right_partial_sums),
+                partial_sum_checks: analysis
+                    .magic
+                    .left_partial_sums
+                    .iter()
+                    .zip(analysis.magic.right_partial_sums.iter())
+                    .map(|(left, right)| left <= right)
+                    .collect(),
+                all_nonnegative: analysis.magic.all_nonnegative,
+                left_leq_right: analysis.magic.left_leq_right,
+            },
         }
     }
 }
@@ -146,7 +276,7 @@ impl PolynomialProperties {
             simple_roots: verdicts.simple_roots,
             palindromic: verdicts.palindromic,
             gamma_positive: verdicts.gamma_positive,
-            gamma_coefficients: verdicts.gamma_coefficients.as_deref().map(decimal_strings),
+            gamma_coefficients: verdicts.gamma_coefficients.as_deref().map(exact_strings),
             unimodal: verdicts.unimodal,
             log_concave: verdicts.log_concave,
             ultra_log_concave: verdicts.ultra_log_concave,

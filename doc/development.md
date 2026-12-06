@@ -582,8 +582,6 @@ the `core` job) enables it.
   representative polynomial families.
 - `bench_streaming_prs`: reproduces the deterministic corpus used to benchmark
   exact root counting.
-- `benchmark_recurrence_fixtures`: benchmarks adaptive recurrence search on the
-  fixture suite in `fixtures/recurrence-benchmarks/`.
 - `benchmark_exact_solving`: benchmarks bounded recurrence searches;
   `--repeat N` and `--only SUBSTRING` select repetitions and cases.
 - `benchmark_rational_square`: benchmarks exact square solving with integer and

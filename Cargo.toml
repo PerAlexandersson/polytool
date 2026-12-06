@@ -63,10 +63,6 @@ name = "benchmark_rational_square"
 required-features = ["examples"]
 
 [[example]]
-name = "benchmark_recurrence_fixtures"
-required-features = ["examples"]
-
-[[example]]
 name = "brenti_recognition"
 required-features = ["examples"]
 

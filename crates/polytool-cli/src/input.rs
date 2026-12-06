@@ -152,7 +152,7 @@ fn hex_coefficient_tokens(line: &str) -> Option<Vec<&str>> {
     if crate::json_out::integer_encoding() != polytool::exact_encoding::IntegerEncoding::Hex {
         return None;
     }
-    let body = strip_coeff_list_brackets(line);
+    let body = polytool::parse::strip_brackets(line);
     let tokens: Vec<&str> = if body.contains(',') {
         body.split(',').map(str::trim).collect()
     } else {
@@ -240,7 +240,7 @@ fn parse_coeff_list_rational(input: &str) -> Result<Vec<RecurrenceBigRational>, 
         ));
     }
 
-    let s = strip_coeff_list_brackets(s);
+    let s = polytool::parse::strip_brackets(s);
     let parts: Vec<&str> = if s.contains(',') {
         s.split(',').collect()
     } else {
@@ -261,18 +261,6 @@ fn parse_coeff_list_rational(input: &str) -> Result<Vec<RecurrenceBigRational>, 
                 .map_err(|error| format!("coefficient {}: {error}", index + 1))
         })
         .collect()
-}
-
-fn strip_coeff_list_brackets(s: &str) -> &str {
-    let s = s.trim();
-    if (s.starts_with('[') && s.ends_with(']'))
-        || (s.starts_with('{') && s.ends_with('}'))
-        || (s.starts_with('(') && s.ends_with(')'))
-    {
-        &s[1..s.len() - 1]
-    } else {
-        s
-    }
 }
 
 pub(crate) use polytool::row_checks::strip_trailing_zeros_bigint;

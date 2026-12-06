@@ -34,3 +34,13 @@ pub use section_certify::{
 };
 pub mod section_operators;
 pub mod veronese_algebra;
+
+#[cfg(test)]
+fn biv(rows: &[&[i64]]) -> crate::recurrence::implicit::algebra::Biv {
+    use crate::recurrence::implicit::algebra::{q, Biv};
+    Biv::new(
+        rows.iter()
+            .map(|row| row.iter().map(|&c| q(c)).collect())
+            .collect(),
+    )
+}

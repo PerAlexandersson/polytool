@@ -28,4 +28,4 @@ installStaleObservers();
 updateTransformControls();
 const initialRoute = parseRoute(location.hash);
 setWorkflow(initialRoute.workflow, { keepInput: true, skipHash: true, tab: initialRoute.tab });
-init();
+const wasmInitialization = init();

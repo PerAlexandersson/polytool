@@ -792,15 +792,7 @@ fn compute_invariant_module(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::recurrence::implicit::algebra::q;
-
-    fn biv(rows: &[&[i64]]) -> Biv {
-        Biv::new(
-            rows.iter()
-                .map(|row| row.iter().map(|c| q(*c)).collect())
-                .collect(),
-        )
-    }
+    use crate::recurrence::lift::biv;
 
     fn budget() -> ModuleBudget {
         ModuleBudget {

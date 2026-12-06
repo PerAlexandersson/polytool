@@ -1205,22 +1205,6 @@ pub struct NormalizedRealRootednessTransfer {
 }
 
 impl NormalizedRealRootednessTransfer {
-    /// The record whose rows the conclusion is about.
-    pub fn conclusion_record(&self) -> &RecurrenceJson {
-        match self.direction {
-            NormalizationTransferDirection::SourceToTarget => &self.equality.target,
-            NormalizationTransferDirection::TargetToSource => &self.equality.source,
-        }
-    }
-
-    /// The record whose rows the premise is about.
-    pub fn premise_record(&self) -> &RecurrenceJson {
-        match self.direction {
-            NormalizationTransferDirection::SourceToTarget => &self.equality.source,
-            NormalizationTransferDirection::TargetToSource => &self.equality.target,
-        }
-    }
-
     /// Replay: verify the equality and recompute the transfer.
     ///
     /// # Errors

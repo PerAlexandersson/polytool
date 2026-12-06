@@ -12,8 +12,8 @@ use polytool::recurrence::{
     LeadingCoefficientCertificate as LibraryLeadingCoefficientCertificate,
     LeadingCoefficientOptions, LeadingCoefficientSign, RealRootednessTheoremOptions,
     RealRootednessTheoremReport, RealRootednessTheoremStatus, Recurrence as LibraryRecurrence,
-    RecurrenceError, RecurrenceJson, RecurrenceJsonSearch, RecurrenceOptionsJson,
-    RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions, RecurrenceRowIterator,
+    RecurrenceError, RecurrenceJson, RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions,
+    RecurrenceRowIterator,
 };
 use polytool::renewal::RecurrenceTheoremReport;
 use pyo3::exceptions::{PyStopIteration, PyValueError};
@@ -406,27 +406,9 @@ fn search_record(
     lean_name: Option<&str>,
 ) -> Result<RecurrenceJson, RecurrenceError> {
     let searched = rows.get(search.skip_prefix..).unwrap_or(&[]);
-    let initial_count = result.export_initial_count(searched.len());
-    let mut record = RecurrenceJson::from_recurrence_rational(
-        &result.recurrence,
-        1,
-        &searched[..initial_count],
-        Some(RecurrenceJsonSearch {
-            recurrence_text: result.recurrence.to_string(),
-            source_rows: rows.len(),
-            skip_prefix: search.skip_prefix,
-            unknowns: result.num_unknowns,
-            weighted_unknowns: result.weighted_unknowns,
-            equations: result.num_equations,
-            fit_polynomials: result.fit_polynomials,
-            verification_polynomials: result.verification_polynomials,
-            verification_equations: result.verification_equations,
-            candidates_tried: result.candidates_tried,
-            work_units: None,
-            options: RecurrenceOptionsJson::from(&result.opts),
-        }),
-    )
-    .reindexed(output_first_index)?;
+    let mut record = result
+        .recurrence_json(rows, search.skip_prefix)
+        .reindexed(output_first_index)?;
     if let Some(search) = record.search.as_mut() {
         search.work_units = work_units;
     }

@@ -154,8 +154,7 @@ arguments. For example, a compact exact search can use:
 }
 ```
 
-The legacy nested `options` object remains accepted, with top-level values
-taking precedence. Generated code is omitted by default in 0.7.0;
+Supply search controls at the top level, including with `representations: true`. Generated code is omitted by default in 0.7.0;
 `include_code: true` restores it.
 
 Tool calls run off the protocol loop, at most `--max-concurrent-tool-calls N`

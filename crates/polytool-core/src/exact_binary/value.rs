@@ -128,12 +128,6 @@ impl ExactValue {
         Self::Array(coefficients.iter().cloned().map(Self::Integer).collect())
     }
 
-    /// The array of the rational coefficients `coefficients` (ascending
-    /// degree), each a `[numerator, denominator]` pair.
-    pub fn from_rational_polynomial(coefficients: &[BigRational]) -> Self {
-        Self::Array(coefficients.iter().map(Self::from_rational).collect())
-    }
-
     /// The integer, if this is one.
     pub fn as_integer(&self) -> Option<&BigInt> {
         match self {

@@ -116,59 +116,6 @@ fn analyze(
     }
 }
 
-/// Stable snake-case name of a [`NetworkError`] variant.
-pub(crate) fn network_error_kind(error: &NetworkError) -> &'static str {
-    match error {
-        NetworkError::EmptyMatrix => "empty_matrix",
-        NetworkError::EmptyPolynomialSequence => "empty_polynomial_sequence",
-        NetworkError::NotSquare { .. } => "not_square",
-        NetworkError::NonzeroAboveDiagonal { .. } => "nonzero_above_diagonal",
-        NetworkError::UnsupportedStartingDegree { .. } => "unsupported_starting_degree",
-        NetworkError::UnexpectedPolynomialDegree { .. } => "unexpected_polynomial_degree",
-        NetworkError::NonMonicPolynomial { .. } => "non_monic_polynomial",
-        NetworkError::InvalidRowLength { .. } => "invalid_row_length",
-        NetworkError::NegativeEntry { .. } => "negative_entry",
-        NetworkError::NonUnitDiagonal { .. } => "non_unit_diagonal",
-        NetworkError::NotTotallyNonnegative { .. } => "not_tnn",
-        NetworkError::ZeroTailViolation { .. } => "zero_tail_violation",
-        NetworkError::NegativeReducedEntry { .. } => "negative_reduced_entry",
-        NetworkError::ReconstructionMismatch => "reconstruction_mismatch",
-    }
-}
-
-/// The offending position of a [`NetworkError`]: `(row, col, value)`.
-fn network_error_location(error: &NetworkError) -> (Option<usize>, Option<usize>, Option<String>) {
-    match error {
-        NetworkError::NotSquare { row, .. } | NetworkError::InvalidRowLength { row, .. } => {
-            (Some(*row), None, None)
-        }
-        NetworkError::UnexpectedPolynomialDegree { index, .. } => (Some(*index), None, None),
-        NetworkError::NonMonicPolynomial { index, leading } => (
-            Some(*index),
-            None,
-            Some(
-                leading
-                    .as_ref()
-                    .map_or("0".to_string(), ToString::to_string),
-            ),
-        ),
-        NetworkError::NonzeroAboveDiagonal { row, col, value }
-        | NetworkError::NegativeEntry { row, col, value } => {
-            (Some(*row), Some(*col), Some(value.to_string()))
-        }
-        NetworkError::NonUnitDiagonal { row, value } => {
-            (Some(*row), Some(*row), Some(value.to_string()))
-        }
-        NetworkError::ZeroTailViolation { row, value } => {
-            (Some(*row), Some(0), Some(value.to_string()))
-        }
-        NetworkError::NegativeReducedEntry { row, col, value } => {
-            (Some(*row), Some(*col), Some(value.to_string()))
-        }
-        _ => (None, None, None),
-    }
-}
-
 fn json_option_usize(value: Option<usize>) -> String {
     value.map_or("null".to_string(), |v| v.to_string())
 }
@@ -206,7 +153,7 @@ fn json_bigint_rows(rows: &[Vec<BigInt>]) -> String {
 }
 
 fn network_error_json(error: &NetworkError) -> String {
-    let (row, col, value) = network_error_location(error);
+    let (row, col, value) = error.location();
     let witness = match error {
         NetworkError::NotTotallyNonnegative {
             witness: Some(minor),
@@ -221,7 +168,7 @@ fn network_error_json(error: &NetworkError) -> String {
     };
     format!(
         "{{\"kind\":{},\"message\":{},\"row\":{},\"col\":{},\"value\":{},\"witness\":{}}}",
-        json_string(network_error_kind(error)),
+        json_string(error.kind()),
         json_string(&error.to_string()),
         json_option_usize(row),
         json_option_usize(col),
@@ -401,7 +348,7 @@ fn print_analysis_text(analysis: &TotallyNonnegativeNetworkAnalysis) {
         Ok(()) => println!("- Verdict: lower-unitriangular and totally nonnegative (TNN)"),
         Err(error) => {
             println!("- Verdict: not lower-unitriangular TNN");
-            println!("- Reason ({}): {error}", network_error_kind(error));
+            println!("- Reason ({}): {error}", error.kind());
             if let NetworkError::NotTotallyNonnegative {
                 witness: Some(minor),
                 ..

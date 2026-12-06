@@ -6,13 +6,12 @@
 
 use crate::requests::{EhrhartHstarMode, SequenceKind};
 pub use polytool::wire::{
-    CoefficientCriterion, CoefficientInequality, CoefficientTests, Indexed, InterlacingProfile,
-    InterlacingVerdict, PolynomialProperties, PolynomialSummary,
+    CoefficientTests, DecompositionReport, DisplayedPolynomial, Indexed, InterlacingProfile,
+    InterlacingVerdict, MagicBasisReport, PolynomialProperties, PolynomialSummary,
 };
 pub use polytool_json::combinatorics_wire::{
-    CyclicOrbitDecomposition, CyclicSieving, CyclicSievingPowerTest, CyclicSievingProfile,
-    HStarCheck, HStarInequalities, OrbitSizeCount, OrbitSizesTest, ResidueClassResidues,
-    RootOfUnityValue,
+    CyclicOrbitDecomposition, CyclicSieving, CyclicSievingProfile, HStarInequalities,
+    OrbitSizesTest,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -289,26 +288,11 @@ pub struct HStarInequalitiesResponse {
     pub items: Vec<HStarInequalitiesItem>,
 }
 
-/// One h*-vector condition (the CLI's wire struct).
-pub type HStarInequalityCheckItem = HStarCheck;
-
 /// The h*-vector inequalities of one polynomial of a batch.
 pub type HStarInequalitiesItem = ItemOutcome<HStarInequalities>;
 
-/// A value at a root of unity (the CLI's wire struct).
-pub type RootOfUnityEvaluationItem = RootOfUnityValue;
-
-/// One fixed-point check (the CLI's wire struct).
-pub type CyclicSievingPowerCheckItem = CyclicSievingPowerTest;
-
 /// The root-of-unity profile for one group order (the CLI's wire struct).
 pub type CyclicSievingReportItem = CyclicSievingProfile;
-
-/// The residues of one gcd class (the CLI's wire struct).
-pub type ResidueClassItem = ResidueClassResidues;
-
-/// The orbits of one size (the CLI's wire struct).
-pub type OrbitSizeEntryItem = OrbitSizeCount;
 
 /// The orbit decomposition (the CLI's wire struct).
 pub type OrbitDecompositionItem = CyclicOrbitDecomposition;
@@ -318,12 +302,6 @@ pub type OrbitSizesCheckItem = OrbitSizesTest;
 
 /// One `cyclic-sieving` answer, as one item of the CLI's document.
 pub type CyclicSievingResponse = CyclicSieving;
-
-/// One coefficient inequality (the CLI's wire struct).
-pub type CoefficientInequalityCheckItem = CoefficientInequality;
-
-/// One coefficient criterion (the CLI's wire struct).
-pub type CoefficientCriterionItem = CoefficientCriterion;
 
 /// The coefficient criteria of one polynomial of a batch.
 pub type CoefficientTestsItem = ItemOutcome<CoefficientTests>;
@@ -383,42 +361,6 @@ pub struct CyclicSievingSequenceResponse {
     pub first_index: isize,
     pub offsets: Vec<isize>,
     pub items: Vec<CyclicSievingSequenceItemResponse>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct DisplayedPolynomial {
-    pub polynomial: String,
-    pub coefficients: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct MagicBasisReport {
-    pub coordinates: Vec<String>,
-    pub left_partial_sums: Vec<String>,
-    pub right_partial_sums: Vec<String>,
-    pub partial_sum_checks: Vec<bool>,
-    pub all_nonnegative: bool,
-    pub left_leq_right: bool,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct DecompositionReport {
-    #[serde(flatten)]
-    pub polynomial: BigIntNormalizedPolynomial,
-    pub reciprocal: DisplayedPolynomial,
-    pub a: DisplayedPolynomial,
-    pub b: DisplayedPolynomial,
-    pub a_real_rooted: bool,
-    pub b_real_rooted: bool,
-    pub b_interlaces_a: Option<bool>,
-    pub reciprocal_interlaces_input: Option<bool>,
-    pub alternatingly_increasing: bool,
-    pub f_polynomial: DisplayedPolynomial,
-    pub r_transform_of_f: DisplayedPolynomial,
-    pub r_a: DisplayedPolynomial,
-    pub r_b: DisplayedPolynomial,
-    pub r_interlaces_f: Option<bool>,
-    pub magic: MagicBasisReport,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]

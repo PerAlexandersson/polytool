@@ -309,6 +309,32 @@ impl AdaptiveSearchResult {
             .max(self.opts.rec_len)
             .min(searched_rows)
     }
+
+    /// Build the one-based search record with enough initial rows to replay the fit.
+    /// Pass all source rows, including the `skip_prefix` rows excluded from the fit.
+    pub fn recurrence_json(&self, rows: &[Vec<BigRational>], skip_prefix: usize) -> RecurrenceJson {
+        let searched = rows.get(skip_prefix..).unwrap_or_default();
+        let initial_count = self.export_initial_count(searched.len());
+        RecurrenceJson::from_recurrence_rational(
+            &self.recurrence,
+            1,
+            &searched[..initial_count],
+            Some(RecurrenceJsonSearch {
+                recurrence_text: self.recurrence.to_string(),
+                source_rows: rows.len(),
+                skip_prefix,
+                unknowns: self.num_unknowns,
+                weighted_unknowns: self.weighted_unknowns,
+                equations: self.num_equations,
+                fit_polynomials: self.fit_polynomials,
+                verification_polynomials: self.verification_polynomials,
+                verification_equations: self.verification_equations,
+                candidates_tried: self.candidates_tried,
+                work_units: None,
+                options: RecurrenceOptionsJson::from(&self.opts),
+            }),
+        )
+    }
 }
 
 /// Deterministic limits for an adaptive recurrence search.

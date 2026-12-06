@@ -787,9 +787,10 @@ fn flat_recurrence_controls_work_and_the_nested_options_object_is_gone() {
     let Json(flat_result) = server.find_recurrence_response(flat).unwrap();
     assert_eq!(flat_result.status, RecurrenceSearchStatus::Found);
     assert_eq!(flat_result.candidates_considered, Some(1));
-    assert!(FindRecurrenceRequest::default()
-        .effective_options()
-        .is_none());
+    assert_eq!(
+        RecurrenceSearchOptionsInput::from(&FindRecurrenceRequest::default()),
+        RecurrenceSearchOptionsInput::default()
+    );
 
     // The legacy nested `options` object was removed; its fields are top-level.
     let legacy = serde_json::from_value::<FindRecurrenceRequest>(json!({

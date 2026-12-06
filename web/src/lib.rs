@@ -104,46 +104,6 @@ enum ParsedOrError {
     },
 }
 
-#[derive(Serialize)]
-struct DisplayedPoly {
-    polynomial: String,
-    coefficients: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct MagicBasisReport {
-    coordinates: Vec<String>,
-    left_partial_sums: Vec<String>,
-    right_partial_sums: Vec<String>,
-    partial_sum_checks: Vec<bool>,
-    all_nonnegative: bool,
-    left_leq_right: bool,
-}
-
-#[derive(Serialize)]
-struct DecompositionResult {
-    polynomial: String,
-    degree: usize,
-    coefficients: Vec<String>,
-    reciprocal: DisplayedPoly,
-    a: DisplayedPoly,
-    b: DisplayedPoly,
-    a_real_rooted: bool,
-    b_real_rooted: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    b_interlaces_a: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reciprocal_interlaces_input: Option<bool>,
-    alternatingly_increasing: bool,
-    f_polynomial: DisplayedPoly,
-    r_transform_of_f: DisplayedPoly,
-    r_a: DisplayedPoly,
-    r_b: DisplayedPoly,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    r_interlaces_f: Option<bool>,
-    magic: MagicBasisReport,
-}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -171,38 +131,6 @@ fn integer_polys_to_rational(polys: &[Vec<BigInt>]) -> Vec<Vec<RecurrenceBigRati
         .collect()
 }
 
-fn recurrence_json_output(
-    result: &AdaptiveSearchResult,
-    polys: &[Vec<BigInt>],
-    search: &AdaptiveSearchOptions,
-) -> String {
-    let rational_polys = integer_polys_to_rational(polys);
-    let searched_polys = rational_polys.get(search.skip_prefix..).unwrap_or(&[]);
-    let initial_count = result.recurrence.max_offset().min(searched_polys.len());
-    let recurrence_json = RecurrenceJson::from_recurrence_rational(
-        &result.recurrence,
-        1,
-        &searched_polys[..initial_count],
-        Some(RecurrenceJsonSearch {
-            recurrence_text: result.recurrence.to_string(),
-            source_rows: polys.len(),
-            skip_prefix: search.skip_prefix,
-            unknowns: result.num_unknowns,
-            weighted_unknowns: result.weighted_unknowns,
-            equations: result.num_equations,
-            fit_polynomials: result.fit_polynomials,
-            verification_polynomials: result.verification_polynomials,
-            verification_equations: result.verification_equations,
-            candidates_tried: result.candidates_tried,
-            work_units: None,
-            options: RecurrenceOptionsJson::from(&result.opts),
-        }),
-    );
-    recurrence_json
-        .to_json_string_pretty()
-        .expect("serialize recurrence JSON")
-}
-
 fn parse_input(input: &str) -> Vec<Result<Vec<BigInt>, String>> {
     parse_polynomials_bigint(input)
         .into_iter()
@@ -225,13 +153,6 @@ fn parse_all_rows(input: &str) -> Result<Vec<Vec<BigInt>>, String> {
         Ok(polys)
     } else {
         Err(format!("invalid polynomial input: {}", errors.join("; ")))
-    }
-}
-
-fn display_poly(coeffs: &[BigInt]) -> DisplayedPoly {
-    DisplayedPoly {
-        polynomial: format_poly_bigint_coeffs(coeffs),
-        coefficients: decimal_coefficients(coeffs),
     }
 }
 
@@ -422,7 +343,11 @@ pub fn find_recurrence(
                     .to_mathematica_definition_rational(&rational_polys),
             ),
             sage: Some(res.recurrence.to_sage_definition_rational(&rational_polys)),
-            recurrence_json: Some(recurrence_json_output(&res, &polys, &search)),
+            recurrence_json: Some(
+                res.recurrence_json(&rational_polys, search.skip_prefix)
+                    .to_json_string_pretty()
+                    .expect("serialize recurrence JSON"),
+            ),
             unknowns: Some(res.num_unknowns),
             weighted_unknowns: Some(res.weighted_unknowns),
             equations: Some(res.num_equations),
@@ -581,54 +506,15 @@ pub fn analyze_decompositions(input: &str) -> String {
                 let c = strip_trailing_zeros(&coeffs);
                 match analyze_symmetric_decomposition_bigint(c) {
                     Ok(analysis) => {
-                        let report = DecompositionResult {
-                            polynomial: format_poly_bigint_coeffs(c),
-                            degree: analysis.degree,
-                            coefficients: decimal_coefficients(c),
-                            reciprocal: display_poly(&analysis.reciprocal),
-                            a: display_poly(&analysis.a),
-                            b: display_poly(&analysis.b),
-                            a_real_rooted: analysis.a_real_rooted,
-                            b_real_rooted: analysis.b_real_rooted,
-                            b_interlaces_a: analysis.b_interlaces_a,
-                            reciprocal_interlaces_input: analysis.reciprocal_interlaces_input,
-                            alternatingly_increasing: analysis.alternatingly_increasing,
-                            f_polynomial: display_poly(&analysis.f_polynomial),
-                            r_transform_of_f: display_poly(&analysis.r_transform_of_f),
-                            r_a: display_poly(&analysis.r_a),
-                            r_b: display_poly(&analysis.r_b),
-                            r_interlaces_f: analysis.r_interlaces_f,
-                            magic: MagicBasisReport {
-                                coordinates: analysis
-                                    .magic
-                                    .coordinates
-                                    .iter()
-                                    .map(ToString::to_string)
-                                    .collect(),
-                                left_partial_sums: analysis
-                                    .magic
-                                    .left_partial_sums
-                                    .iter()
-                                    .map(ToString::to_string)
-                                    .collect(),
-                                right_partial_sums: analysis
-                                    .magic
-                                    .right_partial_sums
-                                    .iter()
-                                    .map(ToString::to_string)
-                                    .collect(),
-                                partial_sum_checks: analysis
-                                    .magic
-                                    .left_partial_sums
-                                    .iter()
-                                    .zip(analysis.magic.right_partial_sums.iter())
-                                    .map(|(left, right)| left <= right)
-                                    .collect(),
-                                all_nonnegative: analysis.magic.all_nonnegative,
-                                left_leq_right: analysis.magic.left_leq_right,
-                            },
-                        };
-                        results.push(serde_json::to_value(&report).unwrap());
+                        let mut polynomial = wire::PolynomialSummary::from_bigint_coeffs(c);
+                        // The page displays the decomposition's degree bound, including 0 for zero.
+                        polynomial.degree = Some(analysis.degree);
+                        let report =
+                            wire::DecompositionReport::from_analysis(polynomial, &analysis);
+                        let mut value = serde_json::to_value(report).unwrap();
+                        // Web reports omit undecidable interlacings.
+                        value.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+                        results.push(value);
                     }
                     Err(e) => {
                         results.push(serde_json::json!({"error": e.to_string()}));
@@ -792,6 +678,27 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("invalid polynomial input"));
+    }
+
+    #[test]
+    fn search_export_keeps_initial_rows_through_a_vanishing_leader() {
+        let input =
+            "1\n1,1\n5\n5,5\n5,10,5\n5,15,15,5\n5,20,30,20,5\n5,25,50,50,25,5\n5,30,75,100,75,30,5";
+        let result: Value =
+            serde_json::from_str(&find_recurrence(input, 1, 1, 1, 0, false, true, false)).unwrap();
+        let json = result["recurrence_json"].as_str().unwrap();
+        let record: Value = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            record["initial_polynomials"],
+            serde_json::json!([["1"], ["1", "1"], ["5"]])
+        );
+        let rows: Vec<_> = input
+            .lines()
+            .map(|line| line.split(',').collect::<Vec<_>>())
+            .collect();
+        let replay: Value =
+            serde_json::from_str(&generate_recurrence_rows(json, rows.len())).unwrap();
+        assert_eq!(replay["polynomials"], serde_json::json!(rows));
     }
 
     #[test]
