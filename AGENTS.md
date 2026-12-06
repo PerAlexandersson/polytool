@@ -245,7 +245,7 @@
   to choose another external destination. Avoid concurrent builds from different
   source checkouts in the same target directory.
 - Run focused library and CLI tests before broader checks. Include
-  `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks`
+  `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel`
   when changing the shared exact kernels.
 - Before finishing a change run `cargo fmt --all -- --check` (in the standalone
   repository also `cargo fmt --manifest-path crates/polytool-<layer>/Cargo.toml
@@ -268,7 +268,7 @@
   and benchmark output, while retaining `data/oeis-catalog.jsonl` and the
   recurrence fixtures that `polytool bench recurrence-fixtures` reads by
   default (from this directory, two levels above `crates/polytool-cli`).
-- The standalone repository commits `Cargo.lock`, `crates/polytool-cli/Cargo.lock`
-  and `fuzz/Cargo.lock`; a dependency change refreshes all three (see
-  `doc/development.md`).
+- After a dependency change, refresh the six standalone lockfiles for the
+  library, CLI, fuzz targets, MCP server, web app and Python bindings as
+  described in `doc/development.md`.
 - Preserve unrelated changes when editing.

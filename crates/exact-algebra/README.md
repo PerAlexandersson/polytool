@@ -14,7 +14,7 @@ It is available in-tree and is not currently published to crates.io.
 | `chinese_remainder` | Batched BigInt CRT with signed, squared-Hadamard and nonnegative bounds |
 | `rational_reconstruction` | Bounded BigInt rational reconstruction with congruence and uniqueness checks |
 | `denominators` | Row-wise denominator clearing and positive row scales |
-| `integer_elimination` | Internal fraction-free engine; optional `test-hooks` fallback guard |
+| `integer_elimination` | Internal fraction-free engine; `ForcedFallback` test guard |
 | `linear_systems` | Exact solves, fraction-free inverse, rank/nullity and certified rational kernels |
 | `sparse_modular` | Sparse consistency, rank and solution with selectable fill-reducing row orders |
 | `multimodular` | Two-profile agreement, bounded CRT and independent spare-prime verification |
@@ -41,10 +41,11 @@ assert_eq!(reconstruction.reconstruct_symmetric(&[2.into()])?, vec![num_bigint::
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The optional `test-hooks` feature exposes a thread-local `ForcedFallback` guard
-for exercising rational fallback paths, and `parallel::test_hooks` (scoped thread
-counts and a seeded stress schedule for determinism gates). It is absent from
-normal builds.
+For tests, a thread-local `ForcedFallback` guard exercises rational fallback
+paths, and `parallel::test_hooks` provides scoped thread counts and a seeded
+stress schedule for determinism gates. They are always compiled (a feature would
+give test and normal builds different `exact-algebra` builds and so compile the
+whole stack twice); without an engaged guard they cost one thread-local read.
 
 The checked `examples/sparse_consistency.rs` constructs and solves a sparse system.
 

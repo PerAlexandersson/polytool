@@ -28,5 +28,6 @@ Documentation = "https://github.com/PerAlexandersson/polytool/blob/main/doc/pyth
 test = ["pytest>=7"]
 
 [tool.maturin]
+locked = true
 python-source = "python"
 module-name = "polytool._polytool"

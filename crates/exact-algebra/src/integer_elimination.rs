@@ -44,19 +44,16 @@ use num_traits::{One, Zero};
 // Test hook: while a `ForcedFallback` guard lives on this thread, every integer
 // elimination reports an unfinished (inexact) division, so the rational fallbacks
 // run on inputs where they would otherwise never be reached.
-#[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
     static FORCE_FALLBACK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Thread-local guard forcing rational fallback paths for differential testing.
 /// Guards may be dropped in any order and cannot move between threads.
-#[cfg(any(test, feature = "test-hooks"))]
 pub struct ForcedFallback {
     _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
 impl ForcedFallback {
     /// Force rational fallbacks on the current thread until this guard is dropped.
     ///
@@ -77,7 +74,6 @@ impl ForcedFallback {
     }
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
 impl Drop for ForcedFallback {
     fn drop(&mut self) {
         FORCE_FALLBACK.with(|flag| {
@@ -92,20 +88,12 @@ impl Drop for ForcedFallback {
 
 /// Whether the integer elimination must pretend that an exact division failed.
 pub(super) fn fallback_forced() -> bool {
-    #[cfg(any(test, feature = "test-hooks"))]
-    {
-        FORCE_FALLBACK.with(|flag| flag.get() != 0)
-    }
-    #[cfg(not(any(test, feature = "test-hooks")))]
-    {
-        false
-    }
+    FORCE_FALLBACK.with(|flag| flag.get() != 0)
 }
 
 // Test hook: while a `ForcedFractionFreeRoute` guard lives on this thread, the
 // multimodular route reports no certificate, so the fraction-free elimination (its
 // fallback) decides. A `ForcedFallback` guard disables the multimodular route as well.
-#[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
     static FORCE_FRACTION_FREE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -113,12 +101,10 @@ thread_local! {
 /// Thread-local guard disabling the multimodular route of the exact solvers and
 /// kernels, so that their fraction-free elimination runs, for differential testing.
 /// Guards may be dropped in any order and cannot move between threads.
-#[cfg(any(test, feature = "test-hooks"))]
 pub struct ForcedFractionFreeRoute {
     _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
 impl ForcedFractionFreeRoute {
     /// Disable the multimodular route on the current thread until this guard is dropped.
     ///
@@ -139,7 +125,6 @@ impl ForcedFractionFreeRoute {
     }
 }
 
-#[cfg(any(test, feature = "test-hooks"))]
 impl Drop for ForcedFractionFreeRoute {
     fn drop(&mut self) {
         FORCE_FRACTION_FREE.with(|flag| {
@@ -154,14 +139,7 @@ impl Drop for ForcedFractionFreeRoute {
 
 /// Whether the multimodular route must be skipped (either test hook is engaged).
 pub(super) fn multimodular_route_disabled() -> bool {
-    #[cfg(any(test, feature = "test-hooks"))]
-    {
-        fallback_forced() || FORCE_FRACTION_FREE.with(|flag| flag.get() != 0)
-    }
-    #[cfg(not(any(test, feature = "test-hooks")))]
-    {
-        false
-    }
+    fallback_forced() || FORCE_FRACTION_FREE.with(|flag| flag.get() != 0)
 }
 
 /// Operation and size limits of one elimination.

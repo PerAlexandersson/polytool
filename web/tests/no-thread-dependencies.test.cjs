@@ -12,26 +12,18 @@ const webDir = path.resolve(__dirname, '..');
 const forbidden = ['rayon', 'rayon-core', 'crossbeam-deque', 'crossbeam-epoch', 'crossbeam-utils'];
 
 test('the wasm32 dependency tree has no thread pool crates', () => {
-  const lock = path.join(webDir, 'Cargo.lock');
-  const hadLock = fs.existsSync(lock);
-  try {
-    const run = spawnSync('cargo', [
-      'tree', '--manifest-path', path.join(webDir, 'Cargo.toml'),
-      '--target', 'wasm32-unknown-unknown', '--edges', 'normal,build', '--prefix', 'none',
-    ], { encoding: 'utf8' });
-    if (run.error && run.error.code === 'ENOENT') {
-      return; // no cargo on this machine; the CI web job has one
-    }
-    assert.equal(run.status, 0, run.stderr);
-    const crates = new Set(run.stdout.split('\n').map(line => line.trim().split(' ')[0]));
-    assert.ok(crates.has('polytool'), 'the tree lists polytool');
-    for (const name of forbidden) {
-      assert.ok(!crates.has(name), `${name} is in the wasm32 dependency tree`);
-    }
-  } finally {
-    if (!hadLock) {
-      fs.rmSync(lock, { force: true });
-    }
+  const run = spawnSync('cargo', [
+    'tree', '--locked', '--manifest-path', path.join(webDir, 'Cargo.toml'),
+    '--target', 'wasm32-unknown-unknown', '--edges', 'normal,build', '--prefix', 'none',
+  ], { encoding: 'utf8' });
+  if (run.error && run.error.code === 'ENOENT') {
+    return; // no cargo on this machine; the CI web job has one
+  }
+  assert.equal(run.status, 0, run.stderr);
+  const crates = new Set(run.stdout.split('\n').map(line => line.trim().split(' ')[0]));
+  assert.ok(crates.has('polytool'), 'the tree lists polytool');
+  for (const name of forbidden) {
+    assert.ok(!crates.has(name), `${name} is in the wasm32 dependency tree`);
   }
 });
 

@@ -19,7 +19,6 @@ fn rational_inverse_and_typed_failures() {
     );
 }
 
-#[cfg(feature = "test-hooks")]
 #[test]
 fn rational_fallback_gives_the_same_inverse() {
     let matrix = vec![vec![q(0, 1), q(2, 3)], vec![q(3, 5), q(1, 7)]];

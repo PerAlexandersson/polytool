@@ -102,7 +102,7 @@ operating system and the sdist) are built only for a release tag (`v*` for
   `exact-algebra`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
   and 1.89 for `mcp`) and runs `cargo check --lib --bins` on that toolchain.
-  A package without a committed `Cargo.lock` (`web`, `mcp`) is first resolved
+  An exact crate without a committed `Cargo.lock` is first resolved
   by stable Cargo with `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`,
   so dependency releases that need a newer Rust are skipped. Raise an MSRV
   only in the manifest.
@@ -119,8 +119,8 @@ operating system and the sdist) are built only for a release tag (`v*` for
   It saves screenshots on failure. Branch pushes and pull requests use
   `bash web/build.sh --no-opt`, which keeps Rust's release profile and skips
   wasm-opt. Release tags and manual runs use the fully optimized default.
-- `web` downloads the CLI, the browser-tested site and the web crate’s
-  `Cargo.lock`. The Node suite checks the same wasm32 dependency graph. It runs
+- `web` downloads the CLI and the browser-tested site. The Node suite checks
+  the wasm32 dependency graph against the committed web lockfile. It runs
   `web/tests/string_safety.mjs` and every `web/tests/*.test.cjs` with the real
   WASM exports, CLI parity and site provenance checks enabled. The two
   intermediate artifacts expire after one day. On tags and manual runs,
@@ -151,15 +151,39 @@ on `main` with `publish` left enabled, deploys to GitHub Pages through the
 Pages source to "GitHub Actions". The site is separate from the WebAssembly
 application.
 
-Three lockfiles are committed: `Cargo.lock` (the library and its tests),
-`crates/polytool-cli/Cargo.lock` (the command-line program, which is a
-workspace of its own here because the library root is not a workspace) and
-`fuzz/Cargo.lock`. After a dependency change, refresh each with
-`cargo metadata --format-version 1 --manifest-path <manifest> > /dev/null`
-(add `--offline` when the registry cache has the versions) and confirm it with
-`--locked`; the `lint` job checks the first two before anything else, and
-`scripts/ci-workspace.py` fails when a package that the workspace build uses is
-in neither of them.
+### Refreshing standalone lockfiles
+
+Each of the six standalone Cargo roots has its own `Cargo.lock`:
+
+| Build | Lockfile |
+| --- | --- |
+| Library and its tests | `Cargo.lock` |
+| Command-line program | `crates/polytool-cli/Cargo.lock` |
+| Fuzz targets | `fuzz/Cargo.lock` |
+| MCP server | `mcp/Cargo.lock` |
+| Web app | `web/Cargo.lock` |
+| Python bindings | `python/Cargo.lock` |
+
+After changing dependencies, refresh all six from the root of a standalone
+checkout or export, before running `scripts/ci-workspace.py`. To carry an
+existing resolution into the MCP, web and Python builds, first copy the
+reference lockfile to each of those three paths. Cargo keeps the applicable
+pins and removes unrelated packages. Preserve the fuzz lock as the starting
+point for its fuzz-only dependencies.
+
+```sh
+for dir in . crates/polytool-cli fuzz mcp web python; do
+    cargo metadata --offline --format-version 1 --manifest-path "$dir/Cargo.toml" >/dev/null || exit 1
+done
+bash scripts/check-lockfiles.sh --offline
+```
+
+The offline check needs all locked crates in the local Cargo cache. For an
+intentional version upgrade, select the new version with
+`cargo update --manifest-path <manifest> -p <crate> --precise <version>`
+in each affected root. Review and commit the resulting lockfile diffs with
+the dependency change. CI validates all six graphs before creating its
+temporary library workspace.
 
 ## Checks
 
@@ -212,25 +236,19 @@ source checkout. Avoid concurrent builds from different source checkouts in
 the same target directory.
 
 The dense rational solver and its independent differential tests live in
-`exact-algebra`. Run its tests, including the optional fallback hook, explicitly:
-
-```sh
-cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
-```
-
-Consumer tests engage that guard as
-`exact_algebra::integer_elimination::ForcedFallback` through a dev-dependency on
-`exact-algebra` with the `test-hooks` feature. The library crates of Polytool
-have no test features of their own: every test build of a layer enables the
-hooks through such a dev-dependency, so all of them share one `exact-algebra`.
+`exact-algebra`. Consumer tests force its rational fallback paths with the
+thread-local guard `exact_algebra::integer_elimination::ForcedFallback`. The
+test hooks are ordinary public items, not a feature: test builds and normal
+builds share one `exact-algebra`, so building and then testing a crate does not
+compile the whole stack a second time.
 
 The parallel facade (`exact_algebra::parallel`) is off by default in
 `exact-algebra`; test its parallel paths (order, first success under adversarial
 durations, cancellation, panic propagation, hook-forced sequential execution,
-thread-count control) with both features, and its sequential fallback without:
+thread-count control) with the `parallel` feature, and its sequential fallback without:
 
 ```sh
-cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel,test-hooks
+cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel
 cargo test --manifest-path crates/exact-algebra/Cargo.toml
 ```
 
@@ -241,15 +259,14 @@ byte-identical output for every thread count. `tests/integration/parallel_determ
 holds the gate (its CLI half is the module of the same name in
 `crates/polytool-cli/tests/integration/`): `assert_deterministic_across_thread_counts(label, closure)` runs
 the closure under 1, 2 and 8 threads (scoped thread counts of the
-`exact-algebra` test hooks, which polytool's dev-dependency enables in test
-builds), plainly, and at 2 and 8 threads also under one seed each of the stress
+`exact-algebra` test hooks), plainly, and at 2 and 8 threads also under one seed each of the stress
 schedule that delays every task by a seeded pseudo-random amount, and compares the serialized
 outputs byte for byte after removing the documented timing fields (JSON keys
 and `Debug` fields ending in `_ms` or `_seconds`). The default tier applies it to
 the adaptive recurrence search on small fixtures, to a work-budget ladder (five
 work limits around each fixture's exhaustion point and a candidate limit), and,
 through the CLI, to every quick `bench kernels` case at `--jobs 1/4` (also with
-`POLYTOOL_TEST_PARALLEL_STRESS_SEED`, honoured by test-hooks builds), to
+`POLYTOOL_TEST_PARALLEL_STRESS_SEED`), to
 `--emit-cases`/`--check-results` with `--jobs` and to a recurrence-fixture run at
 `--threads 1/4`. Since the adaptive search evaluates candidates speculatively
 (issue #91), the gate also runs work ladders one unit below, at and above the
@@ -288,8 +305,8 @@ checks the wasm32 dependency tree (and, with `POLYTOOL_WASM_DIR`, the built modu
 Run the MCP server tests:
 
 ```sh
-cargo test --manifest-path mcp/Cargo.toml
-cargo test --manifest-path mcp/Cargo.toml -- --ignored full_tests
+cargo test --locked --manifest-path mcp/Cargo.toml
+cargo test --locked --manifest-path mcp/Cargo.toml -- --ignored full_tests
 ```
 
 The MCP quartic real-limit regression is in the full test tier; the default
@@ -312,7 +329,7 @@ CARGO_TARGET_DIR="$HOME/.cache/polytool/target" bash mcp/install.sh
 Run the web wrapper tests:
 
 ```sh
-cargo test --manifest-path web/Cargo.toml
+cargo test --locked --manifest-path web/Cargo.toml
 node web/tests/string_safety.mjs
 node --test web/tests/*.test.cjs
 ```

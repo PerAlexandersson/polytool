@@ -1,6 +1,6 @@
 //! Semantics of the parallel facade: order, first success, cancellation, panics, inline
 //! execution and thread-count control. The parallel paths run with the `parallel` feature
-//! (`cargo test --features parallel,test-hooks`); without it the same assertions check the
+//! (`cargo test --features parallel`); without it the same assertions check the
 //! sequential loops.
 
 use super::test_hooks::{with_stress_schedule, with_thread_count};

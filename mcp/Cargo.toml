@@ -44,4 +44,4 @@ anyhow = "1"
 
 [dev-dependencies]
 # Scoped thread counts for the tests that compare results across thread counts.
-exact-algebra = { path = "../crates/exact-algebra", features = ["test-hooks"] }
+exact-algebra = { path = "../crates/exact-algebra" }

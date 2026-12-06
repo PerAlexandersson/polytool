@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Breaking (features): the `test-hooks` features of `exact-algebra` and
+  `exact-real-roots` are removed. `integer_elimination::ForcedFallback`,
+  `integer_elimination::ForcedFractionFreeRoute` and `parallel::test_hooks`
+  are always available; drop `features = ["test-hooks"]` from dev-dependencies.
+  Test and normal builds now share one `exact-algebra`, so `cargo build`
+  followed by `cargo test` no longer compiles the whole crate stack twice.
+- Standalone MCP, web and Python builds now pin their dependencies. The MCP
+  installer uses the same locked versions as the release build.
 - CLI: the usage error of `recurrence find --representations --theorem-matches`
   names `polytool recurrence theorems` instead of the deprecated
   `recurrence-theorems`. The integration tests call only the canonical command
