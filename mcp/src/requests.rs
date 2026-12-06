@@ -172,7 +172,7 @@ impl JsonSchema for BigIntPolynomialInput {
 
 /// A `polytool.recurrence.v1` record given to a tool: the JSON object (as
 /// `find_recurrence`, also with `representations: true`, and
-/// `get_oeis_sequence` return it) or its JSON text.
+/// `get_family` return it) or its JSON text.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct RecurrenceJsonInput(pub serde_json::Value);
@@ -504,40 +504,6 @@ pub struct GenerateSequenceRequest {
     pub max_n: usize,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, Default)]
-#[serde(deny_unknown_fields)]
-pub struct ListOeisSequencesRequest {
-    pub include_experimental: Option<bool>,
-    /// Case-insensitive substring of the catalog id or name.
-    pub query: Option<String>,
-    pub status: Option<String>,
-    pub layout: Option<String>,
-    /// Page size: default 50, at most 1000.
-    pub limit: Option<usize>,
-    pub offset: Option<usize>,
-    /// Fields to return; default id, name, status. Use ["*"] for all metadata.
-    pub fields: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct GetOeisSequenceRequest {
-    pub id: String,
-    /// Include Mathematica, Python and Sage exports (default false).
-    pub include_code: Option<bool>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct GenerateOeisRowsRequest {
-    pub id: String,
-    #[serde(alias = "rows")]
-    pub count: usize,
-    #[serde(alias = "first_row")]
-    pub from_index: Option<i64>,
-    pub include_experimental: Option<bool>,
-}
-
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SequenceKind {
@@ -591,6 +557,7 @@ pub struct DiscoverRecurrenceProofsRequest {
     /// A polytool.recurrence.v1 record, including seeds; exactly one source.
     pub recurrence_json: Option<RecurrenceJsonInput>,
     /// Bundled catalog id, using its recurrence indices and seeds.
+    #[serde(rename = "id", alias = "oeis_id")]
     pub oeis_id: Option<String>,
     /// Summary by default; full restores the complete report unchanged.
     #[serde(default)]

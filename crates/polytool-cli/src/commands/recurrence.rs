@@ -495,7 +495,7 @@ the command line."#,
                    d_n = first_degree + step*(n - first_index) on
                    first_index <= n (<= last_index); decreasing needs last_index
   source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-  oeis_id          a bundled OEIS family (e.g. "A008292"), or
+  oeis_id          a bundled family by A-number or PT-F ID (e.g. "A008292"), or
   rows             explicit rows (ascending rational strings) with row_origin
   row_count        rows generated from the source (default 10)
   search           {} or bounds {max_rec_len, max_var_deg, max_idx_deg,
@@ -1031,7 +1031,7 @@ schema identifier; --verify-search is its deprecated spelling)."#,
                    it is searched and transported by --search and the representation
                    search, which record the lost coefficients)
   source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-  oeis_id          a bundled OEIS family (e.g. "A065826")
+  oeis_id          a bundled family by A-number or PT-F ID (e.g. "A065826")
   row_count        rows generated from the source (default 10)
   source_relations [{relation, first_base}] further relations of P, transported
   target_relations [{relation, first_base}] relations of Q to store (checked on rows)
@@ -1135,7 +1135,7 @@ JSON request on standard input."#,
     ],
     details: r#"Request fields:
   source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-  oeis_id            a bundled OEIS family (e.g. "A007318"), or
+  oeis_id            a bundled family by A-number or PT-F ID (e.g. "A007318"), or
   rows               rows only (exploratory: every description is a finite fit)
   row_origin         original index of rows[0] (default: source first index, else 0)
   row_count          rows generated from a source (default 12)

@@ -68,7 +68,7 @@ def render_families(binary, output, lean_export=None):
     if lean_export:
         arguments += ["--lean-export", str(lean_export)]
     validation = call(binary, *arguments)
-    listing = call(binary, "list")["families"]
+    listing = call(binary, "list")["items"]
     destination = output / "families"
     (destination / "bfiles").mkdir(parents=True)
     (destination / "proposals").mkdir()
@@ -98,7 +98,7 @@ def render_families(binary, output, lean_export=None):
         for heading, field in [('Formula', 'formula'), ('Generating function', 'generating_function')]:
             body += f'<h2>{heading}</h2><pre>{escaped(record[field] or "Not curated")}</pre>'
         body += '<h2>First rows</h2><p>Generated exactly by Polytool at this build, coefficients in ascending powers of t.</p><pre>'
-        body += escaped('\n'.join(f'{record["first_row"] + i}: ' + ', '.join(row) for i, row in enumerate(rows))) + '</pre>'
+        body += escaped('\n'.join(f'{row["n"]}: ' + ', '.join(row["coefficients"]) for row in rows)) + '</pre>'
         body += '<h2>Canonical generator</h2><pre>' + escaped(json.dumps(record["generator"], indent=2)) + '</pre>'
         if record["generator_status"]:
             body += f'<p>Generator validation status: {escaped(record["generator_status"])}; separate from root/proof status.</p>'

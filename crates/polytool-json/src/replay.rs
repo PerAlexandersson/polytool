@@ -310,14 +310,24 @@ pub const REPORT_SCHEMAS: &[ReportSchema] = &[
         false,
     ),
     document(
-        "polytool.oeis-catalog.v1",
-        Some("oeis list --json, oeis info --json"),
-        Some("list_oeis_sequences"),
+        "polytool.families.v2",
+        Some("families list --json"),
+        Some("list_families"),
+    ),
+    document(
+        "polytool.family.v2",
+        Some("families show"),
+        Some("get_family"),
+    ),
+    document(
+        "polytool.family-rows.v2",
+        Some("families generate --json"),
+        Some("generate_family_rows"),
     ),
     document(
         "polytool.oeis-rows.v1",
-        Some("oeis generate --json"),
-        Some("generate_oeis_rows"),
+        Some("families generate --format rows-json"),
+        None,
     ),
     document(
         "polytool.oeis-text.v1",

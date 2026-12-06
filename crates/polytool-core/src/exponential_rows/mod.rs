@@ -304,6 +304,48 @@ pub struct ExponentialFamily {
     pub marked: BlockWeightSpec,
 }
 impl ExponentialFamily {
+    /// The exact insertion rule for explicitly finite block supports.
+    /// The coefficient of row `n-r` is `binomial(n-1,r-1) (a_r + t b_r)`.
+    /// An implicit or infinite support has no finite rule from this construction.
+    pub fn finite_insertion_recurrence(
+        &self,
+    ) -> Result<crate::recurrence::Recurrence, ExponentialRowError> {
+        use crate::recurrence::{
+            algebra::falling_factorial, BivarPoly, Recurrence, RecurrenceTerm,
+        };
+        let support = self
+            .unmarked
+            .finite_support()
+            .zip(self.marked.finite_support())
+            .map(|(a, b)| a.max(b))
+            .ok_or_else(|| {
+                ExponentialRowError(
+                    "insertion recurrence requires explicit finite block support".into(),
+                )
+            })?;
+        let a = self.unmarked.block_weights(support)?;
+        let b = self.marked.block_weights(support)?;
+        let terms = (1..=support)
+            .filter(|&r| !a[r].is_zero() || !b[r].is_zero())
+            .map(|r| {
+                let denominator = factorial_bigint(r - 1);
+                let coeffs = falling_factorial(r - 1)
+                    .iter()
+                    .map(|c| {
+                        let c = c / &denominator;
+                        vec![&c * &a[r], &c * &b[r]]
+                    })
+                    .collect();
+                RecurrenceTerm::new(r, 0, BivarPoly { coeffs }.shift_index(-1).normalized())
+            })
+            .collect();
+        Ok(Recurrence {
+            terms,
+            denominator: None,
+            inhomogeneous: None,
+        })
+    }
+
     /// Insertion recurrence through inclusive rank `max_n`, starting at `F_0=1`.
     /// Finite block supports retain only the required history window.
     pub fn rows_iter(&self, max_n: usize) -> Result<ExponentialRowIterator, ExponentialRowError> {

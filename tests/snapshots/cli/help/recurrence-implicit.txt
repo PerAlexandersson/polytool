@@ -51,7 +51,7 @@ Details:
                      it is searched and transported by --search and the representation
                      search, which record the lost coefficients)
     source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-    oeis_id          a bundled OEIS family (e.g. "A065826")
+    oeis_id          a bundled family by A-number or PT-F ID (e.g. "A065826")
     row_count        rows generated from the source (default 10)
     source_relations [{relation, first_base}] further relations of P, transported
     target_relations [{relation, first_base}] relations of Q to store (checked on rows)

@@ -52,63 +52,6 @@ impl<T> ItemOutcome<T> {
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct OeisSequenceSummary {
-    pub id: String,
-    pub name: String,
-    pub status: String,
-    pub layout: String,
-    pub first_row: i64,
-    /// Same value as `first_row` (the index of the first row); `first_row` is
-    /// kept for compatibility.
-    pub first_index: i64,
-    pub flattened_offset: i64,
-    pub bfile_available: bool,
-    pub source_rows: usize,
-    pub verification_rows: usize,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct ListOeisSequencesResponse {
-    pub count: usize,
-    pub sequences: Vec<std::collections::BTreeMap<String, serde_json::Value>>,
-    pub total: usize,
-    pub next_offset: Option<usize>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct GetOeisSequenceResponse {
-    pub sequence: OeisSequenceSummary,
-    pub recurrence: String,
-    pub latex: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mathematica: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sage: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub python: Option<String>,
-    /// Complete polytool.recurrence.v1 record, including canonical seeds.
-    pub recurrence_json: serde_json::Value,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct OeisPolynomialRow {
-    pub n: i64,
-    pub polynomial: String,
-    pub coefficients: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct GenerateOeisRowsResponse {
-    pub id: String,
-    pub first_row: i64,
-    /// Same value as `first_row` (the index of the first row); `first_row` is
-    /// kept for compatibility.
-    pub first_index: i64,
-    pub row_count: usize,
-    pub rows: Vec<OeisPolynomialRow>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct ParsePolynomialItem {
     pub index: usize,
     pub ok: bool,

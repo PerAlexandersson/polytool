@@ -85,6 +85,9 @@ Deprecated spellings (old -> new):
       --no-verify -> --no-held-out-rows
   oeis evidence:
       --rows -> --count
+  families generate:
+      --rows -> --count
+      --start-row -> --from-index
   cyclic-sieving-sequence:
       --offsets -> --order-offsets
   bicyclic-sieving:

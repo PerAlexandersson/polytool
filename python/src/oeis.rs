@@ -51,7 +51,7 @@ fn oeis_ids(include_experimental: bool) -> Vec<&'static str> {
 
 /// Information about one bundled sequence, as a ``dict``.
 ///
-/// The keys follow ``polytool oeis info --json``: ``id``, ``name``,
+/// The OEIS dictionary keys are ``id``, ``name``,
 /// ``status`` (``verified``, ``validated`` or ``experimental``), ``layout``,
 /// ``first_index`` (the displayed OEIS row number of the first row; the CLI
 /// key is ``first_row``), ``flattened_offset``, ``bfile_available``,

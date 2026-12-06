@@ -4,24 +4,19 @@ use crate::common::run_polytool_without_input as run_polytool;
 
 #[test]
 fn oeis_list_contains_verified_catalog() {
-    let output = run_polytool(&["oeis", "list", "--json"]);
+    let output = run_polytool(&["oeis", "list", "--json", "--fields", "*"]);
     assert!(output.status.success());
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(value["schema"], "polytool.oeis-catalog.v1");
-    assert_eq!(value["count"], 930);
-    assert!(value["sequences"].as_array().unwrap().iter().any(
-        |entry| entry["id"] == "A008292" && entry["real_rootedness"]["status"] == "lean_proved"
-    ));
-    assert!(value["sequences"]
-        .as_array()
-        .unwrap()
+    assert_eq!(value["schema"], "polytool.families.v2");
+    assert_eq!(value["count"], 932);
+    let entries = value["items"].as_array().unwrap();
+    assert!(entries
         .iter()
-        .any(|entry| entry["id"] == "A390883" && entry["status"] == "validated"));
-
-    let all = run_polytool(&["oeis", "list", "--json", "--include-experimental"]);
-    assert!(all.status.success());
-    let all_value: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
-    assert_eq!(all_value["count"], 930);
+        .any(|r| r["id"] == "A008292" && r["proof_status"] == "lean_proved"));
+    assert!(entries
+        .iter()
+        .any(|r| r["id"] == "A390883" && r["generator_status"] == "validated"));
+    assert!(entries.iter().any(|r| r["id"] == "PT-F0001"));
 }
 
 #[test]
@@ -96,10 +91,10 @@ fn oeis_bfile_rejects_unverified_prefix_mapping() {
 
 #[test]
 fn oeis_info_exports_recurrence_dialects() {
-    let output = run_polytool(&["oeis", "info", "A008292", "--json"]);
+    let output = run_polytool(&["oeis", "info", "A008292", "--json", "--include-code"]);
     assert!(output.status.success());
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(value["id"], "A008292");
+    assert_eq!(value["family"]["id"], "A008292");
     assert!(value["recurrence"].as_str().unwrap().contains("P(n-1)"));
     assert_eq!(value["recurrence_data"]["schema"], "polytool.recurrence.v1");
     assert_eq!(value["recurrence_data"]["first_index"], 1);
@@ -120,7 +115,7 @@ fn oeis_info_exports_recurrence_dialects() {
 
 #[test]
 fn a166345_info_exports_the_exact_displayed_sequence() {
-    let output = run_polytool(&["oeis", "info", "A166345", "--json"]);
+    let output = run_polytool(&["oeis", "info", "A166345", "--json", "--include-code"]);
     assert!(output.status.success());
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(
@@ -139,8 +134,8 @@ fn a099040_uses_complete_oeis_rows() {
     let info = run_polytool(&["oeis", "info", "A099040", "--json"]);
     assert!(info.status.success());
     let value: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
-    assert_eq!(value["status"], "validated");
-    assert_eq!(value["bfile_available"], true);
+    assert_eq!(value["family"]["generator_status"], "validated");
+    assert_eq!(value["oeis_metadata"]["bfile_available"], true);
     assert_eq!(
         value["recurrence_data"]["initial_polynomials"],
         serde_json::json!([["1"], ["0", "2"]])
@@ -162,5 +157,5 @@ fn unaligned_oeis_entries_are_not_bundled() {
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8(output.stderr)
         .unwrap()
-        .contains("unknown bundled OEIS sequence"));
+        .contains("unknown bundled family"));
 }

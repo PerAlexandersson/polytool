@@ -56,10 +56,14 @@ are aliases of `polytool verify`.
       exp-rows --json; MCP generate_exponential_rows; replay: CLI
   polytool.stability.v1
       stability --format full; MCP stability_univariate; replay: CLI
-  polytool.oeis-catalog.v1
-      oeis list --json, oeis info --json; MCP list_oeis_sequences
+  polytool.families.v2
+      families list --json; MCP list_families
+  polytool.family.v2
+      families show; MCP get_family
+  polytool.family-rows.v2
+      families generate --json; MCP generate_family_rows
   polytool.oeis-rows.v1
-      oeis generate --json; MCP generate_oeis_rows
+      families generate --format rows-json
   polytool.oeis-text.v1
       recurrence generate --format oeis-json
   polytool.oeis-add.v1

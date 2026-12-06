@@ -51,131 +51,11 @@ JSON is a list of A-number strings. Missing data or unreadable input is an error
     ..COMMAND
 };
 
-const LIST: CommandSpec = CommandSpec {
-    name: "list",
-    summary: "List the bundled recurrence-backed OEIS families",
-    description: r#"List the catalog of OEIS polynomial families bundled with polytool. The text
-output has one tab-separated line per family: A-number, status, whether a
-verified b-file prefix exists (bfile or no-bfile) and the sequence name. Entries
-with the status experimental are hidden unless --include-experimental is given."#,
-    input: InputKind::None,
-    output: OutputKind::JsonSwitch,
-    flags: &[switch(
-        "include-experimental",
-        "Also list experimental catalog entries",
-    )],
-    details: r#"JSON output is polytool.oeis-catalog.v1: {"count": ..., "sequences": [...]}."#,
-    examples: &[
-        "polytool oeis list",
-        "polytool oeis list --json --include-experimental",
-    ],
-    exit_codes: EXIT_ANSWERED,
-    see_also: &["oeis info", "oeis generate"],
-    ..COMMAND
-};
-
+// Compatibility spellings share every flag and handler with the family commands.
+use super::families::{GENERATE, LIST, SHOW};
 const INFO: CommandSpec = CommandSpec {
     name: "info",
-    summary: "Show one bundled OEIS family and its recurrence",
-    description: r#"Show the catalog record of one bundled family: name, status, row layout and
-indexing, evidence, and the exact recurrence that generates the rows. With --json
-the report also carries the recurrence as polytool.recurrence.v1 data (which
-`polytool recurrence generate` reads), its LaTeX form and a Mathematica form."#,
-    input: InputKind::None,
-    output: OutputKind::JsonSwitch,
-    positionals: &[positional("A-NUMBER", ID_HELP)],
-    examples: &[
-        "polytool oeis info A008292",
-        "polytool oeis info A008292 --json",
-    ],
-    exit_codes: &[
-        (0, "found"),
-        (
-            2,
-            "usage error, or the A-number is not in the bundled catalog",
-        ),
-    ],
-    see_also: &["oeis list", "oeis generate", "topic:recurrence-json"],
-    ..COMMAND
-};
-
-const GENERATE: CommandSpec = CommandSpec {
-    name: "generate",
-    summary: "Generate rows of a bundled OEIS family",
-    usage: &["oeis generate <A-NUMBER> --count <N> [OPTIONS]"],
-    description: r#"Generate OEIS polynomial rows from the bundled exact recurrence of one family.
---count gives the number of complete rows and is required. --from-index selects
-the first displayed OEIS row (default: the catalog's start row); strict b-file
-output must begin at the catalog's start row.
-
-Formats:
-  polynomial   expanded polynomials, one per row (default)
-  rows         coefficient lists, ascending degree (also: text)
-  triangle     aligned triangle
-  json         rows as JSON
-  jsonl        one JSON row per line
-  csv          comma-separated coefficients
-  bfile        OEIS b-file lines `index value`; --max-terms caps the
-               number of terms and never splits a row
-  cbor         exact binary container of the json document: native big
-               integers, a row count and SHA-256 trailer (doc/binary-format.md);
-               binary, so redirect it; `polytool convert` turns it into json
-
-Rows are written as they are generated (all formats but bfile), so memory does
-not grow with --count and `| head` stops generation early.
-
-An experimental catalog entry needs --include-experimental."#,
-    input: InputKind::None,
-    output: OutputKind::Formats {
-        values: &[
-            "polynomial",
-            "rows",
-            "text",
-            "triangle",
-            "json",
-            "jsonl",
-            "csv",
-            "bfile",
-            "cbor",
-        ],
-        default: "polynomial",
-    },
-    flags: &[
-        option("count", "N", "Number of complete rows to emit (required)").deprecated(&["rows"]),
-        option(
-            "from-index",
-            "K",
-            "First displayed OEIS row (default: catalog start)",
-        )
-        .natural()
-        .deprecated(&["start-row"]),
-        option("max-terms", "N", "B-file cap on terms; never splits a row"),
-        switch(
-            "include-experimental",
-            "Permit an experimental catalog entry",
-        ),
-    ],
-    positionals: &[positional("A-NUMBER", ID_HELP)],
-    examples: &[
-        "polytool oeis generate A008292 --count 6 --format triangle",
-        "polytool oeis generate A008292 --count 30 --format bfile",
-        "polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted",
-        "polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor",
-    ],
-    exit_codes: &[
-        (0, "rows written"),
-        (
-            2,
-            "usage error, unknown or experimental entry, or --max-terms smaller than the first row",
-        ),
-    ],
-    see_also: &[
-        "oeis info",
-        "recurrence generate",
-        "convert",
-        "topic:output-formats",
-    ],
-    ..COMMAND
+    ..SHOW
 };
 
 const ADD: CommandSpec = CommandSpec {
@@ -429,11 +309,9 @@ contradiction to investigate). JSON output is polytool.oeis-evidence.v1."#,
 pub(crate) const OEIS: CommandSpec = CommandSpec {
     name: "oeis",
     group: "OEIS families",
-    summary: "List and generate recurrence-backed OEIS families",
-    description: r#"Work with the OEIS polynomial families bundled with polytool, each generated by
-an exact recurrence. `list`, `info` and `generate` use the bundled catalog;
-`add`, `check` and `evidence` maintain the catalog data file in a source
-checkout. `rows` and `entries` read a local OEIS checkout without the catalog."#,
+    summary: "Maintain the OEIS catalog and read local OEIS data",
+    description: "The read commands list, info and generate are aliases for families list, show and generate. \
+        Use add, check and evidence to maintain the catalog data file, or rows and entries to read a local OEIS checkout.",
     subcommands: &[LIST, INFO, GENERATE, ADD, CHECK, EVIDENCE, ROWS, ENTRIES],
     examples: &[
         "polytool oeis list",

@@ -63,7 +63,7 @@ pub(crate) fn discover_proofs(
         (None, Some(id)) => catalog_record(id)?,
         _ => {
             return Err(invalid_params(
-                "expected exactly one of recurrence_json or oeis_id",
+                "expected exactly one of recurrence_json or id",
             ))
         }
     };
@@ -148,9 +148,8 @@ pub(crate) fn discover_proofs(
 }
 
 pub(crate) fn catalog_record(id: &str) -> Result<RecurrenceJson, McpError> {
-    polytool::oeis::by_id(id)
-        .ok_or_else(|| invalid_params(format!("unknown bundled OEIS sequence: {id}")))?
-        .recurrence_json()
+    polytool::families::by_id(id)
+        .and_then(|r| r.proof_recurrence())
         .map_err(|e| invalid_params(e.to_string()))
 }
 

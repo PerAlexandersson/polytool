@@ -30,7 +30,7 @@ Input:
 Details:
   Request fields:
     source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-    oeis_id            a bundled OEIS family (e.g. "A007318"), or
+    oeis_id            a bundled family by A-number or PT-F ID (e.g. "A007318"), or
     rows               rows only (exploratory: every description is a finite fit)
     row_origin         original index of rows[0] (default: source first index, else 0)
     row_count          rows generated from a source (default 12)

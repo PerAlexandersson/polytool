@@ -173,7 +173,7 @@ development notes.
 ## General recurrence proof discovery
 
 `discover_recurrence_proofs` takes exactly one of `recurrence_json` and
-`oeis_id` and optional
+`id` (A-number or PT-F identifier) and optional
 `max_start_delay` (default 3, at most 16), `max_representation_candidates`
 (default 300, at most 2000, 0 disables the alternative-representation stage)
 `max_lift_candidates` (default 6, at most 100, 0 disables the catalog-lift
@@ -234,14 +234,13 @@ recorded length but serves the in-memory value without re-hashing, so a
 same-length corruption of the stored file is not reported while the entry is
 cached. Verification still replays the mathematical evidence. Resources and resource links are not yet exposed.
 
-`list_oeis_sequences` defaults to 50 entries with fields `id,name,status`.
-Use `query` for a case-insensitive substring of id/name, `status` for
-`verified`, `validated` or `experimental`, `layout` for `regular_triangle` or `table`,
-`offset`, `limit` (1–1000), and `fields` (`["*"]` for all metadata).
-`count` is this page's count, `total` is the filtered count, and `next_offset`
-is null at the last page. Experimental entries still require
-`include_experimental: true`. `get_oeis_sequence` always includes the canonical
-`recurrence_json` object and includes code only with `include_code: true`.
+`list_families` returns 50 summaries by default (limit 1–1000) with `id`
+and `title`. Filter by `generator_status`, `proof_status`,
+`query` or `layout` (tabl/tabf). Select keys with `fields` or request
+`["*"]`. Read `items`, `count`, `total` and `next_offset` on each page.
+`get_family` includes canonical `recurrence_json`, displayed `recurrence_data`
+and optional code (`include_code: true`). For proof discovery, pass the
+A-number or PT-F identifier directly as `id`.
 
 Every tool returns `recurrence_json` as a JSON object (`find_recurrence`
 always, when a recurrence is found; `include_code` adds only the generated
@@ -280,7 +279,7 @@ clients keep working; the published tool schemas show the new names only.
 | `max_denom_var_deg`, `max_denom_idx_deg` | `max_denominator_variable_degree`, `max_denominator_index_degree` | same |
 | `max_laurent_x_power`, `min_margin`, `no_verify` | `max_laurent_power`, `min_equation_margin`, `no_held_out_rows` | same |
 | `first_row_index` | `first_index` | recognize_brenti_strip_digraph, recognize_pf_network, check_left_production_matrix |
-| `rows`, `first_row` | `count`, `from_index` | generate_oeis_rows |
+| `rows`, `first_row` | `count`, `from_index` | generate_family_rows |
 | `rows`, `additional` | `count`, `additional_count` | generate_recurrence_rows |
 | `maximum_start_delay` | `max_start_delay` | discover_recurrence_proofs |
 | `offsets` | `order_offsets` | cyclic_sieving_sequence |
@@ -371,7 +370,7 @@ see that reference for their request shapes, limits and proof scope.
 ## Curated families
 
 `list_families`, `get_family`, `generate_family_rows` and `export_family_oeis`
-cover the curated OEIS and submission-bound catalog. Generation/export accept
-`{"id":"PT-F0001","count":9}` (count 1–64). Lists are paged (limit 1–100);
+cover the curated OEIS and submission-bound catalog. Generation and export accept
+`{"id":"PT-F0001","count":9}` (generation covers the first 200 rows, export accepts 1–64). Lists are paged (limit 1–1000);
 exports return draft blocks, proposal TOML and b-file text without writing or
 submitting. See [the family guide](cli-families.md) for metadata, proof scope and limits.

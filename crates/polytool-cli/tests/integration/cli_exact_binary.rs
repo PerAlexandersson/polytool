@@ -31,7 +31,7 @@ fn oeis_generate_cbor_mirrors_the_json_document() {
             args.extend(["--from-index", from]);
         }
         let json = success(run_polytool(
-            &[args.as_slice(), &["--format", "json"]].concat(),
+            &[args.as_slice(), &["--format", "rows-json"]].concat(),
             "",
         ));
         let cbor = success(run_polytool(
@@ -169,7 +169,7 @@ fn oeis_generate_oracle(id: &str, first_row: i64, count: usize, format: &str) ->
                 );
             }
         }
-        "json" => {
+        "rows-json" => {
             let rows_json: Vec<Vec<String>> = rows
                 .iter()
                 .map(|row| row.iter().map(ToString::to_string).collect())
@@ -188,7 +188,7 @@ fn oeis_generate_oracle(id: &str, first_row: i64, count: usize, format: &str) ->
         "jsonl" => {
             for (offset, row) in rows.iter().enumerate() {
                 out += &json!({
-                    "id": entry.id,
+                    "polynomial":polytool::format_poly_bigint_coeffs(row),
                     "n": index(offset),
                     "coefficients": row.iter().map(ToString::to_string).collect::<Vec<_>>(),
                 })
@@ -218,7 +218,14 @@ fn streamed_oeis_formats_match_the_collected_output() {
     ] {
         let entry = polytool::oeis::by_id(id).unwrap();
         let first_row = from.unwrap_or(entry.first_row);
-        for format in ["rows", "triangle", "polynomial", "json", "jsonl", "csv"] {
+        for format in [
+            "rows",
+            "triangle",
+            "polynomial",
+            "rows-json",
+            "jsonl",
+            "csv",
+        ] {
             let count_text = count.to_string();
             let from_text = first_row.to_string();
             let args = [

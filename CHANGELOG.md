@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Breaking (CLI, MCP)
+
+One family catalog serves A-numbers and PT-F identifiers. The OEIS read
+commands are aliases for the family commands and return the same output.
+
+| Old | New |
+| --- | --- |
+| `oeis list`, `list_oeis_sequences` | `families list`, `list_families` |
+| `oeis info`, `get_oeis_sequence` | `families show`, `get_family` (code via `--include-code` / `include_code`) |
+| `oeis generate`, `generate_oeis_rows` | `families generate`, `generate_family_rows` |
+| `name`, ambiguous `status`, `families` / `sequences` lists | `title`, `generator_status` and `proof_status`, paged `items` |
+| `--status` for families, OEIS list `--include-experimental` | `--proof-status` and `--generator-status`; unfiltered lists include all IDs |
+| Raw JSON coefficient arrays, unindexed family rows | `polytool.family-rows.v2` with `n`, `polynomial`, complete `coefficients`. Use CLI `--format rows-json` for the existing bulk arrays and CBOR interchange. |
+| Default family list columns and generated text | Compact lists show `id` and `title`; request attribution and status with `fields`. Generation defaults to eight displayed polynomials; select `--format rows` for coefficient lines. |
+| OEIS JSON Lines with repeated `id` | Each JSON line is the same indexed row object used inside `rows`. The catalog ID is supplied by the request. |
+| Proof discovery `oeis_id` | `id` accepts either catalog ID format; `oeis_id` remains an input alias. |
+
 - Breaking (features): the `test-hooks` features of `exact-algebra` and
   `exact-real-roots` are removed. `integer_elimination::ForcedFallback`,
   `integer_elimination::ForcedFractionFreeRoute` and `parallel::test_hooks`

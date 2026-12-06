@@ -85,8 +85,8 @@ fn oeis_generate_rows_use_hex_and_a_hex_schema() {
     ];
     assert_hex_equals_decimal(&args, "", false);
     let document: Value = serde_json::from_str(&success(&with_hex(&args), "")).unwrap();
-    assert_eq!(document["schema"], "polytool.oeis-rows.v1+hex");
-    assert_eq!(document["rows"][3][1], "0xb");
+    assert_eq!(document["schema"], "polytool.family-rows.v2+hex");
+    assert_eq!(document["rows"][3]["coefficients"][1], "0xb");
     let jsonl = [
         "oeis", "generate", "A008292", "--rows", "40", "--format", "jsonl",
     ];

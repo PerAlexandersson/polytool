@@ -138,9 +138,8 @@ proof obligations, bounds and exact rejection witnesses.
   | `--max-iter`, `--tol`, `--min-imag`, `--grid-re`, `--grid-im` | `--max-iterations`, `--tolerance`, `--min-imaginary-part`, `--real-grid-points`, `--imaginary-grid-points` | bkw-scout |
   | `--max-n` | `--max-index` | bench interlacing |
 
-  JSON output is additive: `oeis generate --json` and the OEIS catalog JSON
-  carry `first_index` next to `first_row`, and the planar-network reports
-  carry `first_index` next to `first_row_index`.
+  Structured family rows use `first_row` and each row carries its index `n`.
+  Planar-network reports carry `first_index` next to `first_row_index`.
 
 The `polytool` command-line interface reads polynomials from standard input and
 writes text or, with `--json`, machine-readable output.  This page covers the

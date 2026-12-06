@@ -34,7 +34,7 @@ reported as such. If neither file is present, or the fallback is a Git LFS
 pointer, behavior is unchanged. This supports a separate downloaded b-file
 cache without copying or modifying the OEIS checkout. The library entry point
 is `polytool::oeis::read_oeis_bfile`; `oeis generate` and MCP
-`generate_oeis_rows` use the bundled recurrence catalog and do not read local
+`generate_family_rows` use the bundled recurrence catalog and do not read local
 b-files.
 
 ## List entries in local data
@@ -54,46 +54,16 @@ are ignored. This reads local data without network access or catalog lookup.
 Library entry points: `oeis::list_local_oeis_entries`, `oeis::parse_oeis_keywords`.
 Local row extraction is not an MCP tool, so local entry listing is CLI-only too.
 
-## Generate recurrence-backed OEIS families
+## Read bundled families
 
-The bundled OEIS catalog exposes one Rust function per A-number, for example
-`polytool::oeis::A008292()`, together with dynamic lookup by identifier.  Each
-entry is generated from a sparse exact recurrence description and its initial
-rows; installed binaries do not need an OEIS database, Python, or SymPy.
+`oeis list`, `oeis info` and `oeis generate` are CLI aliases for
+`families list`, `families show` and `families generate`. They accept both
+A-numbers and PT-F identifiers. See the [family catalog](cli-families.md)
+for row formats, proof and validation filters, and the JSON field names.
 
-```sh
-polytool oeis list
-polytool oeis info A008292 --json
-polytool oeis generate A008292 --count 8
-polytool oeis generate A008292 --count 8 --format triangle
-polytool oeis generate A008292 --count 40 --format bfile --max-terms 1000
-```
-
-Generation formats are `rows`, `triangle`, `polynomial`, `json`, `jsonl`,
-`csv`, `bfile` and `cbor`.  Every format except `bfile` writes each row as it is
-generated, so memory does not grow with `--count` and `| head` stops the
-generator early (status 141).  `cbor` writes the `json` document
-(`polytool.oeis-rows.v1`) as an exact binary container with native big
-integers and a SHA-256 trailer; `polytool convert` turns it back into the
-identical JSON (see [binary-format.md](binary-format.md)).
-`--from-index` selects a later displayed OEIS row.  Strict
-b-file output is enabled only when the bundled complete-row prefix has been
-matched against OEIS data; `--max-terms` stops before a row that would cross
-the cap.  The same formatter writes b-files for any recurrence with
-`polytool recurrence generate --format bfile` (see `doc/cli-recurrence.md`).  The JSON returned by `oeis info` keeps the human-readable
-`recurrence` string and also includes `recurrence_data`, a directly consumable
-`polytool.recurrence.v1` object with exact rational coefficients and initial
-polynomials.  Catalog entries do not fabricate recurrence-search diagnostics,
-so this embedded object omits the optional `search` member.  The catalog
-distinguishes holdout-`verified` recurrences from
-`validated` recurrences whose generated rows match the current OEIS prefix but
-whose original fitting/holdout provenance is unavailable.  Both are enabled by
-default. The original generator rejected imported queue and Lean definitions
-that could not be aligned with complete OEIS rows; in particular, the catalog
-does not publish a recurrence fitted to a row fragment or to coefficient data
-with positional zeros removed. The `experimental` status and `--include-experimental` option
-remain available for explicitly curated future entries, but the current
-bundled catalog contains none.
+The OEIS library retains the A-number accessors, canonical recurrence and
+held-out validation data. Strict b-file generation requires a verified OEIS
+prefix, starts at the first row and honors `--max-terms` in whole rows.
 
 ### Catalog data, provenance, and adding sequences
 
@@ -123,7 +93,7 @@ rejects an overflowing length or any nonzero coefficient beyond the declared
 width. Displayed row numbers and internal recurrence indices do not change
 the rule's origin. The field is optional: records without it keep their
 existing behavior, and regular triangles keep their existing padding policy.
-`oeis info --json` includes the field only when present. The recurrence JSON
+`families show` exposes the rule in `oeis_metadata.row_lengths` (null when absent). The recurrence JSON
 schema is unchanged; coordinate lengths belong to the catalog layout.
 The `source` field records where the recurrence came from:
 
@@ -227,9 +197,8 @@ from older records. The eleven November additions
 record an external formalization corpus audited 2026-11-23 with standard
 axioms and a successful downstream build (stretch scope 157/157). This evidence
 supports the attestation; Polytool does not bundle or rebuild the corpus.
-The flag is not a polytool proof: `oeis info` prints it as a recorded flag, the
-JSON of `oeis info` and `oeis list --json` reports it as `real_rootedness`
-(`null` when unknown), and the Veronese parent provers use a `lean_proved`
+The external proof flag appears in `family.real_rootedness` of `families show`
+and in the `proof_status` list column. The Veronese parent provers use a `lean_proved`
 entry only as an attestation (verdict `conditional_on_attestation`, label
 `oeis_catalog:<A-number>:lean_proved`), see the library documentation.  The
 bundled catalog flags 814 entries `lean_proved`, five `theorem_proved` (see the

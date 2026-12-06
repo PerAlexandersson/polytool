@@ -282,7 +282,13 @@ const FROZEN: &[Frozen] = &[
     frozen(
         "oeis-generate-json",
         &[
-            "oeis", "generate", "A008292", "--rows", "4", "--format", "json",
+            "oeis",
+            "generate",
+            "A008292",
+            "--rows",
+            "4",
+            "--format",
+            "rows-json",
         ],
         Stdin::None,
         0,

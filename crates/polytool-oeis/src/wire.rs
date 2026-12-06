@@ -111,6 +111,22 @@ pub struct DisplayedPolynomial {
     pub coefficients: Vec<String>,
 }
 
+impl DisplayedPolynomial {
+    /// Display a complete coefficient row, preserving its stored width.
+    pub fn from_complete_row(
+        values: &[BigInt],
+        encoding: crate::exact_encoding::IntegerEncoding,
+    ) -> Self {
+        Self {
+            polynomial: format_poly_bigint_coeffs(values),
+            coefficients: values
+                .iter()
+                .map(|c| crate::exact_encoding::format_integer(c, encoding))
+                .collect(),
+        }
+    }
+}
+
 /// Magic-basis coordinates and their partial-sum inequalities.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]

@@ -1,4 +1,4 @@
-Show complete curated metadata and canonical generator.
+Show family metadata, proof references and defining recurrence.
 
 
 
@@ -8,7 +8,8 @@ Arguments:
   <ID>  A###### or PT-F####
 
 Options:
-  -h, --help  Print help
+      --include-code  Include Python, Sage and Mathematica code
+  -h, --help          Print help
 
 Input and output:
       --format <FORMAT>  Output format [default: json] [possible values: json]

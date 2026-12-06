@@ -1,34 +1,63 @@
 //! Specifications for the curated family catalog.
-use crate::cli::spec::{option, positional, CommandSpec, OutputKind, COMMAND};
-const LIST: CommandSpec = CommandSpec {
+use crate::cli::spec::{option, positional, switch, CommandSpec, OutputKind, COMMAND};
+pub(super) const LIST: CommandSpec = CommandSpec {
     name: "list",
-    summary: "List OEIS and submission-bound sequence families",
+    summary: "List bundled OEIS and PT-F families in ID order",
     flags: &[
-        option("query", "TEXT", "Case-insensitive ID/title filter"),
-        option("status", "STATUS", "Real-rootedness status filter"),
+        option("query", "TEXT", "Case-insensitive ID/title substring"),
+        option(
+            "generator-status",
+            "STATUS",
+            "Filter generator validation: validated, verified or experimental",
+        ),
+        option(
+            "proof-status",
+            "STATUS",
+            "Filter the real-rootedness attestation",
+        ),
+        option("layout", "LAYOUT", "Table keyword: tabl or tabf"),
+        option(
+            "fields",
+            "KEYS",
+            "Comma-separated summary fields, or * for all",
+        ),
+        option("limit", "N", "Maximum matching entries to return"),
+        option("offset", "N", "Skip this many matching entries"),
     ],
     output: OutputKind::JsonSwitch,
-    examples: &["polytool families list --status theorem_proved --json"],
+    examples: &["polytool families list --proof-status theorem_proved --json"],
     ..COMMAND
 };
-const SHOW: CommandSpec = CommandSpec {
+pub(super) const SHOW: CommandSpec = CommandSpec {
     name: "show",
-    summary: "Show complete curated metadata and canonical generator",
+    summary: "Show family metadata, proof references and defining recurrence",
     positionals: &[positional("ID", "A###### or PT-F####")],
+    flags: &[switch(
+        "include-code",
+        "Include Python, Sage and Mathematica code",
+    )],
     output: OutputKind::JsonOnly,
     examples: &["polytool families show PT-F0001"],
     ..COMMAND
 };
-const GENERATE: CommandSpec = CommandSpec {
+pub(super) const GENERATE: CommandSpec = CommandSpec {
     name: "generate",
-    summary: "Generate the first complete exact coefficient rows",
+    summary: "Generate complete exact coefficient rows for a bundled family",
     positionals: &[positional("ID", "A###### or PT-F####")],
-    flags: &[option("count", "N", "Number of complete rows, 1..512").default("8")],
+    flags: &[
+        option("count", "N", "Number of complete rows").default("8").deprecated(&["rows"]),
+        option("from-index", "K", "First displayed row (default: catalog start)").integer().deprecated(&["start-row"]),
+        option("max-terms", "N", "B-file cap, in whole rows"),
+        switch("include-experimental", "Permit experimental generators"),
+    ],
     output: OutputKind::Formats {
-        values: &["rows", "terms", "json"],
-        default: "rows",
+        values: &["polynomial", "rows", "text", "terms", "triangle", "json", "jsonl", "rows-json", "csv", "bfile", "cbor"],
+        default: "polynomial",
     },
-    examples: &["polytool families generate PT-F0001 --count 9 --format rows"],
+    details: "JSON rows have n, polynomial and complete coefficients (including trailing zeros). \
+        The rows-json format streams coefficient arrays for binary interchange with cbor. \
+        Strict bfile needs a verified OEIS prefix. PT-F exponential rows support ranks through 1000.",
+    examples: &["polytool families generate PT-F0001 --count 9 --format rows", "polytool families generate A008292 --from-index 3 --count 2 --json"],
     ..COMMAND
 };
 const EXPORT: CommandSpec = CommandSpec {

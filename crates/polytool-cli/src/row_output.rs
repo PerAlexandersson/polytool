@@ -60,9 +60,21 @@ pub(crate) fn exit_on_row_stream_error<E: Display>(error: RowStreamError<E>) -> 
 /// is reported after the rows before it have been flushed.
 pub(crate) fn stream_text_rows<R, E: Display>(
     rows: impl IntoIterator<Item = Result<R, E>>,
+    format_row: impl FnMut(&mut String, usize, &R),
+) {
+    stream_framed_rows("", "", rows, format_row);
+}
+
+/// Stream rows between a header and footer, including for an empty page.
+pub(crate) fn stream_framed_rows<R, E: Display>(
+    header: &str,
+    footer: &str,
+    rows: impl IntoIterator<Item = Result<R, E>>,
     mut format_row: impl FnMut(&mut String, usize, &R),
 ) {
     let mut out = stdout_writer();
+    out.write_all(header.as_bytes())
+        .unwrap_or_else(|e| exit_on_output_error(&e));
     let mut text = String::new();
     for (offset, row) in rows.into_iter().enumerate() {
         match row {
@@ -82,6 +94,8 @@ pub(crate) fn stream_text_rows<R, E: Display>(
             }
         }
     }
+    out.write_all(footer.as_bytes())
+        .unwrap_or_else(|e| exit_on_output_error(&e));
     if let Err(error) = out.flush() {
         exit_on_output_error(&error);
     }

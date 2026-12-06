@@ -26,8 +26,8 @@ use crate::recurrence_options::{
 use crate::report_items::{
     bigint_matrix_strings, coefficient_tests_item, cyclic_sequence_item_response,
     cyclic_sieving_report_item, format_rational, hstar_inequalities_item, interlacing_pair_item,
-    interlacing_result, oeis_sequence_summary, orbit_decomposition_item, orbit_sizes_check_item,
-    parse_bigint_items, parse_items, polynomial_properties_item_bigint,
+    interlacing_result, orbit_decomposition_item, orbit_sizes_check_item, parse_bigint_items,
+    parse_items, polynomial_properties_item_bigint,
 };
 use crate::requests::ImplicitRelationSearchToolRequest;
 use crate::requests::RecurrenceRepresentationSearchToolRequest;
@@ -36,8 +36,7 @@ use crate::requests::{
     BicyclicSievingRequest, BigIntPolynomialBatchInput, BigIntPolynomialPairRequest,
     BrentiRecognitionRequest, CheckPolynomialFamilyRequest, CyclicSievingRequest,
     CyclicSievingSequenceRequest, EhrhartHstarMode, EhrhartHstarRequest, FindRecurrenceRequest,
-    GenerateOeisRowsRequest, GenerateRecurrenceRowsRequest, GenerateSequenceRequest,
-    GetOeisSequenceRequest, HStarInequalitiesRequest, ListOeisSequencesRequest,
+    GenerateRecurrenceRowsRequest, GenerateSequenceRequest, HStarInequalitiesRequest,
     RecurrenceSpacesToolRequest, TotallyNonnegativeNetworkRequest,
 };
 use crate::requests::{RecurrenceTransformToolRequest, RootEnclosuresToolRequest};
@@ -45,11 +44,10 @@ use crate::responses::{
     BicyclicSievingResponse, BrentiRecognitionResponse, CheckPolynomialFamilyResponse,
     CoefficientTestsResponse, CyclicSievingResponse, CyclicSievingSequenceResponse,
     DecompositionItem, DecompositionReport, DecompositionResponse, DiscriminantItem,
-    DiscriminantResponse, EhrhartHstarResponse, FindRecurrenceResponse, GenerateOeisRowsResponse,
-    GenerateRecurrenceRowsResponse, GenerateSequenceResponse, GetOeisSequenceResponse,
-    HStarInequalitiesResponse, InterlacingPairResult, InterlacingProfileItem,
-    InterlacingProfileResponse, InterlacingSequenceResponse, ListOeisSequencesResponse,
-    OeisPolynomialRow, ParsePolynomialsResponse, PolynomialPropertiesItem,
+    DiscriminantResponse, EhrhartHstarResponse, FindRecurrenceResponse,
+    GenerateRecurrenceRowsResponse, GenerateSequenceResponse, HStarInequalitiesResponse,
+    InterlacingPairResult, InterlacingProfileItem, InterlacingProfileResponse,
+    InterlacingSequenceResponse, ParsePolynomialsResponse, PolynomialPropertiesItem,
     PolynomialPropertiesResponse, RealRootsItem, RealRootsResponse, RecurrenceSearchStatus,
     ResultantResponse, TotallyNonnegativeNetworkResponse,
 };
@@ -122,12 +120,12 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "List curated OEIS and submission-bound families. Filter ID/title or proof status; pages 1..100, default 50. Statuses are external attestations or finite evidence, not proofs checked by this tool."
+        description = "List curated OEIS and submission-bound families. Filter by ID/title, generator_status, proof_status or layout. Pages default to 50; continue with next_offset. Statuses are external attestations or finite evidence, not proofs checked by this tool."
     )]
     pub fn list_families(
         &self,
         Parameters(input): Parameters<crate::ListFamiliesRequest>,
-    ) -> Result<Json<serde_json::Value>, McpError> {
+    ) -> Result<Json<polytool::families::FamilyPage>, McpError> {
         crate::families::list(input).map(Json)
     }
     #[tool(
@@ -140,12 +138,12 @@ impl PolynomialToolsServer {
         crate::families::show(input).map(Json)
     }
     #[tool(
-        description = "Generate exact integer coefficient rows for one bundled family. Count 1..64, default 8; ascending powers, starting at first_row. Response at most 1 MiB. No proof claim."
+        description = "Generate exact integer coefficient rows for one bundled family. Use count (default 8) and from_index within the first 200 rows. Response at most 1 MiB. No proof claim."
     )]
     pub fn generate_family_rows(
         &self,
         Parameters(input): Parameters<crate::GenerateFamilyRowsRequest>,
-    ) -> Result<Json<serde_json::Value>, McpError> {
+    ) -> Result<Json<polytool::families::GeneratedFamilyRows>, McpError> {
         crate::families::generate(input).map(Json)
     }
     #[tool(
@@ -153,7 +151,7 @@ impl PolynomialToolsServer {
     )]
     pub fn export_family_oeis(
         &self,
-        Parameters(input): Parameters<crate::GenerateFamilyRowsRequest>,
+        Parameters(input): Parameters<crate::ExportFamilyOeisRequest>,
     ) -> Result<Json<serde_json::Value>, McpError> {
         crate::families::export(input).map(Json)
     }
@@ -707,7 +705,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Generate or extend coefficient rows from a recurrence_json record (object or JSON text) returned by find_recurrence, get_oeis_sequence or a representation menu."
+        description = "Generate or extend coefficient rows from a recurrence_json record (object or JSON text) returned by find_recurrence, get_family or a representation menu."
     )]
     pub fn generate_recurrence_rows(
         &self,
@@ -863,7 +861,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Prove real-rootedness from exactly one of recurrence_json or oeis_id. Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_report using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
+        description = "Prove real-rootedness from exactly one of recurrence_json or id (A-number or PT-F family). Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_report using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
     )]
     pub fn discover_recurrence_proofs(
         &self,
@@ -1505,205 +1503,6 @@ impl PolynomialToolsServer {
         Ok(Json(DecompositionResponse { items }))
     }
 
-    #[tool(
-        description = "List bundled OEIS families, filtered by query (id/name substring), status or layout. Pages default to 50 (limit at most 1000); use next_offset for the next page. Default fields: id, name, status; fields:[\"*\"] restores all metadata."
-    )]
-    pub fn list_oeis_sequences(
-        &self,
-        Parameters(input): Parameters<ListOeisSequencesRequest>,
-    ) -> Result<Json<ListOeisSequencesResponse>, McpError> {
-        let include_experimental = input.include_experimental.unwrap_or(false);
-        let limit = input.limit.unwrap_or(50);
-        if limit == 0 || limit > 1000 {
-            return Err(invalid_params("limit must be between 1 and 1000"));
-        }
-        let offset = input.offset.unwrap_or(0);
-        let fields = input
-            .fields
-            .unwrap_or_else(|| vec!["id".into(), "name".into(), "status".into()]);
-        const FIELDS: &[&str] = &[
-            "id",
-            "name",
-            "status",
-            "layout",
-            "first_row",
-            "first_index",
-            "flattened_offset",
-            "bfile_available",
-            "source_rows",
-            "verification_rows",
-        ];
-        if fields.is_empty()
-            || fields
-                .iter()
-                .any(|s| s != "*" && !FIELDS.contains(&s.as_str()))
-        {
-            return Err(invalid_params(
-                "fields must contain catalog metadata names or *",
-            ));
-        }
-        let query = input.query.as_deref().unwrap_or("").to_lowercase();
-        validate_mcp_text(&query, "catalog query").map_err(invalid_params)?;
-        if input
-            .status
-            .as_ref()
-            .is_some_and(|s| !["verified", "validated", "experimental"].contains(&s.as_str()))
-        {
-            return Err(invalid_params("unknown catalog status"));
-        }
-        if input
-            .layout
-            .as_ref()
-            .is_some_and(|s| !["regular_triangle", "table"].contains(&s.as_str()))
-        {
-            return Err(invalid_params("unknown catalog layout"));
-        }
-        let sequences = polytool::oeis::catalog()
-            .iter()
-            .filter(|entry| {
-                include_experimental
-                    || entry.status != polytool::oeis::OeisSequenceStatus::Experimental
-            })
-            .filter(|entry| {
-                query.is_empty()
-                    || entry.id.to_lowercase().contains(&query)
-                    || entry.name.to_lowercase().contains(&query)
-            })
-            .map(oeis_sequence_summary)
-            .filter(|entry| {
-                input.status.as_ref().is_none_or(|s| &entry.status == s)
-                    && input.layout.as_ref().is_none_or(|s| &entry.layout == s)
-            })
-            .collect::<Vec<_>>();
-        let total = sequences.len();
-        let sequences = sequences
-            .into_iter()
-            .skip(offset)
-            .take(limit)
-            .map(|entry| {
-                let value = serde_json::to_value(entry).unwrap();
-                value
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .filter(|(key, _)| fields.iter().any(|s| s == "*" || s == *key))
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect()
-            })
-            .collect::<Vec<_>>();
-        let end = offset.saturating_add(sequences.len());
-        Ok(Json(ListOeisSequencesResponse {
-            count: sequences.len(),
-            sequences,
-            total,
-            next_offset: (end < total).then_some(end),
-        }))
-    }
-
-    #[tool(
-        description = "Get metadata and the complete recurrence_json record for one bundled OEIS family. Generated Mathematica, Python and Sage code is omitted by default; include_code:true restores it. For a proof alone, pass oeis_id directly to discover_recurrence_proofs."
-    )]
-    pub fn get_oeis_sequence(
-        &self,
-        Parameters(input): Parameters<GetOeisSequenceRequest>,
-    ) -> Result<Json<GetOeisSequenceResponse>, McpError> {
-        let entry = polytool::oeis::by_id(&input.id).ok_or_else(|| {
-            invalid_params(format!("unknown bundled OEIS sequence: {}", input.id))
-        })?;
-        let (recurrence, initial_rows, first_index) = entry
-            .recurrence_export_parts()
-            .map_err(|error| invalid_params(error.to_string()))?;
-        let include_code = input.include_code.unwrap_or(false);
-        let record = crate::theorems::catalog_record(&input.id)?;
-        Ok(Json(GetOeisSequenceResponse {
-            sequence: oeis_sequence_summary(entry),
-            recurrence: recurrence.to_string(),
-            latex: recurrence.to_latex(),
-            mathematica: include_code.then(|| {
-                recurrence.to_mathematica_definition_rational_indexed(&initial_rows, first_index)
-            }),
-            sage: include_code.then(|| {
-                recurrence.to_sage_definition_rational_indexed(&initial_rows, first_index)
-            }),
-            python: include_code.then(|| {
-                recurrence.to_python_definition_rational_indexed(&initial_rows, first_index)
-            }),
-            recurrence_json: record.to_json_value().unwrap(),
-        }))
-    }
-
-    #[tool(
-        description = "Generate exact polynomial coefficient rows for one bundled recurrence-backed OEIS family."
-    )]
-    pub fn generate_oeis_rows(
-        &self,
-        Parameters(input): Parameters<GenerateOeisRowsRequest>,
-    ) -> Result<Json<GenerateOeisRowsResponse>, McpError> {
-        if input.count > MCP_MAX_RECURRENCE_ROWS {
-            return Err(invalid_params(format!(
-                "count must be at most {MCP_MAX_RECURRENCE_ROWS} for MCP generation"
-            )));
-        }
-        let entry = polytool::oeis::by_id(&input.id).ok_or_else(|| {
-            invalid_params(format!("unknown bundled OEIS sequence: {}", input.id))
-        })?;
-        if entry.status == polytool::oeis::OeisSequenceStatus::Experimental
-            && !input.include_experimental.unwrap_or(false)
-        {
-            return Err(invalid_params(format!(
-                "{} is experimental; set include_experimental to true",
-                entry.id
-            )));
-        }
-        let first_row = input.from_index.unwrap_or(entry.first_row);
-        // Rows before `from_index` are generated too, so the MCP row limit
-        // bounds the skipped rows plus the returned ones.
-        let skipped_rows = i128::from(first_row) - i128::from(entry.first_row);
-        if skipped_rows < 0 {
-            return Err(invalid_params(format!(
-                "from_index {first_row} is before the first index {} of {}",
-                entry.first_row, entry.id
-            )));
-        }
-        if skipped_rows + input.count as i128 > MCP_MAX_RECURRENCE_ROWS as i128 {
-            return Err(invalid_params(format!(
-                "from_index {first_row} with count {} needs {} generated rows of {}; \
-                 MCP generation covers the first {MCP_MAX_RECURRENCE_ROWS} rows \
-                 (from_index + count <= {})",
-                input.count,
-                skipped_rows + input.count as i128,
-                entry.id,
-                i128::from(entry.first_row) + MCP_MAX_RECURRENCE_ROWS as i128,
-            )));
-        }
-        let generated = entry
-            .generate_rows_from(first_row, input.count)
-            .map_err(|error| invalid_params(error.to_string()))?;
-        let rows = generated
-            .into_iter()
-            .enumerate()
-            .map(|(offset, coefficients)| {
-                let offset = i64::try_from(offset)
-                    .map_err(|_| invalid_params("OEIS row offset does not fit in i64"))?;
-                let n = first_row
-                    .checked_add(offset)
-                    .ok_or_else(|| invalid_params("OEIS row index overflow"))?;
-                Ok(OeisPolynomialRow {
-                    n,
-                    polynomial: format_poly_bigint_coeffs(&coefficients),
-                    coefficients: coefficients.iter().map(ToString::to_string).collect(),
-                })
-            })
-            .collect::<Result<Vec<_>, McpError>>()?;
-        Ok(Json(GenerateOeisRowsResponse {
-            id: entry.id.to_string(),
-            first_row,
-            first_index: first_row,
-            row_count: rows.len(),
-            rows,
-        }))
-    }
-
     #[tool(description = "Generate standard polynomial sequences.")]
     pub fn generate_sequence(
         &self,
@@ -2052,14 +1851,14 @@ Ehrhart/h*:
 Sieving:
   cyclic_sieving, bicyclic_sieving, cyclic_sieving_sequence
 OEIS catalog & standard sequences:
-  list_oeis_sequences, get_oeis_sequence, generate_oeis_rows, generate_sequence, generate_exponential_rows
+  generate_sequence, generate_exponential_rows
   list_families, get_family, generate_family_rows, export_family_oeis
 Reports, replay & help:
   verify_report, read_report, tool_help
 
 Use tool_help {"tool": "NAME"} for syntax and limits; mcp/README.md documents all tools.
 The server may use several threads (--threads); results never depend on that, and `parallel:false` on a heavy tool lowers one request to one thread (tool_help {"tool":"parallelism"}).
-Proof discovery defaults to compact summaries: pass oeis_id directly, then verify_report with report_id.
+Proof discovery defaults to compact summaries: pass a catalog id directly, then verify_report with report_id.
 verify_report replays any replayable report (schema key); tool_help lists the schemas.
 Effective BKW is a discover_recurrence_proofs route; bkw_certify provides the exact BKW layer.
 With report storage configured, use report_id handles and read_report with select JSON pointers for evidence.

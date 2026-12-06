@@ -151,21 +151,17 @@ impl BasisMap {
         Ok(map)
     }
 
-    /// The map of a bundled OEIS catalog entry, `u^k` sent to the row with
+    /// The map of a bundled family (A-number or PT-F identifier), `u^k` sent to the row with
     /// displayed index `first_row + k` (the catalog's first row).
     ///
     /// # Errors
     ///
-    /// [`RecurrenceError::InvalidInput`] for an unknown A-number, a negative
+    /// [`RecurrenceError::InvalidInput`] for an unknown family, a negative
     /// first row or a catalog rule that [`BasisMap::new`] rejects.
     pub fn from_oeis(id: &str) -> Result<Self, RecurrenceError> {
-        let definition = crate::oeis::by_id(id).ok_or_else(|| {
-            RecurrenceError::InvalidInput(format!("{id} is not in the bundled OEIS catalog"))
-        })?;
-        let (rule, rows, first_row) = definition.recurrence_export_parts()?;
-        let first_index = usize::try_from(first_row).map_err(|_| {
-            RecurrenceError::Unsupported(format!("{id} starts at the negative row {first_row}"))
-        })?;
+        let (rule, first_index, rows) = crate::families::by_id(id)
+            .and_then(|family| family.displayed_recurrence_parts())
+            .map_err(|e| RecurrenceError::InvalidInput(e.to_string()))?;
         Self::new(id, rule, first_index, rows)
     }
 

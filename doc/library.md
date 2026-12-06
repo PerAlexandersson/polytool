@@ -63,7 +63,7 @@ decimal JSON.  The adapters are thin; these are the entry points they use:
 | Rows of a bundled OEIS family | `oeis::by_id(id)` then `generate_rows_from(first_row, count)`, or the lazy `generate_rows_from_iter(first_row)` |
 | The catalog recurrence as a `polytool.recurrence.v1` record | `OeisSequenceDefinition::recurrence_json()` (the record `discover_recurrence_proofs {oeis_id}` proves) |
 | Rows of a recurrence record | `serde_json::from_str::<recurrence::RecurrenceJson>(text)`, `to_recurrence_parts()`, then `Recurrence::generate_rows_rational(_iter)` |
-| The CLI's rows documents, as JSON or exact binary | `rows_document::write_oeis_rows_document`, `rows_document::write_recurrence_rows_document` (streaming; same bytes as `oeis generate` / `recurrence generate --format json\|cbor`) |
+| The CLI's rows documents, as JSON or exact binary | `rows_document::write_oeis_rows_document`, `rows_document::write_recurrence_rows_document` (streaming; same bytes as `families generate --format rows-json\|cbor` / `recurrence generate --format json\|cbor`) |
 | Proof discovery with a report | `recurrence::discover_recurrence_proofs_with_stage_options(&record, &options, &stages)` returns the `RecurrenceProofDiscoveryReport`; `summary()`, `verify()` and `refute_if_possible()` are methods |
 | Real-rootedness and interlacing of many rows | `row_checks::real_rootedness_of_bigint_rows`, `polynomial_property_verdicts_bigint_rows`, `check_consecutive_interlacing_bigint_rows`, `interlacing_profile_bigint_rows` (exact; parallel when enabled, results independent of the thread count) |
 | JSON documents and containers | `exact_binary::json_document_to_exact_binary`, `write_exact_binary_as_json`, `ExactRowReader` |
@@ -2759,11 +2759,13 @@ stationary index-section identity without a root assertion through
 
 ## Curated sequence families
 
-The `families` module derives OEIS records and merges strict JSON sidecars:
+The `families` module derives OEIS records and merges strict JSON sidecars.
+Use `list_families(FamilyListOptions)` for a filtered page, `by_id` for direct
+lookup, `FamilyRecord::detail` for metadata and `FamilyRecord::rows_from`
+for a stream of complete integer rows at displayed indices.
 
 ```rust
-let catalog = polytool::families::catalog().unwrap();
-let family = catalog.iter().find(|f| f.id == "PT-F0001").unwrap();
+let family = polytool::families::by_id("PT-F0001").unwrap();
 assert_eq!(family.generate_rows(5).unwrap()[4], ["1", "53", "3"]);
 let draft = polytool::families::export_oeis(family, 12).unwrap();
 assert!(draft.blocks.contains("%S A000000"));

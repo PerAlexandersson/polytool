@@ -48,7 +48,7 @@ Details:
                      d_n = first_degree + step*(n - first_index) on
                      first_index <= n (<= last_index); decreasing needs last_index
     source_recurrence  defining polytool.recurrence.v1 rule with seeds, or
-    oeis_id          a bundled OEIS family (e.g. "A008292"), or
+    oeis_id          a bundled family by A-number or PT-F ID (e.g. "A008292"), or
     rows             explicit rows (ascending rational strings) with row_origin
     row_count        rows generated from the source (default 10)
     search           {} or bounds {max_rec_len, max_var_deg, max_idx_deg,

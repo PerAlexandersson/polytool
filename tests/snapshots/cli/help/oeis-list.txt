@@ -1,15 +1,18 @@
-List the bundled recurrence-backed OEIS families.
+List bundled OEIS and PT-F families in ID order.
 
-List the catalog of OEIS polynomial families bundled with polytool. The text
-output has one tab-separated line per family: A-number, status, whether a
-verified b-file prefix exists (bfile or no-bfile) and the sequence name. Entries
-with the status experimental are hidden unless --include-experimental is given.
+
 
 Usage: polytool oeis list [OPTIONS]
 
 Options:
-      --include-experimental  Also list experimental catalog entries
-  -h, --help                  Print help
+      --query <TEXT>               Case-insensitive ID/title substring
+      --generator-status <STATUS>  Filter generator validation: validated, verified or experimental
+      --proof-status <STATUS>      Filter the real-rootedness attestation
+      --layout <LAYOUT>            Table keyword: tabl or tabf
+      --fields <KEYS>              Comma-separated summary fields, or * for all
+      --limit <N>                  Maximum matching entries to return
+      --offset <N>                 Skip this many matching entries
+  -h, --help                       Print help
 
 Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json]
@@ -19,16 +22,9 @@ Global options:
       --threads <N|auto>                Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
       --integer-encoding <decimal|hex>  Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex [default: decimal] [possible values: decimal, hex]
 
-Details:
-  JSON output is polytool.oeis-catalog.v1: {"count": ..., "sequences": [...]}.
-
 Examples:
-  polytool oeis list
-  polytool oeis list --json --include-experimental
+  polytool families list --proof-status theorem_proved --json
 
 Exit status:
   0  answered (also when the mathematical answer is negative)
   2  usage error or invalid input
-
-See also:
-  polytool oeis info, polytool oeis generate

@@ -17,16 +17,21 @@ pub(super) fn resolve_defining_source(
             Some(("defining_rule", rule, first, seeds))
         }
         (None, Some(id)) => {
-            let definition = crate::oeis::by_id(id).ok_or_else(|| {
-                RecurrenceError::InvalidInput(format!("unknown OEIS family `{id}`"))
-            })?;
-            let (rule, seeds, first_row) = definition.recurrence_export_parts()?;
-            let first = usize::try_from(first_row).map_err(|_| {
-                RecurrenceError::InvalidInput(format!(
-                    "OEIS family `{id}` starts at a negative row index"
-                ))
-            })?;
-            Some(("oeis", rule, first, seeds))
+            let family = crate::families::by_id(id)
+                .map_err(|e| RecurrenceError::InvalidInput(e.to_string()))?;
+            let (rule, first, seeds) = family
+                .displayed_recurrence_parts()
+                .map_err(|e| RecurrenceError::InvalidInput(e.to_string()))?;
+            Some((
+                if family.oeis_generator().is_some() {
+                    "oeis"
+                } else {
+                    "family"
+                },
+                rule,
+                first,
+                seeds,
+            ))
         }
         (None, None) => None,
     })

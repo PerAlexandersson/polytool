@@ -120,11 +120,11 @@ Per command:
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
   oeis info
-      0 found
-      2 usage error, or the A-number is not in the bundled catalog
+      0 answered (also when the mathematical answer is negative)
+      2 usage error or invalid input
   oeis generate
-      0 rows written
-      2 usage error, unknown or experimental entry, or --max-terms smaller than the first row
+      0 answered (also when the mathematical answer is negative)
+      2 usage error or invalid input
   oeis add
       0 every outcome is added, updated or already_present
       1 some A-number had another outcome

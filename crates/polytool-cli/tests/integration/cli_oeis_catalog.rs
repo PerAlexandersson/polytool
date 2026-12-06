@@ -377,14 +377,14 @@ fn oeis_info_reports_the_real_rootedness_flag() {
     let output = run_polytool(&["oeis", "info", "A001263", "--json"]);
     assert!(output.status.success());
     let info: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(info["real_rootedness"]["status"], "lean_proved");
-    assert_eq!(info["real_rootedness"]["as_of"], "2026-10-03");
-    let output = run_polytool(&["oeis", "info", "A157153"]);
-    assert!(stdout(&output).contains("real-rootedness: unknown"));
-    let output = run_polytool(&["oeis", "info", "A001263"]);
-    assert!(stdout(&output).contains(
-        "real-rootedness: lean_proved as of 2026-10-03 (recorded flag, not proved by polytool)"
-    ));
+    assert_eq!(info["family"]["real_rootedness"]["status"], "lean_proved");
+    assert_eq!(info["family"]["real_rootedness"]["as_of"], "2026-10-03");
+    let audited = run_polytool(&["families", "show", "A266178"]);
+    let audited: serde_json::Value = serde_json::from_slice(&audited.stdout).unwrap();
+    assert!(audited["family"]["real_rootedness"]["statement"]
+        .as_str()
+        .unwrap()
+        .contains("audited 2026-11-23"));
 }
 
 /// A scratch catalog of three bundled records (which carry no evidence key).
@@ -548,9 +548,10 @@ fn oeis_info_reports_missing_evidence() {
     let output = run_polytool(&["oeis", "info", "A122431", "--json"]);
     assert!(output.status.success());
     let info: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert!(info["evidence"].is_null());
-    let output = run_polytool(&["oeis", "info", "A122431"]);
-    assert!(stdout(&output).contains("evidence: none recorded"));
+    assert_eq!(
+        info["oeis_metadata"].get("evidence"),
+        Some(&serde_json::Value::Null)
+    );
 }
 
 #[test]
@@ -623,7 +624,7 @@ fn oeis_add_and_check_preserve_padded_table_coordinates() {
         let info = run_polytool(&["oeis", "info", id, "--json"]);
         assert!(info.status.success());
         let info: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
-        assert_eq!(info["row_lengths"], record["row_lengths"]);
+        assert_eq!(info["oeis_metadata"]["row_lengths"], record["row_lengths"]);
         let output = run_polytool(&["oeis", "generate", id, "--count", "4", "--format", "bfile"]);
         assert!(output.status.success());
         let bfile = polytool::oeis::parse_bfile(&stdout(&output)).unwrap();

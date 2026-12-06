@@ -1,61 +1,41 @@
-Generate rows of a bundled OEIS family.
+Generate complete exact coefficient rows for a bundled family.
 
-Generate OEIS polynomial rows from the bundled exact recurrence of one family.
---count gives the number of complete rows and is required. --from-index selects
-the first displayed OEIS row (default: the catalog's start row); strict b-file
-output must begin at the catalog's start row.
 
-Formats:
-  polynomial   expanded polynomials, one per row (default)
-  rows         coefficient lists, ascending degree (also: text)
-  triangle     aligned triangle
-  json         rows as JSON
-  jsonl        one JSON row per line
-  csv          comma-separated coefficients
-  bfile        OEIS b-file lines `index value`; --max-terms caps the
-               number of terms and never splits a row
-  cbor         exact binary container of the json document: native big
-               integers, a row count and SHA-256 trailer (doc/binary-format.md);
-               binary, so redirect it; `polytool convert` turns it into json
 
-Rows are written as they are generated (all formats but bfile), so memory does
-not grow with --count and `| head` stops generation early.
-
-An experimental catalog entry needs --include-experimental.
-
-Usage: polytool oeis generate <A-NUMBER> --count <N> [OPTIONS]
+Usage: polytool oeis generate [OPTIONS] <ID>
 
 Arguments:
-  <A-NUMBER>  OEIS A-number (A followed by six digits)
+  <ID>  A###### or PT-F####
 
 Options:
-      --count <N>             Number of complete rows to emit (required)
-      --from-index <K>        First displayed OEIS row (default: catalog start)
-      --max-terms <N>         B-file cap on terms; never splits a row
-      --include-experimental  Permit an experimental catalog entry
+      --count <N>             Number of complete rows [default: 8]
+      --from-index <K>        First displayed row (default: catalog start)
+      --max-terms <N>         B-file cap, in whole rows
+      --include-experimental  Permit experimental generators
   -h, --help                  Print help
 
 Input and output:
-      --format <FORMAT>  Output format [default: polynomial] [possible values: polynomial, rows, text, triangle, json, jsonl, csv, bfile, cbor]
+      --format <FORMAT>  Output format [default: polynomial] [possible values: polynomial, rows, text, terms, triangle, json, jsonl, rows-json, csv, bfile, cbor]
       --json             Emit machine-readable JSON (same as --format json)
 
 Global options:
       --threads <N|auto>                Threads for parallel work (auto: one per core; default: POLYTOOL_THREADS, else 1); results do not depend on it
       --integer-encoding <decimal|hex>  Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex [default: decimal] [possible values: decimal, hex]
 
+Details:
+  JSON rows have n, polynomial and complete coefficients (including trailing
+  zeros). The rows-json format streams coefficient arrays for binary interchange
+  with cbor. Strict bfile needs a verified OEIS prefix. PT-F exponential rows
+  support ranks through 1000.
+
 Examples:
-  polytool oeis generate A008292 --count 6 --format triangle
-  polytool oeis generate A008292 --count 30 --format bfile
-  polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted
-  polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor
+  polytool families generate PT-F0001 --count 9 --format rows
+  polytool families generate A008292 --from-index 3 --count 2 --json
 
 Exit status:
-  0  rows written
-  2  usage error, unknown or experimental entry, or --max-terms smaller than the first row
+  0  answered (also when the mathematical answer is negative)
+  2  usage error or invalid input
 
 Deprecated spellings (still accepted; they print a warning on stderr):
   --rows -> --count
   --start-row -> --from-index
-
-See also:
-  polytool oeis info, polytool recurrence generate, polytool convert, polytool help output-formats

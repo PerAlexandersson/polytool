@@ -1,4 +1,4 @@
-//! In-process producers of the rows documents `polytool oeis generate` and
+//! In-process producers of the rows documents `polytool families generate --format rows-json` and
 //! `polytool recurrence generate` print: `polytool.oeis-rows.v1` and
 //! `polytool.recurrence-rows.v1`, as pretty or compact JSON or as an exact
 //! binary container ([`crate::exact_binary`]).
@@ -122,8 +122,8 @@ where
 }
 
 /// Write the `polytool.oeis-rows.v1` document of `row_count` rows of `entry`
-/// from displayed row index `first_row` on, as `polytool oeis generate ID
-/// --from-row FIRST_ROW --count ROW_COUNT --format json|cbor` does.  Returns
+/// from displayed row index `first_row` on, as `polytool families generate ID
+/// --from-index FIRST_ROW --count ROW_COUNT --format rows-json|cbor` does.  Returns
 /// the writer and the number of rows written.
 ///
 /// Experimental entries are not refused here (the CLI asks for
@@ -148,6 +148,21 @@ pub fn write_oeis_rows_document<W: Write>(
         .map_err(RowStreamError::Source)?
         .take(row_count);
     let fields = oeis_rows_document_fields(entry.id, first_row, row_count);
+    write_document(writer, format, OEIS_ROWS_SCHEMA, &fields, "rows", rows)
+}
+
+/// Stream complete catalog-family coefficient arrays in the exact interchange format.
+pub fn write_family_rows_document<W: Write>(
+    writer: W,
+    family: &crate::families::FamilyRecord,
+    first: i64,
+    count: usize,
+    format: RowsDocumentFormat,
+) -> Result<(W, u64), RowStreamError<crate::families::FamilyCatalogError>> {
+    let rows = family
+        .rows_from(first, count)
+        .map_err(RowStreamError::Source)?;
+    let fields = oeis_rows_document_fields(&family.id, first, count);
     write_document(writer, format, OEIS_ROWS_SCHEMA, &fields, "rows", rows)
 }
 

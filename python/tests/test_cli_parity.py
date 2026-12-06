@@ -182,9 +182,24 @@ def test_proof_and_degree_reports(eulerian_rows, legendre_record, tmp_path):
 @pytest.mark.parametrize("sequence", ["A008292", "A001263", "A102547", "A266178", "A266298"])
 def test_oeis(sequence):
     generated = json.loads(run("oeis", "generate", sequence, "--count", "9", "--format", "json"))
-    assert polytool.oeis.generate(sequence, 9) == [as_ints(row) for row in generated["rows"]]
+    assert polytool.oeis.generate(sequence, 9) == [as_ints(row["coefficients"]) for row in generated["rows"]]
     info = json.loads(run("oeis", "info", sequence, "--json"))
     ours = polytool.oeis.info(sequence)
-    assert ours.pop("first_index") == info.pop("first_row")
+    family = info["family"]
+    assert ours.pop("first_index") == family["first_row"]
+    assert ours.pop("id") == family["id"]
+    assert ours.pop("name") == family["title"]
+    assert ours.pop("status") == family["generator_status"]
+    assert {"regular_triangle": "tabl", "table": "tabf"}[ours.pop("layout")] == family["layout"]
+    assert ours.pop("flattened_offset") == family["flattened_offset"]
+    flag = ours.pop("real_rootedness")
+    if flag:
+        assert flag["status"] == family["real_rootedness"]["status"]
+        assert flag["as_of"] == family["real_rootedness"]["as_of"]
+        assert flag.get("audit", "") == family["real_rootedness"]["statement"]
+    else:
+        assert family["real_rootedness"]["status"] in ("unknown", "finite_evidence")
+    for key in ("recurrence", "recurrence_data"):
+        assert ours.pop(key) == info[key]
     for key, value in ours.items():
-        assert info[key] == value, key
+        assert info["oeis_metadata"][key] == value, key

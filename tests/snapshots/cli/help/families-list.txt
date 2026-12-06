@@ -1,13 +1,18 @@
-List OEIS and submission-bound sequence families.
+List bundled OEIS and PT-F families in ID order.
 
 
 
 Usage: polytool families list [OPTIONS]
 
 Options:
-      --query <TEXT>     Case-insensitive ID/title filter
-      --status <STATUS>  Real-rootedness status filter
-  -h, --help             Print help
+      --query <TEXT>               Case-insensitive ID/title substring
+      --generator-status <STATUS>  Filter generator validation: validated, verified or experimental
+      --proof-status <STATUS>      Filter the real-rootedness attestation
+      --layout <LAYOUT>            Table keyword: tabl or tabf
+      --fields <KEYS>              Comma-separated summary fields, or * for all
+      --limit <N>                  Maximum matching entries to return
+      --offset <N>                 Skip this many matching entries
+  -h, --help                       Print help
 
 Input and output:
       --format <FORMAT>  Output format [default: text] [possible values: text, json]
@@ -18,7 +23,7 @@ Global options:
       --integer-encoding <decimal|hex>  Text encoding of exact integers in JSON output and in coefficient-list and JSON input: decimal, or canonical hex (0x1f, -0xff, rationals 0x1/0x2); with hex the JSON schema identifier gains +hex [default: decimal] [possible values: decimal, hex]
 
 Examples:
-  polytool families list --status theorem_proved --json
+  polytool families list --proof-status theorem_proved --json
 
 Exit status:
   0  answered (also when the mathematical answer is negative)

@@ -1378,18 +1378,18 @@ fn oeis_tools_reject_unknown_and_experimental_requests() {
     let server = PolynomialToolsServer::new();
     let unknown = message(
         server
-            .get_oeis_sequence(Parameters(GetOeisSequenceRequest {
+            .get_family(Parameters(GetFamilyRequest {
                 id: "A000000".to_string(),
                 include_code: Some(true),
             }))
             .err()
             .expect("expected an error"),
     );
-    assert!(unknown.contains("unknown bundled OEIS sequence: A000000"));
+    assert!(unknown.contains("unknown bundled family: A000000"));
     let generate = |id: &str, count: usize, from_index: Option<i64>, experimental: Option<bool>| {
-        server.generate_oeis_rows(Parameters(GenerateOeisRowsRequest {
+        server.generate_family_rows(Parameters(GenerateFamilyRowsRequest {
             id: id.to_string(),
-            count,
+            count: Some(count),
             from_index,
             include_experimental: experimental,
         }))
@@ -1426,7 +1426,7 @@ fn oeis_tools_reject_unknown_and_experimental_requests() {
             .err()
             .expect("expected an error")
     )
-    .contains("unknown bundled OEIS sequence"));
+    .contains("unknown bundled family"));
 
     // Eulerian rows A008292: row n = 4 is 1 + 11t + 11t^2 + t^3; `first_row` shifts the
     // window.  An experimental entry needs the explicit opt-in.
@@ -1434,37 +1434,19 @@ fn oeis_tools_reject_unknown_and_experimental_requests() {
     assert_eq!(rows.first_row, 3);
     assert_eq!(rows.rows[0].n, 3);
     assert_eq!(rows.rows[1].n, 4);
-    assert_eq!(rows.rows[0].coefficients, vec!["1", "4", "1"]);
-    assert_eq!(rows.rows[1].coefficients, vec!["1", "11", "11", "1"]);
-    let Json(listing) = server
-        .list_oeis_sequences(Parameters(ListOeisSequencesRequest {
-            include_experimental: Some(true),
-            limit: Some(1000),
-            fields: Some(vec!["*".into()]),
-            ..Default::default()
-        }))
-        .unwrap();
-    let Json(stable) = server
-        .list_oeis_sequences(Parameters(ListOeisSequencesRequest {
+    assert_eq!(rows.rows[0].row.coefficients, vec!["1", "4", "1"]);
+    assert_eq!(rows.rows[1].row.coefficients, vec!["1", "11", "11", "1"]);
+    let Json(experimental) = server
+        .list_families(Parameters(ListFamiliesRequest {
+            generator_status: Some("experimental".into()),
             limit: Some(1000),
             ..Default::default()
         }))
         .unwrap();
-    assert_eq!(listing.count, listing.sequences.len());
-    assert!(stable.count <= listing.count);
-    if let Some(experimental) = listing
-        .sequences
-        .iter()
-        .find(|sequence| !stable.sequences.iter().any(|s| s["id"] == sequence["id"]))
-    {
-        let id = experimental["id"].as_str().unwrap().to_string();
-        assert!(message(
-            generate(&id, 1, None, None)
-                .err()
-                .expect("expected an error")
-        )
-        .contains("is experimental; set include_experimental to true"));
-        assert!(generate(&id, 1, None, Some(true)).is_ok());
+    for row in experimental.items {
+        let id = row["id"].as_str().unwrap();
+        assert!(message(generate(id, 1, None, None).err().unwrap()).contains("is experimental"));
+        assert!(generate(id, 1, None, Some(true)).is_ok());
     }
 }
 

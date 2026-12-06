@@ -219,7 +219,7 @@ impl RepresentationSearchLimits {
 
 /// Request for [`search_representations`].
 ///
-/// Give a defining rule (`source_recurrence`), a bundled OEIS identifier
+/// Give a defining rule (`source_recurrence`), a catalog identifier
 /// (`oeis_id`) or rows only (`rows`, exploratory fits). With a source,
 /// optional `rows` must agree with the generated rows.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -228,7 +228,7 @@ pub struct RepresentationSearchRequest {
     /// Defining rule with seeds; its `first_index` is the index origin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_recurrence: Option<RecurrenceJson>,
-    /// Bundled OEIS family (displayed row indices), used as the defining rule.
+    /// A-number or PT-F family (displayed row indices), used as the defining rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oeis_id: Option<String>,
     /// Source rows `P_(row_origin + i)`, ascending rational strings.
@@ -275,7 +275,7 @@ pub struct RepresentationSearchRequest {
 }
 
 impl RepresentationSearchRequest {
-    /// A request for the bundled OEIS family `id` with the given maps.
+    /// A request for the bundled family `id` with the given maps.
     pub fn from_oeis(id: &str, transformations: Vec<RecurrenceTransformation>) -> Self {
         Self {
             source_recurrence: None,

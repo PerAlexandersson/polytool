@@ -13,7 +13,7 @@ clients over stdio.
 
 Recurrence records follow one rule: every tool returns `recurrence_json` as
 a JSON object (`find_recurrence`, also with `representations: true`,
-`get_oeis_sequence`), and every tool that takes `recurrence_json`
+`get_family`), and every tool that takes `recurrence_json`
 (`generate_recurrence_rows`, `recurrence_theorems`,
 `discover_recurrence_proofs`, `find_veronese_section_lifts`,
 `certify_veronese_section_lift`, `bkw_certify`) accepts that object, or its
@@ -358,7 +358,7 @@ JSON in a text content block for compatibility with clients that do not read
 `structuredContent`.
 
 In 0.7.0, `discover_recurrence_proofs` defaults to a compact library summary.
-Pass exactly one of `oeis_id` and `recurrence_json`. `detail: "full"` restores
+Pass exactly one of `id` and `recurrence_json`. `detail: "full"` restores
 the complete report unchanged. With a store configured, summaries include
 `report: {id, uri, path, bytes}`. Use `verify_report {report_id}`
 for exact replay and `read_report {report_id, select?, max_bytes?}` for
@@ -445,13 +445,13 @@ A panic in a tool body is answered with a JSON-RPC internal error (`-32603`, mes
 `POLYTOOL_MCP_TEST_HOOKS=1`, which enables two unlisted test tools
 (`test_hook_wait_for_interruption`, `test_hook_panic`); clients never need it.
 
-`list_oeis_sequences` defaults to 50 entries and fields `id,name,status`.
-Use `query` (case-insensitive id/name substring), `status`, `layout`, `limit`
-(1–1000), `offset` and `fields` (`["*"]` for all metadata). `count` is this
-page's count, `total` is the filtered count and `next_offset` is null at the
-end. Experimental entries still need `include_experimental: true`.
-`get_oeis_sequence` always includes canonical `recurrence_json` as an object;
-generated code requires `include_code: true`.
+`list_families` returns 50 summaries by default (limit 1–1000) with `id`
+and `title`. Filter by `generator_status`, `proof_status`,
+`query` or `layout` (tabl/tabf). Select keys with `fields` or request
+`["*"]`. Read `items`, `count`, `total` and `next_offset` on each page.
+`get_family` includes canonical `recurrence_json`, displayed `recurrence_data`
+and optional code (`include_code: true`). For proof discovery, pass the
+A-number or PT-F identifier directly as `id`.
 
 Integer values that may exceed machine size are serialized as strings. Rational
 values are serialized as strings such as `"3/2"` or `"1"`.
@@ -505,7 +505,7 @@ verified finite fit retains its finite scope.
 
 ### Catalog generation and network certificates
 
-- `generate_oeis_rows`: `{"id":"A008292","count":8}` generates exact
+- `generate_family_rows`: `{"id":"A008292","count":8}` generates exact
   coefficient strings, with native indices. Optional `from_index` selects
   the native starting row; the skipped and the returned rows together are
   at most 200 (`from_index + count <= first index + 200`). The old names
@@ -1394,7 +1394,7 @@ separate all-index identity. Lean replay is not attempted. See
 ## Curated families
 
 `list_families`, `get_family`, `generate_family_rows` and `export_family_oeis`
-cover the curated OEIS and submission-bound catalog. Generation/export accept
-`{"id":"PT-F0001","count":9}` (count 1–64). Lists are paged (limit 1–100);
+cover the curated OEIS and submission-bound catalog. Generation and export accept
+`{"id":"PT-F0001","count":9}` (generation covers the first 200 rows, export accepts 1–64). Lists are paged (limit 1–1000);
 exports return draft blocks, proposal TOML and b-file text without writing or
 submitting. See [the family guide](../doc/cli-families.md) for metadata, proof scope and limits.

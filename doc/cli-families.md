@@ -8,7 +8,7 @@ census; promotion into this catalog adds a curated definition and provenance.
 
 ```sh
 polytool families list --query packing
-polytool families list --status theorem_proved --json
+polytool families list --proof-status theorem_proved --json
 polytool families show PT-F0001
 polytool families generate PT-F0001 --count 9 --format rows
 polytool families generate A035469 --count 6 --format terms
@@ -17,13 +17,30 @@ polytool families export-oeis PT-F0002 --count 40 --bfile packing-cap5.txt
 polytool families export-oeis PT-F0001 --json
 ```
 
-`list` emits compact summaries. `show` emits the complete record and generator
-as JSON. `generate` emits complete coefficient rows in ascending powers of `t`,
-flattened comma-separated `terms`, or JSON with exact integer strings and the
-first displayed row index. `--count` counts complete rows, including the first;
-it is bounded to 1–512. Exponential-family ranks are bounded to 1000.
-No root check is implied by generating rows. Use `exp-rows` for exact finite
-root and interlacing checks of an exponential generator.
+`list` searches IDs and titles with `--query`. Use `--generator-status` for
+`verified`, `validated` or `experimental`, and `--proof-status` for a
+real-rootedness attestation. The default summaries contain `id` and `title`. Request
+either status with `--fields`. A PT-F record without OEIS generator
+validation has a null generator status. Use `--layout tabl|tabf`,
+`--fields id,title,layout` (or `--fields '*'`), `--offset` and `--limit` to
+select summaries. The CLI returns all matches by default.
+
+`show` returns the complete curated `family`, OEIS source metadata under
+`oeis_metadata` when applicable, and two recurrence records. Use
+`recurrence_data` to reproduce the displayed row indices and authoritative
+prefix, and `recurrence_json` for the canonical proof input. They can differ
+for an OEIS recurrence with a shifted index or a prefix. Pass `--include-code`
+for Python, Sage and Mathematica exports at the displayed indices.
+
+`generate` starts at the displayed `--from-index` and emits `--count` complete
+rows (default 8). The default text format is `polynomial`. Formats include
+`rows`, `terms`, `triangle`, `csv`, `json`, `jsonl`, `rows-json`, `cbor`
+and `bfile`. Structured JSON and JSON Lines use the same indexed row,
+e.g. `{"n":4,"polynomial":"1 + 53t + 3t^2","coefficients":["1","53","3"]}`.
+Coefficient strings preserve positional trailing zeros. For binary interchange
+use `--format rows-json` (coefficient arrays) or its exact `cbor` encoding.
+Strict `bfile` output requires a verified OEIS prefix and starts at the first
+catalog row. Exponential-family ranks are bounded to 1000.
 
 `export-oeis` prints internal-format draft blocks and a proposal TOML skeleton
 matching [oeis-contributions](https://github.com/PerAlexandersson/oeis-contributions).
@@ -146,13 +163,14 @@ MCP tools mirror the CLI: `list_families`, `get_family`, `generate_family_rows`,
 {"id":"PT-F0001","count":9}
 ```
 
-Use that request for generation or export. `get_family` takes only `id`;
-`list_families` accepts `query`, `status`, `offset`, and `limit` (1–100, default
-50). It returns `total` and `next_offset`. MCP generation/export counts are
-bounded to 1–64 and their serialized responses to 1 MiB. No tool writes files
-or posts submissions. CLI JSON envelopes are `polytool.families.v1`,
-`polytool.family.v1`, `polytool.family-rows.v1`,
-`polytool.families-validation.v1`, `polytool.family-oeis-export.v1`.
+Generation accepts `from_index` and covers the first 200 rows, including skipped
+rows. Export accepts 1–64 rows. Both responses are limited to 1 MiB.
+`get_family` accepts `id` and optional `include_code`. `list_families` accepts
+the CLI filters in snake case and an array of `fields`. Its default page size is
+50 (maximum 1000). Both front ends return `items`, `count` for this page,
+`total` for all matches and `next_offset` (null on the last page).
+The three shared schema tags are `polytool.families.v2`, `polytool.family.v2`
+and `polytool.family-rows.v2`. Validation and export retain their v1 schemas.
 
 The [documentation builder](development.md#documentation-site) produces a
 searchable/status-filterable family index, one page per family, generated

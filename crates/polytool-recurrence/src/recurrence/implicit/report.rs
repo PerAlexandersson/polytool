@@ -47,7 +47,7 @@ pub struct SuppliedCondition {
 /// Request for [`implicit_transform_recurrence`].
 ///
 /// The source is a defining `polytool.recurrence.v1` rule with seeds
-/// (`source_recurrence`) or a bundled OEIS family (`oeis_id`); the
+/// (`source_recurrence`) or a bundled family (`oeis_id`); the
 /// transformation must be `diagonal` or `derivative_antecedent`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -57,7 +57,7 @@ pub struct ImplicitTransformRequest {
     /// Defining rule with seeds; it holds for targets `first_index + seeds..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_recurrence: Option<RecurrenceJson>,
-    /// Bundled OEIS family (displayed row indices), used as the defining rule.
+    /// A-number or PT-F family (displayed row indices), used as the defining rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oeis_id: Option<String>,
     /// Number of rows generated from the source (default 10).

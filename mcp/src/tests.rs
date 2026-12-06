@@ -604,41 +604,45 @@ fn generate_sequence_returns_bigint_coefficients() {
 fn lists_and_generates_oeis_catalog_rows() {
     let server = PolynomialToolsServer::new();
     let Json(list) = server
-        .list_oeis_sequences(Parameters(ListOeisSequencesRequest {
+        .list_families(Parameters(ListFamiliesRequest {
+            fields: Some(vec!["*".into()]),
             limit: Some(1000),
             ..Default::default()
         }))
         .unwrap();
-    assert_eq!(list.count, 930);
-    assert!(list.sequences.iter().any(|entry| entry["id"] == "A008292"));
+    assert_eq!(list.count, 932);
+    assert!(list.items.iter().any(|entry| entry["id"] == "A008292"));
     assert!(list
-        .sequences
+        .items
         .iter()
-        .any(|entry| entry["id"] == "A390883" && entry["status"] == "validated"));
+        .any(|entry| entry["id"] == "A390883" && entry["generator_status"] == "validated"));
 
     let Json(response) = server
-        .generate_oeis_rows(Parameters(GenerateOeisRowsRequest {
+        .generate_family_rows(Parameters(GenerateFamilyRowsRequest {
             id: "a008292".to_string(),
-            count: 3,
+            count: Some(3),
             from_index: None,
             include_experimental: None,
         }))
         .unwrap();
     assert_eq!(response.first_row, 1);
     assert_eq!(response.rows[2].n, 3);
-    assert_eq!(response.rows[2].coefficients, vec!["1", "4", "1"]);
+    assert_eq!(response.rows[2].row.coefficients, vec!["1", "4", "1"]);
 
     let Json(export) = server
-        .get_oeis_sequence(Parameters(GetOeisSequenceRequest {
+        .get_family(Parameters(GetFamilyRequest {
             id: "A166345".to_string(),
             include_code: Some(true),
         }))
         .unwrap();
     assert_eq!(
-        export.recurrence,
+        export["recurrence"],
         "P(n) = (1 - t + nt) P(n-1) + (t - t^2) P'(n-1)"
     );
-    assert!(export.python.unwrap().contains("    3: [1, 2, 1],"));
+    assert!(export["python"]
+        .as_str()
+        .unwrap()
+        .contains("    3: [1, 2, 1],"));
 }
 
 #[test]
@@ -3004,12 +3008,12 @@ fn renamed_request_fields_accept_old_and_new_names() {
             json!({"id": "A008292", "count": 3}),
         ),
     ] {
-        let old: GenerateOeisRowsRequest = serde_json::from_value(old).unwrap();
-        let new: GenerateOeisRowsRequest = serde_json::from_value(new).unwrap();
-        let Json(old) = server.generate_oeis_rows(Parameters(old)).unwrap();
-        let Json(new) = server.generate_oeis_rows(Parameters(new)).unwrap();
+        let old: GenerateFamilyRowsRequest = serde_json::from_value(old).unwrap();
+        let new: GenerateFamilyRowsRequest = serde_json::from_value(new).unwrap();
+        let Json(old) = server.generate_family_rows(Parameters(old)).unwrap();
+        let Json(new) = server.generate_family_rows(Parameters(new)).unwrap();
         assert_eq!(old, new);
-        assert_eq!(new.first_index, new.first_row);
+        assert_eq!(new.rows[0].n, new.first_row);
     }
     let old: DiscoverRecurrenceProofsRequest =
         serde_json::from_value(json!({"recurrence_json": "{}", "maximum_start_delay": 2})).unwrap();
@@ -3365,7 +3369,7 @@ fn bkw_dominance_decides_or_compiles() {
 fn tool_help_answers_for_every_listed_tool() {
     let server = PolynomialToolsServer::new();
     let tools = PolynomialToolsServer::tools_for_tests();
-    assert!(tools.len() > 50);
+    assert_eq!(tools.len(), 48);
     for tool in &tools {
         let Json(help) = server
             .tool_help(Parameters(crate::requests::ToolHelpRequest {

@@ -165,13 +165,16 @@ fn positional_values_starting_with_two_dashes_stay_positional() {
         (vec!["sequence", "--", "--x", "3"], "unknown sequence: --x"),
         (
             vec!["oeis", "info", "--", "--bogus"],
-            "unknown bundled OEIS sequence: --bogus",
+            "unknown bundled family: --BOGUS",
         ),
         (
             vec!["oeis", "info", "--", "--json"],
-            "unknown bundled OEIS sequence: --json",
+            "unknown bundled family: --JSON",
         ),
-        (vec!["families", "show", "--", "--x"], "unknown family ID"),
+        (
+            vec!["families", "show", "--", "--x"],
+            "unknown bundled family: --X",
+        ),
     ] {
         let output = run(&args, "");
         assert_eq!(output.status.code(), Some(2), "{args:?}");
@@ -984,7 +987,7 @@ fn renamed_json_keys_are_emitted_under_both_names() {
     );
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["first_row"], 2);
-    assert_eq!(report["first_index"], report["first_row"]);
+    assert_eq!(report["rows"][0]["n"], report["first_row"]);
     for command in ["brenti-recognize", "pf-network"] {
         let output = run(
             &[command, "--json", "--first-index", "1"],

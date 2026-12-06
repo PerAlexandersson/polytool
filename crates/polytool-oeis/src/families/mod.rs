@@ -6,16 +6,17 @@
 //! returns exact integer strings in ascending powers, retaining OEIS row widths.
 //! Proof statuses are external attestations; finite evidence is not a uniform proof.
 mod export;
+mod read;
 mod schema;
 #[cfg(test)]
 mod tests;
 mod validation;
 pub use export::*;
+pub use read::*;
 pub use schema::*;
 pub use validation::*;
 
 use crate::oeis::{self, OeisLayout, OeisRealRootednessStatus};
-use num_rational::BigRational;
 use std::collections::BTreeMap;
 
 /// An invalid family, generator failure, or inconsistent catalog attestation.
@@ -149,57 +150,8 @@ impl FamilyRecord {
         if count > 512 {
             return Err(failure("row count exceeds 512"));
         }
-        if count == 0 {
-            return Ok(vec![]);
-        }
-        let integral =
-            |rows: Vec<Vec<BigRational>>| -> Result<Vec<Vec<String>>, FamilyCatalogError> {
-                rows.into_iter()
-                    .map(|row| {
-                        row.into_iter()
-                            .map(|q| {
-                                if q.is_integer() {
-                                    Ok(q.to_integer().to_string())
-                                } else {
-                                    Err(failure("family coefficient is not integral"))
-                                }
-                            })
-                            .collect()
-                    })
-                    .collect()
-            };
-        match &self.generator {
-            FamilyGenerator::Oeis { id } => {
-                let entry = oeis::by_id(id)
-                    .ok_or_else(|| failure(format!("unknown OEIS generator {id}")))?;
-                let rows = entry.generate_rows(count).map_err(failure)?;
-                Ok(rows
-                    .into_iter()
-                    .map(|r| r.into_iter().map(|v| v.to_string()).collect())
-                    .collect())
-            }
-            FamilyGenerator::ExpRows { family } => {
-                let first = usize::try_from(self.first_row).map_err(failure)?;
-                let last = first
-                    .checked_add(count - 1)
-                    .filter(|n| *n <= 1000)
-                    .ok_or_else(|| failure("exp-rows rank exceeds 1000"))?;
-                integral(
-                    family
-                        .rows_iter(last)
-                        .map_err(failure)?
-                        .skip(first)
-                        .take(count)
-                        .collect(),
-                )
-            }
-            FamilyGenerator::Recurrence { record } => {
-                let (rule, index, seeds) = record.to_recurrence_parts().map_err(failure)?;
-                integral(
-                    rule.generate_rows_rational(&seeds, index, count)
-                        .map_err(failure)?,
-                )
-            }
-        }
+        self.rows_from(self.first_row, count)?
+            .map(|row| row.map(|values| values.iter().map(ToString::to_string).collect()))
+            .collect()
     }
 }

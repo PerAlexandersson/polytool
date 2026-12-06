@@ -157,3 +157,21 @@ fn recurrence_generator_reuses_canonical_evaluator_and_rejects_fractions() {
     };
     assert!(export_oeis(&record, 2).is_err());
 }
+
+#[test]
+fn finite_block_insertion_rules_reproduce_both_pt_families_beyond_the_seeds() {
+    for id in ["PT-F0001", "pt-f0002"] {
+        let family = by_id(id).unwrap();
+        let (rule, index, seeds) = family
+            .proof_recurrence()
+            .unwrap()
+            .to_recurrence_parts()
+            .unwrap();
+        let rows = rule.generate_rows_rational(&seeds, index, 16).unwrap();
+        let coefficients: Vec<Vec<_>> = rows
+            .iter()
+            .map(|r| r.iter().map(ToString::to_string).collect())
+            .collect();
+        assert_eq!(coefficients, family.generate_rows(16).unwrap());
+    }
+}

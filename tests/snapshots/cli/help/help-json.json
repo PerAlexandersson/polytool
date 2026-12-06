@@ -2725,7 +2725,7 @@
           "aliases": [],
           "deprecated_aliases": [],
           "description": "Apply an exact change of polynomial coordinates to a sequence, transport its\ndefining recurrence into the new coordinates, and optionally search\nindependently there. Reads one JSON request from standard input and prints a\npolytool.recurrence-transform.v1 report. Bounds belong in the request, not on\nthe command line.",
-          "details": "Request fields:\n  transformation   {\"kind\": ...} with kind one of\n                     multiply_power {power}      Q_n = x^r P_n\n                     divide_power {power}        Q_n = P_n / x^r (needs x^r | P_n)\n                     reversal {schedule}         Q_n = x^(d_n) P_n(1/x)\n                     affine {a, b}               Q_n = P_n(a x + b), a != 0\n                     mobius {a, b, c, e, schedule}\n                                     Q_n = (c x + e)^(d_n) P_n((a x + b)/(c x + e))\n                     f_polynomial {schedule}     Q_n = (1 + x)^(d_n) P_n(x/(1 + x))\n                     gamma {schedule}            gamma coordinates at symmetry index d_n\n                                                 (rules transported when the even and odd\n                                                 parts of the identity are proportional)\n                                                 (otherwise transported.system: the even\n                                                 part and its odd companion, two relations)\n                     symmetric_decomposition {schedule}\n                                     (a_n, b_n) with P_n = a_n + x b_n\n                   a, b, c, e are exact rationals as strings (\"3/2\").\n  schedule         {first_index, first_degree, step, last_index?}:\n                   d_n = first_degree + step*(n - first_index) on\n                   first_index <= n (<= last_index); decreasing needs last_index\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled OEIS family (e.g. \"A008292\"), or\n  rows             explicit rows (ascending rational strings) with row_origin\n  row_count        rows generated from the source (default 10)\n  search           {} or bounds {max_rec_len, max_var_deg, max_idx_deg,\n                   max_diff_deg, try_denominator, max_candidates, ...}:\n                   also search independently in the new coordinates\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions,\n                   default_window, max_candidate_intervals, max_observed_rows,\n                   max_observed_degree}: attach root-domain information\n                   (never needed for the algebraic results). An interval is\n                   {lower?, upper?} with endpoints {value, per_index?, closed?};\n                   an assumption is {subject: source|transformed, component?,\n                   property: real_rooted|real_rooted_in|real_roots_in, interval?,\n                   first_index?, last_index?, note?}\n\nReport:\n  transformation      exact row map, inverse, image conditions, domain\n  transformed_states  [row][component][coefficient]\n  reconstruction_verified  inverse(map(P_n)) == P_n for every row\n  conditions          certified_all_indices (from the source rule) or\n                      checked_supplied_rows (finite evidence)\n  transported         evidence transported_identity: exact consequence of\n                      the source rule, with transformed seeds\n  transported.system  rank-two gamma case: [even part, odd companion] as\n                      implicit relations of the gamma rows, exact consequences\n                      where the rows are symmetric (see conditions)\n  independent_search  evidence finite_fit, kept separately\n  root_domain         implications (direction, hypotheses with status,\n                      converse), claims labelled finite_exact_observation,\n                      supplied_assumption, proposed_interval,\n                      completed_recurrence_induction or\n                      certified_family_invariant, the Rolle recurrence match\n                      with its interval attempts, and exact root enclosures",
+          "details": "Request fields:\n  transformation   {\"kind\": ...} with kind one of\n                     multiply_power {power}      Q_n = x^r P_n\n                     divide_power {power}        Q_n = P_n / x^r (needs x^r | P_n)\n                     reversal {schedule}         Q_n = x^(d_n) P_n(1/x)\n                     affine {a, b}               Q_n = P_n(a x + b), a != 0\n                     mobius {a, b, c, e, schedule}\n                                     Q_n = (c x + e)^(d_n) P_n((a x + b)/(c x + e))\n                     f_polynomial {schedule}     Q_n = (1 + x)^(d_n) P_n(x/(1 + x))\n                     gamma {schedule}            gamma coordinates at symmetry index d_n\n                                                 (rules transported when the even and odd\n                                                 parts of the identity are proportional)\n                                                 (otherwise transported.system: the even\n                                                 part and its odd companion, two relations)\n                     symmetric_decomposition {schedule}\n                                     (a_n, b_n) with P_n = a_n + x b_n\n                   a, b, c, e are exact rationals as strings (\"3/2\").\n  schedule         {first_index, first_degree, step, last_index?}:\n                   d_n = first_degree + step*(n - first_index) on\n                   first_index <= n (<= last_index); decreasing needs last_index\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled family by A-number or PT-F ID (e.g. \"A008292\"), or\n  rows             explicit rows (ascending rational strings) with row_origin\n  row_count        rows generated from the source (default 10)\n  search           {} or bounds {max_rec_len, max_var_deg, max_idx_deg,\n                   max_diff_deg, try_denominator, max_candidates, ...}:\n                   also search independently in the new coordinates\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions,\n                   default_window, max_candidate_intervals, max_observed_rows,\n                   max_observed_degree}: attach root-domain information\n                   (never needed for the algebraic results). An interval is\n                   {lower?, upper?} with endpoints {value, per_index?, closed?};\n                   an assumption is {subject: source|transformed, component?,\n                   property: real_rooted|real_rooted_in|real_roots_in, interval?,\n                   first_index?, last_index?, note?}\n\nReport:\n  transformation      exact row map, inverse, image conditions, domain\n  transformed_states  [row][component][coefficient]\n  reconstruction_verified  inverse(map(P_n)) == P_n for every row\n  conditions          certified_all_indices (from the source rule) or\n                      checked_supplied_rows (finite evidence)\n  transported         evidence transported_identity: exact consequence of\n                      the source rule, with transformed seeds\n  transported.system  rank-two gamma case: [even part, odd companion] as\n                      implicit relations of the gamma rows, exact consequences\n                      where the rows are symmetric (see conditions)\n  independent_search  evidence finite_fit, kept separately\n  root_domain         implications (direction, hypotheses with status,\n                      converse), claims labelled finite_exact_observation,\n                      supplied_assumption, proposed_interval,\n                      completed_recurrence_induction or\n                      certified_family_invariant, the Rolle recurrence match\n                      with its interval attempts, and exact root enclosures",
           "examples": [
             "echo '{\"oeis_id\":\"A008292\",\"row_count\":8,\"search\":{},\n  \"transformation\":{\"kind\":\"f_polynomial\",\n  \"schedule\":{\"first_index\":1,\"first_degree\":0,\"step\":1}}}' \\\n  | polytool recurrence transform",
             "polytool recurrence transform --input request.json > report.json\npolytool recurrence transform --verify --input report.json"
@@ -2832,7 +2832,7 @@
           "aliases": [],
           "deprecated_aliases": [],
           "description": "Map a sequence with a defining rule by a diagonal coefficient map or a derivative\nantecedent, transport the rule into an implicit differential relation\n(derivatives on any row) with exceptional-index conditions, and assess the\nresulting generating description: annihilation evidence and a uniqueness\nargument are reported separately. Prints a polytool.recurrence-implicit.v1\nreport. All bounds belong in the JSON request on standard input.\n\nThe modes are exclusive: transport (default), --verify, --assess and --search.\n--verify replays a transport report or a search report (told apart by the\nschema identifier; --verify-search is its deprecated spelling).",
-          "details": "Request fields:\n  transformation   {\"kind\": \"diagonal\", \"weight\": W} with W one of\n                     {\"kind\":\"factorial_power\",\"power\":m}  lambda = 1/(k!)^m\n                     {\"kind\":\"binomial\",\"m\":m}             lambda = binom(k+m,m), Q = W_m P\n                     {\"kind\":\"inverse_binomial\",\"m\":m}     lambda = 1/binom(k+m,m), P = W_m Q\n                     {\"kind\":\"product\",\"scale\":\"c\",\"factorial_exponent\":p,\n                      \"factors\":[{\"coeffs\":{\"coeffs\":[[..]]},\"exponent\":e}]}\n                                     lambda = c (k!)^p prod f(n,k)^e\n                   or {\"kind\": \"derivative_antecedent\", \"g\": [\"g0\", ...]}:\n                     Q_n with P_n = D^m(g Q_n)/m!, m = deg g (exact back substitution)\n                   ({\"kind\": \"derivative\", \"order\": m}, Q_n = D^m P_n, is lossy:\n                   it is searched and transported by --search and the representation\n                   search, which record the lost coefficients)\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled OEIS family (e.g. \"A065826\")\n  row_count        rows generated from the source (default 10)\n  source_relations [{relation, first_base}] further relations of P, transported\n  target_relations [{relation, first_base}] relations of Q to store (checked on rows)\n  boundary_conditions [{condition, first_base}] coefficient conditions of Q\n  search           {} or bounds: fit a successor rule to Q and try to prove it\n                   by a reconstruction certificate L o T = sum H_nu S^nu M\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions, ...} as in\n                   recurrence transform: multiplier-sequence (diagonal) and Rolle\n                   (derivative antecedent) adapters with their direction, Rolle\n                   inductions on the defining rule of P and on a certified fit of\n                   Q, assumptions, a fixed-cap Jensen test and exact root enclosures\n\nA relation is {\"terms\": [{\"shift\": i, \"deriv_order\": d, \"coeff\": {\"coeffs\": ...}}]}\nmeaning sum c(n,x) D^d Q[n+i] = 0 (coeffs[a][b] multiplies n^a x^b); a condition\nis {\"terms\": [{\"shift\": i, \"coefficient_index\": k, \"coeff\": [..]}]} meaning\nsum c(n) [x^k] Q[n+i] = 0 (coeff ascending in n).\n\nReport:\n  map_conditions     weights defined and nonzero: certified_all_indices or\n                     checked_supplied_rows (uncertified, visible)\n  transports         transported relation, clearing certificate (common\n                     multiplier H, exceptional indices), reconstruction certificate\n  description        seeds, relations, exceptional_index_conditions,\n                     boundary_conditions\n  assessment         equivalent_description | certified_consequence |\n                     finite_evidence | inconsistent_seeds, with the uniqueness argument\n  additional_relations  stored relations outside the description (row equations)\n  independent_search finite_fit, or certified_by_reconstruction after an upgrade\n  root_domain        when requested: its request, implications, claims (with\n                     evidence labels), Rolle theorems, jensen_fixed_cap (fixed_cap\n                     evidence only), assumption checks and observations\n\nModes:\n  --verify         Replay a transport or search report exactly and re-check\n                   every certificate (old spelling for search reports:\n                   --verify-search)\n  --assess         Assess a generating description (for example after removing a\n                   condition) and print the assessment\n  --search         Search implicit relations directly\n                   (polytool.recurrence-implicit-search.v1)\n\nDirect search (--search) request fields:\n  source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)\n  transformation   optional scalar map Q = T(P) applied first (diagonal,\n                   derivative_antecedent, derivative {order}, Moebius-class maps, ...)\n  supports         [{role, max_shift, derivative_order, index_degree, variable_degree}]\n                   role successor (no derivative on row n+R) | implicit_successor\n                   (derivatives on every row) | row_equation (max_shift 0); default:\n                   implicit_successor (1,1,1,1) and row_equation (0,2,1,1)\n  row_count, domain_start, conditions (default true), condition_index_degree (1),\n  limits           complete-space limits {max_rows, max_columns, max_degree, ...}\nEach support is one exact kernel with a rank certificate. With a constant-index\nmonic pure-lag source and the identity, factorial_power or derivative map a\nfinite theorem makes the kernel the complete space (certified_complete_space);\notherwise relations are finite_fit, or certified_by_division when\nM o T = sum H S^nu L for the defining rule L. Moebius-class maps (multiply_power,\ndivide_power, affine; reversal, mobius, f_polynomial with an unbounded schedule)\nneed k(max(u+s)+1) residuals (transported-source theorem), and diagonal weights\nc (k!)^(-m) prod f_j(n,k)^(e_j), e_j > 0 (binomial, product), need\nk(max(u+s)+w+1) for m = 0 or k(U+m(A+J)+w+1), w the total (n,k) degree (weight\ntheorem); completeness_basis names the theorem. Exceptional indices of a leader\nget a coefficient-condition search; every representative carries a generating\ndescription and assessment.",
+          "details": "Request fields:\n  transformation   {\"kind\": \"diagonal\", \"weight\": W} with W one of\n                     {\"kind\":\"factorial_power\",\"power\":m}  lambda = 1/(k!)^m\n                     {\"kind\":\"binomial\",\"m\":m}             lambda = binom(k+m,m), Q = W_m P\n                     {\"kind\":\"inverse_binomial\",\"m\":m}     lambda = 1/binom(k+m,m), P = W_m Q\n                     {\"kind\":\"product\",\"scale\":\"c\",\"factorial_exponent\":p,\n                      \"factors\":[{\"coeffs\":{\"coeffs\":[[..]]},\"exponent\":e}]}\n                                     lambda = c (k!)^p prod f(n,k)^e\n                   or {\"kind\": \"derivative_antecedent\", \"g\": [\"g0\", ...]}:\n                     Q_n with P_n = D^m(g Q_n)/m!, m = deg g (exact back substitution)\n                   ({\"kind\": \"derivative\", \"order\": m}, Q_n = D^m P_n, is lossy:\n                   it is searched and transported by --search and the representation\n                   search, which record the lost coefficients)\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled family by A-number or PT-F ID (e.g. \"A065826\")\n  row_count        rows generated from the source (default 10)\n  source_relations [{relation, first_base}] further relations of P, transported\n  target_relations [{relation, first_base}] relations of Q to store (checked on rows)\n  boundary_conditions [{condition, first_base}] coefficient conditions of Q\n  search           {} or bounds: fit a successor rule to Q and try to prove it\n                   by a reconstruction certificate L o T = sum H_nu S^nu M\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions, ...} as in\n                   recurrence transform: multiplier-sequence (diagonal) and Rolle\n                   (derivative antecedent) adapters with their direction, Rolle\n                   inductions on the defining rule of P and on a certified fit of\n                   Q, assumptions, a fixed-cap Jensen test and exact root enclosures\n\nA relation is {\"terms\": [{\"shift\": i, \"deriv_order\": d, \"coeff\": {\"coeffs\": ...}}]}\nmeaning sum c(n,x) D^d Q[n+i] = 0 (coeffs[a][b] multiplies n^a x^b); a condition\nis {\"terms\": [{\"shift\": i, \"coefficient_index\": k, \"coeff\": [..]}]} meaning\nsum c(n) [x^k] Q[n+i] = 0 (coeff ascending in n).\n\nReport:\n  map_conditions     weights defined and nonzero: certified_all_indices or\n                     checked_supplied_rows (uncertified, visible)\n  transports         transported relation, clearing certificate (common\n                     multiplier H, exceptional indices), reconstruction certificate\n  description        seeds, relations, exceptional_index_conditions,\n                     boundary_conditions\n  assessment         equivalent_description | certified_consequence |\n                     finite_evidence | inconsistent_seeds, with the uniqueness argument\n  additional_relations  stored relations outside the description (row equations)\n  independent_search finite_fit, or certified_by_reconstruction after an upgrade\n  root_domain        when requested: its request, implications, claims (with\n                     evidence labels), Rolle theorems, jensen_fixed_cap (fixed_cap\n                     evidence only), assumption checks and observations\n\nModes:\n  --verify         Replay a transport or search report exactly and re-check\n                   every certificate (old spelling for search reports:\n                   --verify-search)\n  --assess         Assess a generating description (for example after removing a\n                   condition) and print the assessment\n  --search         Search implicit relations directly\n                   (polytool.recurrence-implicit-search.v1)\n\nDirect search (--search) request fields:\n  source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)\n  transformation   optional scalar map Q = T(P) applied first (diagonal,\n                   derivative_antecedent, derivative {order}, Moebius-class maps, ...)\n  supports         [{role, max_shift, derivative_order, index_degree, variable_degree}]\n                   role successor (no derivative on row n+R) | implicit_successor\n                   (derivatives on every row) | row_equation (max_shift 0); default:\n                   implicit_successor (1,1,1,1) and row_equation (0,2,1,1)\n  row_count, domain_start, conditions (default true), condition_index_degree (1),\n  limits           complete-space limits {max_rows, max_columns, max_degree, ...}\nEach support is one exact kernel with a rank certificate. With a constant-index\nmonic pure-lag source and the identity, factorial_power or derivative map a\nfinite theorem makes the kernel the complete space (certified_complete_space);\notherwise relations are finite_fit, or certified_by_division when\nM o T = sum H S^nu L for the defining rule L. Moebius-class maps (multiply_power,\ndivide_power, affine; reversal, mobius, f_polynomial with an unbounded schedule)\nneed k(max(u+s)+1) residuals (transported-source theorem), and diagonal weights\nc (k!)^(-m) prod f_j(n,k)^(e_j), e_j > 0 (binomial, product), need\nk(max(u+s)+w+1) for m = 0 or k(U+m(A+J)+w+1), w the total (n,k) degree (weight\ntheorem); completeness_basis names the theorem. Exceptional indices of a leader\nget a coefficient-condition search; every representative carries a generating\ndescription and assessment.",
           "examples": [
             "echo '{\"oeis_id\":\"A065826\",\"row_count\":9,\"search\":{},\n  \"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"inverse_binomial\",\"m\":1}}}' \\\n  | polytool recurrence implicit",
             "echo '{\"oeis_id\":\"A007318\",\"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}},\n  \"supports\":[{\"role\":\"implicit_successor\",\"max_shift\":1,\"derivative_order\":1}]}' \\\n  | polytool recurrence implicit --search"
@@ -2970,7 +2970,7 @@
           "aliases": [],
           "deprecated_aliases": [],
           "description": "Search a bounded queue of equivalent representations of one polynomial sequence:\napply the allowed coordinate changes, transport the known certified relations,\ncertify complete spaces after factorial maps, fit the new coordinates, and feed\ncertified relations into later steps. Prints a\npolytool.recurrence-representation-search.v1 report. All bounds belong in the\nJSON request on standard input.",
-          "details": "Request fields:\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id            a bundled OEIS family (e.g. \"A007318\"), or\n  rows               rows only (exploratory: every description is a finite fit)\n  row_origin         original index of rows[0] (default: source first index, else 0)\n  row_count          rows generated from a source (default 12)\n  transformations    the allowed maps (recurrence transform / recurrence implicit\n                     registry: multiply_power, divide_power, reversal, affine,\n                     mobius, f_polynomial, gamma, symmetric_decomposition,\n                     diagonal, derivative_antecedent)\n                     and the lossy derivative {\"kind\":\"derivative\",\"order\":m}:\n                     its lost coefficients are recorded (lost_data) and the parent\n                     is assessed through Q with and without them\n  search             fit bounds {max_rec_len, max_var_deg, max_idx_deg,\n                     max_diff_deg, try_denominator, max_candidates}\n                     (default 2, 2, 1, 1, true, 2000)\n  fits               run the fit menu in every representation (default true)\n  certified_spaces   certify complete spaces after factorial maps (default true),\n                     and after Moebius-class maps, polynomial diagonal weights and\n                     derivative maps (implicit_spaces)\n  space_shapes       explicit complete-space supports (default: a bounded menu)\n  root_domain        optional root-domain analysis of every coordinate change\n  limits             {max_depth (2), max_representations (16), max_steps (160),\n                     max_sources_per_edge (2), max_space_shapes (16), max_rows,\n                     max_degree, max_search_candidates, max_search_degree,\n                     max_operations, max_coefficient_bits}\n\nReport:\n  representations    the source (0) and every new representation: chain of maps,\n                     certified map normal form, rows, exact reconstruction of\n                     the source, embedded replayable steps and complete spaces,\n                     and ranked descriptions labelled\n                       finite_fit | certified_annihilating_relation |\n                       equivalent_generating_description\n  edges              every map application: new_representation | duplicate_map\n                     (certified equal normal forms; rows are never compared) |\n                     rejected | skipped_budget\n  ranked             all descriptions by shift length, derivative order,\n                     coefficient degree, index degree, components, reconstruction\n  budget, status     limits that cut work; status complete | budget_exhausted\n  steps[k].implicit_relation  a certified (also implicit-only) parent relation\n                     transported through diagonal, derivative_antecedent or\n                     derivative maps, with carried conditions and, for lossy maps,\n                     the parent's description with and without the lost data\n  steps[k].vector_transport  a certified vector system of a vector parent\n                     transported exactly through a componentwise Moebius-class map\n  implicit_spaces    polytool.recurrence-implicit-search.v1 complete spaces after\n                     Moebius-class maps, polynomial diagonal weights and derivatives\n\nVector representations: after symmetric_decomposition the pair (a_n, b_n) is\nmapped componentwise by every scalar bijective map (a schedule acts on b at\nd_n - 1, its symmetry index), fitted by first-order vector systems (vector_fit),\nand its certified systems are transported through Moebius-class maps. Vector\ndescriptions carry vector_assessment (uniqueness: the shared left factor is a\nnonzero polynomial at every index). A rank-two gamma transport is reported as\ntransported_gamma_system (even part and odd companion), certified only where the\nsymmetry of the rows is certified.",
+          "details": "Request fields:\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id            a bundled family by A-number or PT-F ID (e.g. \"A007318\"), or\n  rows               rows only (exploratory: every description is a finite fit)\n  row_origin         original index of rows[0] (default: source first index, else 0)\n  row_count          rows generated from a source (default 12)\n  transformations    the allowed maps (recurrence transform / recurrence implicit\n                     registry: multiply_power, divide_power, reversal, affine,\n                     mobius, f_polynomial, gamma, symmetric_decomposition,\n                     diagonal, derivative_antecedent)\n                     and the lossy derivative {\"kind\":\"derivative\",\"order\":m}:\n                     its lost coefficients are recorded (lost_data) and the parent\n                     is assessed through Q with and without them\n  search             fit bounds {max_rec_len, max_var_deg, max_idx_deg,\n                     max_diff_deg, try_denominator, max_candidates}\n                     (default 2, 2, 1, 1, true, 2000)\n  fits               run the fit menu in every representation (default true)\n  certified_spaces   certify complete spaces after factorial maps (default true),\n                     and after Moebius-class maps, polynomial diagonal weights and\n                     derivative maps (implicit_spaces)\n  space_shapes       explicit complete-space supports (default: a bounded menu)\n  root_domain        optional root-domain analysis of every coordinate change\n  limits             {max_depth (2), max_representations (16), max_steps (160),\n                     max_sources_per_edge (2), max_space_shapes (16), max_rows,\n                     max_degree, max_search_candidates, max_search_degree,\n                     max_operations, max_coefficient_bits}\n\nReport:\n  representations    the source (0) and every new representation: chain of maps,\n                     certified map normal form, rows, exact reconstruction of\n                     the source, embedded replayable steps and complete spaces,\n                     and ranked descriptions labelled\n                       finite_fit | certified_annihilating_relation |\n                       equivalent_generating_description\n  edges              every map application: new_representation | duplicate_map\n                     (certified equal normal forms; rows are never compared) |\n                     rejected | skipped_budget\n  ranked             all descriptions by shift length, derivative order,\n                     coefficient degree, index degree, components, reconstruction\n  budget, status     limits that cut work; status complete | budget_exhausted\n  steps[k].implicit_relation  a certified (also implicit-only) parent relation\n                     transported through diagonal, derivative_antecedent or\n                     derivative maps, with carried conditions and, for lossy maps,\n                     the parent's description with and without the lost data\n  steps[k].vector_transport  a certified vector system of a vector parent\n                     transported exactly through a componentwise Moebius-class map\n  implicit_spaces    polytool.recurrence-implicit-search.v1 complete spaces after\n                     Moebius-class maps, polynomial diagonal weights and derivatives\n\nVector representations: after symmetric_decomposition the pair (a_n, b_n) is\nmapped componentwise by every scalar bijective map (a schedule acts on b at\nd_n - 1, its symmetry index), fitted by first-order vector systems (vector_fit),\nand its certified systems are transported through Moebius-class maps. Vector\ndescriptions carry vector_assessment (uniqueness: the shared left factor is a\nnonzero polynomial at every index). A rank-two gamma transport is reported as\ntransported_gamma_system (even part and odd companion), certified only where the\nsymmetry of the rows is certified.",
           "examples": [
             "echo '{\"oeis_id\":\"A007318\",\"limits\":{\"max_depth\":1},\n  \"transformations\":[{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}}]}' \\\n  | polytool recurrence search-representations",
             "polytool recurrence search-representations --verify --input report.json"
@@ -3771,7 +3771,7 @@
     {
       "aliases": [],
       "deprecated_aliases": [],
-      "description": "Work with the OEIS polynomial families bundled with polytool, each generated by\nan exact recurrence. `list`, `info` and `generate` use the bundled catalog;\n`add`, `check` and `evidence` maintain the catalog data file in a source\ncheckout. `rows` and `entries` read a local OEIS checkout without the catalog.",
+      "description": "The read commands list, info and generate are aliases for families list, show and generate. Use add, check and evidence to maintain the catalog data file, or rows and entries to read a local OEIS checkout.",
       "details": "",
       "examples": [
         "polytool oeis list",
@@ -3806,11 +3806,10 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "List the catalog of OEIS polynomial families bundled with polytool. The text\noutput has one tab-separated line per family: A-number, status, whether a\nverified b-file prefix exists (bfile or no-bfile) and the sequence name. Entries\nwith the status experimental are hidden unless --include-experimental is given.",
-          "details": "JSON output is polytool.oeis-catalog.v1: {\"count\": ..., \"sequences\": [...]}.",
+          "description": "",
+          "details": "",
           "examples": [
-            "polytool oeis list",
-            "polytool oeis list --json --include-experimental"
+            "polytool families list --proof-status theorem_proved --json"
           ],
           "exit_codes": [
             {
@@ -3824,17 +3823,95 @@
           ],
           "flags": [
             {
-              "arity": 0,
+              "arity": 1,
               "choices": [],
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Also list experimental catalog entries",
+              "help": "Case-insensitive ID/title substring",
               "hidden": false,
-              "long": "--include-experimental",
-              "name": "include-experimental",
-              "value": null,
-              "value_kind": null
+              "long": "--query",
+              "name": "query",
+              "value": "TEXT",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Filter generator validation: validated, verified or experimental",
+              "hidden": false,
+              "long": "--generator-status",
+              "name": "generator-status",
+              "value": "STATUS",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Filter the real-rootedness attestation",
+              "hidden": false,
+              "long": "--proof-status",
+              "name": "proof-status",
+              "value": "STATUS",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Table keyword: tabl or tabf",
+              "hidden": false,
+              "long": "--layout",
+              "name": "layout",
+              "value": "LAYOUT",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Comma-separated summary fields, or * for all",
+              "hidden": false,
+              "long": "--fields",
+              "name": "fields",
+              "value": "KEYS",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Maximum matching entries to return",
+              "hidden": false,
+              "long": "--limit",
+              "name": "limit",
+              "value": "N",
+              "value_kind": "natural"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Skip this many matching entries",
+              "hidden": false,
+              "long": "--offset",
+              "name": "offset",
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -3875,44 +3952,52 @@
             ]
           },
           "positionals": [],
-          "see_also": [
-            "oeis info",
-            "oeis generate"
-          ],
+          "see_also": [],
           "subcommands": [],
-          "summary": "List the bundled recurrence-backed OEIS families",
+          "summary": "List bundled OEIS and PT-F families in ID order",
           "usage": []
         },
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Show the catalog record of one bundled family: name, status, row layout and\nindexing, evidence, and the exact recurrence that generates the rows. With --json\nthe report also carries the recurrence as polytool.recurrence.v1 data (which\n`polytool recurrence generate` reads), its LaTeX form and a Mathematica form.",
+          "description": "",
           "details": "",
           "examples": [
-            "polytool oeis info A008292",
-            "polytool oeis info A008292 --json"
+            "polytool families show PT-F0001"
           ],
           "exit_codes": [
             {
               "code": 0,
-              "meaning": "found"
+              "meaning": "answered (also when the mathematical answer is negative)"
             },
             {
               "code": 2,
-              "meaning": "usage error, or the A-number is not in the bundled catalog"
+              "meaning": "usage error or invalid input"
             }
           ],
           "flags": [
             {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Include Python, Sage and Mathematica code",
+              "hidden": false,
+              "long": "--include-code",
+              "name": "include-code",
+              "value": null,
+              "value_kind": null
+            },
+            {
               "arity": 1,
               "choices": [
-                "text",
                 "json"
               ],
               "default": null,
               "deprecated_aliases": [],
               "heading": "Input and output",
-              "help": "Output format [default: text]",
+              "help": "Output format [default: json]",
               "hidden": false,
               "long": "--format",
               "name": "format",
@@ -3924,7 +4009,7 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Input and output",
-              "help": "Emit machine-readable JSON (same as --format json)",
+              "help": "Emit JSON (the default; accepted for uniformity)",
               "hidden": false,
               "long": "--json",
               "name": "json",
@@ -3935,61 +4020,54 @@
           "input": null,
           "name": "info",
           "output": {
-            "default": "text",
+            "default": "json",
             "formats": [
-              "text",
               "json"
             ]
           },
           "positionals": [
             {
               "choices": [],
-              "help": "OEIS A-number (A followed by six digits)",
+              "help": "A###### or PT-F####",
               "multiple": false,
-              "name": "A-NUMBER",
+              "name": "ID",
               "required": true
             }
           ],
-          "see_also": [
-            "oeis list",
-            "oeis generate",
-            "topic:recurrence-json"
-          ],
+          "see_also": [],
           "subcommands": [],
-          "summary": "Show one bundled OEIS family and its recurrence",
+          "summary": "Show family metadata, proof references and defining recurrence",
           "usage": []
         },
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Generate OEIS polynomial rows from the bundled exact recurrence of one family.\n--count gives the number of complete rows and is required. --from-index selects\nthe first displayed OEIS row (default: the catalog's start row); strict b-file\noutput must begin at the catalog's start row.\n\nFormats:\n  polynomial   expanded polynomials, one per row (default)\n  rows         coefficient lists, ascending degree (also: text)\n  triangle     aligned triangle\n  json         rows as JSON\n  jsonl        one JSON row per line\n  csv          comma-separated coefficients\n  bfile        OEIS b-file lines `index value`; --max-terms caps the\n               number of terms and never splits a row\n  cbor         exact binary container of the json document: native big\n               integers, a row count and SHA-256 trailer (doc/binary-format.md);\n               binary, so redirect it; `polytool convert` turns it into json\n\nRows are written as they are generated (all formats but bfile), so memory does\nnot grow with --count and `| head` stops generation early.\n\nAn experimental catalog entry needs --include-experimental.",
-          "details": "",
+          "description": "",
+          "details": "JSON rows have n, polynomial and complete coefficients (including trailing zeros). The rows-json format streams coefficient arrays for binary interchange with cbor. Strict bfile needs a verified OEIS prefix. PT-F exponential rows support ranks through 1000.",
           "examples": [
-            "polytool oeis generate A008292 --count 6 --format triangle",
-            "polytool oeis generate A008292 --count 30 --format bfile",
-            "polytool oeis generate A008292 --count 6 --format rows | polytool real-rooted",
-            "polytool oeis generate A008292 --count 1000 --format cbor > a008292.cbor"
+            "polytool families generate PT-F0001 --count 9 --format rows",
+            "polytool families generate A008292 --from-index 3 --count 2 --json"
           ],
           "exit_codes": [
             {
               "code": 0,
-              "meaning": "rows written"
+              "meaning": "answered (also when the mathematical answer is negative)"
             },
             {
               "code": 2,
-              "meaning": "usage error, unknown or experimental entry, or --max-terms smaller than the first row"
+              "meaning": "usage error or invalid input"
             }
           ],
           "flags": [
             {
               "arity": 1,
               "choices": [],
-              "default": null,
+              "default": "8",
               "deprecated_aliases": [
                 "--rows"
               ],
               "heading": "Options",
-              "help": "Number of complete rows to emit (required)",
+              "help": "Number of complete rows",
               "hidden": false,
               "long": "--count",
               "name": "count",
@@ -4004,12 +4082,12 @@
                 "--start-row"
               ],
               "heading": "Options",
-              "help": "First displayed OEIS row (default: catalog start)",
+              "help": "First displayed row (default: catalog start)",
               "hidden": false,
               "long": "--from-index",
               "name": "from-index",
               "value": "K",
-              "value_kind": "natural"
+              "value_kind": "integer"
             },
             {
               "arity": 1,
@@ -4017,7 +4095,7 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "B-file cap on terms; never splits a row",
+              "help": "B-file cap, in whole rows",
               "hidden": false,
               "long": "--max-terms",
               "name": "max-terms",
@@ -4030,7 +4108,7 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Permit an experimental catalog entry",
+              "help": "Permit experimental generators",
               "hidden": false,
               "long": "--include-experimental",
               "name": "include-experimental",
@@ -4043,9 +4121,11 @@
                 "polynomial",
                 "rows",
                 "text",
+                "terms",
                 "triangle",
                 "json",
                 "jsonl",
+                "rows-json",
                 "csv",
                 "bfile",
                 "cbor",
@@ -4087,9 +4167,11 @@
               "polynomial",
               "rows",
               "text",
+              "terms",
               "triangle",
               "json",
               "jsonl",
+              "rows-json",
               "csv",
               "bfile",
               "cbor"
@@ -4098,23 +4180,16 @@
           "positionals": [
             {
               "choices": [],
-              "help": "OEIS A-number (A followed by six digits)",
+              "help": "A###### or PT-F####",
               "multiple": false,
-              "name": "A-NUMBER",
+              "name": "ID",
               "required": true
             }
           ],
-          "see_also": [
-            "oeis info",
-            "recurrence generate",
-            "convert",
-            "topic:output-formats"
-          ],
+          "see_also": [],
           "subcommands": [],
-          "summary": "Generate rows of a bundled OEIS family",
-          "usage": [
-            "polytool oeis generate <A-NUMBER> --count <N> [OPTIONS]"
-          ]
+          "summary": "Generate complete exact coefficient rows for a bundled family",
+          "usage": []
         },
         {
           "aliases": [],
@@ -5226,7 +5301,7 @@
           ]
         }
       ],
-      "summary": "List and generate recurrence-backed OEIS families",
+      "summary": "Maintain the OEIS catalog and read local OEIS data",
       "usage": []
     },
     {
@@ -5269,7 +5344,7 @@
           "description": "",
           "details": "",
           "examples": [
-            "polytool families list --status theorem_proved --json"
+            "polytool families list --proof-status theorem_proved --json"
           ],
           "exit_codes": [
             {
@@ -5288,7 +5363,7 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Case-insensitive ID/title filter",
+              "help": "Case-insensitive ID/title substring",
               "hidden": false,
               "long": "--query",
               "name": "query",
@@ -5301,12 +5376,77 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Real-rootedness status filter",
+              "help": "Filter generator validation: validated, verified or experimental",
               "hidden": false,
-              "long": "--status",
-              "name": "status",
+              "long": "--generator-status",
+              "name": "generator-status",
               "value": "STATUS",
               "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Filter the real-rootedness attestation",
+              "hidden": false,
+              "long": "--proof-status",
+              "name": "proof-status",
+              "value": "STATUS",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Table keyword: tabl or tabf",
+              "hidden": false,
+              "long": "--layout",
+              "name": "layout",
+              "value": "LAYOUT",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Comma-separated summary fields, or * for all",
+              "hidden": false,
+              "long": "--fields",
+              "name": "fields",
+              "value": "KEYS",
+              "value_kind": "text"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Maximum matching entries to return",
+              "hidden": false,
+              "long": "--limit",
+              "name": "limit",
+              "value": "N",
+              "value_kind": "natural"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Skip this many matching entries",
+              "hidden": false,
+              "long": "--offset",
+              "name": "offset",
+              "value": "N",
+              "value_kind": "natural"
             },
             {
               "arity": 1,
@@ -5349,7 +5489,7 @@
           "positionals": [],
           "see_also": [],
           "subcommands": [],
-          "summary": "List OEIS and submission-bound sequence families",
+          "summary": "List bundled OEIS and PT-F families in ID order",
           "usage": []
         },
         {
@@ -5371,6 +5511,19 @@
             }
           ],
           "flags": [
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Include Python, Sage and Mathematica code",
+              "hidden": false,
+              "long": "--include-code",
+              "name": "include-code",
+              "value": null,
+              "value_kind": null
+            },
             {
               "arity": 1,
               "choices": [
@@ -5418,16 +5571,17 @@
           ],
           "see_also": [],
           "subcommands": [],
-          "summary": "Show complete curated metadata and canonical generator",
+          "summary": "Show family metadata, proof references and defining recurrence",
           "usage": []
         },
         {
           "aliases": [],
           "deprecated_aliases": [],
           "description": "",
-          "details": "",
+          "details": "JSON rows have n, polynomial and complete coefficients (including trailing zeros). The rows-json format streams coefficient arrays for binary interchange with cbor. Strict bfile needs a verified OEIS prefix. PT-F exponential rows support ranks through 1000.",
           "examples": [
-            "polytool families generate PT-F0001 --count 9 --format rows"
+            "polytool families generate PT-F0001 --count 9 --format rows",
+            "polytool families generate A008292 --from-index 3 --count 2 --json"
           ],
           "exit_codes": [
             {
@@ -5444,9 +5598,11 @@
               "arity": 1,
               "choices": [],
               "default": "8",
-              "deprecated_aliases": [],
+              "deprecated_aliases": [
+                "--rows"
+              ],
               "heading": "Options",
-              "help": "Number of complete rows, 1..512",
+              "help": "Number of complete rows",
               "hidden": false,
               "long": "--count",
               "name": "count",
@@ -5455,16 +5611,70 @@
             },
             {
               "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [
+                "--start-row"
+              ],
+              "heading": "Options",
+              "help": "First displayed row (default: catalog start)",
+              "hidden": false,
+              "long": "--from-index",
+              "name": "from-index",
+              "value": "K",
+              "value_kind": "integer"
+            },
+            {
+              "arity": 1,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "B-file cap, in whole rows",
+              "hidden": false,
+              "long": "--max-terms",
+              "name": "max-terms",
+              "value": "N",
+              "value_kind": "natural"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Permit experimental generators",
+              "hidden": false,
+              "long": "--include-experimental",
+              "name": "include-experimental",
+              "value": null,
+              "value_kind": null
+            },
+            {
+              "arity": 1,
               "choices": [
+                "polynomial",
                 "rows",
+                "text",
                 "terms",
+                "triangle",
                 "json",
-                "coefficients"
+                "jsonl",
+                "rows-json",
+                "csv",
+                "bfile",
+                "cbor",
+                "polynomials",
+                "poly",
+                "coefficients",
+                "table",
+                "json-lines",
+                "b-file"
               ],
               "default": null,
               "deprecated_aliases": [],
               "heading": "Input and output",
-              "help": "Output format [default: rows]",
+              "help": "Output format [default: polynomial]",
               "hidden": false,
               "long": "--format",
               "name": "format",
@@ -5487,11 +5697,19 @@
           "input": null,
           "name": "generate",
           "output": {
-            "default": "rows",
+            "default": "polynomial",
             "formats": [
+              "polynomial",
               "rows",
+              "text",
               "terms",
-              "json"
+              "triangle",
+              "json",
+              "jsonl",
+              "rows-json",
+              "csv",
+              "bfile",
+              "cbor"
             ]
           },
           "positionals": [
@@ -5505,7 +5723,7 @@
           ],
           "see_also": [],
           "subcommands": [],
-          "summary": "Generate the first complete exact coefficient rows",
+          "summary": "Generate complete exact coefficient rows for a bundled family",
           "usage": []
         },
         {

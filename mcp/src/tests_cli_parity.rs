@@ -61,9 +61,6 @@ const TWINS: &[(&str, &str)] = &[
     ("cyclic_sieving", "cyclic-sieving"),
     ("bicyclic_sieving", "bicyclic-sieving"),
     ("cyclic_sieving_sequence", "cyclic-sieving-sequence"),
-    ("list_oeis_sequences", "oeis list"),
-    ("get_oeis_sequence", "oeis info"),
-    ("generate_oeis_rows", "oeis generate"),
     ("generate_sequence", "sequence"),
     ("list_families", "families list"),
     ("get_family", "families show"),
@@ -171,11 +168,6 @@ const MCP_ONLY: &[(&str, &str, &str)] = &[
     ),
     (
         "discover_recurrence_proofs",
-        "oeis_id",
-        "resolve a bundled OEIS entry instead of supplying recurrence JSON",
-    ),
-    (
-        "discover_recurrence_proofs",
         "refute",
         "MCP report section switch",
     ),
@@ -224,19 +216,6 @@ const MCP_ONLY: &[(&str, &str, &str)] = &[
         "order",
         "group order inside an inline fixed-count object",
     ),
-    (
-        "get_oeis_sequence",
-        "include_code",
-        "MCP opts into generated code",
-    ),
-    (
-        "list_oeis_sequences",
-        "fields",
-        "MCP projection of catalog fields",
-    ),
-    ("list_oeis_sequences", "layout", "MCP catalog filter"),
-    ("list_oeis_sequences", "query", "MCP catalog search"),
-    ("list_oeis_sequences", "status", "MCP catalog filter"),
     (
         "verify_report",
         "report_id",

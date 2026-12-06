@@ -12,7 +12,7 @@ Start here:
   properties                           Show real-rootedness, unimodality, and related properties
   family-check                         Check properties and consecutive interlacing together
   recurrence                           Recurrences: find, generate, prove, transform and verify
-  oeis                                 List and generate recurrence-backed OEIS families
+  oeis                                 Maintain the OEIS catalog and read local OEIS data
 
 Check polynomials:
   real-rooted                          Check real-rootedness of each polynomial
@@ -49,19 +49,19 @@ Sequences and recurrences:
   interlacing-refine                   Discover and check exact interlacing refinements
 
 OEIS families:
-  oeis                                 List and generate recurrence-backed OEIS families
-    oeis list                          List the bundled recurrence-backed OEIS families
-    oeis info                          Show one bundled OEIS family and its recurrence
-    oeis generate                      Generate rows of a bundled OEIS family
+  oeis                                 Maintain the OEIS catalog and read local OEIS data
+    oeis list                          List bundled OEIS and PT-F families in ID order
+    oeis info                          Show family metadata, proof references and defining recurrence
+    oeis generate                      Generate complete exact coefficient rows for a bundled family
     oeis add                           Search a recurrence for OEIS rows and record it in the catalog
     oeis check                         Re-validate catalog entries against a local OEIS copy
     oeis evidence                      Strongest coefficient property on the first rows of each entry
     oeis rows                          Read complete triangle rows from local OEIS data
     oeis entries                       List A-numbers in local OEIS data, optionally by keyword
   families                             Curated sequence families, proof attestations and OEIS submission drafts
-    families list                      List OEIS and submission-bound sequence families
-    families show                      Show complete curated metadata and canonical generator
-    families generate                  Generate the first complete exact coefficient rows
+    families list                      List bundled OEIS and PT-F families in ID order
+    families show                      Show family metadata, proof references and defining recurrence
+    families generate                  Generate complete exact coefficient rows for a bundled family
     families export-oeis               Print copyable OEIS draft blocks and a proposal TOML skeleton
     families validate                  Validate all bundled sidecars, references and reproduced rows
 

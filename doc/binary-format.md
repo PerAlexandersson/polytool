@@ -129,11 +129,11 @@ for five minutes (see `fuzz/README.md`).
 ## JSON mirrors and the CLI
 
 `oeis generate --format cbor` and `recurrence generate --format cbor` write
-containers that mirror their `--format json` documents:
+containers that mirror the coefficient-array documents below.
 
 | schema | JSON document | rows field | record |
 | --- | --- | --- | --- |
-| `polytool.oeis-rows.v1` | `oeis generate --format json` | `rows` | array of integers |
+| `polytool.oeis-rows.v1` | `families generate --format rows-json` | `rows` | array of integers |
 | `polytool.recurrence-rows.v1` | `recurrence generate --format json` (the JSON has no `schema` key) | `polynomials` | array of `[numerator, denominator]` |
 
 The header metadata holds the document's other fields (without `schema`,
@@ -147,7 +147,7 @@ for the document: sorted keys, indented (`--compact`: one line), and a final
 newline. So for every polytool rows document
 
 ```sh
-polytool oeis generate A008292 --count 100 --format json > rows.json
+polytool families generate A008292 --count 100 --format rows-json > rows.json
 polytool convert --format cbor --input rows.json > rows.cbor
 polytool convert --input rows.cbor | cmp - rows.json        # identical
 polytool oeis generate A008292 --count 100 --format cbor | cmp - rows.cbor

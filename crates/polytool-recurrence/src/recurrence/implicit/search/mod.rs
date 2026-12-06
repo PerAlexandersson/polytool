@@ -307,7 +307,7 @@ fn is_one(value: &usize) -> bool {
 
 /// Request for [`search_implicit_relations`].
 ///
-/// Give a defining rule (`source_recurrence`), a bundled OEIS family
+/// Give a defining rule (`source_recurrence`), a bundled family
 /// (`oeis_id`) or rows only (`rows`, `row_origin`); with a source, optional
 /// `rows` must agree with the generated rows.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -316,7 +316,7 @@ pub struct ImplicitRelationSearchRequest {
     /// Defining rule with seeds; its `first_index` is the index origin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_recurrence: Option<RecurrenceJson>,
-    /// Bundled OEIS family (displayed row indices), used as the defining rule.
+    /// A-number or PT-F family (displayed row indices), used as the defining rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oeis_id: Option<String>,
     /// Source rows `P_(row_origin + i)`, ascending rational strings.
@@ -355,7 +355,7 @@ pub struct ImplicitRelationSearchRequest {
 }
 
 impl ImplicitRelationSearchRequest {
-    /// A request for the bundled OEIS family `id`, optionally after a map.
+    /// A request for the bundled family `id`, optionally after a map.
     pub fn from_oeis(id: &str, transformation: Option<RecurrenceTransformation>) -> Self {
         Self {
             source_recurrence: None,

@@ -14,7 +14,7 @@ fn family_commands_share_exact_generators() {
         String::from_utf8_lossy(&output.stderr)
     );
     let rows: Value = serde_json::from_str(&stdout(&output)).unwrap();
-    assert_eq!(rows["rows"][4], json!(["1", "53", "3"]));
+    assert_eq!(rows["rows"][4]["coefficients"], json!(["1", "53", "3"]));
     let output = run(&["families", "list", "--query", "PT-F", "--json"], "");
     let list: Value = serde_json::from_str(&stdout(&output)).unwrap();
     assert_eq!(list["count"], 2);
@@ -35,7 +35,7 @@ fn family_commands_share_exact_generators() {
     assert!(draft["bfile"].as_str().unwrap().starts_with("0 1\n1 1\n"));
     for arguments in [
         vec!["families", "show", "PT-F9999"],
-        vec!["families", "generate", "PT-F0001", "--count", "513"],
+        vec!["families", "generate", "PT-F0001", "--count", "1002"],
         vec!["families", "generate", "PT-F0001", "--format", "invalid"],
     ] {
         assert_eq!(run(&arguments, "").status.code(), Some(2));

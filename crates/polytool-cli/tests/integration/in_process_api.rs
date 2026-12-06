@@ -29,7 +29,7 @@ fn rows_documents_equal_the_cli_output() {
             &from_text,
         ];
         for (format, document_format) in [
-            ("json", RowsDocumentFormat::Json(JsonLayout::Pretty)),
+            ("rows-json", RowsDocumentFormat::Json(JsonLayout::Pretty)),
             ("cbor", RowsDocumentFormat::ExactBinary),
         ] {
             let (bytes, _) =

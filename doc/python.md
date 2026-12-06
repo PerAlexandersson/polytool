@@ -327,8 +327,9 @@ P(n) = (1 - t + nt) P(n-1) + (t - t^2) P'(n-1)
 
 `generate` returns rows exactly as the OEIS lists them (lists of `int`,
 including padding zeros of a triangle); `from_index` is the displayed OEIS
-row number.  `info` has the keys of `polytool oeis info --json`, with
-`first_index` for the CLI's `first_row`, and `recurrence` returns the bundled
+row number. Python `info` returns the OEIS metadata as a flat dictionary
+with `first_index` for the displayed start. The CLI exposes the corresponding
+fields under `family` and `oeis_metadata`. Python `recurrence` returns the bundled
 recurrence indexed by the displayed rows.  See [cli-oeis.md](cli-oeis.md) for
 the catalog's statuses, real-rootedness flags and evidence records.
 Explicitly padded tables such as A266178 and A266298 retain their `2n+1`

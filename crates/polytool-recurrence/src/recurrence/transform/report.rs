@@ -320,7 +320,7 @@ impl TransformLimits {
 /// Request for [`transform_recurrence`].
 ///
 /// The source is a defining `polytool.recurrence.v1` rule with seeds
-/// (`source_recurrence`), a bundled OEIS identifier (`oeis_id`), or rows only.
+/// (`source_recurrence`), a catalog identifier (`oeis_id`), or rows only.
 /// With a source, `rows` (optional) must agree with the generated rows.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -330,7 +330,7 @@ pub struct RecurrenceTransformRequest {
     /// Defining rule with seeds; it holds for targets `first_index + seeds..`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_recurrence: Option<RecurrenceJson>,
-    /// Bundled OEIS family (displayed row indices), used as the defining rule.
+    /// A-number or PT-F family (displayed row indices), used as the defining rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub oeis_id: Option<String>,
     /// Source rows `P_(row_origin + i)`, ascending rational strings.

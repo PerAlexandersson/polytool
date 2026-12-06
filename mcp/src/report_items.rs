@@ -8,8 +8,8 @@ use crate::responses::RejectedOrderItem;
 use crate::responses::{
     BigIntParsePolynomialItem, CoefficientTestsItem, CyclicSievingReportItem,
     CyclicSievingSequenceItemResponse, HStarInequalities, HStarInequalitiesItem,
-    InterlacingPairItem, InterlacingPairResult, ItemOutcome, OeisSequenceSummary,
-    OrbitDecompositionItem, OrbitSizesCheckItem, ParsePolynomialItem, PolynomialPropertiesItem,
+    InterlacingPairItem, InterlacingPairResult, ItemOutcome, OrbitDecompositionItem,
+    OrbitSizesCheckItem, ParsePolynomialItem, PolynomialPropertiesItem,
 };
 use num_bigint::BigInt;
 use polytool::wire::{CoefficientTests, PolynomialProperties};
@@ -173,23 +173,6 @@ pub(crate) fn polynomial_properties_item_bigint(
             &polynomial.coefficients,
         )),
     )
-}
-
-pub(crate) fn oeis_sequence_summary(
-    entry: &polytool::oeis::OeisSequenceDefinition,
-) -> OeisSequenceSummary {
-    OeisSequenceSummary {
-        id: entry.id.to_string(),
-        name: entry.name.to_string(),
-        status: entry.status.as_str().to_string(),
-        layout: entry.layout.as_str().to_string(),
-        first_row: entry.first_row,
-        first_index: entry.first_row,
-        flattened_offset: entry.flattened_offset,
-        bfile_available: entry.bfile_prefix_verified,
-        source_rows: entry.source_rows,
-        verification_rows: entry.verification_rows,
-    }
 }
 
 pub(crate) fn format_rational<T: ToString>(rational: T) -> String {

@@ -27,10 +27,10 @@ fn default_budget_table_and_catalog_proof_verify_chain() {
     let temp = TempDirectory::new();
     let server = PolynomialToolsServer::with_report_store(temp.config());
     let Json(list) = server
-        .list_oeis_sequences(Parameters(Default::default()))
+        .list_families(Parameters(Default::default()))
         .unwrap();
     let Json(get) = server
-        .get_oeis_sequence(Parameters(
+        .get_family(Parameters(
             serde_json::from_value(json!({"id":"A001263"})).unwrap(),
         ))
         .unwrap();
@@ -49,16 +49,8 @@ fn default_budget_table_and_catalog_proof_verify_chain() {
         ))
         .unwrap();
     for (tool, value, budget) in [
-        (
-            "list_oeis_sequences",
-            serde_json::to_value(list).unwrap(),
-            8192,
-        ),
-        (
-            "get_oeis_sequence",
-            serde_json::to_value(get).unwrap(),
-            8192,
-        ),
+        ("list_families", serde_json::to_value(list).unwrap(), 8192),
+        ("get_family", serde_json::to_value(get).unwrap(), 8192),
         ("find_recurrence", serde_json::to_value(find).unwrap(), 8192),
         ("discover_recurrence_proofs", proof.clone(), 2048),
         (
@@ -72,7 +64,7 @@ fn default_budget_table_and_catalog_proof_verify_chain() {
         assert!(bytes <= budget, "{tool}: {bytes} > {budget}");
     }
     let Json(catalog) = server
-        .list_oeis_sequences(Parameters(
+        .list_families(Parameters(
             serde_json::from_value(json!({"query":"A001263"})).unwrap(),
         ))
         .unwrap();
@@ -178,23 +170,29 @@ fn exact_refutation_is_opt_in_and_never_shown_as_a_proof() {
 fn catalog_paging_filters_fields_and_code_opt_in() {
     let server = PolynomialToolsServer::with_report_store(Default::default());
     let Json(verified) = server
-        .list_oeis_sequences(Parameters(
-            serde_json::from_value(json!({"status":"verified"})).unwrap(),
+        .list_families(Parameters(
+            serde_json::from_value(
+                json!({"generator_status":"verified","fields":["id","generator_status"]}),
+            )
+            .unwrap(),
         ))
         .unwrap();
-    assert!(verified.sequences.iter().all(|s| s["status"] == "verified"));
+    assert!(verified
+        .items
+        .iter()
+        .all(|s| s["generator_status"] == "verified"));
     let mut ids = vec![];
     let mut offset = 0;
     loop {
         let Json(list) = server
-            .list_oeis_sequences(Parameters(
+            .list_families(Parameters(
                 serde_json::from_value(json!({"offset":offset,"limit":50})).unwrap(),
             ))
             .unwrap();
-        assert_eq!(list.total, 930);
-        assert_eq!(list.count, list.sequences.len());
-        for item in list.sequences {
-            assert_eq!(item.len(), 3);
+        assert_eq!(list.total, 932);
+        assert_eq!(list.count, list.items.len());
+        for item in list.items {
+            assert_eq!(item.len(), 2);
             ids.push(item["id"].clone());
         }
         match list.next_offset {
@@ -202,35 +200,51 @@ fn catalog_paging_filters_fields_and_code_opt_in() {
             None => break,
         }
     }
-    assert_eq!(ids.len(), 930);
+    assert_eq!(ids.len(), 932);
     assert!(ids.windows(2).all(|w| w[0].as_str() < w[1].as_str()));
-    let Json(list) = server.list_oeis_sequences(Parameters(serde_json::from_value(json!({"query":"a001263","status":"validated","layout":"regular_triangle","fields":["id","layout"]})).unwrap())).unwrap();
-    assert!(list.sequences.iter().any(|s| s["id"] == "A001263"));
-    assert_eq!(list.sequences[0].len(), 2);
+    let Json(list) = server.list_families(Parameters(serde_json::from_value(json!({"query":"a001263","generator_status":"validated","layout":"tabl","fields":["id","layout"]})).unwrap())).unwrap();
+    assert!(list.items.iter().any(|s| s["id"] == "A001263"));
+    assert_eq!(list.items[0].len(), 2);
     for request in [
         json!({"limit":1001}),
         json!({"limit":0}),
         json!({"fields":["bad"]}),
-        json!({"status":"bad"}),
+        json!({"generator_status":"bad"}),
         json!({"layout":"bad"}),
     ] {
         assert!(server
-            .list_oeis_sequences(Parameters(serde_json::from_value(request).unwrap()))
+            .list_families(Parameters(serde_json::from_value(request).unwrap()))
             .is_err());
     }
     let Json(compact) = server
-        .get_oeis_sequence(Parameters(
+        .get_family(Parameters(
             serde_json::from_value(json!({"id":"A001263"})).unwrap(),
         ))
         .unwrap();
     let Json(full) = server
-        .get_oeis_sequence(Parameters(
+        .get_family(Parameters(
             serde_json::from_value(json!({"id":"A001263","include_code":true})).unwrap(),
         ))
         .unwrap();
-    assert!(compact.python.is_none());
-    assert!(full.python.is_some());
+    assert!(compact.get("python").is_none());
+    assert!(full["python"].is_string());
     let record: polytool::recurrence::RecurrenceJson =
-        serde_json::from_value(compact.recurrence_json.clone()).unwrap();
+        serde_json::from_value(compact["recurrence_json"].clone()).unwrap();
     assert_eq!(record, crate::theorems::catalog_record("A001263").unwrap());
+}
+
+#[test]
+fn pt_family_ids_resolve_to_exact_proof_inputs() {
+    let server = PolynomialToolsServer::with_report_store(Default::default());
+    for id in ["pt-f0001", "PT-F0002"] {
+        let request = json!({"id":id,"max_representation_candidates":0,"max_lift_candidates":0,"max_affine_coordinates":0,"max_start_delay":0});
+        let mut inline = request.clone();
+        let fields = inline.as_object_mut().unwrap();
+        fields.remove("id");
+        fields.insert(
+            "recurrence_json".into(),
+            json!(crate::theorems::catalog_record(id).unwrap()),
+        );
+        assert_eq!(discover(&server, request), discover(&server, inline));
+    }
 }

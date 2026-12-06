@@ -121,31 +121,6 @@ pub(super) fn evidence_json(
     })
 }
 
-/// The `oeis info` line describing an evidence record.
-pub(super) fn describe_evidence(
-    strongest: OeisEvidenceProperty,
-    rows_checked: usize,
-    first_failure: &OeisEvidenceFirstFailures,
-    as_of: &str,
-) -> String {
-    let failures = OeisEvidenceProperty::ALL
-        .iter()
-        .filter_map(|&property| {
-            first_failure
-                .get(property)
-                .map(|row| format!("{} fails first at row {row}", property.as_str()))
-        })
-        .collect::<Vec<_>>();
-    format!(
-        "evidence: strongest property on the first {rows_checked} rows: {} (as of {as_of}; \
-         finite check, not a proof{}{})",
-        strongest.as_str(),
-        if failures.is_empty() { "" } else { "; " },
-        failures.join("; ")
-    )
-}
-
-/// The canonical line of `record` with its evidence removed.
 fn line_without_evidence(record: &OeisCatalogRecord) -> String {
     let mut record = record.clone();
     record.evidence = None;
@@ -386,27 +361,6 @@ mod tests {
             ultra_log_concave: Some(2),
             ..Default::default()
         };
-        assert_eq!(
-            describe_evidence(
-                OeisEvidenceProperty::LogConcave,
-                50,
-                &failures,
-                "2026-11-02"
-            ),
-            "evidence: strongest property on the first 50 rows: log_concave (as of 2026-11-02; \
-             finite check, not a proof; real_rooted fails first at row 2; \
-             ultra_log_concave fails first at row 2)"
-        );
-        assert_eq!(
-            describe_evidence(
-                OeisEvidenceProperty::RealRooted,
-                7,
-                &OeisEvidenceFirstFailures::default(),
-                "2026-11-02"
-            ),
-            "evidence: strongest property on the first 7 rows: real_rooted (as of 2026-11-02; \
-             finite check, not a proof)"
-        );
         assert_eq!(
             evidence_json(
                 OeisEvidenceProperty::LogConcave,
