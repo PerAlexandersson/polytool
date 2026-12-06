@@ -1,6 +1,6 @@
 //! Stdio concurrency: tool calls beyond the concurrency bound leave the protocol loop
-//! responsive, a cancelled search stops and frees its slot, and a panicking tool returns an
-//! internal error. The test-only tools are enabled with `POLYTOOL_MCP_TEST_HOOKS=1`.
+//! responsive, a cancelled search or BKW certification stops and frees its slot, and a
+//! panicking tool returns an internal error. The test-only tools are enabled with `POLYTOOL_MCP_TEST_HOOKS=1`.
 
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -123,6 +123,19 @@ impl Server {
         self.response(id, timeout)
     }
 
+    /// The server uses (almost) no CPU for a second, where `/proc` exists: no cancelled
+    /// computation is still running.
+    fn assert_not_computing(&self) {
+        if let Some(before) = self.cpu_seconds() {
+            std::thread::sleep(Duration::from_secs(1));
+            let used = self.cpu_seconds().unwrap() - before;
+            assert!(
+                used < 0.5,
+                "the server still computes: {used} s of CPU in 1 s"
+            );
+        }
+    }
+
     /// CPU seconds (user plus system) used by the server so far, where `/proc` exists.
     fn cpu_seconds(&self) -> Option<f64> {
         let stat = std::fs::read_to_string(format!("/proc/{}/stat", self.child.id())).ok()?;
@@ -222,14 +235,39 @@ fn a_cancelled_search_stops_and_frees_its_slot() {
         .parse_polynomial(2, PROMPT)
         .expect("the cancelled search frees its slot");
     assert_parsed(&parsed);
-    if let Some(before) = server.cpu_seconds() {
-        std::thread::sleep(Duration::from_secs(1));
-        let used = server.cpu_seconds().unwrap() - before;
-        assert!(
-            used < 0.5,
-            "the server still computes: {used} s of CPU in 1 s"
-        );
-    }
+    server.assert_not_computing();
+    assert!(server.response(1, Duration::ZERO).is_none());
+}
+
+#[test]
+fn a_cancelled_bkw_certification_stops_at_its_next_row() {
+    let mut server = Server::start(1);
+    // P_n = q P_(n-1) - P_(n-2) with q = 2 T_8(x/2) and P_0 = 2: the rows 2 T_(8n)(x/2) are
+    // real-rooted, so no route proves the family and the exact row search checks all 200
+    // rows, of degrees up to 1600 (about 45 s in a debug build when not cancelled).
+    let q = json!(["2", "0", "-16", "0", "20", "0", "-8", "0", "1"]);
+    server.call(
+        1,
+        "bkw_certify",
+        json!({"recurrence_json": {
+            "schema": "polytool.recurrence.v1", "first_index": 0,
+            "initial_polynomials": [["2"], q],
+            "recurrence": {"terms": [
+                {"offset": 1, "deriv_order": 0, "sign": "none", "coeff": {"coeffs": [q]}},
+                {"offset": 2, "deriv_order": 0, "sign": "none", "coeff": {"coeffs": [["-1"]]}}
+            ]}
+        }}),
+    );
+    assert!(
+        server.response(1, Duration::from_secs(2)).is_none(),
+        "the certification must still be running"
+    );
+    server.cancel(1);
+    let parsed = server
+        .parse_polynomial(2, PROMPT)
+        .expect("the cancelled certification frees its slot");
+    assert_parsed(&parsed);
+    server.assert_not_computing();
     assert!(server.response(1, Duration::ZERO).is_none());
 }
 

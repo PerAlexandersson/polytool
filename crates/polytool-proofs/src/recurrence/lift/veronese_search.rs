@@ -366,7 +366,10 @@ fn rows_follow_recurrence(
 /// denominator, an inhomogeneous term, no terms);
 /// [`RecurrenceError::InvalidInput`] for invalid options, too few initial
 /// rows, or supplied rows that disagree with the recurrence;
-/// [`RecurrenceError::VerificationFailed`] if an internal self-check fails.
+/// [`RecurrenceError::VerificationFailed`] if an internal self-check fails;
+/// [`RecurrenceError::BudgetExhausted`] when the computation is interrupted
+/// (`polytool::parallel::interruption_requested`), checked before every
+/// modulus and candidate and before the report is assembled.
 ///
 /// # Example
 ///
@@ -407,6 +410,7 @@ pub fn find_veronese_section_lifts(
         if modulus > prepared.order {
             break;
         }
+        crate::recurrence::check_interruption()?;
         let substituted = substitute_power_bivariate(&prepared.characteristic, modulus);
         match irreducible_factorization_monic_bivariate_with_budget(
             &bivariate_to_coefficients(&substituted),
@@ -427,6 +431,7 @@ pub fn find_veronese_section_lifts(
                 }),
         }
     }
+    crate::recurrence::check_interruption()?;
     Ok(accumulator.into_report(&prepared))
 }
 
@@ -542,6 +547,7 @@ pub(super) fn search_modulus_with_factors(
                 return Ok(());
             }
             tried += 1;
+            crate::recurrence::check_interruption()?;
             let mut parent = BivariatePolynomial::one();
             for (exponent, polynomial) in exponents.iter().zip(&factor_polynomials) {
                 parent = parent * polynomial.pow(*exponent);

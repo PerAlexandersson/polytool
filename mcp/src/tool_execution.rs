@@ -13,7 +13,9 @@
 //! ([`polytool::parallel::InterruptionFlag`]): the library searches stop at their next
 //! budget point (recurrence candidates and work units, enumeration and network-search
 //! nodes, representation-search steps, proof-discovery stages, the stability and dominance
-//! time guards), the slot is freed and no response is sent. A computation without budget
+//! time guards, and the shape, support, candidate, row and stage checks of the space,
+//! implicit, refinement, BKW and Veronese tools), the slot is freed and no response is
+//! sent. A computation without budget
 //! points runs to its end, keeping its slot until then. A panic in a tool body becomes a
 //! JSON-RPC internal error (-32603) of that call; the server keeps serving.
 

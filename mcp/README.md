@@ -425,10 +425,16 @@ work units of the recurrence searches (`find_recurrence`,
 and the fits inside `search_recurrence_representations` and
 `discover_recurrence_proofs`), the steps of `search_recurrence_representations`, the
 stages of `discover_recurrence_proofs`, the nodes of `enumerate_real_rooted`,
-`recognize_brenti_strip_digraph` and `recognize_pf_network`, and the time guards of
-`stability_univariate` and `bkw_dominance`. Other tools are short or bounded by their
-input limits; a cancelled call of such a tool runs to its end and keeps its slot until
-then. Closing the session interrupts every running call the same way. Interruption never
+`recognize_brenti_strip_digraph` and `recognize_pf_network`, the time guards of
+`stability_univariate` and `bkw_dominance`, the shapes of `find_recurrence_spaces`, the
+supports, representatives and condition searches of `search_implicit_relations`, the
+stages of `transform_recurrence_implicit`, the candidates of
+`discover_interlacing_refinements`, the stages and checked rows of `bkw_certify`, the
+moduli and candidates of `find_veronese_section_lifts` and the steps of
+`certify_veronese_section_lift` (also in the replays `verify_implicit_relation_search`,
+`verify_recurrence_implicit` and `discover_interlacing_refinements` with `verify`).
+Other tools are short or bounded by their input limits; a cancelled call of such a tool
+runs to its end and keeps its slot until then. Closing the session interrupts every running call the same way. Interruption never
 changes the result of a call that is not cancelled.
 
 A panic in a tool body is answered with a JSON-RPC internal error (`-32603`, message

@@ -615,7 +615,7 @@ pub struct RepresentationEdge {
 pub struct RepresentationBudgetEvent {
     /// The limit (`max_representations`, `max_steps`, `max_space_shapes`,
     /// `fit_candidates`, `space_operations`, `implicit_fit_candidates`,
-    /// `vector_fit_unknowns`).
+    /// `vector_fit_unknowns`, or `interrupted` for a cancelled computation).
     pub limit: String,
     /// The representation concerned.
     #[serde(default, skip_serializing_if = "Option::is_none")]

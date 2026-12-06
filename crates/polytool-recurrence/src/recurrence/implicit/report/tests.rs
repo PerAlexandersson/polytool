@@ -414,3 +414,31 @@ fn registry_maps_and_the_coordinate_report() {
         .contains("transport_implicit"));
     assert_eq!(report.transformed_states[2][0], vec!["1", "2/3", "1/6"]);
 }
+
+#[test]
+fn an_interrupted_implicit_transport_returns_the_budget_error() {
+    use exact_algebra::parallel::{with_interruption_flag, InterruptionFlag};
+    let mut value = binomial_factorial_request();
+    value["search"] = json!({});
+    let request = request(value);
+    let root_domain = RootDomainRequest::default();
+    let run = || implicit_transform_recurrence_with_root_domain(&request, Some(&root_domain));
+    let reference = run().unwrap();
+    assert!(reference.root_domain.is_some());
+    assert_eq!(
+        reference.independent_search.as_ref().unwrap().status,
+        "found"
+    );
+    let flag = InterruptionFlag::new();
+    // A flag without a request changes nothing.
+    assert_eq!(with_interruption_flag(&flag, run).unwrap(), reference);
+    flag.request_interruption();
+    let interrupted = with_interruption_flag(&flag, run);
+    assert!(
+        matches!(&interrupted, Err(RecurrenceError::BudgetExhausted(message))
+            if message.contains("interrupted")),
+        "{interrupted:?}"
+    );
+    let replay = with_interruption_flag(&flag, || verify_recurrence_implicit(&reference));
+    assert!(matches!(replay, Err(RecurrenceError::BudgetExhausted(_))));
+}

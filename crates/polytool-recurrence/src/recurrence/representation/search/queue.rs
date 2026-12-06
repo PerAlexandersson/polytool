@@ -664,6 +664,20 @@ pub fn search_representations(
                 b.description,
             ))
     });
+    // An interruption during the last step only reaches inner results as
+    // notes; record it so the report never claims a complete search.
+    if exact_algebra::parallel::interruption_requested()
+        && !search
+            .budget
+            .iter()
+            .any(|event| event.limit == "interrupted")
+    {
+        search.event(
+            "interrupted",
+            None,
+            "the search was interrupted before it finished".to_string(),
+        );
+    }
     Ok(RepresentationSearchReport {
         schema: RECURRENCE_REPRESENTATION_SEARCH_SCHEMA.to_string(),
         request: request.clone(),
