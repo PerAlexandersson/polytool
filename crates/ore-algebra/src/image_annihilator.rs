@@ -53,7 +53,7 @@
 //! (`0, 1, 2, 4, ...`), skipping shapes dominated by one that already failed (for a
 //! composition `M o T`, `S^r M` solves every larger shape when `M` solves a
 //! smaller one; elsewhere the skip only narrows the search), within an
-//! [`ImageAnnihilatorBudget`].  When nothing is found the search reports
+//! [`ImageAnnihilatorLimits`].  When nothing is found the search reports
 //! exactly that ([`ImageAnnihilatorSearch::NotFoundWithinBudget`]); nothing
 //! is guessed, and every returned annihilator carries a certificate that
 //! has been verified.
@@ -159,9 +159,9 @@ impl AnsatzShape {
     }
 }
 
-/// The budget of [`find_image_annihilator`].
+/// Request ceilings for [`find_image_annihilator`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImageAnnihilatorBudget {
+pub struct ImageAnnihilatorLimits {
     /// Largest order above the parent's order `k` (the order runs over
     /// `k, ..., k + max_order_increase`).  Default 2.
     pub max_order_increase: usize,
@@ -177,7 +177,7 @@ pub struct ImageAnnihilatorBudget {
     pub max_shapes: usize,
 }
 
-impl Default for ImageAnnihilatorBudget {
+impl Default for ImageAnnihilatorLimits {
     fn default() -> Self {
         Self {
             max_order_increase: 2,
@@ -446,7 +446,7 @@ fn certify_normalized(
 /// increasing sum (then order), and for each the coefficient degrees
 /// `0, 1, 2, 4, ...` up to the maximum (equal in `n` and `x`, capped by the
 /// separate maxima).
-pub(crate) fn shapes(order: usize, budget: &ImageAnnihilatorBudget) -> Vec<AnsatzShape> {
+pub(crate) fn shapes(order: usize, budget: &ImageAnnihilatorLimits) -> Vec<AnsatzShape> {
     let max_degree = budget.max_index_degree.max(budget.max_variable_degree);
     let degrees = ansatz_degrees(max_degree);
     let mut pairs = Vec::new();
@@ -643,7 +643,7 @@ pub fn find_image_annihilator(
     parent: &OreOperator,
     row_annihilator: Option<&OreOperator>,
     steps: &[RowMapStep],
-    budget: &ImageAnnihilatorBudget,
+    budget: &ImageAnnihilatorLimits,
 ) -> Result<ImageAnnihilatorSearch, ImageAnnihilatorError> {
     let (order, _) =
         index_only_leader(parent).ok_or(ImageAnnihilatorError::ParentLeaderNotIndexOnly)?;

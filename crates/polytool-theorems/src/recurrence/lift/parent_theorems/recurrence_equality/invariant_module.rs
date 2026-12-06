@@ -61,7 +61,7 @@ type Q = BigRational;
 
 /// Bounds of [`invariant_module`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct ModuleBudget {
+pub(super) struct ModuleLimits {
     /// Largest number of closure rounds.
     pub(super) max_rounds: usize,
     /// Largest number of insertions into the echelon form.
@@ -458,9 +458,9 @@ struct Reducer<'a> {
     leader: Biv,
     /// The generator of each pivot column.
     generators: Vec<Option<DOp>>,
-    budget: &'a ModuleBudget,
+    budget: &'a ModuleLimits,
     insertions: usize,
-    /// The work spent so far (see [`ModuleBudget::max_work`]).
+    /// The work spent so far (see [`ModuleLimits::max_work`]).
     work: std::cell::Cell<u64>,
     /// Mixed parts of the leader and of every pivot coefficient met, tried
     /// as factors of remainders (pseudo-remainders carry powers of earlier
@@ -666,7 +666,7 @@ pub(super) fn invariant_module(
     recurrence: &DOp,
     order: usize,
     hints: &[DOp],
-    budget: &ModuleBudget,
+    budget: &ModuleLimits,
 ) -> Result<InvariantModule, String> {
     // The same pair recurs (normalized searches try several dropped-row
     // counts with one rule; discovery certifies a pair more than once), so
@@ -704,7 +704,7 @@ struct CacheKey {
     recurrence: DOp,
     order: usize,
     hints: Vec<DOp>,
-    budget: ModuleBudget,
+    budget: ModuleLimits,
 }
 
 /// Number of recent [`invariant_module`] results kept.
@@ -719,7 +719,7 @@ fn compute_invariant_module(
     recurrence: &DOp,
     order: usize,
     hints: &[DOp],
-    budget: &ModuleBudget,
+    budget: &ModuleLimits,
 ) -> Result<InvariantModule, String> {
     let column = recurrence.column(order);
     let leader = match column.0.iter().next() {
@@ -794,8 +794,8 @@ mod tests {
     use super::*;
     use crate::recurrence::lift::biv;
 
-    fn budget() -> ModuleBudget {
-        ModuleBudget {
+    fn budget() -> ModuleLimits {
+        ModuleLimits {
             max_rounds: 8,
             max_insertions: 32,
             max_reduction_steps: 2_000,

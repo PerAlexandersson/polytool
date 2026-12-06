@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Breaking (Rust API)
+
+| Old | New |
+| --- | --- |
+| `SparsePolynomial::num_vars` | `SparsePolynomial::variable_count` |
+| `CanonicalPlanarNetwork::num_rows` | `CanonicalPlanarNetwork::row_count` |
+| `BrentiStripDigraph::num_heights` | `BrentiStripDigraph::height_count` |
+| `AdaptiveSearchBudget` | `AdaptiveSearchLimits` |
+| `HypergeometricRowRecurrenceBudget` | `HypergeometricRowRecurrenceLimits` |
+| `IndexSignBudget` | `IndexSignLimits` |
+| `AnnihilatorSystemBudget` | `AnnihilatorSystemLimits` |
+| `ImageAnnihilatorBudget` | `ImageAnnihilatorLimits` |
+| `DifferenceImageAnnihilatorBudget` | `DifferenceImageAnnihilatorLimits` |
+| `RecurrenceError::LimitExceeded(String)` | `RecurrenceError::LimitExceeded(RecurrenceLimitError)` |
+
+The recurrence payload exposes the diagnostic in `message` and an exceeded
+numeric upper bound in `ceiling`. CLI and MCP diagnostics retain their wording.
+
 ### Breaking (CLI, MCP)
 
 One family catalog serves A-numbers and PT-F identifiers. The OEIS read

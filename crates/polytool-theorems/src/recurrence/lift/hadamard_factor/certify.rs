@@ -632,9 +632,11 @@ pub fn check_annihilated_rows(
     let last = indices.iter().copied().max().unwrap_or(from);
     let count = last + 1 - parent.first_index.min(last);
     if count > MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the annihilator check needs {count} parent rows"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "parent_rows",
+            (MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len()) as u64,
+            format!("the annihilator check needs {count} parent rows"),
+        ));
     }
     let rows = parent.rows(count)?;
     for index in indices {
@@ -716,9 +718,11 @@ pub fn check_system_rows(
     let last = indices.iter().copied().max().unwrap_or(from) + width;
     let count = last + 1 - parent.first_index.min(last);
     if count > MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len() {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the annihilator check needs {count} parent rows"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "parent_rows",
+            (MAX_HADAMARD_FACTOR_ROWS + parent.seeds.len()) as u64,
+            format!("the annihilator check needs {count} parent rows"),
+        ));
     }
     let rows = parent.rows(count)?;
     for index in indices {

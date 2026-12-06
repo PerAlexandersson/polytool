@@ -27,12 +27,12 @@ pub fn multiply_by_monomial<P: SparsePolynomial>(
     coefficient: Coefficient<P>,
 ) -> P {
     assert_eq!(
-        polynomial.num_vars(),
+        polynomial.variable_count(),
         exponents.len(),
         "monomial has wrong number of variables"
     );
     if polynomial.is_zero() || P::Field::is_zero(&coefficient) {
-        return P::zero(polynomial.num_vars());
+        return P::zero(polynomial.variable_count());
     }
 
     let terms = polynomial
@@ -50,7 +50,7 @@ pub fn multiply_by_monomial<P: SparsePolynomial>(
             (new_exp, term_coeff.clone() * coefficient.clone())
         })
         .collect();
-    P::from_terms(polynomial.num_vars(), terms)
+    P::from_terms(polynomial.variable_count(), terms)
 }
 
 /// Divide `dividend` by `divisors` with respect to `order`.
@@ -70,7 +70,7 @@ pub fn divide_by_polynomials<P: SparsePolynomial<Field: ExactField>>(
     assert!(
         divisors
             .iter()
-            .all(|divisor| divisor.num_vars() == dividend.num_vars()),
+            .all(|divisor| divisor.variable_count() == dividend.variable_count()),
         "all divisors must have the same number of variables as the dividend"
     );
     assert!(
@@ -78,7 +78,7 @@ pub fn divide_by_polynomials<P: SparsePolynomial<Field: ExactField>>(
         "division by a zero polynomial"
     );
 
-    let num_vars = dividend.num_vars();
+    let num_vars = dividend.variable_count();
     let mut quotients = vec![P::zero(num_vars); divisors.len()];
     let mut remainder = P::zero(num_vars);
     let mut current = dividend.clone();
@@ -174,11 +174,11 @@ pub(super) fn normal_form_observed<
     assert!(
         divisors
             .iter()
-            .all(|divisor| divisor.num_vars() == polynomial.num_vars()),
+            .all(|divisor| divisor.variable_count() == polynomial.variable_count()),
         "all divisors must have the same number of variables as the polynomial"
     );
 
-    let num_vars = polynomial.num_vars();
+    let num_vars = polynomial.variable_count();
     let mut remainder = P::zero(num_vars);
     let mut current = polynomial.clone();
 
@@ -240,17 +240,17 @@ pub fn matrix_normal_forms_with_leading_terms<P: SparsePolynomial<Field: ExactFi
         divisor_leading_terms.len(),
         "divisor and leading-term lists have different lengths"
     );
-    let num_vars = polynomials[0].num_vars();
+    let num_vars = polynomials[0].variable_count();
     assert!(
         polynomials
             .iter()
-            .all(|polynomial| polynomial.num_vars() == num_vars),
+            .all(|polynomial| polynomial.variable_count() == num_vars),
         "all polynomials must have the same number of variables"
     );
     assert!(
         divisors
             .iter()
-            .all(|divisor| divisor.num_vars() == num_vars),
+            .all(|divisor| divisor.variable_count() == num_vars),
         "all divisors must have the same number of variables as the polynomials"
     );
     if divisors.is_empty() {

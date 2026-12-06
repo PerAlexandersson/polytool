@@ -482,7 +482,7 @@ fn fit(rows: &[Vec<Q>], first: usize) -> Option<RecurrenceJson> {
     match find_recurrence_adaptive_rational_with_budget(
         rows,
         &options,
-        AdaptiveSearchBudget::limited(32),
+        AdaptiveSearchLimits::limited(32),
     ) {
         AdaptiveSearchOutcome::Found(found) => {
             let rule = found.recurrence.shift_index(1 - first as i64);

@@ -41,7 +41,7 @@ impl MultivariatePolynomial {
     }
     /// Substitute `value` for variable `index`.
     fn substitute(&self, index: usize, value: &Q) -> Self {
-        let mut out = Self::zero(self.0.num_vars());
+        let mut out = Self::zero(self.0.variable_count());
         for (monomial, coefficient) in self.0.terms() {
             let mut reduced = monomial.clone();
             let power = std::mem::take(&mut reduced[index]);

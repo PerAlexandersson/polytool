@@ -74,10 +74,14 @@ impl IndexRationalFunction {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             if parsed.len() > MAX_PRESERVER_OPERATOR_DEGREE * 4 + 1 {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "the {what} has more than {} coefficients",
-                    MAX_PRESERVER_OPERATOR_DEGREE * 4 + 1
-                )));
+                return Err(RecurrenceError::request_limit(
+                    what,
+                    (MAX_PRESERVER_OPERATOR_DEGREE * 4 + 1) as u64,
+                    format!(
+                        "the {what} has more than {} coefficients",
+                        MAX_PRESERVER_OPERATOR_DEGREE * 4 + 1
+                    ),
+                ));
             }
             Ok(vec_poly::trim(&parsed))
         };
@@ -248,12 +252,17 @@ fn parse_value(text: &str, what: &str) -> Result<Q, RecurrenceError> {
 pub fn common_denominator(
     coefficients: &[IndexRationalFunction],
 ) -> Result<(Vec<Vec<Q>>, Vec<Q>), RecurrenceError> {
-    if coefficients.is_empty() || coefficients.len() > MAX_PRESERVER_OPERATOR_DEGREE + 1 {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "an operator polynomial needs between 1 and {} coefficients",
-            MAX_PRESERVER_OPERATOR_DEGREE + 1
-        )));
-    }
+    RecurrenceError::check_request_range(
+        "coefficients",
+        coefficients.len(),
+        1..=MAX_PRESERVER_OPERATOR_DEGREE + 1,
+        || {
+            format!(
+                "an operator polynomial needs between 1 and {} coefficients",
+                MAX_PRESERVER_OPERATOR_DEGREE + 1
+            )
+        },
+    )?;
     let parsed = coefficients
         .iter()
         .map(IndexRationalFunction::parse)
@@ -282,9 +291,11 @@ pub fn common_denominator(
 
 fn check_degree(value: usize, what: &str) -> Result<(), RecurrenceError> {
     if value > MAX_PRESERVER_OPERATOR_DEGREE {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the {what} {value} exceeds {MAX_PRESERVER_OPERATOR_DEGREE}"
-        )));
+        return Err(RecurrenceError::request_limit(
+            what,
+            MAX_PRESERVER_OPERATOR_DEGREE as u64,
+            format!("the {what} {value} exceeds {MAX_PRESERVER_OPERATOR_DEGREE}"),
+        ));
     }
     Ok(())
 }
@@ -548,9 +559,13 @@ impl PreserverOperator {
                     .iter()
                     .any(|t| t.deriv_order > MAX_PRESERVER_OPERATOR_DEGREE)
                 {
-                    return Err(RecurrenceError::LimitExceeded(format!(
+                    return Err(RecurrenceError::request_limit(
+                        "derivative_order",
+                        MAX_PRESERVER_OPERATOR_DEGREE as u64,
+                        format!(
                         "a Weyl-operator derivative order exceeds {MAX_PRESERVER_OPERATOR_DEGREE}"
-                    )));
+                    ),
+                    ));
                 }
                 let numerator = shift_free_from_json(terms)?;
                 if numerator.is_zero() {

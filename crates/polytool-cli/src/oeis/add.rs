@@ -16,7 +16,7 @@ use polytool::oeis::{
     OeisSequenceStatus, OeisTermsSource, OeisValidationRow,
 };
 use polytool::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, BigRational,
 };
 use serde_json::{json, Value};
@@ -88,7 +88,7 @@ pub(crate) struct AddOptions {
     pub(crate) replace: bool,
     json: bool,
     pub(crate) search: AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
     search_option_given: bool,
 }
 
@@ -223,7 +223,7 @@ pub(crate) fn source_record(options: &AddOptions, id: &str) -> Result<OeisSource
     read_local_record(root, id)
 }
 
-fn search_options_json(search: &AdaptiveSearchOptions, budget: AdaptiveSearchBudget) -> Value {
+fn search_options_json(search: &AdaptiveSearchOptions, budget: AdaptiveSearchLimits) -> Value {
     let value = serde_json::to_value(search).expect("search options serialize");
     let mut entries = value
         .as_object()

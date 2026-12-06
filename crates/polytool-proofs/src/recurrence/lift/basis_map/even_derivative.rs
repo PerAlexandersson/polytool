@@ -165,8 +165,10 @@ impl EvenDerivativeCoefficients {
     /// A malformed coefficient, a pole, or more than 512 rows.
     pub fn basis_rows(&self, count: usize) -> Result<Vec<Vec<Q>>, RecurrenceError> {
         if count > super::MAX_BASIS_MAP_ROWS {
-            return Err(RecurrenceError::LimitExceeded(
-                "too many even-derivative rows".into(),
+            return Err(RecurrenceError::request_limit(
+                "basis_rows",
+                super::MAX_BASIS_MAP_ROWS as u64,
+                "too many even-derivative rows",
             ));
         }
         let c = self.values(count / 2 + 1)?;
@@ -335,7 +337,7 @@ fn canonical_map(coefficients: &EvenDerivativeCoefficients) -> Result<BasisMap, 
             } else {
                 let derived = derive_hypergeometric_row_recurrence(
                     &triangle,
-                    &HypergeometricRowRecurrenceBudget {
+                    &HypergeometricRowRecurrenceLimits {
                         max_order: 2,
                         max_variable_power: 2,
                         max_euler_power: 2,
@@ -570,7 +572,7 @@ fn section_proofs(
         ));
         let derived = derive_hypergeometric_row_recurrence(
             &triangle,
-            &HypergeometricRowRecurrenceBudget {
+            &HypergeometricRowRecurrenceLimits {
                 max_order: 2,
                 max_variable_power: 2,
                 max_euler_power: 2,

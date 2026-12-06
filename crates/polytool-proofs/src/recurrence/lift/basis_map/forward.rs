@@ -10,12 +10,12 @@ use super::certify::{
 use super::map::{apply_with_rows, BasisMap};
 use super::transport::{transport_coefficient_family, transported_scalar_rule, TransportKind};
 use crate::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, ImplicitRelation, Recurrence, RecurrenceError, RecurrenceJson,
     MAX_IMAGE_RECURRENCE_SHAPES, MAX_IMAGE_RECURRENCE_UNKNOWNS,
 };
 use crate::BigRational;
-use ore_algebra::{find_component_annihilator, ComponentAnnihilatorSearch, ImageAnnihilatorBudget};
+use ore_algebra::{find_component_annihilator, ComponentAnnihilatorSearch, ImageAnnihilatorLimits};
 use serde::{Deserialize, Serialize};
 
 type Q = BigRational;
@@ -111,11 +111,11 @@ fn eliminated_rule(
     order: usize,
     options: &BasisMapImageOptions,
 ) -> Result<Option<Recurrence>, RecurrenceError> {
-    let budget = ImageAnnihilatorBudget {
+    let budget = ImageAnnihilatorLimits {
         max_order_increase: (system.size() - 1) * order,
         max_shapes: options.elimination_shapes.min(MAX_ELIMINATION_SHAPES),
         max_unknowns: options.elimination_unknowns.min(MAX_ELIMINATION_UNKNOWNS),
-        ..ImageAnnihilatorBudget::default()
+        ..ImageAnnihilatorLimits::default()
     };
     let search = find_component_annihilator(&system.entries, 0, &budget)
         .map_err(|error| RecurrenceError::Unsupported(error.to_string()))?;
@@ -213,7 +213,7 @@ pub fn apply_basis_map_to_family(
             let found = match find_recurrence_adaptive_rational_with_budget(
                 &rows,
                 &search,
-                AdaptiveSearchBudget::limited(options.fit_candidates),
+                AdaptiveSearchLimits::limited(options.fit_candidates),
             ) {
                 AdaptiveSearchOutcome::Found(found) => found,
                 _ => {

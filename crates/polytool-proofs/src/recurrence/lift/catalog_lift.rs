@@ -551,10 +551,14 @@ fn backward_search(
         .max()
         .unwrap_or(0);
     if largest > MAX_BASIS_MAP_ROW_DEGREE {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "a detection row has degree {largest}, above the stage's bound \
+        return Err(RecurrenceError::request_limit(
+            "detection_row_degree",
+            MAX_BASIS_MAP_ROW_DEGREE as u64,
+            format!(
+                "a detection row has degree {largest}, above the stage's bound \
              {MAX_BASIS_MAP_ROW_DEGREE} for the backward basis-map search"
-        )));
+            ),
+        ));
     }
     find_basis_map_lifts(
         &rule,

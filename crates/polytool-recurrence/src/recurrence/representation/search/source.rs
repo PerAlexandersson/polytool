@@ -13,9 +13,11 @@ pub(super) struct Source {
 pub(super) fn validate(request: &RepresentationSearchRequest) -> Result<(), RecurrenceError> {
     let limits = &request.limits;
     if request.transformations.len() > MAX_REPRESENTATION_TRANSFORMATIONS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "at most {MAX_REPRESENTATION_TRANSFORMATIONS} transformations are supported"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "transformations",
+            MAX_REPRESENTATION_TRANSFORMATIONS as u64,
+            format!("at most {MAX_REPRESENTATION_TRANSFORMATIONS} transformations are supported"),
+        ));
     }
     for (i, t) in request.transformations.iter().enumerate() {
         t.validate()
@@ -24,17 +26,22 @@ pub(super) fn validate(request: &RepresentationSearchRequest) -> Result<(), Recu
     request
         .search
         .check_limits(limits.max_search_degree, limits.max_search_candidates, true)?;
-    if limits.max_depth > 16 || limits.max_representations > 4096 {
-        return Err(RecurrenceError::LimitExceeded(
-            "max_depth is at most 16 and max_representations at most 4096".into(),
-        ));
+    for (name, value, range) in [
+        ("max_depth", limits.max_depth, 0..=16),
+        ("max_representations", limits.max_representations, 0..=4096),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            "max_depth is at most 16 and max_representations at most 4096".into()
+        })?;
     }
     if let Some(root) = &request.root_domain {
         root.validate()?;
     }
     if request.space_shapes.len() > limits.max_space_shapes {
-        return Err(RecurrenceError::LimitExceeded(
-            "more space_shapes than max_space_shapes".into(),
+        return Err(RecurrenceError::request_limit(
+            "space_shapes",
+            limits.max_space_shapes as u64,
+            "more space_shapes than max_space_shapes",
         ));
     }
     Ok(())
@@ -64,8 +71,10 @@ pub(super) fn resolve(request: &RepresentationSearchRequest) -> Result<Source, R
                 .iter()
                 .any(|t| t.deriv_order > TransformLimits::default().max_rule_derivative_order)
             {
-                return Err(RecurrenceError::LimitExceeded(
-                    "source rule derivative order is too large".into(),
+                return Err(RecurrenceError::request_limit(
+                    "derivative_order",
+                    TransformLimits::default().max_rule_derivative_order as u64,
+                    "source rule derivative order is too large",
                 ));
             }
             if request.row_origin.is_some_and(|o| o != first) {
@@ -80,10 +89,11 @@ pub(super) fn resolve(request: &RepresentationSearchRequest) -> Result<Source, R
                 Vec::len,
             );
             if count > limits.max_rows {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "{count} rows exceed max_rows = {}",
-                    limits.max_rows
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "rows",
+                    limits.max_rows as u64,
+                    format!("{count} rows exceed max_rows = {}", limits.max_rows),
+                ));
             }
             let generated = rule
                 .generate_rows_rational(&seeds, first, count.max(seeds.len()))
@@ -116,17 +126,19 @@ pub(super) fn resolve(request: &RepresentationSearchRequest) -> Result<Source, R
         ));
     }
     if rows.len() > limits.max_rows {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "{} rows exceed max_rows = {}",
-            rows.len(),
-            limits.max_rows
-        )));
+        return Err(RecurrenceError::request_limit(
+            "rows",
+            limits.max_rows as u64,
+            format!("{} rows exceed max_rows = {}", rows.len(), limits.max_rows),
+        ));
     }
     if let Some(degree) = rows.iter().filter_map(|r| vec_poly::degree(r)).max() {
         if degree > limits.max_degree {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "row degree {degree} exceeds max_degree"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "row_degree",
+                limits.max_degree as u64,
+                format!("row degree {degree} exceeds max_degree"),
+            ));
         }
     }
     Ok(Source {

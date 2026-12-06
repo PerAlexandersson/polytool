@@ -19,8 +19,8 @@ use crate::common::{q, Workload};
 use num_bigint::BigInt;
 use ore_algebra::{
     find_annihilator_system, find_difference_image_annihilator, push_forward_substitution,
-    right_pseudo_division, AnnihilatorSystemBudget, BivariatePolynomial,
-    DifferenceImageAnnihilatorBudget, DifferenceRowMapStep, DifferentialDifferenceOperator,
+    right_pseudo_division, AnnihilatorSystemLimits, BivariatePolynomial,
+    DifferenceImageAnnihilatorLimits, DifferenceRowMapStep, DifferentialDifferenceOperator,
     OreOperator, Substitution,
 };
 use polytool::recurrence::{
@@ -236,7 +236,7 @@ fn hadamard_workload(record: &RecurrenceJson) -> String {
 fn annihilator_system_workload(record: &RecurrenceJson) -> String {
     let (relation, first, rows) = relation_and_rows(record, 32);
     let system =
-        find_annihilator_system(&relation, &rows, first, &AnnihilatorSystemBudget::default());
+        find_annihilator_system(&relation, &rows, first, &AnnihilatorSystemLimits::default());
     format!("{system:?}")
 }
 
@@ -275,7 +275,7 @@ fn difference_workload(
     let search = find_difference_image_annihilator(
         parent,
         steps,
-        &DifferenceImageAnnihilatorBudget::default(),
+        &DifferenceImageAnnihilatorLimits::default(),
     );
     format!("{search:?}")
 }

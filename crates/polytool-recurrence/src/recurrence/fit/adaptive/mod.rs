@@ -370,7 +370,7 @@ impl AdaptiveSearchResult {
 /// as [`AdaptiveSearchOutcome::BudgetExhausted`] before its next candidate or
 /// charged stage, and the caller discards that outcome.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AdaptiveSearchBudget {
+pub struct AdaptiveSearchLimits {
     /// Maximum number of candidate configurations to inspect. `None` preserves
     /// the historical unbounded behavior; `Some(0)` inspects none.
     pub max_candidates: Option<usize>,
@@ -379,7 +379,7 @@ pub struct AdaptiveSearchBudget {
     pub max_work: Option<u64>,
 }
 
-impl AdaptiveSearchBudget {
+impl AdaptiveSearchLimits {
     /// An unbounded search, equivalent to the historical adaptive API.
     pub const fn unbounded() -> Self {
         Self {
@@ -439,7 +439,7 @@ pub struct AdaptiveSearchDiagnostics {
     /// Number of candidates inspected before the search returned.
     pub considered_candidates: usize,
     /// Deterministic work units charged before the search returned (see
-    /// [`AdaptiveSearchBudget`] for the unit model).  Identical on every
+    /// [`AdaptiveSearchLimits`] for the unit model).  Identical on every
     /// machine for the same input, options and budget.
     pub work_units: u64,
     /// Candidates skipped because no prefix had enough rows/equations.
@@ -1063,7 +1063,7 @@ fn evaluate_candidate_stages(
 pub fn find_recurrence_adaptive_rational_with_budget(
     polys: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> AdaptiveSearchOutcome {
     if candidate_profiling_enabled() {
         // The recorders are thread-local: keep every region on this thread.
@@ -1077,7 +1077,7 @@ pub fn find_recurrence_adaptive_rational_with_budget(
 fn adaptive_search_with_budget(
     polys: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> AdaptiveSearchOutcome {
     let polys = polys.get(search.skip_prefix..).unwrap_or(&[]);
     let m = polys.len();
@@ -1227,7 +1227,7 @@ fn adaptive_search_with_budget(
 fn left_hand_variation_search(
     polys: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
     mut diagnostics: AdaptiveSearchDiagnostics,
     mut tried: usize,
     derivs: &[Vec<Vec<BigRational>>],
@@ -1315,7 +1315,7 @@ impl PassStop {
 fn search_candidate_pass(
     ctx: &AdaptiveCandidateContext<'_>,
     candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
     diagnostics: &mut AdaptiveSearchDiagnostics,
     tried: &mut usize,
     threads: usize,
@@ -1534,7 +1534,7 @@ thread_local! {
 fn speculative_candidate_pass(
     ctx: &AdaptiveCandidateContext<'_>,
     mut candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
     diagnostics: &mut AdaptiveSearchDiagnostics,
     tried: &mut usize,
     threads: usize,
@@ -1672,7 +1672,7 @@ pub fn find_recurrence_adaptive_rational(
     match find_recurrence_adaptive_rational_with_budget(
         polys,
         search,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     ) {
         AdaptiveSearchOutcome::Found(result) => Some(result),
         AdaptiveSearchOutcome::NoRecurrence(_) => None,
@@ -1699,7 +1699,7 @@ pub fn find_recurrence_adaptive(
 pub fn find_recurrence_adaptive_with_budget(
     polys: &[Vec<i64>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> AdaptiveSearchOutcome {
     let rational_polys = i64_polys_to_rational(polys);
     find_recurrence_adaptive_rational_with_budget(&rational_polys, search, budget)

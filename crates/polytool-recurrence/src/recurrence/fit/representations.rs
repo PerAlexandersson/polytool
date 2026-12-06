@@ -460,7 +460,7 @@ struct SpeculativeConfiguration {
 fn speculative_representation_search(
     context: &AdaptiveCandidateContext<'_>,
     mut candidates: impl Iterator<Item = RecurrenceOptions>,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
     threads: usize,
     state: RepresentationSearchState<'_>,
 ) -> RepresentationSearchStatus {
@@ -582,7 +582,7 @@ fn speculative_representation_search(
 pub fn find_recurrence_representations_rational(
     input: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> Result<RecurrenceRepresentations, RecurrenceError> {
     for (low, high) in [
         (search.min_rec_len.max(1), search.max_rec_len),
@@ -619,8 +619,10 @@ pub fn find_recurrence_representations_rational(
             "search size overflow".into(),
         ))?;
     if cells > 10_000 {
-        return Err(RecurrenceError::LimitExceeded(
-            "at most 10000 length/derivative cells are supported".into(),
+        return Err(RecurrenceError::request_limit(
+            "length_derivative_cells",
+            10_000,
+            "at most 10000 length/derivative cells are supported",
         ));
     }
     let mut coverage = BTreeMap::new();
@@ -741,7 +743,7 @@ pub fn find_recurrence_representations_rational(
 pub fn find_recurrence_representations(
     polys: &[Vec<i64>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> Result<RecurrenceRepresentations, RecurrenceError> {
     find_recurrence_representations_rational(&i64_polys_to_rational(polys), search, budget)
 }

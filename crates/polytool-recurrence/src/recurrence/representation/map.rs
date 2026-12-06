@@ -183,9 +183,9 @@ fn parse(text: &str, name: &str) -> Result<Q, RecurrenceError> {
 }
 
 fn checked_exponent(value: Option<i128>) -> Result<i128, RecurrenceError> {
-    value.filter(|v| v.abs() <= MAX_EXPONENT).ok_or_else(|| {
-        RecurrenceError::LimitExceeded("map normal form exponent overflow".to_string())
-    })
+    value
+        .filter(|v| v.abs() <= MAX_EXPONENT)
+        .ok_or_else(|| RecurrenceError::LimitExceeded("map normal form exponent overflow".into()))
 }
 
 fn power(base: &Q, exponent: i128) -> Result<Q, RecurrenceError> {

@@ -37,7 +37,7 @@ use crate::bivariate::BivariatePolynomial;
 use crate::division::{combine_rows, right_pseudo_division_of_row, system_index_only_leader};
 use crate::image_annihilator::{
     ansatz_unknowns, is_runnable, kernel_candidate, normalize_annihilator, shapes, AnsatzShape,
-    ImageAnnihilatorBudget,
+    ImageAnnihilatorLimits,
 };
 use crate::operator::OreOperator;
 use std::collections::HashMap;
@@ -213,7 +213,7 @@ fn solve_shape(
 pub fn find_component_annihilator(
     system: &[Vec<OreOperator>],
     component: usize,
-    budget: &ImageAnnihilatorBudget,
+    budget: &ImageAnnihilatorLimits,
 ) -> Result<ComponentAnnihilatorSearch, ComponentAnnihilatorError> {
     let (order, _) = system_index_only_leader(system)
         .ok_or(ComponentAnnihilatorError::SystemLeaderNotIndexOnly)?;
@@ -279,7 +279,7 @@ mod tests {
             vec![one.scale(&r(-1)), s.clone()],
         ];
         let search =
-            find_component_annihilator(&system, 0, &ImageAnnihilatorBudget::default()).unwrap();
+            find_component_annihilator(&system, 0, &ImageAnnihilatorLimits::default()).unwrap();
         let ComponentAnnihilatorSearch::Found { certificate, .. } = search else {
             panic!("{search:?}")
         };

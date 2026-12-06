@@ -37,7 +37,7 @@ fn three_lag_derivative_tradeoffs_replay_beyond_the_fitted_prefix() {
     let menu = find_recurrence_representations_rational(
         &input[..40],
         &bounds(),
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     )
     .unwrap();
     assert_eq!(menu.status, RepresentationSearchStatus::Complete);
@@ -93,7 +93,7 @@ fn altered_held_out_row_rejects_the_prefix_fit() {
         ..Default::default()
     };
     let menu =
-        find_recurrence_representations(&input, &opts, AdaptiveSearchBudget::unbounded()).unwrap();
+        find_recurrence_representations(&input, &opts, AdaptiveSearchLimits::unbounded()).unwrap();
     assert!(menu.representations.is_empty());
 }
 
@@ -104,7 +104,7 @@ fn global_budget_reports_partial_coverage_and_zero_budget_does_no_work() {
         let menu = find_recurrence_representations_rational(
             &input,
             &bounds(),
-            AdaptiveSearchBudget::limited(limit),
+            AdaptiveSearchLimits::limited(limit),
         )
         .unwrap();
         assert_eq!(menu.status, RepresentationSearchStatus::BudgetExhausted);
@@ -130,7 +130,7 @@ fn tail_export_retains_extra_initial_rows_when_actual_lag_shrinks() {
         ..Default::default()
     };
     let menu =
-        find_recurrence_representations(&input, &opts, AdaptiveSearchBudget::unbounded()).unwrap();
+        find_recurrence_representations(&input, &opts, AdaptiveSearchLimits::unbounded()).unwrap();
     let item = &menu.representations[0];
     assert_eq!(item.complexity.rec_len, 1);
     assert_eq!(item.first_checked_index, 3);
@@ -166,12 +166,12 @@ fn skip_prefix_and_invalid_bounds_are_explicit() {
         ..Default::default()
     };
     let menu =
-        find_recurrence_representations(&input, &opts, AdaptiveSearchBudget::unbounded()).unwrap();
+        find_recurrence_representations(&input, &opts, AdaptiveSearchLimits::unbounded()).unwrap();
     assert_eq!(menu.representations[0].first_checked_input_row, 3);
     assert_eq!(menu.representations[0].first_checked_index, 2);
     opts.min_diff_deg = 2;
     assert!(
-        find_recurrence_representations(&input, &opts, AdaptiveSearchBudget::unbounded()).is_err()
+        find_recurrence_representations(&input, &opts, AdaptiveSearchLimits::unbounded()).is_err()
     );
 }
 
@@ -187,7 +187,7 @@ fn denominator_search_is_opt_in_and_empty_search_is_not_a_nonexistence_proof() {
         ..Default::default()
     };
     let menu =
-        find_recurrence_representations_rational(&input, &opts, AdaptiveSearchBudget::unbounded())
+        find_recurrence_representations_rational(&input, &opts, AdaptiveSearchLimits::unbounded())
             .unwrap();
     assert_eq!(menu.status, RepresentationSearchStatus::Complete);
     assert!(menu.representations.is_empty());
@@ -215,7 +215,7 @@ fn projective_denominator_fallback_preserves_alternating_index_convention() {
         ..Default::default()
     };
     let report =
-        find_recurrence_representations_rational(&input, &opts, AdaptiveSearchBudget::unbounded())
+        find_recurrence_representations_rational(&input, &opts, AdaptiveSearchLimits::unbounded())
             .unwrap();
     let candidate = &report.representations[0];
     assert!(candidate.complexity.alternating_sign);
@@ -249,7 +249,7 @@ fn variable_denominator_fit_does_not_promise_polynomial_continuation() {
         ..Default::default()
     };
     let report =
-        find_recurrence_representations(&input, &opts, AdaptiveSearchBudget::unbounded()).unwrap();
+        find_recurrence_representations(&input, &opts, AdaptiveSearchLimits::unbounded()).unwrap();
     let candidate = &report.representations[0];
     assert_eq!(candidate.complexity.denom_var_deg, 1);
     assert_eq!(candidate.evidence, "exact_fit");

@@ -19,7 +19,7 @@ use crate::recurrence::implicit::algebra::{content_and_primitive, q, roots_in_do
 use crate::recurrence::lift::parent_proof::{prove_parent_with_policy, ParentRecurrenceRecord};
 use crate::recurrence::lift::section_certify::n_coefficients;
 use crate::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, format_rational_coeff, AdaptiveSearchBudget,
+    find_recurrence_adaptive_rational_with_budget, format_rational_coeff, AdaptiveSearchLimits,
     AdaptiveSearchOptions, AdaptiveSearchOutcome, BivarPoly, Recurrence, RecurrenceError,
     RecurrenceJson, VeroneseParentAttestation, VeroneseSectionGauge,
 };
@@ -100,29 +100,43 @@ impl Default for HadamardFactorLiftOptions {
 }
 
 fn validate_options(options: &HadamardFactorLiftOptions) -> Result<(), RecurrenceError> {
-    let bad = |what: String| Err(RecurrenceError::LimitExceeded(what));
-    if !(0..=MAX_HADAMARD_BINOMIAL_OFFSET).contains(&options.max_binomial_offset) {
-        return bad(format!(
-            "max_binomial_offset must be between 0 and {MAX_HADAMARD_BINOMIAL_OFFSET}"
+    let offset_message =
+        || format!("max_binomial_offset must be between 0 and {MAX_HADAMARD_BINOMIAL_OFFSET}");
+    if options.max_binomial_offset < 0 {
+        return Err(RecurrenceError::LimitExceeded(offset_message().into()));
+    }
+    if options.max_binomial_offset > MAX_HADAMARD_BINOMIAL_OFFSET {
+        return Err(RecurrenceError::request_limit(
+            "max_binomial_offset",
+            MAX_HADAMARD_BINOMIAL_OFFSET as u64,
+            offset_message(),
         ));
     }
-    if !(6..=MAX_HADAMARD_FACTOR_ROWS).contains(&options.detection_rows) {
-        return bad(format!(
-            "detection_rows must be between 6 and {MAX_HADAMARD_FACTOR_ROWS}"
-        ));
-    }
-    if !(1..=MAX_HADAMARD_FACTOR_ROWS).contains(&options.checked_rows) {
-        return bad(format!(
-            "checked_rows must be between 1 and {MAX_HADAMARD_FACTOR_ROWS}"
-        ));
-    }
+    RecurrenceError::check_request_range(
+        "detection_rows",
+        options.detection_rows,
+        6..=MAX_HADAMARD_FACTOR_ROWS,
+        || format!("detection_rows must be between 6 and {MAX_HADAMARD_FACTOR_ROWS}"),
+    )?;
+    RecurrenceError::check_request_range(
+        "checked_rows",
+        options.checked_rows,
+        1..=MAX_HADAMARD_FACTOR_ROWS,
+        || format!("checked_rows must be between 1 and {MAX_HADAMARD_FACTOR_ROWS}"),
+    )?;
     if options.max_operator_terms > MAX_HADAMARD_OPERATOR_TERMS {
-        return bad(format!(
-            "max_operator_terms must be at most {MAX_HADAMARD_OPERATOR_TERMS}"
+        return Err(RecurrenceError::request_limit(
+            "max_operator_terms",
+            MAX_HADAMARD_OPERATOR_TERMS as u64,
+            format!("max_operator_terms must be at most {MAX_HADAMARD_OPERATOR_TERMS}"),
         ));
     }
     if options.max_parent_derivative_order > 3 {
-        return bad("max_parent_derivative_order must be at most 3".into());
+        return Err(RecurrenceError::request_limit(
+            "max_parent_derivative_order",
+            3,
+            "max_parent_derivative_order must be at most 3",
+        ));
     }
     Ok(())
 }
@@ -447,7 +461,7 @@ fn search_parent(
     let outcome = find_recurrence_adaptive_rational_with_budget(
         rows,
         &search,
-        AdaptiveSearchBudget::limited(options.parent_search_candidates),
+        AdaptiveSearchLimits::limited(options.parent_search_candidates),
     );
     let found = match outcome {
         AdaptiveSearchOutcome::Found(found) => found,
@@ -512,7 +526,7 @@ pub(in crate::recurrence::lift) fn remove_remainder(
     let reason = "the division of the conjugated input relation by the parent relation leaves \
                   a nonzero remainder";
     let budget = |error: RecurrenceError| match error {
-        RecurrenceError::BudgetExhausted(detail) | RecurrenceError::LimitExceeded(detail) => {
+        detail @ (RecurrenceError::BudgetExhausted(_) | RecurrenceError::LimitExceeded(_)) => {
             Ok(Err(format!(
                 "{reason}, and the row annihilator ran out of budget: {detail}"
             )))
@@ -623,7 +637,7 @@ fn remove_remainder_by_system(
                 "{reason}, and no invariant row-annihilator system of the parent contains it"
             )))
         }
-        Err(RecurrenceError::BudgetExhausted(detail) | RecurrenceError::LimitExceeded(detail)) => {
+        Err(detail @ (RecurrenceError::BudgetExhausted(_) | RecurrenceError::LimitExceeded(_))) => {
             return Ok(Err(format!(
                 "{reason}, and the row-annihilator system ran out of budget: {detail}"
             )))
@@ -644,7 +658,7 @@ fn remove_remainder_by_system(
         Err(RecurrenceError::VerificationFailed(detail)) => {
             return Ok(Err(format!("{reason}; {detail}")))
         }
-        Err(RecurrenceError::BudgetExhausted(detail) | RecurrenceError::LimitExceeded(detail)) => {
+        Err(detail @ (RecurrenceError::BudgetExhausted(_) | RecurrenceError::LimitExceeded(_))) => {
             return Ok(Err(format!(
                 "{reason}, and the row-annihilator check ran out of budget: {detail}"
             )))
@@ -707,9 +721,9 @@ pub(in crate::recurrence::lift) fn certify_candidate(
     let conjugated = match conjugate_input(&input.relation, factor, &ratio, n0) {
         Ok(conjugated) => conjugated,
         Err(
-            RecurrenceError::Unsupported(reason)
-            | RecurrenceError::BudgetExhausted(reason)
-            | RecurrenceError::LimitExceeded(reason),
+            reason @ (RecurrenceError::Unsupported(_)
+            | RecurrenceError::BudgetExhausted(_)
+            | RecurrenceError::LimitExceeded(_)),
         ) => return supported(count, format!("the conjugation does not apply: {reason}")),
         Err(error) => return Err(error),
     };
@@ -717,7 +731,7 @@ pub(in crate::recurrence::lift) fn certify_candidate(
         match divide_by_parent(&conjugated.op, &parent.relation, options.max_operator_terms) {
             Ok(division) => division,
             Err(
-                RecurrenceError::BudgetExhausted(reason) | RecurrenceError::LimitExceeded(reason),
+                reason @ (RecurrenceError::BudgetExhausted(_) | RecurrenceError::LimitExceeded(_)),
             ) => return supported(count, format!("the division ran out of budget: {reason}")),
             Err(error) => return Err(error),
         };
@@ -893,9 +907,11 @@ fn find_lifts(
     let n0 = first_index;
     let detection = options.detection_rows.max(input.seeds.len());
     if detection > MAX_LIFT_IDENTIFYING_ROWS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the input needs {detection} detection rows"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "detection_rows",
+            MAX_LIFT_IDENTIFYING_ROWS as u64,
+            format!("the input needs {detection} detection rows"),
+        ));
     }
     let input_rows = input.rows(detection)?;
     let input_size = rule_size(recurrence);

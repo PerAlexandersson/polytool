@@ -612,15 +612,19 @@ impl RootDomainRequest {
             ("assumptions", self.assumptions.len()),
         ] {
             if value > ROOT_DOMAIN_MAX_ITEMS {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "root_domain.{name} = {value} exceeds {ROOT_DOMAIN_MAX_ITEMS}"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    name,
+                    ROOT_DOMAIN_MAX_ITEMS as u64,
+                    format!("root_domain.{name} = {value} exceeds {ROOT_DOMAIN_MAX_ITEMS}"),
+                ));
             }
         }
         if self.max_observed_degree > ROOT_DOMAIN_MAX_DEGREE {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "root_domain.max_observed_degree exceeds {ROOT_DOMAIN_MAX_DEGREE}"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "max_observed_degree",
+                ROOT_DOMAIN_MAX_DEGREE as u64,
+                format!("root_domain.max_observed_degree exceeds {ROOT_DOMAIN_MAX_DEGREE}"),
+            ));
         }
         for interval in &self.candidate_intervals {
             interval.validate()?;

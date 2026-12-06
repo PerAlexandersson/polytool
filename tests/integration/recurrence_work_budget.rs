@@ -1,7 +1,7 @@
 //! The deterministic work budget of the adaptive recurrence search.
 
 use polytool::recurrence::{
-    find_recurrence_adaptive_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome,
 };
 
@@ -33,7 +33,7 @@ fn options() -> AdaptiveSearchOptions {
     }
 }
 
-fn run(budget: AdaptiveSearchBudget) -> AdaptiveSearchOutcome {
+fn run(budget: AdaptiveSearchLimits) -> AdaptiveSearchOutcome {
     find_recurrence_adaptive_with_budget(&rows(), &options(), budget)
 }
 
@@ -65,14 +65,14 @@ fn describe(outcome: &AdaptiveSearchOutcome) -> String {
 
 #[test]
 fn unbudgeted_search_reports_its_work_and_a_large_limit_changes_nothing() {
-    let unbounded = run(AdaptiveSearchBudget::unbounded());
+    let unbounded = run(AdaptiveSearchLimits::unbounded());
     let AdaptiveSearchOutcome::Found(reference) = &unbounded else {
         panic!("expected a recurrence: {}", describe(&unbounded));
     };
     let total = reference.diagnostics.work_units;
     assert!(total > 0);
     for limit in [total, total + 1, total * 10, u64::MAX] {
-        let limited = run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+        let limited = run(AdaptiveSearchLimits::unbounded().with_max_work(limit));
         let AdaptiveSearchOutcome::Found(result) = &limited else {
             panic!("limit {limit}: {}", describe(&limited));
         };
@@ -87,8 +87,8 @@ fn unbudgeted_search_reports_its_work_and_a_large_limit_changes_nothing() {
 
 #[test]
 fn a_limit_below_the_total_exhausts_and_never_overshoots() {
-    let total = work_units(&run(AdaptiveSearchBudget::unbounded()));
-    let at_total_minus_one = run(AdaptiveSearchBudget::unbounded().with_max_work(total - 1));
+    let total = work_units(&run(AdaptiveSearchLimits::unbounded()));
+    let at_total_minus_one = run(AdaptiveSearchLimits::unbounded().with_max_work(total - 1));
     assert!(
         matches!(
             at_total_minus_one,
@@ -98,7 +98,7 @@ fn a_limit_below_the_total_exhausts_and_never_overshoots() {
         describe(&at_total_minus_one)
     );
     for limit in [0, 1, 5, 40, 200, total / 2, total - 1] {
-        let outcome = run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+        let outcome = run(AdaptiveSearchLimits::unbounded().with_max_work(limit));
         assert!(
             matches!(outcome, AdaptiveSearchOutcome::BudgetExhausted(_)),
             "limit {limit}: {}",
@@ -110,9 +110,9 @@ fn a_limit_below_the_total_exhausts_and_never_overshoots() {
 
 #[test]
 fn the_same_limit_gives_the_same_outcome_every_time() {
-    let total = work_units(&run(AdaptiveSearchBudget::unbounded()));
+    let total = work_units(&run(AdaptiveSearchLimits::unbounded()));
     for limit in [3, 77, total / 3, total / 2, total - 1, total] {
-        let budget = AdaptiveSearchBudget::unbounded().with_max_work(limit);
+        let budget = AdaptiveSearchLimits::unbounded().with_max_work(limit);
         let first = run(budget);
         for _ in 0..3 {
             assert_eq!(describe(&run(budget)), describe(&first), "limit {limit}");
@@ -122,10 +122,10 @@ fn the_same_limit_gives_the_same_outcome_every_time() {
 
 #[test]
 fn larger_limits_never_stop_earlier() {
-    let total = work_units(&run(AdaptiveSearchBudget::unbounded()));
+    let total = work_units(&run(AdaptiveSearchLimits::unbounded()));
     let mut previous_candidates = 0;
     for limit in (0..=total).step_by((total / 25).max(1) as usize) {
-        let outcome = run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+        let outcome = run(AdaptiveSearchLimits::unbounded().with_max_work(limit));
         if let AdaptiveSearchOutcome::BudgetExhausted(summary) = &outcome {
             assert!(summary.diagnostics.considered_candidates >= previous_candidates);
             previous_candidates = summary.diagnostics.considered_candidates;
@@ -135,9 +135,9 @@ fn larger_limits_never_stop_earlier() {
 
 #[test]
 fn candidate_and_work_limits_combine() {
-    let outcome = run(AdaptiveSearchBudget::limited(1).with_max_work(u64::MAX));
+    let outcome = run(AdaptiveSearchLimits::limited(1).with_max_work(u64::MAX));
     assert!(matches!(outcome, AdaptiveSearchOutcome::BudgetExhausted(_)));
-    let zero = run(AdaptiveSearchBudget::unbounded().with_max_work(0));
+    let zero = run(AdaptiveSearchLimits::unbounded().with_max_work(0));
     let AdaptiveSearchOutcome::BudgetExhausted(summary) = zero else {
         panic!("zero work must exhaust");
     };

@@ -240,9 +240,11 @@ impl BasisMap {
     /// [`RecurrenceError::InvalidInput`] when the rule cannot be replayed.
     pub fn basis_rows(&self, count: usize) -> Result<Vec<Vec<Q>>, RecurrenceError> {
         if count > MAX_BASIS_MAP_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "a basis map generates at most {MAX_BASIS_MAP_ROWS} rows"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "basis_rows",
+                MAX_BASIS_MAP_ROWS as u64,
+                format!("a basis map generates at most {MAX_BASIS_MAP_ROWS} rows"),
+            ));
         }
         let rows = self
             .rule
@@ -356,9 +358,13 @@ impl BasisMap {
                 return Ok(used.to_vec());
             }
             if count >= MAX_BASIS_MAP_ROWS {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "no basis row among the first {MAX_BASIS_MAP_ROWS} reaches degree {degree}"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "basis_rows",
+                    MAX_BASIS_MAP_ROWS as u64,
+                    format!(
+                        "no basis row among the first {MAX_BASIS_MAP_ROWS} reaches degree {degree}"
+                    ),
+                ));
             }
             count *= 2;
         }

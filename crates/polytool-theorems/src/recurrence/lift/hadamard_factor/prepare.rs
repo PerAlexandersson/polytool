@@ -188,10 +188,14 @@ pub fn prepare_lift_rule_with(
         .iter()
         .find(|t| t.deriv_order > max_derivative_order)
     {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the {name} recurrence has derivative order {} > {max_derivative_order}",
-            term.deriv_order
-        )));
+        return Err(RecurrenceError::request_limit(
+            "derivative_order",
+            max_derivative_order as u64,
+            format!(
+                "the {name} recurrence has derivative order {} > {max_derivative_order}",
+                term.deriv_order
+            ),
+        ));
     }
     if rule.denominator.as_ref().is_some_and(BivarPoly::is_zero) {
         return Err(RecurrenceError::InvalidInput(format!(
@@ -207,10 +211,14 @@ pub fn prepare_lift_rule_with(
     }
     let count = rule.generation_initial_count(first_index, rows.len());
     if count > max_identifying_rows {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the {name} recurrence needs {count} identifying rows, more than \
+        return Err(RecurrenceError::request_limit(
+            "identifying_rows",
+            max_identifying_rows as u64,
+            format!(
+                "the {name} recurrence needs {count} identifying rows, more than \
              {max_identifying_rows}"
-        )));
+            ),
+        ));
     }
     let normalized: Vec<Vec<Q>> = rows.iter().map(|row| vec_poly::trim(row)).collect();
     let seeds = normalized[..count].to_vec();

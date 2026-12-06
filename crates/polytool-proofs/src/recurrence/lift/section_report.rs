@@ -413,12 +413,17 @@ fn validate(
     candidate: &VeroneseSectionCandidate,
     options: &VeroneseSectionCertifyOptions,
 ) -> Result<(), RecurrenceError> {
-    if !(2..=MAX_VERONESE_CERTIFY_MODULUS).contains(&candidate.modulus) {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the modulus must be between 2 and {MAX_VERONESE_CERTIFY_MODULUS}, got {}",
-            candidate.modulus
-        )));
-    }
+    RecurrenceError::check_request_range(
+        "modulus",
+        candidate.modulus,
+        2..=MAX_VERONESE_CERTIFY_MODULUS,
+        || {
+            format!(
+                "the modulus must be between 2 and {MAX_VERONESE_CERTIFY_MODULUS}, got {}",
+                candidate.modulus
+            )
+        },
+    )?;
     if candidate.residue >= candidate.modulus {
         return Err(RecurrenceError::InvalidInput(format!(
             "the residue {} is not below the modulus {}",
@@ -426,22 +431,35 @@ fn validate(
         )));
     }
     if candidate.index_shift.unsigned_abs() > MAX_VERONESE_CERTIFY_INDEX_SHIFT as u64 {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "|index_shift| must be at most {MAX_VERONESE_CERTIFY_INDEX_SHIFT}, got {}",
-            candidate.index_shift
-        )));
+        return Err(RecurrenceError::request_limit(
+            "absolute_index_shift",
+            MAX_VERONESE_CERTIFY_INDEX_SHIFT as u64,
+            format!(
+                "|index_shift| must be at most {MAX_VERONESE_CERTIFY_INDEX_SHIFT}, got {}",
+                candidate.index_shift
+            ),
+        ));
     }
-    if options.checked_rows == 0 || options.checked_rows > MAX_VERONESE_CHECKED_ROWS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "checked_rows must be between 1 and {MAX_VERONESE_CHECKED_ROWS}, got {}",
-            options.checked_rows
-        )));
-    }
+    RecurrenceError::check_request_range(
+        "checked_rows",
+        options.checked_rows,
+        1..=MAX_VERONESE_CHECKED_ROWS,
+        || {
+            format!(
+                "checked_rows must be between 1 and {MAX_VERONESE_CHECKED_ROWS}, got {}",
+                options.checked_rows
+            )
+        },
+    )?;
     if options.max_operator_terms > MAX_VERONESE_OPERATOR_TERMS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_operator_terms must be at most {MAX_VERONESE_OPERATOR_TERMS}, got {}",
-            options.max_operator_terms
-        )));
+        return Err(RecurrenceError::request_limit(
+            "max_operator_terms",
+            MAX_VERONESE_OPERATOR_TERMS as u64,
+            format!(
+                "max_operator_terms must be at most {MAX_VERONESE_OPERATOR_TERMS}, got {}",
+                options.max_operator_terms
+            ),
+        ));
     }
     Ok(())
 }
@@ -582,13 +600,24 @@ impl VeroneseSectionCandidate {
         first_index: usize,
         options: &VeroneseSectionRecurrenceOptions,
     ) -> Result<RecurrenceJson, RecurrenceError> {
-        if options.max_unknowns > MAX_IMAGE_RECURRENCE_UNKNOWNS
-            || options.max_shapes > MAX_IMAGE_RECURRENCE_SHAPES
-        {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "max_unknowns <= {MAX_IMAGE_RECURRENCE_UNKNOWNS} and max_shapes <= \
+        for (name, value, range) in [
+            (
+                "max_unknowns",
+                options.max_unknowns,
+                0..=MAX_IMAGE_RECURRENCE_UNKNOWNS,
+            ),
+            (
+                "max_shapes",
+                options.max_shapes,
+                0..=MAX_IMAGE_RECURRENCE_SHAPES,
+            ),
+        ] {
+            RecurrenceError::check_request_range(name, value, range, || {
+                format!(
+                    "max_unknowns <= {MAX_IMAGE_RECURRENCE_UNKNOWNS} and max_shapes <= \
                  {MAX_IMAGE_RECURRENCE_SHAPES} are required"
-            )));
+                )
+            })?;
         }
         validate(
             self,
@@ -614,16 +643,20 @@ impl VeroneseSectionCandidate {
                 ))
             })?;
         if parent_start - parent_first > MAX_VERONESE_PARENT_OFFSET {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "the first used parent row {parent_start} is more than \
+            return Err(RecurrenceError::request_limit(
+                "parent_offset",
+                MAX_VERONESE_PARENT_OFFSET as u64,
+                format!(
+                    "the first used parent row {parent_start} is more than \
                  {MAX_VERONESE_PARENT_OFFSET} rows after the parent's first index {parent_first}"
-            )));
+                ),
+            ));
         }
         let gauge = self.gauge.ratio_form(n0)?;
         let gauged = gauge_parent_relation(&parent.relation, shift, &gauge)?;
         let system = transport_to_sections(&gauged, modulus, options.max_operator_terms)?;
         let parent_derivative = parent.relation.max_derivative();
-        let budget = ore_algebra::ImageAnnihilatorBudget {
+        let budget = ore_algebra::ImageAnnihilatorLimits {
             max_order_increase: options
                 .max_order_increase
                 .unwrap_or(if parent_derivative == 0 {
@@ -832,10 +865,14 @@ pub fn certify_veronese_section_lift(
             ))
         })? as usize;
     if parent_start - parent_first > MAX_VERONESE_PARENT_OFFSET {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the first used parent row {parent_start} is more than \
+        return Err(RecurrenceError::request_limit(
+            "parent_offset",
+            MAX_VERONESE_PARENT_OFFSET as u64,
+            format!(
+                "the first used parent row {parent_start} is more than \
              {MAX_VERONESE_PARENT_OFFSET} rows after the parent's first index {parent_first}"
-        )));
+            ),
+        ));
     }
     let gauge = candidate.gauge.ratio_form(n0)?;
 

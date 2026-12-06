@@ -10,7 +10,7 @@ use crate::parsing::invalid_params;
 use crate::requests::RecurrenceSearchOptionsInput;
 use crate::responses::{FindRecurrenceResponse, ParsePolynomialItem, RecurrenceSearchStatus};
 use polytool::recurrence::{
-    candidate_complexity, AdaptiveSearchBudget, AdaptiveSearchOptions, AdaptiveSearchResult,
+    candidate_complexity, AdaptiveSearchLimits, AdaptiveSearchOptions, AdaptiveSearchResult,
     AdaptiveSearchSummary, BigRational, BivarPoly, Recurrence, RecurrenceJson, RecurrenceOptions,
 };
 use rmcp::ErrorData as McpError;
@@ -73,7 +73,7 @@ fn inclusive_option_count(minimum: usize, maximum: usize) -> Result<usize, McpEr
 
 fn validate_recurrence_options(
     options: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> Result<(), McpError> {
     let ranges = [
         (
@@ -314,13 +314,13 @@ pub(crate) fn validate_recurrence_for_generation(
 
 pub(crate) fn apply_recurrence_options(
     input: Option<RecurrenceSearchOptionsInput>,
-) -> Result<(AdaptiveSearchOptions, AdaptiveSearchBudget), McpError> {
+) -> Result<(AdaptiveSearchOptions, AdaptiveSearchLimits), McpError> {
     // The MCP recurrence tools vary the left-hand side by default.
     let mut options = AdaptiveSearchOptions::default().with_laurent(true);
     let input = input.unwrap_or_default();
-    let budget = AdaptiveSearchBudget {
+    let budget = AdaptiveSearchLimits {
         max_candidates: input.max_candidates,
-        ..AdaptiveSearchBudget::unbounded()
+        ..AdaptiveSearchLimits::unbounded()
     };
 
     if let Some(value) = input.skip_prefix {

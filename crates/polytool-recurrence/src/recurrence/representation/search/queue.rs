@@ -93,7 +93,7 @@ impl Search<'_> {
         let menu = match find_recurrence_representations_rational(
             rows,
             &self.fit_options(),
-            AdaptiveSearchBudget::limited(self.request.search.max_candidates),
+            AdaptiveSearchLimits::limited(self.request.search.max_candidates),
         ) {
             Ok(menu) => menu,
             Err(error) => return (Some(summary("failed", Some(error.to_string()))), Vec::new()),
@@ -356,9 +356,11 @@ impl Search<'_> {
             .max()
         {
             if degree > request.limits.max_degree {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "mapped row degree {degree} exceeds max_degree"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "mapped_row_degree",
+                    request.limits.max_degree as u64,
+                    format!("mapped row degree {degree} exceeds max_degree"),
+                ));
             }
         }
         let mut chain = parent.chain.clone();

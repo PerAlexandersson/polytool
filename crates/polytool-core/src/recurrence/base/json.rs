@@ -131,7 +131,7 @@ pub struct RecurrenceJsonSearch {
     /// Bounds of the winning candidate configuration.
     pub options: RecurrenceOptionsJson,
     /// Deterministic work units charged by the search that found this
-    /// recurrence (see `AdaptiveSearchBudget`); present only when the search
+    /// recurrence (see `AdaptiveSearchLimits`); present only when the search
     /// ran under a work limit (`polytool recurrence --max-work`), absent in
     /// older records.
     #[serde(default, skip_serializing_if = "Option::is_none")]

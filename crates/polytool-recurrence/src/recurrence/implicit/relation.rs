@@ -1200,8 +1200,10 @@ pub fn decode_shift_free_terms(
     let mut op = DOp::default();
     for term in terms {
         if term.deriv_order > max_derivative_order {
-            return Err(RecurrenceError::LimitExceeded(
-                "an operator term exceeds the derivative-order bound".into(),
+            return Err(RecurrenceError::request_limit(
+                "derivative_order",
+                max_derivative_order as u64,
+                "an operator term exceeds the derivative-order bound",
             ));
         }
         op.add_term((0, term.deriv_order), biv_from_json(&term.coeff)?);

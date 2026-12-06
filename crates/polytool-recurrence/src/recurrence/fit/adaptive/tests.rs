@@ -474,7 +474,7 @@ fn adaptive_budget_zero_stops_before_the_first_candidate() {
     let outcome = find_recurrence_adaptive_with_budget(
         &polys,
         &fixed_adaptive_search(2),
-        AdaptiveSearchBudget::limited(0),
+        AdaptiveSearchLimits::limited(0),
     );
 
     let AdaptiveSearchOutcome::BudgetExhausted(summary) = outcome else {
@@ -490,7 +490,7 @@ fn adaptive_budget_allows_success_on_the_exact_boundary() {
     let outcome = find_recurrence_adaptive_with_budget(
         &polys,
         &fixed_adaptive_search(2),
-        AdaptiveSearchBudget::limited(1),
+        AdaptiveSearchLimits::limited(1),
     );
 
     let AdaptiveSearchOutcome::Found(result) = outcome else {
@@ -508,7 +508,7 @@ fn adaptive_budget_distinguishes_exhaustion_from_complete_failure() {
     let complete = find_recurrence_adaptive_with_budget(
         &polys,
         &fixed_adaptive_search(1),
-        AdaptiveSearchBudget::limited(1),
+        AdaptiveSearchLimits::limited(1),
     );
     let AdaptiveSearchOutcome::NoRecurrence(summary) = complete else {
         panic!("one allowed candidate should exhaust a one-candidate search space");
@@ -518,7 +518,7 @@ fn adaptive_budget_distinguishes_exhaustion_from_complete_failure() {
     let truncated = find_recurrence_adaptive_with_budget(
         &polys,
         &fixed_adaptive_search(2),
-        AdaptiveSearchBudget::limited(1),
+        AdaptiveSearchLimits::limited(1),
     );
     let AdaptiveSearchOutcome::BudgetExhausted(summary) = truncated else {
         panic!("a second uninspected candidate must produce budget exhaustion");
@@ -532,7 +532,7 @@ fn unbounded_budget_preserves_the_existing_search_result() {
     let search = fixed_adaptive_search(2);
     let legacy = find_recurrence_adaptive(&polys, &search).unwrap();
     let outcome =
-        find_recurrence_adaptive_with_budget(&polys, &search, AdaptiveSearchBudget::unbounded());
+        find_recurrence_adaptive_with_budget(&polys, &search, AdaptiveSearchLimits::unbounded());
     let AdaptiveSearchOutcome::Found(unbounded) = outcome else {
         panic!("unbounded outcome API must find the legacy recurrence");
     };
@@ -645,7 +645,7 @@ fn candidate_work_boundaries(
     let outcome = find_recurrence_adaptive_rational_with_budget(
         polys,
         search,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     );
     set_candidate_profiling(false);
     let profiles = take_candidate_profiles();
@@ -677,27 +677,27 @@ fn assert_budget_ladders_match(
     polys: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
 ) {
-    let run = |budget: AdaptiveSearchBudget| {
+    let run = |budget: AdaptiveSearchLimits| {
         let run = || find_recurrence_adaptive_rational_with_budget(polys, search, budget);
         assert_speculation_matches_sequential(&format!("{label} {budget:?}"), run)
     };
-    let unbounded = run(AdaptiveSearchBudget::unbounded());
+    let unbounded = run(AdaptiveSearchLimits::unbounded());
     let considered = outcome_diagnostics(&unbounded).considered_candidates;
     let boundaries = candidate_work_boundaries(polys, search);
     assert_eq!(boundaries.len(), considered + 1, "{label}");
     let mut exhausted = 0;
     for boundary in spread(&boundaries, 12) {
         for limit in [boundary.saturating_sub(1), boundary, boundary + 1] {
-            let outcome = run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+            let outcome = run(AdaptiveSearchLimits::unbounded().with_max_work(limit));
             exhausted += usize::from(matches!(outcome, AdaptiveSearchOutcome::BudgetExhausted(_)));
         }
     }
     assert!(exhausted > 0, "{label}: the work ladder reaches exhaustion");
     let limits: Vec<usize> = (0..=considered + 1).collect();
     for limit in spread(&limits, 10) {
-        run(AdaptiveSearchBudget::limited(limit));
+        run(AdaptiveSearchLimits::limited(limit));
         if let Some(&middle) = boundaries.get(boundaries.len() / 2) {
-            run(AdaptiveSearchBudget::limited(limit).with_max_work(middle));
+            run(AdaptiveSearchLimits::limited(limit).with_max_work(middle));
         }
     }
 }
@@ -735,7 +735,7 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
         find_recurrence_adaptive_rational_with_budget(
             &catalan,
             &AdaptiveSearchOptions::default(),
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         )
     });
     assert!(outcome_diagnostics(&outcome).denominator_escalation_entered);
@@ -758,7 +758,7 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
         find_recurrence_adaptive_rational_with_budget(
             &legendre,
             &laurent,
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         )
     });
     assert!(matches!(found, AdaptiveSearchOutcome::Found(_)));
@@ -777,7 +777,7 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
         find_recurrence_adaptive_rational_with_budget(
             &primes,
             &small,
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         )
     });
     assert!(matches!(none, AdaptiveSearchOutcome::NoRecurrence(_)));
@@ -792,7 +792,7 @@ fn profiled_reductions_are_recorded_in_full_with_threads() {
             let _ = find_recurrence_adaptive_rational_with_budget(
                 &polys,
                 &AdaptiveSearchOptions::default(),
-                AdaptiveSearchBudget::unbounded(),
+                AdaptiveSearchLimits::unbounded(),
             );
             set_candidate_profiling(false);
             take_candidate_profiles()
@@ -825,7 +825,7 @@ fn verbose_and_profiled_searches_keep_the_sequential_loop() {
         let profiled = find_recurrence_adaptive_rational_with_budget(
             &polys,
             &AdaptiveSearchOptions::default(),
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         );
         set_candidate_profiling(false);
         let profiles = take_candidate_profiles();
@@ -860,22 +860,22 @@ fn speculative_representation_search_matches_the_sequential_loop() {
         max_denom_var_deg: 0,
         ..AdaptiveSearchOptions::default()
     };
-    let run = |budget: AdaptiveSearchBudget| {
+    let run = |budget: AdaptiveSearchLimits| {
         let menu = find_recurrence_representations_rational(&rows, &search, budget).unwrap();
         serde_json::to_string(&menu).unwrap()
     };
-    let unbounded = with_thread_count(1, || run(AdaptiveSearchBudget::unbounded()));
+    let unbounded = with_thread_count(1, || run(AdaptiveSearchLimits::unbounded()));
     let considered: usize = serde_json::from_str::<serde_json::Value>(&unbounded).unwrap()
         ["configurations_considered"]
         .as_u64()
         .unwrap() as usize;
     assert!(considered > 4);
     let limits: Vec<usize> = (0..=considered + 1).collect();
-    let mut budgets: Vec<AdaptiveSearchBudget> = spread(&limits, 12)
+    let mut budgets: Vec<AdaptiveSearchLimits> = spread(&limits, 12)
         .into_iter()
-        .map(AdaptiveSearchBudget::limited)
+        .map(AdaptiveSearchLimits::limited)
         .collect();
-    budgets.push(AdaptiveSearchBudget::unbounded());
+    budgets.push(AdaptiveSearchLimits::unbounded());
     for budget in budgets {
         let expected = with_thread_count(1, || run(budget));
         for threads in [2, 4] {
@@ -911,14 +911,14 @@ fn an_interrupted_search_stops_before_its_next_candidate() {
         find_recurrence_adaptive_rational_with_budget(
             &polys,
             &search,
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         )
     };
     let menu = || {
         find_recurrence_representations_rational(
             &polys,
             &representation_search,
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         )
         .unwrap()
     };

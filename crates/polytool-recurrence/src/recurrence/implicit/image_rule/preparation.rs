@@ -61,9 +61,11 @@ impl Parent {
         }
         let count = rule.generation_initial_count(first_index, rows.len());
         if count > MAX_IMAGE_RECURRENCE_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "the parent needs {count} seeds, more than {MAX_IMAGE_RECURRENCE_ROWS}"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "parent_seeds",
+                MAX_IMAGE_RECURRENCE_ROWS as u64,
+                format!("the parent needs {count} seeds, more than {MAX_IMAGE_RECURRENCE_ROWS}"),
+            ));
         }
         let rows: Vec<Vec<Q>> = rows.iter().map(|row| vec_poly::trim(row)).collect();
         let seeds = rows[..count].to_vec();
@@ -125,9 +127,11 @@ fn parse_value(text: &str, what: &str) -> Result<Q, RecurrenceError> {
 
 fn parse_polynomial(values: &[String], what: &str) -> Result<Vec<Q>, RecurrenceError> {
     if values.len() > 64 {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the {what} has more than 64 coefficients"
-        )));
+        return Err(RecurrenceError::request_limit(
+            what,
+            64,
+            format!("the {what} has more than 64 coefficients"),
+        ));
     }
     let parsed = values
         .iter()
@@ -198,9 +202,11 @@ impl PreparedImage {
     ) -> Result<Self, RecurrenceError> {
         let shift = specification.index_shift;
         if shift.unsigned_abs() > MAX_IMAGE_RECURRENCE_INDEX_SHIFT as u64 {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "|index_shift| exceeds {MAX_IMAGE_RECURRENCE_INDEX_SHIFT}"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "absolute_index_shift",
+                MAX_IMAGE_RECURRENCE_INDEX_SHIFT as u64,
+                format!("|index_shift| exceeds {MAX_IMAGE_RECURRENCE_INDEX_SHIFT}"),
+            ));
         }
         let start = i64::try_from(n0)
             .ok()
@@ -351,8 +357,10 @@ fn map_steps(
             let mut op = DOp::default();
             for term in terms {
                 if term.deriv_order > 16 {
-                    return Err(RecurrenceError::LimitExceeded(
-                        "a Weyl-operator derivative order exceeds 16".into(),
+                    return Err(RecurrenceError::request_limit(
+                        "derivative_order",
+                        16,
+                        "a Weyl-operator derivative order exceeds 16",
                     ));
                 }
                 op.add_term((0, term.deriv_order), biv_from_json(&term.coeff)?);

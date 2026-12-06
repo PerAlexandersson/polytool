@@ -523,7 +523,7 @@ separate.  The certificate replays (`verify`).
 
 ```rust
 use polytool::recurrence::{
-    derive_hypergeometric_row_recurrence, HypergeometricRowRecurrenceBudget,
+    derive_hypergeometric_row_recurrence, HypergeometricRowRecurrenceLimits,
     HypergeometricTermDefinition, HypergeometricTriangle,
 };
 
@@ -538,7 +538,7 @@ let triangle = HypergeometricTriangle::single(HypergeometricTermDefinition::new(
 ));
 let certificate = derive_hypergeometric_row_recurrence(
     &triangle,
-    &HypergeometricRowRecurrenceBudget::default(),
+    &HypergeometricRowRecurrenceLimits::default(),
 )
 .unwrap();
 certificate.verify().unwrap();
@@ -1076,7 +1076,7 @@ if let Some(res) = result {
 let outcome = find_recurrence_adaptive_with_budget(
     &polys,
     &AdaptiveSearchOptions::default(),
-    AdaptiveSearchBudget::limited(100),
+    AdaptiveSearchLimits::limited(100),
 );
 match outcome {
     AdaptiveSearchOutcome::Found(result) => println!("{}", result.recurrence),
@@ -2380,7 +2380,7 @@ certificate.verify()?;
 `decide_index_rational_function_sign(p, q, &range, condition)` decides
 `p(n) / q(n) R 0` for every integer `n` of an `IntegerRange`, exactly.  A
 vanishing denominator is a failure, a failure names the smallest failing
-index, and `undecided` happens only over the `IndexSignBudget`.
+index, and `undecided` happens only over the `IndexSignLimits`.
 
 ```rust
 use num_bigint::BigInt;

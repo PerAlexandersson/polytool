@@ -414,7 +414,7 @@ fn fit_image(
     if let AdaptiveSearchOutcome::Found(found) = find_recurrence_adaptive_rational_with_budget(
         &rows,
         &search,
-        AdaptiveSearchBudget::limited(options.search_candidates - reserved),
+        AdaptiveSearchLimits::limited(options.search_candidates - reserved),
     ) {
         let rule = found.recurrence.shift_index(1 - left.first_index as i64);
         if let Ok(prepared) = prepare_lift_rule(&rule, &rows, left.first_index, "product image") {
@@ -449,11 +449,13 @@ fn fit_image(
 }
 
 fn validate_options(options: &PolynomialFamilyProductOptions) -> Result<(), RecurrenceError> {
-    if !(8..=40).contains(&options.search_rows) || !(1..=2000).contains(&options.search_candidates)
-    {
-        return Err(RecurrenceError::LimitExceeded(
-            "invalid product search bounds".into(),
-        ));
+    for (name, value, range) in [
+        ("search_rows", options.search_rows, 8..=40),
+        ("search_candidates", options.search_candidates, 1..=2000),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            "invalid product search bounds".into()
+        })?;
     }
     Ok(())
 }

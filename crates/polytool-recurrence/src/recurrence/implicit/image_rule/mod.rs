@@ -98,9 +98,9 @@ use crate::recurrence::{
 use crate::vec_poly;
 use num_traits::{One, Zero};
 use ore_algebra::{
-    find_annihilator_system, find_image_annihilator, AnnihilatorSystemBudget,
-    AnnihilatorSystemCertificate, AnnihilatorSystemEntry, ImageAnnihilatorBudget,
-    ImageAnnihilatorCertificate, ImageAnnihilatorMethod, ImageAnnihilatorSearch, PullbackBounds,
+    find_annihilator_system, find_image_annihilator, AnnihilatorSystemCertificate,
+    AnnihilatorSystemEntry, AnnihilatorSystemLimits, ImageAnnihilatorCertificate,
+    ImageAnnihilatorLimits, ImageAnnihilatorMethod, ImageAnnihilatorSearch, PullbackBounds,
     RowMapStep,
 };
 use serde::{Deserialize, Serialize};
@@ -439,22 +439,37 @@ pub fn image_recurrence_of_operator(
     specification: &ImageOperatorSpecification,
     options: &ImageRecurrenceOptions,
 ) -> Result<ImageRecurrence, RecurrenceError> {
-    if options.max_unknowns > MAX_IMAGE_RECURRENCE_UNKNOWNS
-        || options.max_shapes > MAX_IMAGE_RECURRENCE_SHAPES
-        || options.replay_rows > MAX_IMAGE_RECURRENCE_ROWS
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_unknowns <= {MAX_IMAGE_RECURRENCE_UNKNOWNS}, max_shapes <= \
+    for (name, value, range) in [
+        (
+            "max_unknowns",
+            options.max_unknowns,
+            0..=MAX_IMAGE_RECURRENCE_UNKNOWNS,
+        ),
+        (
+            "max_shapes",
+            options.max_shapes,
+            0..=MAX_IMAGE_RECURRENCE_SHAPES,
+        ),
+        (
+            "replay_rows",
+            options.replay_rows,
+            0..=MAX_IMAGE_RECURRENCE_ROWS,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "max_unknowns <= {MAX_IMAGE_RECURRENCE_UNKNOWNS}, max_shapes <= \
              {MAX_IMAGE_RECURRENCE_SHAPES} and replay_rows <= {MAX_IMAGE_RECURRENCE_ROWS} are \
              required"
-        )));
+            )
+        })?;
     }
     let n0 = first_index;
     let validated = Parent::new(parent)?;
     let prepared = PreparedImage::new(specification, &validated, n0)?;
     let (relation, first_base) = shifted_relation(&validated, prepared.shift);
     let steps = prepared.steps();
-    let budget = ImageAnnihilatorBudget {
+    let budget = ImageAnnihilatorLimits {
         max_order_increase: options.max_order_increase,
         max_derivative_order: options.max_derivative_order,
         max_index_degree: options.max_coefficient_degree,
@@ -475,7 +490,7 @@ pub fn image_recurrence_of_operator(
             &relation,
             &fit_rows,
             n0,
-            &AnnihilatorSystemBudget::default(),
+            &AnnihilatorSystemLimits::default(),
         ) {
             let checks = system_checks(&candidate, n0, first_base);
             if system_holds(&candidate, &checks, &prepared, &validated, n0)? {
@@ -578,9 +593,11 @@ impl ImageRecurrenceCertificate {
     pub fn verify(&self) -> Result<usize, RecurrenceError> {
         let n0 = self.first_index;
         if self.replay_rows > MAX_IMAGE_RECURRENCE_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "replay_rows exceeds {MAX_IMAGE_RECURRENCE_ROWS}"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "replay_rows",
+                MAX_IMAGE_RECURRENCE_ROWS as u64,
+                format!("replay_rows exceeds {MAX_IMAGE_RECURRENCE_ROWS}"),
+            ));
         }
         let parent = Parent::new(&self.parent)?;
         let prepared = PreparedImage::new(&self.specification, &parent, n0)?;

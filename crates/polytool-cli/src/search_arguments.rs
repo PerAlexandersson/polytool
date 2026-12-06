@@ -6,7 +6,7 @@
 
 use crate::cli::arguments::Arguments;
 use crate::commands::search::RECURRENCE_SEARCH;
-use polytool::recurrence::{AdaptiveSearchBudget, AdaptiveSearchOptions};
+use polytool::recurrence::{AdaptiveSearchLimits, AdaptiveSearchOptions};
 
 /// Options outside the `RECURRENCE_SEARCH` group that also shape a search.
 const OTHER_SEARCH_OPTIONS: [&str; 7] = [
@@ -27,7 +27,7 @@ const OTHER_SEARCH_OPTIONS: [&str; 7] = [
 pub(crate) fn apply_search_arguments(
     arguments: &Arguments<'_>,
     search: &mut AdaptiveSearchOptions,
-    budget: &mut AdaptiveSearchBudget,
+    budget: &mut AdaptiveSearchLimits,
 ) -> bool {
     let set = |target: &mut usize, name: &str| arguments.set(name, target);
     set(&mut search.skip_prefix, "skip-prefix");
@@ -133,6 +133,6 @@ pub(crate) fn search_options_from_text(
         }
     }
     let arguments = Arguments::parse("recurrence find", &tokens);
-    apply_search_arguments(&arguments, search, &mut AdaptiveSearchBudget::unbounded());
+    apply_search_arguments(&arguments, search, &mut AdaptiveSearchLimits::unbounded());
     Ok(())
 }

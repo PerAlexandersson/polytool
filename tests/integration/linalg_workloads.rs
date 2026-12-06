@@ -23,7 +23,7 @@ use polytool::linalg::{
 };
 use polytool::recurrence::{
     find_hadamard_factor_lifts, find_recurrence_adaptive_rational_with_budget,
-    AdaptiveSearchBudget, AdaptiveSearchOptions, AdaptiveSearchOutcome, HadamardFactorLiftOptions,
+    AdaptiveSearchLimits, AdaptiveSearchOptions, AdaptiveSearchOutcome, HadamardFactorLiftOptions,
     RecurrenceJson,
 };
 use polytool::sequences;
@@ -45,7 +45,7 @@ fn adaptive_workload(rows: &[Vec<Q>], options: &AdaptiveSearchOptions) -> String
     let outcome = find_recurrence_adaptive_rational_with_budget(
         rows,
         options,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     );
     let (label, summary_text) = match outcome {
         AdaptiveSearchOutcome::Found(result) => {

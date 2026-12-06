@@ -565,13 +565,17 @@ pub fn search_implicit_relations(
     request: &ImplicitRelationSearchRequest,
 ) -> Result<ImplicitRelationSearchReport, RecurrenceError> {
     if request.supports.len() > MAX_IMPLICIT_SEARCH_SUPPORTS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "at most {MAX_IMPLICIT_SEARCH_SUPPORTS} supports are supported"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "supports",
+            MAX_IMPLICIT_SEARCH_SUPPORTS as u64,
+            format!("at most {MAX_IMPLICIT_SEARCH_SUPPORTS} supports are supported"),
+        ));
     }
     if request.condition_index_degree > 8 {
-        return Err(RecurrenceError::LimitExceeded(
-            "condition_index_degree is at most 8".into(),
+        return Err(RecurrenceError::request_limit(
+            "condition_index_degree",
+            8,
+            "condition_index_degree is at most 8",
         ));
     }
     let supports = if request.supports.is_empty() {

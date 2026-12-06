@@ -441,7 +441,7 @@ fn certify_identity(
                 status: BasisMapIdentityStatus::Unsupported { reason },
             })
         }
-        Err(RecurrenceError::LimitExceeded(reason)) => return Ok(supported(reason)),
+        Err(RecurrenceError::LimitExceeded(reason)) => return Ok(supported(reason.message)),
         Err(error) => return Err(error),
     };
     let system = &transport.system;
@@ -477,8 +477,9 @@ fn certify_identity(
              remainder)"
                 .to_string(),
         ),
-        Err(RecurrenceError::LimitExceeded(reason))
-        | Err(RecurrenceError::VerificationFailed(reason)) => reasons.push(reason),
+        Err(
+            reason @ (RecurrenceError::LimitExceeded(_) | RecurrenceError::VerificationFailed(_)),
+        ) => reasons.push(reason.to_string()),
         Err(error) => return Err(error),
     }
     // Direction B (maps of order one, input leader free of t).
@@ -521,8 +522,10 @@ fn certify_identity(
                     "the transported rule is not a left multiple of the input rule either"
                         .to_string(),
                 ),
-                Err(RecurrenceError::LimitExceeded(reason))
-                | Err(RecurrenceError::VerificationFailed(reason)) => reasons.push(reason),
+                Err(
+                    reason @ (RecurrenceError::LimitExceeded(_)
+                    | RecurrenceError::VerificationFailed(_)),
+                ) => reasons.push(reason.to_string()),
                 Err(error) => return Err(error),
             }
         }
@@ -1044,13 +1047,24 @@ fn certify_basis_map_lift_with_parent_routes(
     options: &BasisMapLiftOptions,
     routes: Option<&[VeroneseParentProofRoute]>,
 ) -> Result<BasisMapLiftCertification, RecurrenceError> {
-    if !(1..=MAX_BASIS_MAP_LIFT_CHECKED_ROWS).contains(&options.checked_rows)
-        || options.max_operator_terms > MAX_BASIS_MAP_OPERATOR_TERMS
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "checked_rows must be between 1 and {MAX_BASIS_MAP_LIFT_CHECKED_ROWS} and \
+    for (name, value, range) in [
+        (
+            "checked_rows",
+            options.checked_rows,
+            1..=MAX_BASIS_MAP_LIFT_CHECKED_ROWS,
+        ),
+        (
+            "max_operator_terms",
+            options.max_operator_terms,
+            0..=MAX_BASIS_MAP_OPERATOR_TERMS,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "checked_rows must be between 1 and {MAX_BASIS_MAP_LIFT_CHECKED_ROWS} and \
              max_operator_terms at most {MAX_BASIS_MAP_OPERATOR_TERMS}"
-        )));
+            )
+        })?;
     }
     let input = prepare_lift_rule(recurrence, rows, n0, "input")?;
     let (r_rule, r_first, r_seeds) = candidate.coefficient_family.to_recurrence_parts()?;

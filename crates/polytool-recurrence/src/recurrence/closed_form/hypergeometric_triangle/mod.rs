@@ -90,7 +90,7 @@
 //! with unknown rational coefficients; the interior and strip identities
 //! are linear in them.  Orders `I = 1, 2, ...`, then `theta`-degrees `L`,
 //! `t`-degrees `J` and index degrees `d` are tried in that order (bounded
-//! by [`HypergeometricRowRecurrenceBudget`]); the first exact kernel vector
+//! by [`HypergeometricRowRecurrenceLimits`]); the first exact kernel vector
 //! with a nonzero leader is divided by the polynomial content of its
 //! coefficients and certified as above.  The search is linear elimination
 //! in the left ideal of operators annihilating the term (no fitting to
@@ -264,8 +264,8 @@ pub struct EulerOperatorTerm {
 
 /// Bounds of [`derive_hypergeometric_row_recurrence`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct HypergeometricRowRecurrenceBudget {
+#[serde(rename = "HypergeometricRowRecurrenceBudget", deny_unknown_fields)]
+pub struct HypergeometricRowRecurrenceLimits {
     /// Largest order `I` (shift of the leader).  Default 3.
     pub max_order: usize,
     /// Largest power `J` of `t`.  Default 4.
@@ -281,7 +281,7 @@ pub struct HypergeometricRowRecurrenceBudget {
     pub max_checked_row: usize,
 }
 
-impl Default for HypergeometricRowRecurrenceBudget {
+impl Default for HypergeometricRowRecurrenceLimits {
     fn default() -> Self {
         Self {
             max_order: 3,

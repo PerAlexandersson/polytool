@@ -23,7 +23,7 @@ use crate::recurrence::{
     VeroneseParentAttestation, VeroneseParentProof,
 };
 use crate::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome,
 };
 use crate::vec_poly;
@@ -312,20 +312,24 @@ fn factor_text(factor: &[String]) -> String {
 }
 
 fn validate_options(options: &RowFactorLiftOptions) -> Result<(), RecurrenceError> {
-    if !(2..=MAX_ROW_FACTOR_ROWS).contains(&options.detection_rows) {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "detection_rows must be between 2 and {MAX_ROW_FACTOR_ROWS}"
-        )));
-    }
-    if !(1..=MAX_ROW_FACTOR_ROWS).contains(&options.checked_rows) {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "checked_rows must be between 1 and {MAX_ROW_FACTOR_ROWS}"
-        )));
-    }
+    RecurrenceError::check_request_range(
+        "detection_rows",
+        options.detection_rows,
+        2..=MAX_ROW_FACTOR_ROWS,
+        || format!("detection_rows must be between 2 and {MAX_ROW_FACTOR_ROWS}"),
+    )?;
+    RecurrenceError::check_request_range(
+        "checked_rows",
+        options.checked_rows,
+        1..=MAX_ROW_FACTOR_ROWS,
+        || format!("checked_rows must be between 1 and {MAX_ROW_FACTOR_ROWS}"),
+    )?;
     if options.max_exceptional_prefix_rows > MAX_ROW_FACTOR_ROWS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_exceptional_prefix_rows must be at most {MAX_ROW_FACTOR_ROWS}"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "max_exceptional_prefix_rows",
+            MAX_ROW_FACTOR_ROWS as u64,
+            format!("max_exceptional_prefix_rows must be at most {MAX_ROW_FACTOR_ROWS}"),
+        ));
     }
     Ok(())
 }
@@ -827,7 +831,7 @@ fn certify_by_cofactor_division(
     let found = match find_recurrence_adaptive_rational_with_budget(
         cofactor_rows,
         &search,
-        AdaptiveSearchBudget::limited(COFACTOR_SEARCH_CANDIDATES),
+        AdaptiveSearchLimits::limited(COFACTOR_SEARCH_CANDIDATES),
     ) {
         AdaptiveSearchOutcome::Found(found) => found,
         _ => {

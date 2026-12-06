@@ -74,9 +74,9 @@ pub use exact_algebra::LimitExceededError;
 pub use hurwitz::{hurwitz_leading_minors_bigint, hurwitz_matrix_bigint, is_hurwitz_stable_bigint};
 pub use integer_range_sign::{
     decide_index_polynomial_sign, decide_index_rational_function_sign,
-    decide_index_rational_function_sign_with_budget, IndexRootCell, IndexSign, IndexSignBudget,
+    decide_index_rational_function_sign_with_budget, IndexRootCell, IndexSign,
     IndexSignCertificate, IndexSignCertificateError, IndexSignCondition, IndexSignDecision,
-    IndexSignMethod, IndexSignSample, IntegerRange,
+    IndexSignLimits, IndexSignMethod, IndexSignSample, IntegerRange,
 };
 /// Exact rational number type (`Ratio<BigInt>`) used throughout the crate; the
 /// modules that expose it (`basis`, `decomposition`, `recurrence`,

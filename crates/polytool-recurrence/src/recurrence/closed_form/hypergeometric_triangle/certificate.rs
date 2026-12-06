@@ -22,7 +22,7 @@ pub fn certify_hypergeometric_row_operator(
     certify_with_limit(
         triangle,
         operator,
-        HypergeometricRowRecurrenceBudget::default().max_checked_row,
+        HypergeometricRowRecurrenceLimits::default().max_checked_row,
     )
 }
 
@@ -323,7 +323,7 @@ fn prove_annihilation(
 /// budget.
 pub fn derive_hypergeometric_row_recurrence(
     triangle: &HypergeometricTriangle,
-    budget: &HypergeometricRowRecurrenceBudget,
+    budget: &HypergeometricRowRecurrenceLimits,
 ) -> Result<HypergeometricRowRecurrenceCertificate, RecurrenceError> {
     let terms = triangle.parse()?;
     for order in 1..=budget.max_order {

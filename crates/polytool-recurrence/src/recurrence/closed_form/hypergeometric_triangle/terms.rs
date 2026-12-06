@@ -113,9 +113,11 @@ impl Term {
         };
         let modulus = lcm(lcm(period, &lower.d)?, &upper.d)?;
         if modulus > 64 {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "period {modulus} of the ratios and supports exceeds 64"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "period",
+                64,
+                format!("period {modulus} of the ratios and supports exceeds 64"),
+            ));
         }
         let multiplier = match &definition.polynomial_factor {
             Some(text) => factored::parse_polynomial(text)?,

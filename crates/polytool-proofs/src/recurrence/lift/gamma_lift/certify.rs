@@ -678,10 +678,14 @@ impl GammaLiftCertificate {
             .unwrap_or(0)
             .max(input.seeds.len());
         if needed > MAX_GAMMA_LIFT_CHECKED_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "the certificate needs {needed} candidate rows, more than \
+            return Err(RecurrenceError::request_limit(
+                "candidate_rows",
+                MAX_GAMMA_LIFT_CHECKED_ROWS as u64,
+                format!(
+                    "the certificate needs {needed} candidate rows, more than \
                  {MAX_GAMMA_LIFT_CHECKED_ROWS}"
-            )));
+                ),
+            ));
         }
         let rows = CandidateRows {
             parent: &parent,
@@ -734,10 +738,14 @@ fn validate_schedule(
 /// `n0 + s`, which must be at least `p0`.
 fn parent_start(n0: usize, shift: i64, p0: usize) -> Result<usize, RecurrenceError> {
     if shift.unsigned_abs() > MAX_GAMMA_LIFT_INDEX_SHIFT as u64 {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "|index_shift| = {} exceeds {MAX_GAMMA_LIFT_INDEX_SHIFT}",
-            shift.unsigned_abs()
-        )));
+        return Err(RecurrenceError::request_limit(
+            "absolute_index_shift",
+            MAX_GAMMA_LIFT_INDEX_SHIFT as u64,
+            format!(
+                "|index_shift| = {} exceeds {MAX_GAMMA_LIFT_INDEX_SHIFT}",
+                shift.unsigned_abs()
+            ),
+        ));
     }
     let start = i64::try_from(n0)
         .ok()
@@ -751,10 +759,14 @@ fn parent_start(n0: usize, shift: i64, p0: usize) -> Result<usize, RecurrenceErr
             ))
         })?;
     if start - p0 > MAX_GAMMA_LIFT_PARENT_OFFSET {
-        return Err(RecurrenceError::LimitExceeded(format!(
+        return Err(RecurrenceError::request_limit(
+            "parent_offset",
+            MAX_GAMMA_LIFT_PARENT_OFFSET as u64,
+            format!(
             "the first used parent row {start} is more than {MAX_GAMMA_LIFT_PARENT_OFFSET} rows \
              after the parent's first index {p0}"
-        )));
+        ),
+        ));
     }
     Ok(start)
 }
@@ -832,13 +844,24 @@ pub fn certify_gamma_lift(
     candidate: &GammaLiftCandidate,
     options: &GammaLiftOptions,
 ) -> Result<GammaLiftCertification, RecurrenceError> {
-    if options.checked_rows > MAX_GAMMA_LIFT_CHECKED_ROWS
-        || options.max_operator_terms > MAX_GAMMA_LIFT_OPERATOR_TERMS
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "checked_rows <= {MAX_GAMMA_LIFT_CHECKED_ROWS} and max_operator_terms <= \
+    for (name, value, range) in [
+        (
+            "checked_rows",
+            options.checked_rows,
+            0..=MAX_GAMMA_LIFT_CHECKED_ROWS,
+        ),
+        (
+            "max_operator_terms",
+            options.max_operator_terms,
+            0..=MAX_GAMMA_LIFT_OPERATOR_TERMS,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "checked_rows <= {MAX_GAMMA_LIFT_CHECKED_ROWS} and max_operator_terms <= \
              {MAX_GAMMA_LIFT_OPERATOR_TERMS} are required"
-        )));
+            )
+        })?;
     }
     let n0 = first_index;
     let input = prepare_lift_rule(input, input_rows, n0, "input")?;

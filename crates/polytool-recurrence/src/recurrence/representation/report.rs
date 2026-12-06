@@ -184,16 +184,22 @@ impl RepresentationSearchLimits {
         ];
         for (name, value, limit) in pairs {
             if value > limit {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "{name} = {value} exceeds the service ceiling {limit}"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    name,
+                    limit as u64,
+                    format!("{name} = {value} exceeds the service ceiling {limit}"),
+                ));
             }
         }
         if self.max_coefficient_bits > ceiling.max_coefficient_bits {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "max_coefficient_bits = {} exceeds the service ceiling {}",
-                self.max_coefficient_bits, ceiling.max_coefficient_bits
-            )));
+            return Err(RecurrenceError::request_limit(
+                "max_coefficient_bits",
+                ceiling.max_coefficient_bits,
+                format!(
+                    "max_coefficient_bits = {} exceeds the service ceiling {}",
+                    self.max_coefficient_bits, ceiling.max_coefficient_bits
+                ),
+            ));
         }
         Ok(())
     }

@@ -115,7 +115,7 @@ impl<P: SparsePolynomial<Field: ExactField>> GroebnerBasis<P> {
         order: MonomialOrder,
         options: GroebnerOptions,
     ) -> Self {
-        let input_num_vars = generators.first().map(P::num_vars).unwrap_or(0);
+        let input_num_vars = generators.first().map(P::variable_count).unwrap_or(0);
         let computation = reduced_groebner_basis_with_stats(&generators, order, options);
         let leading_terms = computation
             .basis
@@ -125,7 +125,7 @@ impl<P: SparsePolynomial<Field: ExactField>> GroebnerBasis<P> {
         let num_vars = computation
             .basis
             .first()
-            .map(P::num_vars)
+            .map(P::variable_count)
             .unwrap_or(input_num_vars);
         Self {
             num_vars,
@@ -165,8 +165,8 @@ pub fn s_polynomial<P: SparsePolynomial<Field: ExactField>>(
     order: MonomialOrder,
 ) -> P {
     assert_eq!(
-        f.num_vars(),
-        g.num_vars(),
+        f.variable_count(),
+        g.variable_count(),
         "polynomials have different rings"
     );
     let lt_f = leading_term(f, order).expect("first polynomial is zero");
@@ -193,8 +193,8 @@ fn s_polynomial_with_leading_terms<P: SparsePolynomial<Field: ExactField>>(
     lt_g: &LeadingTerm<Coefficient<P>>,
 ) -> P {
     assert_eq!(
-        f.num_vars(),
-        g.num_vars(),
+        f.variable_count(),
+        g.variable_count(),
         "polynomials have different rings"
     );
     let lcm = monomial_lcm(&lt_f.exponents, &lt_g.exponents);
@@ -288,11 +288,11 @@ fn buchberger_observed<P: SparsePolynomial<Field: ExactField>, O: ReductionObser
             stats: BuchbergerStats::default(),
         });
     }
-    let num_vars = generators[0].num_vars();
+    let num_vars = generators[0].variable_count();
     assert!(
         generators
             .iter()
-            .all(|polynomial| polynomial.num_vars() == num_vars),
+            .all(|polynomial| polynomial.variable_count() == num_vars),
         "all generators must have the same number of variables"
     );
 
@@ -493,7 +493,8 @@ fn interreduce_observed<P: SparsePolynomial<Field: ExactField>, O: ReductionObse
             .map(|p| leading_term(p, order).expect("nonzero divisor"))
             .collect();
         let lead = leading_term(&basis[i], order).expect("nonzero polynomial");
-        let leading_polynomial = P::monomial(basis[i].num_vars(), lead.exponents, lead.coefficient);
+        let leading_polynomial =
+            P::monomial(basis[i].variable_count(), lead.exponents, lead.coefficient);
         let dividend = if strategy == Strategy::OrderedLexicographic {
             basis[i].clone() - leading_polynomial.clone()
         } else {
@@ -541,7 +542,10 @@ pub fn reduced_lexicographic_groebner_basis_with_budget<
     budget: &mut super::GroebnerBudget,
 ) -> Result<Vec<P>, super::GroebnerError> {
     if let Some(first) = generators.first() {
-        if generators.iter().any(|p| p.num_vars() != first.num_vars()) {
+        if generators
+            .iter()
+            .any(|p| p.variable_count() != first.variable_count())
+        {
             return Err(super::GroebnerError::IncompatibleVariableCounts);
         }
     }

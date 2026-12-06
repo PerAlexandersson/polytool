@@ -86,7 +86,7 @@ fn digraph_json(digraph: &BrentiStripDigraph) -> String {
         .join(",");
     format!(
         "{{\"num_heights\":{},\"outgoing\":[{}]}}",
-        digraph.num_heights(),
+        digraph.height_count(),
         outgoing
     )
 }
