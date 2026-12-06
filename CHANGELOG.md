@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
+Select packages with `-p`. Fuzzing retains its own lockfile.
+
 ### Breaking (Rust API)
 
 | Old | New |
@@ -167,8 +170,8 @@ commands are aliases for the family commands and return the same output.
   `exact_algebra::integer_elimination::ForcedFallback` with `exact-algebra`'s
   `test-hooks` feature, which stays, as does `exact-real-roots`'s.
 - Development: the dev profile builds dependencies at `opt-level = 1` and the
-  exact-arithmetic crates at `opt-level = 2` (`.cargo/config.toml`). CI builds
-  the library as one workspace (`scripts/ci-workspace.py`) in parallel jobs,
+  exact-arithmetic crates at `opt-level = 2`. CI builds
+  the library in parallel workspace jobs,
   builds the Python wheel and CLI once for both pytest legs and caches the
   documentation build.
 - Breaking (MCP): one convention for recurrence records. Every tool returns
@@ -379,7 +382,7 @@ commands are aliases for the family commands and return the same output.
   and `help --json` (`maximum`) show the bound. Huge
   `--min-equation-margin` and `--fit-extra-rows` values no longer overflow.
 - Release builds started inside the repository keep integer overflow checks
-  (`.cargo/config.toml`; `mcp/install.sh` sets the option too).
+  through the workspace release profile.
 - Web: `find_recurrence` and `check_interlacing_pairs` report unparsable rows
   instead of searching the remaining, shifted rows; the unused exports
   `compute_resultant` and `compute_discriminant` are removed.

@@ -22,11 +22,12 @@ recurrence.prove_real_rooted().status            # 'proved'
 ```
 
 Build from source with [maturin](https://www.maturin.rs/) (Rust 1.85 or
-newer):
+newer). Run maturin from the `python/` directory of the checkout so it can
+read the workspace manifest and lockfile:
 
 ```sh
 pip install maturin
-maturin develop --release        # in this directory, inside a virtualenv
+maturin develop --locked --release        # in this directory, inside a virtualenv
 ```
 
 Heavy computations can use several threads: call `polytool.set_thread_count(4)` (or

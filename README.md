@@ -33,11 +33,12 @@ and standard sequences — all with exact arithmetic.
 
 ## Installation
 
+The library, CLI and adapters share one Cargo workspace and lockfile.
 The command-line program is the package `crates/polytool-cli` (binary
 `polytool`). From the repository root, build it with
 
 ```sh
-cargo build --locked --release --manifest-path crates/polytool-cli/Cargo.toml --target-dir target
+cargo build --locked --release -p polytool-cli
 ```
 
 The CLI binary is then at `target/release/polytool`. Run that binary directly,

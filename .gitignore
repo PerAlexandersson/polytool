@@ -1,9 +1,8 @@
-/target
-# The layer crates are tested through their own manifests in CI.
-/crates/*/Cargo.lock
-# The command-line program is its own workspace here; its lockfile is committed.
-!/crates/polytool-cli/Cargo.lock
-/crates/*/target/
+target/
+# Members share the workspace lock. Fuzz is a separate workspace.
+Cargo.lock
+!/Cargo.lock
+!/fuzz/Cargo.lock
 __pycache__/
 web/pkg/
 # Python bindings: `maturin develop` copies the extension module next to the
@@ -11,7 +10,6 @@ web/pkg/
 /python/python/polytool/_polytool*
 .pytest_cache/
 # cargo-fuzz output
-/fuzz/target/
 /fuzz/corpus/
 /fuzz/artifacts/
 /fuzz/coverage/

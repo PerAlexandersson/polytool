@@ -225,9 +225,12 @@ def main():
                         help="optional public proof-owner declaration JSON at pinned commits")
     args = parser.parse_args()
     output = args.output.resolve()
-    workspace = Path(json.loads(captured(
-        "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
-        "--manifest-path", str(ROOT / "Cargo.toml"))) ["workspace_root"])
+    workspace = ROOT
+    if shutil.which("git"):
+        checkout = subprocess.run(["git", "-C", ROOT, "rev-parse", "--show-toplevel"],
+                                  capture_output=True, text=True)
+        if checkout.returncode == 0:
+            workspace = Path(checkout.stdout.strip()).resolve()
     if output.is_relative_to(workspace) or workspace.is_relative_to(output):
         parser.error("choose an output directory outside the source workspace")
     if output.exists() and any(output.iterdir()):
@@ -245,7 +248,7 @@ def main():
         manifest = str(ROOT / "Cargo.toml")
         if not args.binary:
             run("cargo", "build", "--locked", "--manifest-path",
-                str(ROOT / "crates/polytool-cli/Cargo.toml"), "--bin", "polytool", env=env)
+                manifest, "-p", "polytool-cli", "--bin", "polytool", env=env)
         shutil.rmtree(target / "doc", ignore_errors=True)
         # Fresh target directory prevents unrelated workspace API pages leaking
         # into the site. --no-deps retains only the public libraries: the polytool

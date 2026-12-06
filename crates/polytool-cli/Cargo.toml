@@ -1,25 +1,19 @@
 [package]
 name = "polytool-cli"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "The polytool command-line program: exact real-rootedness, interlacing, recurrence search and proof discovery from the shell"
 readme = "../../README.md"
 documentation = "https://github.com/PerAlexandersson/polytool/blob/main/doc/cli.md"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics", "cli"]
 categories = ["mathematics", "science", "command-line-utilities"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-# Index loops over matrix and digraph entries are the clearest form here.
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [features]
 default = ["parallel"]
@@ -39,19 +33,19 @@ test = false
 doc = false
 
 [dependencies]
-polytool = { version = "0.9.0", path = "../..", default-features = false }
+polytool.workspace = true
 # JSON conversions of the reports (see `crates/polytool-json`).
-polytool-json = { version = "0.9.0", path = "../polytool-json" }
+polytool-json.workspace = true
 # The Git commit in `--version`; a new commit rebuilds only it and this package.
-polytool-version = { version = "0.9.0", path = "../polytool-version" }
-exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+polytool-version.workspace = true
+exact-algebra.workspace = true
 # clap 4.6 needs Rust 1.85; the CLI keeps rust-version 1.82.
 clap = { version = "~4.5.40", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions"] }
 clap_complete = "~4.5.40"
-num-bigint = "0.4"
-num-integer = "0.1"
-num-rational = "0.4"
-num-traits = "0.2"
-serde_json = "1"
+num-bigint.workspace = true
+num-integer.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]

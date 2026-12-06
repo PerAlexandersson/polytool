@@ -1,35 +1,30 @@
 [package]
 name = "polytool-combinatorics"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "Polytool combinatorial certificates: total nonnegativity, planar networks, Brenti strip digraphs, cyclic sieving and h*-vector inequalities"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "total-positivity", "cyclic-sieving", "combinatorics"]
 categories = ["mathematics", "science"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [features]
 default = ["parallel"]
 parallel = ["polytool-core/parallel"]
 
 [dependencies]
-polytool-core = { version = "0.9.0", path = "../polytool-core", default-features = false }
-num-bigint = "0.4"
-num-traits = "0.2"
-num-integer = "0.1"
+polytool-core.workspace = true
+num-bigint.workspace = true
+num-traits.workspace = true
+num-integer.workspace = true
 
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
 # Shared deterministic word generators of the randomized tests.
-exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
+exact-algebra.workspace = true

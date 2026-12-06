@@ -1,19 +1,14 @@
 [package]
 name = "polytool-version"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "Build-version stamp (package version and Git commit) of the Polytool command-line program and MCP server"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "version"]
 categories = ["mathematics"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true

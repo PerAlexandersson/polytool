@@ -51,12 +51,6 @@ jobs:
       - name: Lint the workflows
         run: actionlint -color
 
-  # The library and the CLI are built as one workspace: scripts/ci-workspace.py turns the
-  # checkout into a workspace of the crates under crates/ (the repository root is a package,
-  # not a workspace) and checks that it resolves from the committed lockfiles, so every
-  # layer compiles once per job. The jobs run in parallel. The standalone manifests are
-  # checked where the workspace cannot stand in for them: the committed lockfiles with
-  # --locked (lint), the exact crates without the thread pool (exact) and the MSRVs (msrv).
   lint:
     name: Formatting, lints and doctests
     runs-on: ubuntu-latest
@@ -71,31 +65,26 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      # Validate all six standalone graphs before cache actions can repair a stale lock.
-      - name: Check committed standalone dependency graphs
+      # Validate the workspace and fuzz locks before restoring the build cache.
+      - name: Check committed dependency graphs
         run: bash scripts/check-lockfiles.sh
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Check committed standalone lockfiles
-        run: |
-          cargo check --locked --lib --bins
-          cargo check --locked --manifest-path crates/polytool-cli/Cargo.toml --lib --bins
+      - name: Check library and CLI
+        run: cargo check --locked -p polytool -p polytool-cli --lib --bins
 
       # A full `cargo package` resolves the internal math dependencies from
       # crates.io, where some are not published yet. Check the polytool file
       # list and package the publishable path dependencies on their own.
       - name: Verify package
         run: |
-          cargo package --list | grep -x 'data/oeis-catalog.jsonl' > /dev/null
+          cargo package --locked --list -p polytool | grep -x 'data/oeis-catalog.jsonl' > /dev/null
           # exact-real-roots and ore-algebra depend on exact-algebra, which is not published
           # yet (publish = false), so only their package contents can be checked here.
-          cargo package --list --manifest-path crates/exact-real-roots/Cargo.toml > /dev/null
-          cargo package --list --manifest-path crates/ore-algebra/Cargo.toml > /dev/null
-
-      - name: Make the checkout one workspace
-        run: python3 scripts/ci-workspace.py
+          cargo package --locked --list --manifest-path crates/exact-real-roots/Cargo.toml > /dev/null
+          cargo package --locked --list --manifest-path crates/ore-algebra/Cargo.toml > /dev/null
 
       - name: Check formatting
         run: |
@@ -108,11 +97,11 @@ jobs:
 
       # The exact crates' code without the thread pool is linted in the `exact` job.
       - name: Check lints
-        run: cargo clippy --locked --workspace --all-targets --features polytool/examples -- -D warnings
+        run: cargo clippy --locked --workspace --exclude polytool-python --exclude polytool-mcp --exclude polytool-web --all-targets --features polytool/examples -- -D warnings
 
       # --all-targets skips doctests; the layer crates' doctests use the facade.
       - name: Run doctests
-        run: cargo test --locked --workspace --doc
+        run: cargo test --locked --doc
 
   # The library integration tests and the CLI's unit, integration and help-snapshot tests,
   # with the full tier (`-- --ignored full_tests`: catalog sweeps, workload fingerprints and
@@ -134,9 +123,6 @@ jobs:
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
-
-      - name: Make the checkout one workspace
-        run: python3 scripts/ci-workspace.py
 
       - name: Run tests
         run: cargo test --locked -p polytool -p polytool-cli --all-targets --features polytool/examples
@@ -163,9 +149,6 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Make the checkout one workspace
-        run: python3 scripts/ci-workspace.py
-
       - name: Run tests
         run: |
           cargo test --locked -p polytool-core -p polytool-oeis -p polytool-recurrence \
@@ -178,7 +161,7 @@ jobs:
             -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-json \
             -p polytool-version --all-targets -- --ignored full_tests
 
-  # The exact crates through their own manifests (unlocked): without the thread pool
+  # The exact crates without the thread pool
   # (`parallel` is off by default in exact-algebra), which the workspace jobs enable.
   exact:
     name: Exact crates
@@ -199,23 +182,23 @@ jobs:
 
       - name: Check and test the exact-algebra crate
         run: |
-          cargo clippy --manifest-path crates/exact-algebra/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path crates/exact-algebra/Cargo.toml
+          cargo clippy --locked -p exact-algebra --all-targets -- -D warnings
+          cargo test --locked -p exact-algebra
 
       - name: Check and test the exact-real-roots crate
         run: |
-          cargo clippy --manifest-path crates/exact-real-roots/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path crates/exact-real-roots/Cargo.toml
+          cargo clippy --locked -p exact-real-roots --all-targets -- -D warnings
+          cargo test --locked -p exact-real-roots
 
       - name: Check and test the ore-algebra crate
         run: |
-          cargo clippy --manifest-path crates/ore-algebra/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path crates/ore-algebra/Cargo.toml --all-targets
+          cargo clippy --locked -p ore-algebra --all-targets -- -D warnings
+          cargo test --locked -p ore-algebra --all-targets
 
       - name: Check and test the exact-stability crate
         run: |
-          cargo clippy --manifest-path crates/exact-stability/Cargo.toml --all-targets -- -D warnings
-          cargo test --manifest-path crates/exact-stability/Cargo.toml
+          cargo clippy --locked -p exact-stability --all-targets -- -D warnings
+          cargo test --locked -p exact-stability
 
   # The default test tier with the library's thread pool enabled: results must not depend
   # on POLYTOOL_THREADS (the seeded determinism gates run in the test jobs).
@@ -236,15 +219,13 @@ jobs:
         with:
           key: threads
 
-      - name: Make the checkout one workspace
-        run: python3 scripts/ci-workspace.py
-
       - name: Run the default tests on four threads
         env:
           POLYTOOL_THREADS: "4"
         run: |
           cargo test --locked --workspace --all-targets --exclude exact-algebra \
-            --exclude exact-real-roots --exclude exact-stability --exclude ore-algebra
+            --exclude exact-real-roots --exclude exact-stability --exclude ore-algebra \
+            --exclude polytool-mcp --exclude polytool-python --exclude polytool-web
 
   mcp:
     name: MCP checks and tests
@@ -260,19 +241,14 @@ jobs:
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: mcp
-
-      - name: Check MCP formatting
-        run: cargo fmt --manifest-path mcp/Cargo.toml --all -- --check
 
       - name: Check MCP lints
-        run: cargo clippy --locked --manifest-path mcp/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked -p polytool-mcp --all-targets -- -D warnings
 
       - name: Run MCP tests
         run: |
-          cargo test --locked --manifest-path mcp/Cargo.toml --all-targets
-          cargo test --locked --manifest-path mcp/Cargo.toml --all-targets -- --ignored full_tests
+          cargo test --locked -p polytool-mcp --all-targets
+          cargo test --locked -p polytool-mcp --all-targets -- --ignored full_tests
 
   web-fuzz:
     name: Web lints and fuzz targets
@@ -290,13 +266,11 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            web
+            .
             fuzz
 
       - name: Check web package
-        run: |
-          cargo fmt --manifest-path web/Cargo.toml --all -- --check
-          cargo clippy --locked --manifest-path web/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --locked -p polytool-web --all-targets -- -D warnings
 
       # The fuzz targets run weekly on nightly (fuzz.yml); keep them compiling.
       - name: Check fuzz targets
@@ -321,53 +295,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - package: core
-            manifest: Cargo.toml
-          - package: cli
-            manifest: crates/polytool-cli/Cargo.toml
-          - package: ore-algebra
-            manifest: crates/ore-algebra/Cargo.toml
-          - package: exact-real-roots
-            manifest: crates/exact-real-roots/Cargo.toml
-          - package: exact-algebra
-            manifest: crates/exact-algebra/Cargo.toml
-          - package: exact-stability
-            manifest: crates/exact-stability/Cargo.toml
-          - package: mcp
-            manifest: mcp/Cargo.toml
-          - package: web
-            manifest: web/Cargo.toml
+        package: [polytool, polytool-cli, ore-algebra, exact-real-roots, exact-algebra,
+                  exact-stability, polytool-mcp, polytool-web]
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - uses: dtolnay/rust-toolchain@stable
+
       - name: Read declared rust-version
         id: msrv
+        env:
+          PACKAGE: ${{ matrix.package }}
         run: |
-          version=$(sed -n 's/^rust-version *= *"\([0-9.]*\)".*/\1/p' "${{ matrix.manifest }}" | head -n 1)
-          test -n "$version"
+          version=$(cargo metadata --locked --format-version 1 --no-deps |
+            jq -er --arg name "$PACKAGE" '.packages[] | select(.name == $name) | .rust_version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Declared MSRV: $version"
-
-      # Stable Cargo resolves a missing lockfile MSRV-aware (the MSRV Cargo
-      # would pick dependency releases that need a newer Rust).
-      - name: Install stable Rust (resolver)
-        uses: dtolnay/rust-toolchain@stable
 
       - name: Install Rust ${{ steps.msrv.outputs.version }}
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
-
-      - name: Resolve unpinned exact crates for the declared MSRV
-        if: startsWith(matrix.manifest, 'crates/') && matrix.package != 'cli'
-        run: |
-          root=$(cargo +stable locate-project --workspace --manifest-path "${{ matrix.manifest }}" --message-format plain)
-          if [ ! -f "$(dirname "$root")/Cargo.lock" ]; then
-            CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback \
-              cargo +stable generate-lockfile --manifest-path "${{ matrix.manifest }}"
-          fi
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
@@ -375,7 +323,7 @@ jobs:
           key: msrv-${{ matrix.package }}
 
       - name: Check with the declared MSRV
-        run: cargo check --locked --manifest-path "${{ matrix.manifest }}" --lib --bins
+        run: cargo check --locked -p "${{ matrix.package }}" --lib --bins
 
   # The MCP server is the shipped binary: build it in release mode and keep it
   # as an artifact, then run its stdio smoke test against that build profile.
@@ -395,21 +343,18 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            . -> target
-            mcp -> target
           key: mcp-release
 
       - name: Build release binary
-        run: cargo build --locked --release --manifest-path mcp/Cargo.toml
+        run: cargo build --locked --release -p polytool-mcp
 
       - name: Smoke test the release binary
-        run: cargo test --locked --release --manifest-path mcp/Cargo.toml --test stdio_smoke
+        run: cargo test --locked --release -p polytool-mcp --test stdio_smoke
 
       - name: Locate binary
         id: binary
         run: |
-          target=$(cargo metadata --locked --no-deps --format-version 1 --manifest-path mcp/Cargo.toml \
+          target=$(cargo metadata --locked --no-deps --format-version 1 \
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
           binary=$(find "$target/release" -maxdepth 1 -type f -perm -u+x -name polytool-mcp | head -n 1)
           test -n "$binary"
@@ -443,10 +388,10 @@ jobs:
           key: web-native
 
       - name: Build the CLI for browser/CLI parity tests
-        run: cargo build --locked --manifest-path crates/polytool-cli/Cargo.toml --bin polytool
+        run: cargo build --locked -p polytool-cli --bin polytool
 
       - name: Run web wrapper tests
-        run: cargo test --locked --manifest-path web/Cargo.toml
+        run: cargo test --locked -p polytool-web
 
       - name: Share the parity CLI
         uses: actions/upload-artifact@v4
@@ -488,7 +433,7 @@ jobs:
           node-version: 22
 
       - name: Check the wasm target
-        run: cargo check --locked --manifest-path web/Cargo.toml --target wasm32-unknown-unknown
+        run: cargo check --locked -p polytool-web --target wasm32-unknown-unknown
 
       - name: Build the wasm bundle
         env:

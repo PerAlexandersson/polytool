@@ -34,7 +34,7 @@ or, from a checkout:
 ```sh
 cd python
 pip install maturin
-maturin build --release --out /tmp/polytool-wheels
+maturin build --locked --release --out /tmp/polytool-wheels
 pip install /tmp/polytool-wheels/polytool_exact-*.whl
 ```
 
@@ -393,11 +393,16 @@ from the same source, `test_cli_parity.py` compares `properties`,
 
 ```sh
 cd python
-maturin build --release --out /tmp/polytool-wheels
+maturin build --locked --release --out /tmp/polytool-wheels
 pip install --force-reinstall /tmp/polytool-wheels/polytool_exact-*.whl pytest
-cargo build --release --manifest-path ../crates/polytool-cli/Cargo.toml
+cargo build --locked --release -p polytool-cli
 POLYTOOL_CLI=<target directory>/release/polytool pytest tests
 ```
+
+From the repository root, build a release source distribution with
+`python3 scripts/build-python-sdist.py --out python/dist` (Python 3.12 and
+maturin). This packages the Python crate and its Rust dependencies and checks
+the shipped lockfile against the workspace pins.
 
 The GitHub workflow `.github/workflows/python.yml` checks the crate
 (formatting, Clippy, Rust unit tests, MSRV) and, on Linux, builds a wheel and

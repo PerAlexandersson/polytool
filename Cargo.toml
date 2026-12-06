@@ -1,14 +1,86 @@
-[package]
-name = "polytool"
-version = "0.9.0"
+[workspace]
+members = [".", "crates/*", "mcp", "web", "python"]
+# Build the Python extension explicitly on hosts with Python installed.
+default-members = [".", "crates/*", "mcp", "web"]
+exclude = ["fuzz"]
+resolver = "2"
+
+[workspace.package]
 edition = "2021"
 rust-version = "1.82"
 license = "MIT"
 authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+repository = "https://github.com/PerAlexandersson/polytool"
+
+[workspace.dependencies]
+exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
+exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots" }
+exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
+num-bigint = "0.4"
+num-integer = "0.1"
+num-rational = "0.4"
+num-traits = "0.2"
+ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }
+polytool = { version = "0.9.0", path = ".", default-features = false }
+polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
+polytool-core = { version = "0.9.0", path = "crates/polytool-core", default-features = false }
+polytool-json = { version = "0.9.0", path = "crates/polytool-json" }
+polytool-oeis = { version = "0.9.0", path = "crates/polytool-oeis", default-features = false }
+polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
+polytool-recurrence = { version = "0.9.0", path = "crates/polytool-recurrence", default-features = false }
+polytool-theorems = { version = "0.9.0", path = "crates/polytool-theorems", default-features = false }
+polytool-version = { version = "0.9.0", path = "crates/polytool-version" }
+schemars = "1"
+serde = "1"
+serde_json = "1"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+
+# Keep local build artifacts small, with source locations for backtraces.
+[profile.dev]
+debug = "line-tables-only"
+
+# Speed up exact-arithmetic dependencies in the everyday test loop.
+[profile.dev.package."*"]
+opt-level = 1
+
+# The exact-arithmetic kernels dominate the test time and change rarely: optimizing
+# them cuts the Polytool test time by about a third for some seconds of extra
+# compile time in a clean build. Debug assertions and overflow checks stay on.
+[profile.dev.package.exact-algebra]
+opt-level = 2
+
+[profile.dev.package.exact-real-roots]
+opt-level = 2
+
+[profile.dev.package.exact-stability]
+opt-level = 2
+
+[profile.dev.package.ore-algebra]
+opt-level = 2
+
+# Exact-arithmetic libraries: an overflowing machine integer must panic, never
+# wrap, in release builds too. (Profiles of member crates are ignored here.)
+[profile.release]
+overflow-checks = true
+
+[package]
+name = "polytool"
+version = "0.9.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "Univariate polynomial toolkit: exact real-rootedness, interlacing, gamma-positivity, resultants, Ehrhart/h*-vectors, recurrence search, standard sequences"
 readme = "README.md"
 documentation = "https://github.com/PerAlexandersson/polytool/blob/main/doc/library.md"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics"]
 categories = ["mathematics", "science"]
 exclude = [
@@ -20,14 +92,8 @@ exclude = [
     "/scripts/",
 ]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-# Index loops over matrix and digraph entries are the clearest form here.
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [features]
 default = ["parallel"]
@@ -131,18 +197,18 @@ name = "veronese_section_lifts"
 required-features = ["examples"]
 
 [dependencies]
-polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
-polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
-exact-algebra = { version = "0.1.0", path = "crates/exact-algebra" }
+polytool-proofs.workspace = true
+polytool-combinatorics.workspace = true
+exact-algebra.workspace = true
 # `stability` (only the front ends use it, so the layer crates do not build it).
-exact-stability = { version = "0.1.0", path = "crates/exact-stability" }
-num-bigint = "0.4"
-num-rational = "0.4"
-num-traits = "0.2"
-num-integer = "0.1"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+exact-stability.workspace = true
+num-bigint.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true
+num-integer.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 
 [dev-dependencies]
-exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots" }
-ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }
+exact-real-roots.workspace = true
+ore-algebra.workspace = true
