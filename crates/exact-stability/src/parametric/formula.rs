@@ -31,7 +31,7 @@ pub enum SignCondition {
 
 impl SignCondition {
     /// Whether a sign (`-1`, `0`, `1`) satisfies the condition.
-    pub fn holds_for(self, sign: i8) -> bool {
+    fn holds_for(self, sign: i8) -> bool {
         match self {
             Self::Positive => sign > 0,
             Self::Negative => sign < 0,

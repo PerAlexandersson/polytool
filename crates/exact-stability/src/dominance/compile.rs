@@ -22,20 +22,20 @@ use num_integer::Integer;
 use num_traits::{One, Signed, Zero};
 
 /// Slot of the real part (`a` or `u`).
-pub const REAL_PART: usize = 0;
+const REAL_PART: usize = 0;
 /// Slot of the squared imaginary part (`y` or `Y`).
-pub const SQUARED_IMAGINARY_PART: usize = 1;
+const SQUARED_IMAGINARY_PART: usize = 1;
 /// Slot of the squared radius `R`.
-pub const SQUARED_RADIUS: usize = 2;
+const SQUARED_RADIUS: usize = 2;
 const PERTURBATION: usize = 3;
 const SCHUR: SchurVariables = SchurVariables {
     squared_radius: SQUARED_RADIUS,
     perturbation: PERTURBATION,
 };
 /// Names of the slots in parameter queries.
-pub const PARAMETER_NAMES: [&str; 4] = ["a", "y", "R", "eps"];
+const PARAMETER_NAMES: [&str; 4] = ["a", "y", "R", "eps"];
 /// Names of the slots in pencil queries.
-pub const PENCIL_NAMES: [&str; 4] = ["u", "Y", "R", "eps"];
+const PENCIL_NAMES: [&str; 4] = ["u", "Y", "R", "eps"];
 
 /// Common positive denominator of a set of rationals.
 fn common_denominator<'a>(values: impl IntoIterator<Item = &'a Q>) -> BigInt {
@@ -56,7 +56,7 @@ fn parameter_point() -> Gp {
 }
 
 /// Coefficients `L·c_j(a + ib)` of `t^j`, integer, for a common positive `L`.
-pub fn parameter_coefficients(p: &[Vec<Q>]) -> Vec<Gp> {
+fn parameter_coefficients(p: &[Vec<Q>]) -> Vec<Gp> {
     let scale = common_denominator(p.iter().flatten());
     let x = parameter_point();
     p.iter()
@@ -79,7 +79,7 @@ fn odd_in_imaginary(p: &P) -> P {
 }
 
 /// Radial minors `D_k(a, y, R)` of `P(a + i√y, t)`.
-pub fn parameter_radial_minors(
+pub(super) fn parameter_radial_minors(
     p: &[Vec<Q>],
     limits: &ConstructionLimits,
     expired: &dyn Fn() -> bool,
@@ -229,7 +229,7 @@ pub fn quadratic_query(p: &[Vec<Q>]) -> RealQuery {
 
 /// Bezoutian `K(w, t) = (B(w)A(t) − A(w)B(t)) / (t − w)` as a table
 /// `k[p][s]` of the coefficient of `w^p t^s`.
-pub fn bezoutian_table(a: &[Q], b: &[Q]) -> Vec<Vec<Q>> {
+fn bezoutian_table(a: &[Q], b: &[Q]) -> Vec<Vec<Q>> {
     let n = a.len().max(b.len()).max(1);
     let mut table = vec![vec![Q::zero(); n]; n];
     for (i, ai) in a.iter().enumerate() {

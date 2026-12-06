@@ -423,31 +423,6 @@ impl SparseIntegerPolynomial {
         Some(Self { terms })
     }
 
-    /// Rename variables: variable `v` becomes `mapping[v]` (a permutation or
-    /// an injection into unused slots).
-    pub fn rename_variables(&self, mapping: [usize; MAXIMUM_VARIABLES]) -> Self {
-        let mut terms: Vec<(Monomial, BigInt)> = self
-            .terms
-            .iter()
-            .map(|(m, c)| {
-                let mut renamed = Monomial::ONE;
-                for (v, &target) in mapping.iter().enumerate() {
-                    let e = m.exponent(v);
-                    if e > 0 {
-                        renamed = renamed.with_exponent(target, renamed.exponent(target) + e);
-                    }
-                }
-                (renamed, c.clone())
-            })
-            .collect();
-        terms.sort_unstable_by_key(|(m, _)| *m);
-        let mut map: BTreeMap<Monomial, BigInt> = BTreeMap::new();
-        for (m, c) in terms {
-            *map.entry(m).or_insert_with(BigInt::zero) += c;
-        }
-        Self::from_btree(map)
-    }
-
     /// Positive gcd of the coefficients (zero for the zero polynomial).
     pub fn content(&self) -> BigInt {
         self.terms.iter().fold(BigInt::zero(), |g, (_, c)| g.gcd(c))

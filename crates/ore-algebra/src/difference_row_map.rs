@@ -198,7 +198,7 @@ impl DifferencePullbackBounds {
     }
 
     /// The bounds of the components free of `E`.
-    pub fn ore_bounds(&self) -> PullbackBounds {
+    fn ore_bounds(&self) -> PullbackBounds {
         PullbackBounds {
             top_shift: self.top_shift,
             derivative_order: self.derivative_order,

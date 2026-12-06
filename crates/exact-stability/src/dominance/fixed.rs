@@ -41,7 +41,7 @@ fn dyadic(value: &DyadicRational) -> Q {
 
 /// Whether the largest real root of the nonzero polynomial `s` is a root of
 /// `q`. Returns `None` when `s` has no real root.
-pub fn largest_real_root_is_root_of(s: &[Q], q: &[Q]) -> Option<bool> {
+fn largest_real_root_is_root_of(s: &[Q], q: &[Q]) -> Option<bool> {
     let squarefree = u::squarefree_part(s);
     let roots = isolate_real_roots_bigint_coeffs(&u::to_primitive_integer(&squarefree));
     let largest = roots.last()?;
@@ -78,7 +78,7 @@ pub fn largest_real_root(p: &[Q]) -> Option<RealAlgebraicNumber> {
 
 /// Gaussian-integer polynomial coefficients with the same roots (common
 /// denominator cleared).
-pub fn gaussian_integer_coefficients(coefficients: &[G]) -> Vec<SparseGaussianPolynomial> {
+fn gaussian_integer_coefficients(coefficients: &[G]) -> Vec<SparseGaussianPolynomial> {
     let denominator = coefficients.iter().fold(BigInt::one(), |d, c| {
         d.lcm(c.real.denom()).lcm(c.imaginary.denom())
     });

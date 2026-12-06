@@ -1029,6 +1029,12 @@ commands are aliases for the family commands and return the same output.
 
 ### Removed
 
+- Removed unused `ItemOutcome` accessors, `CharacteristicPolynomial::specialize_at_rational`
+  (use `dominance::bivariate::specialize` with `t_coefficients()`) and
+  `SparseIntegerPolynomial::rename_variables`. Rational representation tests,
+  dominance and SMT compiler helpers, and the Ore pullback bounds conversion
+  now use internal APIs.
+
 Paths in this table are relative to the `polytool` crate.
 
 | Removed name | Replacement |
