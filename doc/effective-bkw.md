@@ -417,10 +417,13 @@ remain unsupported by this simple-root route. Growing zero multiplicities
 and zero-eigenvalue finite Newton edges need a valuation-aware conclusion;
 the generic nonzero triple-point edge does not cover them.
 
-The quartic proof and its two exact negative controls use the existing
-`full-tests` tier because elimination is costly in debug builds. Run their
-complete focused suite with
-`cargo test --release -p polytool --features full-tests --lib bkw::effective::tests`.
+The quartic proof and its two exact negative controls are in the full test
+tier because elimination is costly in debug builds. Run the focused suite with
+`cargo test --release -p polytool-theorems --lib bkw::effective::tests` and its
+full tier with
+`cargo test --release -p polytool-theorems --lib -- --ignored bkw::effective::tests::full_tests`
+(in the standalone repository, `--manifest-path crates/polytool-theorems/Cargo.toml`
+instead of `-p polytool-theorems`).
 
 ## Stored-witness replay and remaining regeneration
 

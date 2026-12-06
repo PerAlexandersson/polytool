@@ -706,6 +706,11 @@ fn rational_rows(rows: &[Vec<i64>]) -> Vec<Vec<BigRational>> {
     i64_polys_to_rational(rows)
 }
 
+/// The budget ladders of the Eulerian and Chebyshev searches, and the unbounded escalation,
+/// left-hand and failing searches. The budget ladders of the last three (and their
+/// comparison at 8 threads) are in the determinism gate,
+/// `tests/integration/parallel_determinism.rs` of the facade; here they check the parallel
+/// path through those passes.
 #[test]
 fn speculative_search_matches_the_sequential_loop_on_every_pass() {
     let eulerian = rational_rows(&crate::sequences::eulerian_polynomials(8));
@@ -728,13 +733,14 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
 
     // Catalan numbers need a left-hand denominator: the escalation pass.
     let catalan = rational_rows(&[1, 1, 2, 5, 14, 42, 132, 429, 1430, 4862].map(|c| vec![c]));
-    let outcome = find_recurrence_adaptive_rational_with_budget(
-        &catalan,
-        &AdaptiveSearchOptions::default(),
-        AdaptiveSearchBudget::unbounded(),
-    );
+    let outcome = assert_speculation_matches_sequential("catalan", || {
+        find_recurrence_adaptive_rational_with_budget(
+            &catalan,
+            &AdaptiveSearchOptions::default(),
+            AdaptiveSearchBudget::unbounded(),
+        )
+    });
     assert!(outcome_diagnostics(&outcome).denominator_escalation_entered);
-    assert_budget_ladders_match("catalan", &catalan, &AdaptiveSearchOptions::default());
 
     // The left-hand stage: shifted Legendre polynomials need the `n` chart.
     let legendre: Vec<Vec<BigRational>> = crate::sequences::shifted_legendre_polynomials_bigint(14)
@@ -750,13 +756,14 @@ fn speculative_search_matches_the_sequential_loop_on_every_pass() {
         ..AdaptiveSearchOptions::default()
     }
     .with_laurent(true);
-    let found = find_recurrence_adaptive_rational_with_budget(
-        &legendre,
-        &laurent,
-        AdaptiveSearchBudget::unbounded(),
-    );
+    let found = assert_speculation_matches_sequential("legendre", || {
+        find_recurrence_adaptive_rational_with_budget(
+            &legendre,
+            &laurent,
+            AdaptiveSearchBudget::unbounded(),
+        )
+    });
     assert!(matches!(found, AdaptiveSearchOutcome::Found(_)));
-    assert_budget_ladders_match("legendre", &legendre, &laurent);
 
     // A search without a recurrence runs every pass to the end.
     let primes = rational_rows(&[2, 3, 5, 7, 11, 13, 17, 19, 23].map(|c| vec![c]));

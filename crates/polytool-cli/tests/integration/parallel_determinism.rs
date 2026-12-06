@@ -263,8 +263,9 @@ fn recurrence_fixture_bench_output_is_identical_for_every_thread_count() {
     }
 }
 
-/// Substring of the fixture slugs selecting several quick fixtures.
-const SEVERAL_FIXTURES: &str = "denominator";
+/// Substring of the fixture slugs selecting three quick denominator fixtures (six runs
+/// with `--repeat 2`).
+const SEVERAL_FIXTURES: &str = "denominator_second";
 
 fn recurrence_fixture_report(args: &[&str], environment: &[(&str, &str)]) -> Output {
     let base = fixture_base();

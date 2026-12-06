@@ -75,10 +75,29 @@ operating system and the sdist) are built only for a release tag (`v*` for
   shellcheck on the `run:` scripts) over every
   workflow, so an invalid expression or context fails the pull request instead
   of making GitHub reject the workflow file.
-- `core`: locked standalone dependency resolution before cache actions and a locked library/CLI check (the command-line program `crates/polytool-cli` has its own committed `Cargo.lock`), formatting, OEIS catalog data tests, clippy, tests with `full-tests` and doctests (the facade, then each `crates/polytool-*` crate through its own manifest, since they are not workspace members of the standalone repository; the CLI integration and help-snapshot tests run in the `polytool-cli` iteration), package check,
-  `ore-algebra` tests, and the `exact-algebra` unit, fallback-hook and doctests.
-- `companions`: MCP formatting, clippy and tests with `full-tests`; `cargo check` of the web crate
-  and of the fuzz targets in `fuzz/`.
+- The library jobs build one workspace: `scripts/ci-workspace.py` appends a
+  `[workspace]` table over `crates/*` (without `mcp`, `web`, `python` and
+  `fuzz`) to `Cargo.toml`, adds the CLI's locked packages to `Cargo.lock` and
+  fails unless the workspace resolves from the committed lockfiles, so each
+  crate compiles once per job and the later steps run with `--locked`. Do not
+  commit its changes; to reproduce a job locally, run it on an export
+  (`git archive`).
+- `lint`: locked standalone dependency resolution before cache actions and a
+  locked library/CLI check (the command-line program `crates/polytool-cli` has
+  its own committed `Cargo.lock`), the package check, then on the workspace
+  formatting, clippy (with the example programs and the `exact-algebra` test
+  hooks) and the doctests of every crate.
+- `test-facade`: the library integration tests and the CLI's unit, integration
+  and help-snapshot tests, then the full test tier (`-- --ignored full_tests`).
+- `test-layers`: the unit tests of the layer crates (including the OEIS catalog
+  data tests, `oeis::tests`), then their full test tier.
+- `exact`: clippy and tests of `exact-algebra` (with its fallback hook),
+  `exact-real-roots`, `ore-algebra` and `exact-stability`, each through its own
+  manifest, so without the thread pool that the workspace enables.
+- `threads`: the default tier of the workspace without the exact crates, with
+  `POLYTOOL_THREADS=4`.
+- `companions`: MCP formatting, clippy, tests and full test tier; `cargo check`
+  of the web crate and of the fuzz targets in `fuzz/`.
 - `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
@@ -113,6 +132,11 @@ fingerprint sweep (see "Proof-discovery fingerprints" below) in release mode
 with `POLYTOOL_THREADS=4`. When a fingerprint changes, the complete reports are
 uploaded as `discovery-reports`; explain the change and re-bless the fixture.
 
+`python.yml` checks the bindings crate (formatting, clippy, Rust tests, MSRV
+1.85), builds the abi3 wheel and the release CLI once and runs pytest with both
+under CPython 3.10 and 3.13; the wheel and source distributions are built only
+for `python-v*` tags and manual runs.
+
 `docs.yml` builds the site with `scripts/build-docs.py` (which fails on broken
 local links, unresolved guide links and symbolic links), checks that the front
 page, command reference, family index/seed pages/b-file, and the rustdoc entry points (the facade, the five layer crates and the three exact kernels) exist, and uploads
@@ -128,7 +152,9 @@ workspace of its own here because the library root is not a workspace) and
 `fuzz/Cargo.lock`. After a dependency change, refresh each with
 `cargo metadata --format-version 1 --manifest-path <manifest> > /dev/null`
 (add `--offline` when the registry cache has the versions) and confirm it with
-`--locked`; the `core` job checks the first two before anything else.
+`--locked`; the `lint` job checks the first two before anything else, and
+`scripts/ci-workspace.py` fails when a package that the workspace build uses is
+in neither of them.
 
 ## Checks
 
@@ -145,24 +171,27 @@ cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence 
 
 A change inside one layer can be tested with that crate alone, for example
 `cargo test -p polytool-recurrence`. That form needs a workspace in which the
-layers are members (as in the development monorepo). In this standalone
-repository they are path dependencies of `polytool`, and Cargo refuses `-p` for
-a non-member with dev-dependencies, so test the facade with `cargo test` and
-each layer and the CLI through its manifest, as CI does:
+layers are members (as in the development monorepo, or CI after
+`scripts/ci-workspace.py`). In this standalone repository they are path
+dependencies of `polytool`, and Cargo refuses `-p` for a non-member with
+dev-dependencies, so test the facade with `cargo test` and each layer and the
+CLI through its manifest:
 
 ```sh
 cargo test
 for manifest in crates/polytool-*/Cargo.toml; do cargo test --manifest-path "$manifest"; done
 ```
 
-Add `--features polytool/full-tests` (and `polytool-cli/full-tests` for the CLI) for the full catalog,
-workload-fingerprint and expensive-regression tier. Existing explicitly
-ignored audits and timing runs are still selected with `--ignored`. The BKW
-sparse-cubic row-48 regression, quartic boundary certification and CLI replay
-regression belong to `full-tests`. Small real-limit examples still check the
-inconclusive verdict, replay and stale-report rejection in the default tier.
-The degree-40 fibre screen stays explicitly ignored even with `full-tests`;
-run it separately when investigating that screen:
+The full test tier (catalog sweeps, workload fingerprints and expensive
+regressions) is the ignored tests in modules named `full_tests`; run it with
+`-- --ignored full_tests` added to the same commands (CI runs it after the
+default tier, from the same build). Other explicitly ignored audits and timing
+runs do not match that filter and are selected by name with `--ignored`. The
+BKW sparse-cubic row-48 regression, quartic boundary certification and CLI
+replay regression belong to the full tier. Small real-limit examples still
+check the inconclusive verdict, replay and stale-report rejection in the
+default tier. The degree-40 fibre screen is not in the full tier; run it
+separately when investigating that screen:
 
 ```sh
 cargo test --release --test integration degree_forty_fibre_screen -- --ignored
@@ -184,8 +213,11 @@ The dense rational solver and its independent differential tests live in
 cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
 ```
 
-The `polytool/test-hooks` feature re-exports that guard as
-`polytool::linalg::ForcedFallback` for consumer tests. Default builds omit it.
+Consumer tests engage that guard as
+`exact_algebra::integer_elimination::ForcedFallback` through a dev-dependency on
+`exact-algebra` with the `test-hooks` feature. The library crates of Polytool
+have no test features of their own: every test build of a layer enables the
+hooks through such a dev-dependency, so all of them share one `exact-algebra`.
 
 The parallel facade (`exact_algebra::parallel`) is off by default in
 `exact-algebra`; test its parallel paths (order, first success under adversarial
@@ -237,10 +269,10 @@ record `threads` (and `jobs` where cases run concurrently); time with one job.
 
 The gate also covers `--jobs` of `bench recurrence-fixtures` (TSV and JSON, at 1, 2 and
 8 jobs, with a stress seed) and `bench real-rootedness`, and the refusal of
-`bench compare` across different `jobs`/`threads`. The `full-tests` catalog sweeps
+`bench compare` across different `jobs`/`threads`. The full-tier catalog sweeps
 (`crates/polytool-oeis/src/oeis/tests.rs`, `tests/integration/discovery_fingerprints.rs`) run their entries
 through `ordered_map` and compare results in catalog order, so
-`POLYTOOL_THREADS=8 cargo test --release -p polytool --features full-tests` and the
+`POLYTOOL_THREADS=8 cargo test --release -p polytool -- --ignored full_tests` and the
 ignored discovery sweep (`--test integration discovery_fingerprints::every_ -- --ignored`)
 use eight cores with the same verdicts; the failing entry named is the first in catalog
 order. In the discovery sweep each entry runs sequentially in its own thread when more
@@ -252,11 +284,11 @@ Run the MCP server tests:
 
 ```sh
 cargo test --manifest-path mcp/Cargo.toml
-cargo test --manifest-path mcp/Cargo.toml --features full-tests
+cargo test --manifest-path mcp/Cargo.toml -- --ignored full_tests
 ```
 
-The MCP quartic real-limit regression is enabled by its `full-tests` feature;
-the default tier keeps a small inconclusive certificate and stale-report checks.
+The MCP quartic real-limit regression is in the full test tier; the default
+tier keeps a small inconclusive certificate and stale-report checks.
 
 The build scripts keep generated output in an external cache. Both accept
 `CARGO_TARGET_DIR`, defaulting to
@@ -406,7 +438,7 @@ attestations, root-domain route enabled) and compares both with
 `tests/fixtures/discovery-report-fingerprints.tsv`; a behaviour-preserving
 change leaves every line unchanged, and a change of results re-blesses the
 file with every changed entry explained. A sample of 48 cheaper entries
-runs with `full-tests`; the ignored full sweep takes about 50 s at one thread in
+runs in the full test tier; the ignored full sweep takes about 50 s at one thread in
 release mode (about 7 s with `POLYTOOL_THREADS=8`; each entry has a limit of 120 s, `POLYTOOL_DISCOVERY_ENTRY_SECONDS`):
 
 ```text
@@ -443,7 +475,7 @@ image annihilators, right pseudo-division of large dividends) and compares
 a fingerprint of each complete output with
 `tests/fixtures/ore-algebra-workload-fingerprints.tsv`.  The Hadamard-factor
 workloads are compared only by the ignored full test; the smaller workload
-fingerprint test runs with `full-tests`. Timings (median and
+fingerprint test runs in the full test tier. Timings (median and
 minimum of `ORE_WORKLOAD_REPEAT` runs, filtered by `ORE_WORKLOAD_ONLY`):
 
 ```text
@@ -470,7 +502,7 @@ result.  The test compares a fingerprint of each complete output (every rule,
 counter and certificate, no timings) with
 `tests/fixtures/linalg-workload-fingerprints.tsv`; the slower items (the
 default-option searches and the lifts) are compared only by the ignored full
-test; the smaller workload fingerprint test runs with `full-tests`.
+test; the smaller workload fingerprint test runs in the full test tier.
 Timings (median and minimum of `LINALG_WORKLOAD_REPEAT` runs, filtered
 by `LINALG_WORKLOAD_ONLY`):
 

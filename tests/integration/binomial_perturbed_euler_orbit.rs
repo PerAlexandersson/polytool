@@ -177,75 +177,117 @@ fn check(rule: &Recurrence, seeds: &[Vec<Q>]) -> RealRootednessTheoremReport {
     .unwrap()
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn direct_rules_and_catalog_rules_prove_and_replay() {
-    for (id, s, kappa) in TARGETS {
-        let direct = check(&orbit_rule(s), &orbit_seeds(kappa));
-        assert!(direct.is_proved(), "{id}: {:?}", direct.open_hypotheses());
-        direct.verify().unwrap();
-        let conclusion = direct.conclusion.as_ref().unwrap();
-        assert_eq!(
-            conclusion
-                .root_region
-                .as_ref()
-                .unwrap()
-                .at(0)
-                .unwrap()
-                .lower,
-            Some(q(-1))
-        );
-        assert_eq!(conclusion.interlacing, Some(RowInterlacing::Strict));
-        assert!(conclusion.simple_roots);
-        assert_eq!(
-            direct.lean_declarations[0],
-            "RealRooted.strictInterl_of_orbitPerturbation_recurrence"
-        );
-        assert!(direct.reference.contains("RealRooted/issues/2513"));
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
 
-        let entry = polytool::oeis::by_id(id).unwrap();
-        let (rule, seeds) = entry.recurrence_parts().unwrap();
-        let first = entry.recurrence_first_index;
-        let report =
-            check_binomial_perturbed_euler_orbit_theorem(&rule, first, &seeds, &Default::default())
+    #[test]
+    #[ignore = "full test tier"]
+    fn direct_rules_and_catalog_rules_prove_and_replay() {
+        for (id, s, kappa) in TARGETS {
+            let direct = check(&orbit_rule(s), &orbit_seeds(kappa));
+            assert!(direct.is_proved(), "{id}: {:?}", direct.open_hypotheses());
+            direct.verify().unwrap();
+            let conclusion = direct.conclusion.as_ref().unwrap();
+            assert_eq!(
+                conclusion
+                    .root_region
+                    .as_ref()
+                    .unwrap()
+                    .at(0)
+                    .unwrap()
+                    .lower,
+                Some(q(-1))
+            );
+            assert_eq!(conclusion.interlacing, Some(RowInterlacing::Strict));
+            assert!(conclusion.simple_roots);
+            assert_eq!(
+                direct.lean_declarations[0],
+                "RealRooted.strictInterl_of_orbitPerturbation_recurrence"
+            );
+            assert!(direct.reference.contains("RealRooted/issues/2513"));
+
+            let entry = polytool::oeis::by_id(id).unwrap();
+            let (rule, seeds) = entry.recurrence_parts().unwrap();
+            let first = entry.recurrence_first_index;
+            let report = check_binomial_perturbed_euler_orbit_theorem(
+                &rule,
+                first,
+                &seeds,
+                &Default::default(),
+            )
+            .unwrap();
+            assert!(
+                report.is_proved(),
+                "{id}: {:?}; {}",
+                report.open_hypotheses(),
+                report.normal_form
+            );
+            report.verify().unwrap();
+            let certificate = report.binomial_perturbed_euler_orbit_certificate().unwrap();
+            assert_eq!(certificate.s, s.to_string());
+            assert_eq!(certificate.kappa, kappa.to_string());
+            assert!(certificate.coordinate.is_some());
+            certificate.verify(&rule, first, &seeds).unwrap();
+            let conclusion = report.conclusion.as_ref().unwrap();
+            let region = conclusion.root_region.as_ref().unwrap().at(0).unwrap();
+            assert!(region.lower.is_none());
+            assert_eq!(region.upper, Some(q(0)));
+            assert!(!region.upper_closed);
+            assert_eq!(conclusion.interlacing_from, Some(first + 1));
+
+            let parent = prove_parent_real_rootedness(
+                &ParentRecurrenceRecord {
+                    rule: &rule,
+                    seeds: &seeds,
+                    first_index: first,
+                },
+                first,
+                &[],
+                true,
+            )
+            .unwrap();
+            assert_eq!(
+                parent.route,
+                Some(VeroneseParentProofRoute::BinomialPerturbedEulerOrbit)
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn finite_exact_root_sanity_through_degree_sixty_is_not_the_proof() {
+        for (id, s, kappa) in TARGETS {
+            let entry = polytool::oeis::by_id(id).unwrap();
+            // Include the authoritative prefix rows of the three catalog rules
+            // whose recurrence seeds start at degree two: 61 checks per family.
+            let rows = entry.generate_rows(61).unwrap();
+            let expected = orbit_rule(s)
+                .generate_rows_rational(&orbit_seeds(kappa), 0, 61)
                 .unwrap();
-        assert!(
-            report.is_proved(),
-            "{id}: {:?}; {}",
-            report.open_hypotheses(),
-            report.normal_form
-        );
-        report.verify().unwrap();
-        let certificate = report.binomial_perturbed_euler_orbit_certificate().unwrap();
-        assert_eq!(certificate.s, s.to_string());
-        assert_eq!(certificate.kappa, kappa.to_string());
-        assert!(certificate.coordinate.is_some());
-        certificate.verify(&rule, first, &seeds).unwrap();
-        let conclusion = report.conclusion.as_ref().unwrap();
-        let region = conclusion.root_region.as_ref().unwrap().at(0).unwrap();
-        assert!(region.lower.is_none());
-        assert_eq!(region.upper, Some(q(0)));
-        assert!(!region.upper_closed);
-        assert_eq!(conclusion.interlacing_from, Some(first + 1));
-
-        let parent = prove_parent_real_rootedness(
-            &ParentRecurrenceRecord {
-                rule: &rule,
-                seeds: &seeds,
-                first_index: first,
-            },
-            first,
-            &[],
-            true,
-        )
-        .unwrap();
-        assert_eq!(
-            parent.route,
-            Some(VeroneseParentProofRoute::BinomialPerturbedEulerOrbit)
-        );
+            let coordinate = RecurrenceTransformation::FPolynomial {
+                schedule: DegreeSchedule::new(0, 0, 1),
+            };
+            for (m, integer) in rows.iter().enumerate() {
+                let row: Vec<Q> = integer.iter().cloned().map(Q::from_integer).collect();
+                assert!(integer.iter().all(|v| v > &BigInt::from(0)));
+                assert!(
+                    polytool::is_real_rooted_bigint_coeffs(integer),
+                    "{id}, m={m}"
+                );
+                // Positive coefficients and nonzero constant exclude [0,inf).
+                // The exact inverse Mobius map carries every negative root to
+                // (-1,0), and the degree and endpoint checks exclude added roots.
+                let mapped = coordinate.map_row(m, &row).unwrap().remove(0);
+                assert_eq!(mapped, expected[m], "{id}, m={m}");
+                assert_eq!(vec_poly::degree(&mapped), Some(m));
+                assert_eq!(vec_poly::evaluate(&mapped, &q(0)), q(1));
+                assert_eq!(
+                    vec_poly::evaluate(&mapped, &q(-1)),
+                    q(if m % 2 == 0 { 1 } else { -1 })
+                );
+            }
+        }
     }
 }
 
@@ -423,43 +465,4 @@ fn rational_parameters_common_factors_shifted_starts_and_region_requests() {
         .any(|h| h.name == "left_factor_nonzero"
             && matches!(h.status, LiftHypothesisStatus::Failed { .. })));
     report.verify().unwrap();
-}
-
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn finite_exact_root_sanity_through_degree_sixty_is_not_the_proof() {
-    for (id, s, kappa) in TARGETS {
-        let entry = polytool::oeis::by_id(id).unwrap();
-        // Include the authoritative prefix rows of the three catalog rules
-        // whose recurrence seeds start at degree two: 61 checks per family.
-        let rows = entry.generate_rows(61).unwrap();
-        let expected = orbit_rule(s)
-            .generate_rows_rational(&orbit_seeds(kappa), 0, 61)
-            .unwrap();
-        let coordinate = RecurrenceTransformation::FPolynomial {
-            schedule: DegreeSchedule::new(0, 0, 1),
-        };
-        for (m, integer) in rows.iter().enumerate() {
-            let row: Vec<Q> = integer.iter().cloned().map(Q::from_integer).collect();
-            assert!(integer.iter().all(|v| v > &BigInt::from(0)));
-            assert!(
-                polytool::is_real_rooted_bigint_coeffs(integer),
-                "{id}, m={m}"
-            );
-            // Positive coefficients and nonzero constant exclude [0,inf).
-            // The exact inverse Mobius map carries every negative root to
-            // (-1,0), and the degree and endpoint checks exclude added roots.
-            let mapped = coordinate.map_row(m, &row).unwrap().remove(0);
-            assert_eq!(mapped, expected[m], "{id}, m={m}");
-            assert_eq!(vec_poly::degree(&mapped), Some(m));
-            assert_eq!(vec_poly::evaluate(&mapped, &q(0)), q(1));
-            assert_eq!(
-                vec_poly::evaluate(&mapped, &q(-1)),
-                q(if m % 2 == 0 { 1 } else { -1 })
-            );
-        }
-    }
 }

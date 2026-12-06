@@ -31,10 +31,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
+      # build-docs.py needs a target directory outside the checkout; it rebuilds doc/.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> ../polytool-docs-target"
       - name: Install Pandoc
         run: sudo apt-get update && sudo apt-get install -y pandoc
       - name: Build and check documentation
-        run: python3 scripts/build-docs.py --output "$RUNNER_TEMP/polytool-docs"
+        run: |
+          python3 scripts/build-docs.py --output "$RUNNER_TEMP/polytool-docs" \
+            --target-dir "$GITHUB_WORKSPACE/../polytool-docs-target"
       - name: Check expected pages
         run: |
           for page in index.html README.html doc/command-reference.html api/polytool/index.html \

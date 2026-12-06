@@ -34,10 +34,6 @@ default = ["parallel"]
 # Thread-level parallelism through `polytool::parallel` (a dedicated rayon pool; the
 # runtime default is still one thread). Without it every parallel region is a loop.
 parallel = ["polytool-proofs/parallel", "polytool-combinatorics/parallel"]
-# Catalog sweeps, workload fingerprints and expensive regression checks.
-full-tests = ["polytool-proofs/full-tests", "polytool-combinatorics/full-tests"]
-# Thread-local rational-fallback testing in the shared arithmetic engine.
-test-hooks = ["polytool-proofs/test-hooks", "polytool-combinatorics/test-hooks"]
 # The programs in `examples/` (`cargo run --features examples --example NAME`). Without it
 # `cargo test` does not build and relink them after every library change; CI enables it.
 examples = []
@@ -153,5 +149,5 @@ serde_json = "1"
 # The determinism gate (tests/integration/parallel_determinism.rs) runs closures
 # under scoped thread counts and the seeded stress schedule of the test hooks.
 exact-algebra = { version = "0.1.0", path = "crates/exact-algebra", features = ["test-hooks"] }
-exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots", features = ["test-hooks"] }
+exact-real-roots = { version = "0.2.0", path = "crates/exact-real-roots" }
 ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }

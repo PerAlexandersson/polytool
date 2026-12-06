@@ -66,19 +66,15 @@ pub use total_positivity::{
     is_totally_nonnegative_neville, TotalPositivityError,
 };
 
-/// Thread-local control for exercising the extracted rational fallback paths.
-#[cfg(feature = "test-hooks")]
-#[doc(inline)]
-pub use exact_algebra::integer_elimination::ForcedFallback;
-
 type Q = crate::BigRational;
 
-#[cfg(all(test, feature = "test-hooks"))]
+#[cfg(test)]
 mod extracted_test_hooks {
-    use super::{solve_linear_system, ForcedFallback, Q};
+    use super::{solve_linear_system, Q};
+    use exact_algebra::integer_elimination::ForcedFallback;
 
     #[test]
-    fn fallback_hook_reexport_preserves_exact_solutions() {
+    fn forced_rational_fallback_preserves_exact_solutions() {
         let a = vec![vec![Q::from_integer(3.into())]];
         let b = vec![Q::from_integer(2.into())];
         let _guard = ForcedFallback::engage();

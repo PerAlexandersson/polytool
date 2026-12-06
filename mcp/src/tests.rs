@@ -126,35 +126,37 @@ fn bkw_certificate_tool_uses_exact_library_and_limits() {
     certificate.verify().unwrap();
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "expensive BKW regression; run with --features full-tests"
-)]
-fn bkw_certificate_tool_real_limit_spectrum_alone_is_inconclusive() {
-    let recurrence = json!({"schema":"polytool.recurrence.v1","first_index":0,
-    "initial_polynomials":[["1"],["0","1"],["-1","0","1"],["0","-2","0","1"]],
-    "recurrence":{"terms":[
-        {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}},
-        {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}},
-        {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
-    ]}});
-    let server = PolynomialToolsServer::new();
-    let Json(report) = server
-        .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
-            recurrence_json: recurrence.into(),
-            maximum_row_index: Some(8),
-            circle_radius: None,
-        }))
-        .unwrap();
-    assert_eq!(report["result"], "inconclusive");
-    assert_eq!(report["limit_set_status"], "real_limit_set");
-    assert_eq!(report["toeplitz_region"]["limit_real"], true);
-    assert_eq!(report["conditional_on"], json!([]));
-    assert!(report["proof_route"].is_null());
-    let certificate: polytool::bkw::certified::CertificationReport =
-        serde_json::from_value(report).unwrap();
-    certificate.verify().unwrap();
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier: expensive BKW regression"]
+    fn bkw_certificate_tool_real_limit_spectrum_alone_is_inconclusive() {
+        let recurrence = json!({"schema":"polytool.recurrence.v1","first_index":0,
+        "initial_polynomials":[["1"],["0","1"],["-1","0","1"],["0","-2","0","1"]],
+        "recurrence":{"terms":[
+            {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}},
+            {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}},
+            {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
+        ]}});
+        let server = PolynomialToolsServer::new();
+        let Json(report) = server
+            .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
+                recurrence_json: recurrence.into(),
+                maximum_row_index: Some(8),
+                circle_radius: None,
+            }))
+            .unwrap();
+        assert_eq!(report["result"], "inconclusive");
+        assert_eq!(report["limit_set_status"], "real_limit_set");
+        assert_eq!(report["toeplitz_region"]["limit_real"], true);
+        assert_eq!(report["conditional_on"], json!([]));
+        assert!(report["proof_route"].is_null());
+        let certificate: polytool::bkw::certified::CertificationReport =
+            serde_json::from_value(report).unwrap();
+        certificate.verify().unwrap();
+    }
 }
 
 #[test]

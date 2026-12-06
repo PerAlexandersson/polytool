@@ -17,9 +17,3 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 needless_range_loop = "allow"
-
-# No-op features, so that the standalone CI loop over `crates/polytool-*` can pass
-# the same feature flags to every crate.
-[features]
-full-tests = []
-test-hooks = []

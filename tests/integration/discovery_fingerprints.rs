@@ -11,8 +11,8 @@
 //! gate for refactorings of the theorem routes: a behaviour-preserving
 //! change must leave every fingerprint unchanged.
 //!
-//! With `full-tests`, the sample test compares a fixed sample of 48 cheaper entries; the ignored
-//! full test compares all of them, with a limit per entry.  Re-bless only for
+//! In the full test tier (`-- --ignored full_tests`), the sample test compares a fixed sample
+//! of 48 cheaper entries; the ignored full test compares all of them, with a limit per entry.  Re-bless only for
 //! an intentional change of results:
 //!
 //! ```text
@@ -245,18 +245,20 @@ fn check_entries(entries: Vec<&'static OeisSequenceDefinition>) {
     assert!(checked > 0);
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn sample_of_catalog_entries_matches_recorded_fingerprints() {
-    check_entries(
-        SAMPLE
-            .iter()
-            .map(|id| by_id(id).unwrap_or_else(|| panic!("{id} left the catalog")))
-            .collect(),
-    );
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn sample_of_catalog_entries_matches_recorded_fingerprints() {
+        check_entries(
+            SAMPLE
+                .iter()
+                .map(|id| by_id(id).unwrap_or_else(|| panic!("{id} left the catalog")))
+                .collect(),
+        );
+    }
 }
 
 #[test]

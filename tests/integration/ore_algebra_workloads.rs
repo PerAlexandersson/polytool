@@ -505,13 +505,15 @@ fn compare_fingerprints(include_slow: bool) {
     assert_eq!(computed, expected);
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn ore_algebra_workload_outputs_are_unchanged() {
-    compare_fingerprints(false);
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn ore_algebra_workload_outputs_are_unchanged() {
+        compare_fingerprints(false);
+    }
 }
 
 /// Also the slow workloads; blesses with `POLYTOOL_BLESS_ORE_WORKLOADS=1`.

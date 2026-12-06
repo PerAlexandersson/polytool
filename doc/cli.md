@@ -700,9 +700,9 @@ default (`case family kind degree coeff_bits expected verdict status repeat
 min_us median_us`, plus `ratio_vs_baseline` with `--baseline`) or JSON
 (`polytool.bench.real-rootedness.v2`, which adds `jobs` and `threads` to v1).  The suite
 is deterministic; only the timings vary.  The `--quick` mode is exercised by
-`crates/polytool-cli/tests/integration/cli_bench_real_rootedness.rs`, so
-`cargo test --features full-tests` of the `polytool-cli` package catches verdict
-regressions.  Saved timing runs are not checked in; keep them next to the
+`crates/polytool-cli/tests/integration/cli_bench_real_rootedness.rs`, so the
+full test tier of the `polytool-cli` package (`cargo test -- --ignored
+full_tests`) catches verdict regressions.  Saved timing runs are not checked in; keep them next to the
 other results under `bench-results/`.
 
 Time the exact arithmetic kernels (`bench kernels`):

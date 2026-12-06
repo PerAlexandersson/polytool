@@ -975,69 +975,71 @@ fn assert_same_transport(rule: &Recurrence, transformation: &RecurrenceTransform
     }
 }
 
-/// The forward rules of the `ore-algebra` substitutions agree exactly with
-/// the former chain-rule transport on the registry's examples and on every
-/// rule of the bundled OEIS catalog, for every coordinate map (increasing,
-/// constant and decreasing schedules; Möbius maps with and without a pole).
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn substitution_transport_equals_the_chain_rule_transport() {
-    let mut rules = vec![
-        (eulerian_rule(), 1),
-        (
-            Recurrence {
-                terms: vec![
-                    term(1, 0, bivar(&[&[1], &[0, 1]])),
-                    term(1, 1, bivar(&[&[2, 0, -1]])),
-                    term(2, 2, bivar(&[&[0], &[0, 0, -1]])),
-                ],
-                denominator: None,
-                inhomogeneous: None,
-            },
-            2,
-        ),
-        (
-            Recurrence {
-                terms: vec![
-                    term(1, 1, bivar(&[&[0, 1]])).with_sign(RecurrenceSign::AlternatingN),
-                    term(1, 0, bivar(&[&[0, 0, 1], &[1]])),
-                ],
-                denominator: Some(bivar(&[&[1], &[1]])),
-                inhomogeneous: Some(bivar(&[&[1], &[0, 1]])),
-            },
-            0,
-        ),
-        (
-            Recurrence {
-                terms: vec![
-                    term(1, 1, bivar(&[&[0, 1]])),
-                    term(1, 0, bivar(&[&[0], &[1]])),
-                ],
-                denominator: Some(bivar(&[&[0, 1, 2], &[1, 0, 1]])),
-                inhomogeneous: Some(bivar(&[&[0, 0, 0, 1]])),
-            },
-            1,
-        ),
-    ];
-    for entry in crate::oeis::catalog() {
-        if let Ok((rule, _)) = entry.recurrence_parts() {
-            rules.push((rule, entry.recurrence_first_index));
-        }
-    }
-    assert!(rules.len() > 100);
-    let mut transported = 0;
-    let mut total = 0;
-    for (rule, origin) in &rules {
-        for transformation in comparison_maps(*origin) {
-            total += 1;
-            if assert_same_transport(rule, &transformation) {
-                transported += 1;
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    /// The forward rules of the `ore-algebra` substitutions agree exactly with
+    /// the former chain-rule transport on the registry's examples and on every
+    /// rule of the bundled OEIS catalog, for every coordinate map (increasing,
+    /// constant and decreasing schedules; Möbius maps with and without a pole).
+    #[test]
+    #[ignore = "full test tier"]
+    fn substitution_transport_equals_the_chain_rule_transport() {
+        let mut rules = vec![
+            (eulerian_rule(), 1),
+            (
+                Recurrence {
+                    terms: vec![
+                        term(1, 0, bivar(&[&[1], &[0, 1]])),
+                        term(1, 1, bivar(&[&[2, 0, -1]])),
+                        term(2, 2, bivar(&[&[0], &[0, 0, -1]])),
+                    ],
+                    denominator: None,
+                    inhomogeneous: None,
+                },
+                2,
+            ),
+            (
+                Recurrence {
+                    terms: vec![
+                        term(1, 1, bivar(&[&[0, 1]])).with_sign(RecurrenceSign::AlternatingN),
+                        term(1, 0, bivar(&[&[0, 0, 1], &[1]])),
+                    ],
+                    denominator: Some(bivar(&[&[1], &[1]])),
+                    inhomogeneous: Some(bivar(&[&[1], &[0, 1]])),
+                },
+                0,
+            ),
+            (
+                Recurrence {
+                    terms: vec![
+                        term(1, 1, bivar(&[&[0, 1]])),
+                        term(1, 0, bivar(&[&[0], &[1]])),
+                    ],
+                    denominator: Some(bivar(&[&[0, 1, 2], &[1, 0, 1]])),
+                    inhomogeneous: Some(bivar(&[&[0, 0, 0, 1]])),
+                },
+                1,
+            ),
+        ];
+        for entry in crate::oeis::catalog() {
+            if let Ok((rule, _)) = entry.recurrence_parts() {
+                rules.push((rule, entry.recurrence_first_index));
             }
         }
+        assert!(rules.len() > 100);
+        let mut transported = 0;
+        let mut total = 0;
+        for (rule, origin) in &rules {
+            for transformation in comparison_maps(*origin) {
+                total += 1;
+                if assert_same_transport(rule, &transformation) {
+                    transported += 1;
+                }
+            }
+        }
+        // Only additive terms under index-dependent factors are rejected.
+        assert!(transported * 10 > total * 9, "{transported} of {total}");
     }
-    // Only additive terms under index-dependent factors are rejected.
-    assert!(transported * 10 > total * 9, "{transported} of {total}");
 }
