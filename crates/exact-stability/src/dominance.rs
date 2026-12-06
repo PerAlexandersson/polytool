@@ -139,17 +139,6 @@ impl CharacteristicPolynomial {
             t_coefficients: self.t_coefficients[order..].to_vec(),
         }
     }
-
-    /// Coefficient `c_j` at a rational parameter value.
-    pub fn specialize_at_rational(&self, x: &Q) -> Vec<Q> {
-        let mut values: Vec<Q> = self
-            .t_coefficients
-            .iter()
-            .map(|c| univariate::evaluate(c, x))
-            .collect();
-        univariate::trim(&mut values);
-        values
-    }
 }
 
 impl fmt::Display for CharacteristicPolynomial {

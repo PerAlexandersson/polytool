@@ -154,7 +154,7 @@ fn run(script: &str, solver: &SmtSolverCommand) -> SmtVerdict {
 }
 
 /// Parse `sat`/`unsat`/`unknown` and a `(get-model)` response.
-pub fn parse_output(output: &str) -> SmtVerdict {
+fn parse_output(output: &str) -> SmtVerdict {
     let mut lines = output.lines().map(str::trim).filter(|l| !l.is_empty());
     let Some(first) = lines.next() else {
         return SmtVerdict::Error("empty solver output".into());

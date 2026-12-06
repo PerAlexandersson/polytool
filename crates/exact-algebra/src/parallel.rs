@@ -395,20 +395,6 @@ pub enum ItemOutcome<R> {
     Failure(R),
 }
 
-impl<R> ItemOutcome<R> {
-    /// Whether this is a [`ItemOutcome::Success`].
-    pub fn is_success(&self) -> bool {
-        matches!(self, Self::Success(_))
-    }
-
-    /// The record of the item.
-    pub fn into_record(self) -> R {
-        match self {
-            Self::Success(record) | Self::Failure(record) => record,
-        }
-    }
-}
-
 /// The committed part of an [`ordered_first_success`] search.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstSuccess<R> {
@@ -850,7 +836,7 @@ mod backend {
                                 watermark: Some(watermark),
                             };
                             let outcome = evaluate(item, &cancellation);
-                            if outcome.is_success() {
+                            if matches!(outcome, ItemOutcome::Success(_)) {
                                 watermark.fetch_min(item_index, Ordering::AcqRel);
                             }
                             outcome

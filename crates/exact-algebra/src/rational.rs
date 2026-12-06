@@ -222,7 +222,8 @@ impl Rational {
 
     /// The reduced numerator and denominator when the value is stored
     /// inline, that is when they fit in `i64` and `u64`.
-    pub fn inline_parts(&self) -> Option<(i64, u64)> {
+    #[cfg(test)]
+    fn inline_parts(&self) -> Option<(i64, u64)> {
         match &self.0 {
             Inline {
                 numerator,

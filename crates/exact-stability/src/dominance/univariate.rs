@@ -61,7 +61,7 @@ pub fn count_distinct_real_roots(p: &[Q]) -> usize {
 }
 
 /// Number of distinct complex roots of a nonzero polynomial.
-pub fn count_distinct_roots(p: &[Q]) -> usize {
+fn count_distinct_roots(p: &[Q]) -> usize {
     degree(&squarefree_part(p)).unwrap_or(0)
 }
 

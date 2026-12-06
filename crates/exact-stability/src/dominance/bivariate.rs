@@ -79,7 +79,7 @@ fn pseudo_remainder(a: &[Vec<Q>], b: &[Vec<Q>]) -> BivariatePolynomial {
 
 /// Primitive gcd over `ℚ(x)` of two polynomials (primitive PRS), scaled so
 /// that its leading `t`-coefficient is monic in `x`.
-pub fn t_gcd(a: &[Vec<Q>], b: &[Vec<Q>]) -> BivariatePolynomial {
+fn t_gcd(a: &[Vec<Q>], b: &[Vec<Q>]) -> BivariatePolynomial {
     let mut first = divide_content(a);
     let mut second = divide_content(b);
     if t_degree(&first).is_none() {
@@ -113,7 +113,7 @@ fn normalize(p: BivariatePolynomial) -> BivariatePolynomial {
 
 /// Exact quotient by a divisor whose leading `t`-coefficient is a nonzero
 /// rational constant; `None` when the division is not exact.
-pub fn t_divide_exact(a: &[Vec<Q>], b: &[Vec<Q>]) -> Option<BivariatePolynomial> {
+fn t_divide_exact(a: &[Vec<Q>], b: &[Vec<Q>]) -> Option<BivariatePolynomial> {
     let db = t_degree(b)?;
     if b[db].len() != 1 {
         return None;
@@ -227,7 +227,7 @@ pub fn interpolate(points: &[Q], values: &[Q]) -> Vec<Q> {
 }
 
 /// Coefficient of `x^power`, as an ascending polynomial in `t`.
-pub fn x_power_column(p: &[Vec<Q>], power: usize) -> Vec<Q> {
+fn x_power_column(p: &[Vec<Q>], power: usize) -> Vec<Q> {
     u::trimmed(
         &p.iter()
             .map(|c| c.get(power).cloned().unwrap_or_else(Q::zero))
