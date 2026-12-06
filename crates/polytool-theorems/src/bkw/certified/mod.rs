@@ -48,6 +48,7 @@ use crate::recurrence::{
 };
 use crate::{vec_poly, BigRational as Q, Polynomial};
 use algebra::{counts, derivative_in_outer, resultant};
+use exact_algebra::parallel::{ordered_first_success, ItemOutcome, WorkEstimate};
 use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 type P = Polynomial<Q>;
@@ -233,6 +234,10 @@ pub struct CertificationReport {
     pub first_failing_row: Option<FailingRow>,
     /// Last absolute row checked, including supplied seeds.
     pub checked_through: Option<usize>,
+    /// Work limit that stopped the finite row scan before its next row.
+    /// Omitted when the requested prefix or the first counterexample was reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exhausted_row_work_budget: Option<u64>,
     /// Zero rows observed; a zero polynomial is never counted as a failing row.
     pub zero_rows: Vec<usize>,
 }
@@ -244,7 +249,11 @@ impl CertificationReport {
     /// Invalid embedded input or a mismatch in any certificate field, including
     /// a stale `conditional` verdict or a nonempty `conditional_on` field.
     pub fn verify(&self) -> Result<(), RecurrenceError> {
-        let expected = certify_recurrence(&self.recurrence, &self.options)?;
+        let expected = certify_recurrence_with_row_budget(
+            &self.recurrence,
+            &self.options,
+            self.exhausted_row_work_budget,
+        )?;
         let mut comparable = expected;
         // The endpoint/fibre field was added after the v1 wire format.  A
         // legacy report without it remains replayable; new reports carrying
@@ -277,6 +286,21 @@ pub fn certify_recurrence(
     record: &RecurrenceJson,
     options: &CertificationOptions,
 ) -> Result<CertificationReport, RecurrenceError> {
+    certify_recurrence_with_row_budget(record, options, None)
+}
+
+/// As [`certify_recurrence`], with an optional cumulative work limit for the
+/// finite row checks. A row costs the total bit length of its rational
+/// numerators and denominators (at least one unit). The first unaffordable
+/// row is left unchecked. Independent exact limit-set screens still run.
+///
+/// # Errors
+/// As [`certify_recurrence`].
+pub fn certify_recurrence_with_row_budget(
+    record: &RecurrenceJson,
+    options: &CertificationOptions,
+    row_work_budget: Option<u64>,
+) -> Result<CertificationReport, RecurrenceError> {
     let (rule, first, seeds) = record.to_recurrence_parts()?;
     if let Some(r) = &options.circle_radius {
         if parse_rational_coeff(r).map_err(RecurrenceError::from)? <= Q::zero() {
@@ -304,6 +328,7 @@ pub fn certify_recurrence(
         amplitude_resultant: None,
         first_failing_row: None,
         checked_through: None,
+        exhausted_row_work_budget: None,
         zero_rows: Vec::new(),
     };
     let gf = match rational_generating_function(&rule, first, &seeds) {
@@ -487,30 +512,8 @@ pub fn certify_recurrence(
                 .checked_sub(first)
                 .and_then(|n| n.checked_add(1))
                 .ok_or_else(|| RecurrenceError::InvalidInput("row count overflow".into()))?;
-            for (position, row) in rule
-                .generate_rows_rational_iter(&seeds, first)
-                .take(count)
-                .enumerate()
-            {
-                crate::recurrence::check_interruption()?;
-                let index = first + position;
-                let p = P::new(row.map_err(|e| RecurrenceError::InvalidInput(e.to_string()))?);
-                report.checked_through = Some(index);
-                if p.is_zero() {
-                    report.zero_rows.push(index);
-                    continue;
-                }
-                if !crate::real_rootedness::is_real_rooted_bigint_coeffs(
-                    &vec_poly::clear_denominators(p.coeffs()),
-                ) {
-                    report.first_failing_row = Some(FailingRow {
-                        index,
-                        coefficients: encode(&p),
-                        root_counts: counts(&p),
-                    });
-                    break;
-                }
-            }
+            let rows = rule.generate_rows_rational_iter(&seeds, first).take(count);
+            scan_finite_rows(&mut report, rows, first, row_work_budget)?;
         }
         crate::recurrence::check_interruption()?;
         if let Some(screen) = endpoint::certify_from_denominator(&d)? {
@@ -558,8 +561,109 @@ pub fn certify_recurrence(
             report.reason="general-order or unsupported amplitude geometry: exact limit-set decision inconclusive; finite rows are separate evidence; use the floating scout only as evidence".into();
         }
     }
+    if report.exhausted_row_work_budget.is_some() {
+        report
+            .reason
+            .push_str(" (finite row scan: not refuted within budget)");
+    }
     crate::recurrence::check_interruption()?;
     Ok(report)
+}
+
+enum CheckedRow {
+    Real,
+    Zero,
+    Nonreal(P),
+}
+
+fn check_finite_row(
+    row: Result<Vec<Q>, crate::recurrence::RecurrenceEvaluationError>,
+) -> Result<CheckedRow, RecurrenceError> {
+    crate::recurrence::check_interruption()?;
+    let p = P::new(row.map_err(|error| RecurrenceError::InvalidInput(error.to_string()))?);
+    if p.is_zero() {
+        Ok(CheckedRow::Zero)
+    } else if crate::real_rootedness::is_real_rooted_bigint_coeffs(&vec_poly::clear_denominators(
+        p.coeffs(),
+    )) {
+        Ok(CheckedRow::Real)
+    } else {
+        Ok(CheckedRow::Nonreal(p))
+    }
+}
+
+/// Charge rows on the producer thread, then commit exact checks in index order.
+fn scan_finite_rows(
+    report: &mut CertificationReport,
+    rows: impl Iterator<Item = Result<Vec<Q>, crate::recurrence::RecurrenceEvaluationError>>,
+    first: usize,
+    budget: Option<u64>,
+) -> Result<(), RecurrenceError> {
+    let mut remaining = budget;
+    let mut exhausted = false;
+    let mut rows = rows
+        .take_while(|row| {
+            // Stop producing speculative rows as soon as the caller interrupts.
+            // certify_recurrence checks the flag again before the next stage.
+            if crate::parallel::interruption_requested() {
+                return false;
+            }
+            let (Some(left), Ok(row)) = (&mut remaining, row) else {
+                return true;
+            };
+            let cost = row
+                .iter()
+                .fold(0u64, |sum, c| {
+                    sum.saturating_add(c.numer().bits())
+                        .saturating_add(c.denom().bits())
+                })
+                .max(1);
+            if let Some(after) = left.checked_sub(cost) {
+                *left = after;
+                true
+            } else {
+                exhausted = true;
+                false
+            }
+        })
+        .fuse();
+    // Discard passing records a window at a time even for a very deep explicit scan.
+    let window = crate::parallel::region_thread_count().saturating_mul(4);
+    let mut indices = first..=report.options.maximum_row_index;
+    loop {
+        let search = ordered_first_success(
+            rows.by_ref().take(window),
+            window,
+            WorkEstimate::heavy(),
+            |row, _| match check_finite_row(row) {
+                pass @ Ok(CheckedRow::Real | CheckedRow::Zero) => ItemOutcome::Failure(pass),
+                stop => ItemOutcome::Success(stop),
+            },
+        );
+        let done = search.success_index.is_some() || search.records.len() < window;
+        for (row, index) in search.records.into_iter().zip(&mut indices) {
+            match row? {
+                CheckedRow::Real => {}
+                CheckedRow::Zero => report.zero_rows.push(index),
+                CheckedRow::Nonreal(p) => {
+                    report.first_failing_row = Some(FailingRow {
+                        index,
+                        coefficients: encode(&p),
+                        root_counts: counts(&p),
+                    });
+                }
+            }
+            report.checked_through = Some(index);
+        }
+        if done {
+            break;
+        }
+    }
+    // A speculative window may already have reached the limit beyond a witness.
+    if exhausted && report.first_failing_row.is_none() {
+        report.exhausted_row_work_budget = budget;
+    }
+    Ok(())
 }
 
 fn scalar_monomial_symbol(d: &[P]) -> bool {

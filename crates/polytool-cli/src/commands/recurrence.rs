@@ -603,7 +603,7 @@ pub(crate) const RECURRENCE_PROVE: CommandSpec = CommandSpec {
     usage: &[
         "recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] \
          [--max-representation-candidates N] [--max-lift-candidates N] \
-         [--max-affine-coordinates N]",
+         [--max-affine-coordinates N] [--max-refutation-row-index N]",
         "recurrence prove --verify < proof.json",
     ],
     description: r#"Discover general proofs for a recurrence and seeds; no named-sequence lookup.
@@ -801,10 +801,16 @@ transformed records), and structural closure chains; takes no search flags."#,
             "Coordinates x = a u + b tried by the affine-coordinate stage (0: off)",
         )
         .default("8"),
+        option(
+            "max-refutation-row-index",
+            "N",
+            "Scan through absolute row N without the automatic refutation work budget",
+        ),
         switch("verify", "Replay the recorded routes of a report from stdin; no search flags"),
     ],
     details: r#"After every proof route fails, stationary recurrences receive a separate exact
-BKW/row refutation stage. Status refuted carries bkw_refutation with a replayable
+BKW/row refutation stage with a cumulative coefficient-work budget.
+--max-refutation-row-index requests a deeper or shorter scan. Status refuted carries bkw_refutation with a replayable
 certificate. A real limit set alone never supplies a proof; a refutation never
 replaces a successful proof. See bkw certify for all-row theorem proofs and exact
 limit-set decisions.

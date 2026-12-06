@@ -197,6 +197,11 @@ impl RecurrenceProofDiscoveryReport {
             refuted: (self.status == "refuted").then_some(true),
             near_misses: vec![],
         };
+        if self.bkw_budget_stop.is_some() {
+            summary
+                .conclusion
+                .push_str(" Refutation scan: not refuted within budget.");
+        }
         if self.status != "refuted" {
             match self.proof_source() {
                 Some(ProofSource::Attempts(stage, attempts)) => {

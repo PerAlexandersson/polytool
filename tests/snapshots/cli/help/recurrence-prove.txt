@@ -163,7 +163,7 @@ entry. --verify replays the recorded routes of a report from standard input
 certificates with their parent reports, the affine coordinates with their
 transformed records), and structural closure chains; takes no search flags.
 
-Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N]
+Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N] [--max-refutation-row-index N]
        polytool recurrence prove --verify < proof.json
 
 Options:
@@ -179,6 +179,8 @@ Options:
           Catalog/structural lift candidates (0: off; structural cap 6) [default: 6]
       --max-affine-coordinates <N>
           Coordinates x = a u + b tried by the affine-coordinate stage (0: off) [default: 8]
+      --max-refutation-row-index <N>
+          Scan through absolute row N without the automatic refutation work budget
       --verify
           Replay the recorded routes of a report from stdin; no search flags
   -h, --help
@@ -198,10 +200,11 @@ Input:
 
 Details:
   After every proof route fails, stationary recurrences receive a separate exact
-  BKW/row refutation stage. Status refuted carries bkw_refutation with a
-  replayable certificate. A real limit set alone never supplies a proof; a
-  refutation never replaces a successful proof. See bkw certify for all-row
-  theorem proofs and exact limit-set decisions.
+  BKW/row refutation stage with a cumulative coefficient-work budget.
+  --max-refutation-row-index requests a deeper or shorter scan. Status refuted
+  carries bkw_refutation with a replayable certificate. A real limit set alone
+  never supplies a proof; a refutation never replaces a successful proof. See bkw
+  certify for all-row theorem proofs and exact limit-set decisions.
 
   JSON output is polytool.recurrence-proof-discovery.v1. Its trivially_real_rooted
   is true when the supplied (not fitted) rule is B(n) P_n = A(x,n) P_(n-k) and

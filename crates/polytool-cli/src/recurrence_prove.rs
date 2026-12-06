@@ -33,6 +33,7 @@ fn run(args: &[String]) -> Result<bool, String> {
     let representations: Option<usize> = arguments.value("max-representation-candidates");
     let lifts: Option<usize> = arguments.value("max-lift-candidates");
     let affine: Option<usize> = arguments.value("max-affine-coordinates");
+    let refutation_index: Option<usize> = arguments.value("max-refutation-row-index");
     let json = arguments.switch("json");
     let verify = arguments.switch("verify");
     if verify {
@@ -42,6 +43,7 @@ fn run(args: &[String]) -> Result<bool, String> {
             || representations.is_some()
             || lifts.is_some()
             || affine.is_some()
+            || refutation_index.is_some()
         {
             return Err("--verify cannot be combined with search flags".into());
         }
@@ -106,7 +108,11 @@ fn run(args: &[String]) -> Result<bool, String> {
         },
     )
     .map_err(error_text)?;
-    report.refute_if_possible().map_err(error_text)?;
+    match refutation_index {
+        Some(index) => report.refute_if_possible_through(index),
+        None => report.refute_if_possible(),
+    }
+    .map_err(error_text)?;
     if json {
         println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {

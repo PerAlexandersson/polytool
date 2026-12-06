@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Proof discovery reports “not refuted within budget” when its automatic row scan
+  exhausts its work limit. Use `recurrence prove --max-refutation-row-index N`
+  for an explicit scan. BKW and exponential first-failure scans now check rows
+  in parallel and report the same first counterexample at every thread count.
+
 - Breaking (MCP): one convention for recurrence records. Every tool returns
   `recurrence_json` as a JSON object, and every tool that takes one
   (`generate_recurrence_rows`, `recurrence_theorems`,

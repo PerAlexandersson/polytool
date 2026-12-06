@@ -419,3 +419,72 @@ fn benchmark_comparison_refuses_runs_with_different_parallelism() {
     assert_eq!(different.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&different.stderr).contains("different parallelism"));
 }
+
+#[test]
+fn first_failure_scans_commit_the_same_prefix_at_one_and_four_threads() {
+    // The recurrence first fails at 11, and the exponential family at 6.
+    let record = serde_json::json!({
+        "schema": "polytool.recurrence.v1", "first_index": 0,
+        "initial_polynomials": [["1"], ["0","1"], ["0","0","1"], ["0","0","0","1"]],
+        "recurrence": {"terms": [
+            {"offset":3,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","0","0","1"]]}},
+            {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","0","0","-1"]]}}
+        ]}
+    })
+    .to_string();
+    // Rank 0 has a valid reference. An invalid reference at rank 7 is
+    // outside the committed prefix even if its worker finishes first.
+    let exponential = serde_json::json!({
+        "family": {
+            "unmarked": {"kind": "sizes", "sizes": [1]},
+            "marked": {"kind": "finite", "weights": ["0", "2", "0", "0", "0", "720"]}
+        },
+        "rows": (0..=18).collect::<Vec<_>>(),
+        "check": "first_failure",
+        "finite_rank": [{"index": 0, "reference": ["1"]}, {"index": 7, "reference": []}]
+    })
+    .to_string();
+    for (args, input, failure_pointer, expected) in [
+        (
+            vec![
+                "recurrence",
+                "prove",
+                "--max-start-delay",
+                "0",
+                "--max-lift-candidates",
+                "0",
+                "--max-representation-candidates",
+                "0",
+                "--max-affine-coordinates",
+                "0",
+                "--json",
+            ],
+            record.as_str(),
+            "/bkw_refutation/first_failing_row/index",
+            11,
+        ),
+        (
+            vec!["exp-rows", "--input", "-", "--json"],
+            exponential.as_str(),
+            "/first_failure/index",
+            6,
+        ),
+    ] {
+        let run = |threads| {
+            let mut invocation = vec!["--threads", threads];
+            invocation.extend_from_slice(&args);
+            crate::common::run_polytool(&invocation, input)
+        };
+        let serial = run("1");
+        assert_eq!(serial.status.code(), Some(1), "{serial:?}");
+        let report: Value = serde_json::from_slice(&serial.stdout).unwrap();
+        assert_eq!(report.pointer(failure_pointer).unwrap(), expected);
+        if let Some(rows) = report["rows"].as_array() {
+            assert_eq!(rows.last().unwrap()["index"], expected);
+            assert_eq!(report["finite_rank"].as_array().unwrap().len(), 1);
+        }
+        let parallel = run("4");
+        assert_eq!(parallel.status.code(), Some(1), "{parallel:?}");
+        assert_eq!(serial.stdout, parallel.stdout);
+    }
+}

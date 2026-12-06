@@ -303,6 +303,9 @@ pub struct RecurrenceProofDiscoveryReport {
     /// A finite counterexample does not assert a nonreal BKW limit set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bkw_refutation: Option<Box<crate::bkw::certified::CertificationReport>>,
+    /// Inconclusive late scan stopped by its row-work limit, with its checked prefix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bkw_budget_stop: Option<Box<crate::bkw::certified::CertificationReport>>,
 }
 
 /// Try all supported general theorem families, independently of sequence names.
@@ -424,6 +427,7 @@ pub fn discover_recurrence_proofs_with_stage_options(
         affine_coordinates: None,
         closure_lifts: None,
         bkw_refutation: None,
+        bkw_budget_stop: None,
     };
     let inhomogeneous = rule.inhomogeneous.as_ref().is_some_and(|g| !g.is_zero());
     // An interrupted computation skips every later stage; its caller discards
@@ -636,17 +640,49 @@ impl RecurrenceProofDiscoveryReport {
     /// # Errors
     /// Invalid recurrence data or exact certification failure.
     pub fn refute_if_possible(&mut self) -> Result<(), RecurrenceError> {
+        // About 64 kbits of cumulative rational coefficient data. Cheap rows
+        // can still reach index 200, while rapidly growing rows stop earlier.
+        self.refute_with_limits(Default::default(), Some(65_536))
+    }
+
+    /// Run the late refutation stage through an explicit absolute index,
+    /// without the automatic coefficient-work limit.
+    ///
+    /// # Errors
+    /// Invalid recurrence data or exact certification failure.
+    pub fn refute_if_possible_through(
+        &mut self,
+        maximum_row_index: usize,
+    ) -> Result<(), RecurrenceError> {
+        self.refute_with_limits(
+            crate::bkw::certified::CertificationOptions {
+                maximum_row_index,
+                ..Default::default()
+            },
+            None,
+        )
+    }
+
+    fn refute_with_limits(
+        &mut self,
+        options: crate::bkw::certified::CertificationOptions,
+        budget: Option<u64>,
+    ) -> Result<(), RecurrenceError> {
         if self.status == "proved" || self.bkw_refutation.is_some() {
             return Ok(());
         }
-        let certificate = crate::bkw::certified::certify_recurrence(
+        let certificate = crate::bkw::certified::certify_recurrence_with_row_budget(
             &self.recurrence,
-            &crate::bkw::certified::CertificationOptions::default(),
+            &options,
+            budget,
         )?;
+        self.bkw_budget_stop = None;
         if certificate.result == "refuted" {
             self.bkw_refutation = Some(Box::new(certificate));
-            self.finish_summary(self.not_applicable_reason.clone());
+        } else if certificate.exhausted_row_work_budget.is_some() {
+            self.bkw_budget_stop = Some(Box::new(certificate));
         }
+        self.finish_summary(self.not_applicable_reason.clone());
         Ok(())
     }
     /// Fill `status`, `statement`, `real_rooted_from_index` and
@@ -702,6 +738,13 @@ impl RecurrenceProofDiscoveryReport {
             if let Some(row) = &certificate.first_failing_row {
                 statement.push_str(&format!(" First failing row: P_{}.", row.index));
             }
+        }
+        if let Some(scan) = &self.bkw_budget_stop {
+            statement.push_str(" Refutation scan: not refuted within budget");
+            if let Some(index) = scan.checked_through {
+                statement.push_str(&format!(" (checked through P_{index})"));
+            }
+            statement.push('.');
         }
         if let Some(from) = from {
             statement.push_str(&format!(
@@ -796,6 +839,17 @@ impl RecurrenceProofDiscoveryReport {
             if proof_only.status == "proved" {
                 return failed("a BKW refutation cannot replace a proof");
             }
+        }
+        if let Some(scan) = &self.bkw_budget_stop {
+            if scan.recurrence != self.recurrence
+                || scan.result != "inconclusive"
+                || scan.exhausted_row_work_budget.is_none()
+                || self.bkw_refutation.is_some()
+                || self.status == "proved"
+            {
+                return failed("invalid budget-stopped refutation scan");
+            }
+            scan.verify()?;
         }
         if self.schema != RECURRENCE_PROOF_DISCOVERY_SCHEMA {
             return failed("unsupported discovery schema");

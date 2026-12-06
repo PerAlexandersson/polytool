@@ -2,6 +2,7 @@
 use super::*;
 use crate::{check_weak_interlacing_bigint_coeffs, is_real_rooted_bigint_coeffs, root_count};
 use exact_algebra::denominators::clear_row_denominators;
+use exact_algebra::parallel::{ordered_first_success, ItemOutcome, WorkEstimate};
 use num_bigint::BigInt;
 
 /// Finite property to check; first-failure stops at the first non-real-rooted row.
@@ -164,8 +165,8 @@ pub struct ExponentialRowsReport {
 
 /// Generate/check selected rows in process. Dense ranges stream the insertion
 /// iterator; sparse selections share scalar extraction tables. `first_failure`
-/// refers only to the requested ranks, and stops without generating later rows
-/// on a dense selection. Interlacing accepts either orientation and records both.
+/// refers only to the requested ranks. On a dense selection, parallel checks
+/// may generate a window ahead, but only the prefix through the failure is reported. Interlacing accepts either orientation and records both.
 pub fn check_exponential_rows(
     request: &ExponentialRowsRequest,
 ) -> Result<ExponentialRowsReport, ExponentialRowError> {
@@ -213,6 +214,45 @@ pub fn check_exponential_rows(
         routes: exponential_row_routes(&request.family)?,
         finite_rank: vec![],
     };
+    let describe_row = |index, row: &[Q], real_rooted| {
+        let certificates = request
+            .finite_rank
+            .iter()
+            .filter(|reference| reference.index == index)
+            .map(|reference| certify_finite_rank(row, reference))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok::<_, ExponentialRowError>((
+            ExponentialRowResult {
+                index,
+                degree: vec_poly::degree(row),
+                coefficients: (!request.summary).then(|| strings(row)),
+                real_rooted,
+            },
+            certificates,
+        ))
+    };
+    if request.check == ExponentialRowCheck::FirstFailure {
+        let search = ordered_first_success(input, 0, WorkEstimate::heavy(), |(index, row), _| {
+            let p = clear_row_denominators(&row).0;
+            let rooted = is_real_rooted_bigint_coeffs(&p);
+            let record = describe_row(index, &row, Some(rooted))
+                .map(|(row, certificates)| (row, certificates, (!rooted).then_some(p)));
+            if !rooted || record.is_err() {
+                ItemOutcome::Success(record)
+            } else {
+                ItemOutcome::Failure(record)
+            }
+        });
+        for record in search.records {
+            let (row, certificates, counterexample) = record?;
+            if let Some(p) = counterexample {
+                report.first_failure = Some(failure(row.index, &p, None));
+            }
+            report.rows.push(row);
+            report.finite_rank.extend(certificates);
+        }
+        return Ok(report);
+    }
     let mut previous: Option<(usize, Vec<BigInt>)> = None;
     for (index, row) in input {
         let p = clear_row_denominators(&row).0;
@@ -241,21 +281,10 @@ pub fn check_exponential_rows(
                 }
             }
         }
-        for reference in request.finite_rank.iter().filter(|r| r.index == index) {
-            report
-                .finite_rank
-                .push(certify_finite_rank(&row, reference)?);
-        }
-        report.rows.push(ExponentialRowResult {
-            index,
-            degree: vec_poly::degree(&row),
-            coefficients: (!request.summary).then(|| strings(&row)),
-            real_rooted: rooted,
-        });
+        let (result, certificates) = describe_row(index, &row, rooted)?;
+        report.rows.push(result);
+        report.finite_rank.extend(certificates);
         previous = Some((index, p));
-        if rooted == Some(false) && request.check == ExponentialRowCheck::FirstFailure {
-            break;
-        }
     }
     Ok(report)
 }

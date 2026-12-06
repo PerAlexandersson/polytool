@@ -483,3 +483,54 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
         Some(2)
     );
 }
+
+#[test]
+fn budget_stop_is_inconclusive_replayable_and_can_be_overridden() {
+    let entry = run(&["oeis", "info", "A177970", "--json"], "");
+    let entry: serde_json::Value = serde_json::from_slice(&entry.stdout).unwrap();
+    let input = entry["recurrence_data"].to_string();
+    let scan = |extra: &[&str]| {
+        let mut args = vec![
+            "recurrence",
+            "prove",
+            "--max-start-delay",
+            "0",
+            "--max-lift-candidates",
+            "0",
+            "--max-representation-candidates",
+            "0",
+            "--max-affine-coordinates",
+            "0",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        let output = run(&args, &input);
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let mut limited = scan(&["--threads", "1"]);
+    let stop = &limited["bkw_budget_stop"];
+    assert_eq!(stop["result"], "inconclusive");
+    assert!(stop["checked_through"].as_u64().unwrap() < 200);
+    assert!(limited["bkw_refutation"].is_null());
+    assert!(limited["statement"]
+        .as_str()
+        .unwrap()
+        .contains("not refuted within budget"));
+    assert_eq!(scan(&["--threads", "4"]), limited);
+    let verify = |report: &serde_json::Value| {
+        run(
+            &["recurrence", "prove", "--verify", "--json"],
+            &report.to_string(),
+        )
+        .status
+        .code()
+    };
+    assert_eq!(verify(&limited), Some(0));
+    limited["bkw_budget_stop"]["checked_through"] = 200.into();
+    assert_eq!(verify(&limited), Some(2));
+    let explicit = scan(&["--max-refutation-row-index", "0"]);
+    assert_eq!(explicit["status"], limited["status"]);
+    assert!(explicit["bkw_budget_stop"].is_null());
+    assert!(explicit["bkw_refutation"].is_null());
+}

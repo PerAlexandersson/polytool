@@ -494,6 +494,13 @@ Certification exits 0 for `proved` (or a verified replay), 1 for
 `--max-pencil-degree`); bad input or failed replay exits 2. `recurrence
 prove` exits 1 for every outcome other than `proved`.
 
+The automatic scan checks up to index 200 and charges the total bit length of
+each row's rational numerators and denominators against a cumulative budget.
+If the next row exceeds it, the report says “not refuted within budget” and
+`bkw_budget_stop.checked_through` gives the last checked index (null for an
+empty prefix). Pass `--max-refutation-row-index N` to scan up to an explicit
+absolute index without the work limit.
+
 ## Effective BKW all-index proofs
 
 ```sh
