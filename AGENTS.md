@@ -222,18 +222,19 @@
   unit, integration and help-snapshot tests). In the standalone repository the
   layers and the CLI are not workspace members: run `cargo test` for the
   facade and `cargo test --manifest-path crates/polytool-<crate>/Cargo.toml`
-  for each layer and for `polytool-cli`, as CI does. All integration modules share the single
+  for each layer and for `polytool-cli` (CI first makes the checkout one
+  workspace with `scripts/ci-workspace.py`). All integration modules share the single
   `tests/integration/main.rs` test binary and `tests/integration/common/mod.rs`
   helpers; select a module with `cargo test -p polytool --test integration
   module_name::`.
-- Adding `--features polytool/full-tests` also runs the catalog sweeps,
-  workload fingerprints and expensive regressions that the default tier
-  ignores, including the expensive BKW regressions. MCP has its own
-  `full-tests` feature for the corresponding tool regression. The full
-  pre-merge check enables both features automatically;
-  `--quick` skips tests and MSRV checks. Pre-existing explicitly ignored
-  audits, differential tests and timing runs remain opt-in, including the
-  degree-40 fibre screen even with `full-tests`. For the complete
+- The full test tier is the ignored tests in modules named `full_tests`: the
+  catalog sweeps, workload fingerprints and expensive regressions, including
+  the expensive BKW regressions and the MCP tool regression. Run it from the
+  same build with `-- --ignored full_tests` (put new expensive tests into such
+  a module; there are no test features). The full pre-merge check runs it
+  automatically; `--quick` skips tests and MSRV checks. Other explicitly
+  ignored audits, differential tests and timing runs remain opt-in, including
+  the degree-40 fibre screen. For the complete
   discovery fingerprint gate use `cargo test -p polytool --release --test
   integration discovery_fingerprints::every_ -- --ignored` without blessing.
 - Use an external `CARGO_TARGET_DIR` for generated build output. Standalone
@@ -257,7 +258,7 @@
   `cargo test --locked $P --doc`,
   `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps $P`
   and `cargo +1.82 check --locked $P`.
-- `cargo test --features full-tests --lib oeis::tests` checks the catalog data file (canonical lines,
+- `cargo test -p polytool-oeis --lib oeis::tests -- --include-ignored` checks the catalog data file (canonical lines,
   provenance tiers, recorded fingerprints) without external data.  With a
   local OEIS copy, `polytool oeis check --oeis-data DIR` re-validates every
   entry term by term.

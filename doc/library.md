@@ -279,8 +279,9 @@ bounds require `modulus > bound`. These certify uniqueness under the supplied
 bound and modular congruences. Callers must justify those mathematical premises.
 The rational reconstruction API checks its bounds, coprimality and congruence.
 
-The optional `test-hooks` feature exposes `linalg::ForcedFallback`, a
-thread-local guard for exercising rational fallback paths in consumer tests.
+The optional `test-hooks` feature of `exact-algebra` exposes
+`exact_algebra::integer_elimination::ForcedFallback`, a thread-local guard for
+exercising rational fallback paths in consumer tests.
 
 ## Deterministic parallelism
 

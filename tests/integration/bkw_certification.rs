@@ -288,36 +288,38 @@ fn exact_first_failures_at_eleven_and_seventeen() {
     report.verify().unwrap();
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "expensive BKW regression; run with --features full-tests"
-)]
-fn sparse_cubic_uses_the_tran_interval_without_claiming_a_proof() {
-    let good = record(
-        &[(1, &[0, 1]), (3, &[0, 0, -1])],
-        &[&[1], &[0, 1], &[0, 0, 1]],
-    );
-    let report = certify_recurrence(&good, &options()).unwrap();
-    assert_eq!(report.pencil.as_ref().unwrap().interval, ["0", "27/4"]);
-    assert_eq!(report.limit_set_status, LimitSetStatus::RealLimitSet);
-    assert_ne!(report.result, "proved");
-    let bad = record(&[(1, &[1, 1]), (3, &[1])], &[&[1], &[1, 1], &[1, 2, 1]]);
-    assert_eq!(
-        certify_recurrence(&bad, &options())
-            .unwrap()
-            .limit_set_status,
-        LimitSetStatus::NonrealLimitSet
-    );
-    // Even sparse order uses the same +sB sign, with endpoint 4^4/3^3.
-    let fourth = record(
-        &[(1, &[0, 1]), (4, &[-1])],
-        &[&[1], &[0, 1], &[0, 0, 1], &[0, 0, 0, 1]],
-    );
-    let report = certify_recurrence(&fourth, &options()).unwrap();
-    assert_eq!(report.pencil.as_ref().unwrap().interval, ["0", "256/27"]);
-    assert_eq!(report.limit_set_status, LimitSetStatus::NonrealLimitSet);
-    assert_eq!(report.first_failing_row.as_ref().unwrap().index, 4);
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier: expensive BKW regression"]
+    fn sparse_cubic_uses_the_tran_interval_without_claiming_a_proof() {
+        let good = record(
+            &[(1, &[0, 1]), (3, &[0, 0, -1])],
+            &[&[1], &[0, 1], &[0, 0, 1]],
+        );
+        let report = certify_recurrence(&good, &options()).unwrap();
+        assert_eq!(report.pencil.as_ref().unwrap().interval, ["0", "27/4"]);
+        assert_eq!(report.limit_set_status, LimitSetStatus::RealLimitSet);
+        assert_ne!(report.result, "proved");
+        let bad = record(&[(1, &[1, 1]), (3, &[1])], &[&[1], &[1, 1], &[1, 2, 1]]);
+        assert_eq!(
+            certify_recurrence(&bad, &options())
+                .unwrap()
+                .limit_set_status,
+            LimitSetStatus::NonrealLimitSet
+        );
+        // Even sparse order uses the same +sB sign, with endpoint 4^4/3^3.
+        let fourth = record(
+            &[(1, &[0, 1]), (4, &[-1])],
+            &[&[1], &[0, 1], &[0, 0, 1], &[0, 0, 0, 1]],
+        );
+        let report = certify_recurrence(&fourth, &options()).unwrap();
+        assert_eq!(report.pencil.as_ref().unwrap().interval, ["0", "256/27"]);
+        assert_eq!(report.limit_set_status, LimitSetStatus::NonrealLimitSet);
+        assert_eq!(report.first_failing_row.as_ref().unwrap().index, 4);
+    }
 }
 
 #[test]
@@ -417,7 +419,7 @@ fn endpoint_screen_refutes_the_degree_eight_symbol() {
 }
 
 #[test]
-#[ignore = "opt-in degree-40 exact fibre audit; run with --release -- --ignored, even with full-tests"]
+#[ignore = "opt-in degree-40 exact fibre audit; run with --release, not in the full test tier"]
 fn degree_forty_fibre_screen_refutes_after_endpoint_bound_passes() {
     let (b0, tails) = factored_symbol(
         "1.96377230193306174",

@@ -421,42 +421,44 @@ fn shared_reversal_keeps_exact_periodic_and_isolated_zero_rows() {
     }
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn target_routes_reversals_sections_and_marker_shift_compose() {
-    for id in [
-        "A098172", "A098173", "A114123", "A118424", "A118884", "A184883", "A190088", "A190152",
-        "A216182", "A277627",
-    ] {
-        eprintln!("checking {id}");
-        let entry = polytool::oeis::by_id(id).unwrap();
-        let (rule, seeds) = entry.recurrence_parts().unwrap();
-        let record = RecurrenceJson::from_recurrence_rational(
-            &rule,
-            entry.recurrence_first_index,
-            &seeds,
-            None,
-        );
-        let report = discover_recurrence_proofs(&record, &Default::default()).unwrap();
-        assert_eq!(
-            report.status,
-            "proved",
-            "{id}: {}",
-            serde_json::to_string(&report).unwrap()
-        );
-        if id == "A098172" {
-            assert!(report.alternative_representations.is_some());
-            assert!(report.catalog_lifts.is_some());
-            assert!(report.affine_coordinates.is_some());
-            assert_eq!(
-                report.attempts.last().unwrap().theorem,
-                RealRootednessTheorem::DegreeLawReversal
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn target_routes_reversals_sections_and_marker_shift_compose() {
+        for id in [
+            "A098172", "A098173", "A114123", "A118424", "A118884", "A184883", "A190088", "A190152",
+            "A216182", "A277627",
+        ] {
+            eprintln!("checking {id}");
+            let entry = polytool::oeis::by_id(id).unwrap();
+            let (rule, seeds) = entry.recurrence_parts().unwrap();
+            let record = RecurrenceJson::from_recurrence_rational(
+                &rule,
+                entry.recurrence_first_index,
+                &seeds,
+                None,
             );
+            let report = discover_recurrence_proofs(&record, &Default::default()).unwrap();
+            assert_eq!(
+                report.status,
+                "proved",
+                "{id}: {}",
+                serde_json::to_string(&report).unwrap()
+            );
+            if id == "A098172" {
+                assert!(report.alternative_representations.is_some());
+                assert!(report.catalog_lifts.is_some());
+                assert!(report.affine_coordinates.is_some());
+                assert_eq!(
+                    report.attempts.last().unwrap().theorem,
+                    RealRootednessTheorem::DegreeLawReversal
+                );
+            }
+            report.verify().unwrap();
         }
-        report.verify().unwrap();
     }
 }
 

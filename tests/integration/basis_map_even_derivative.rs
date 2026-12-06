@@ -180,63 +180,66 @@ fn even_derivative_rows_keep_the_monomial_leading_coefficient() {
     }
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn even_derivative_non_riordan_acceptance_candidates_report_identity_blockers() {
-    for (id, parent, c, reversed) in [
-        ("A318397", "A104684", ratio(&["1"], &["1", "2", "1"]), false),
-        ("A367177", "A104684", ratio(&["1"], &["1", "2", "1"]), true),
-        ("A095801", "A126216", ratio(&["1"], &["2", "3", "1"]), false),
-    ] {
-        let map = BasisMap::even_derivative(&c).unwrap();
-        let (parent, first, seeds) = catalog(parent);
-        let candidate = BasisMapLiftCandidate {
-            basis: map,
-            coefficient_family: RecurrenceJson::from_recurrence_rational(
-                &parent, first, &seeds, None,
-            ),
-        };
-        let (mut rule, n0, seeds) = catalog(id);
-        let mut rows = rule.generate_rows_rational(&seeds, n0, 16).unwrap();
-        if reversed {
-            let reversal = RecurrenceTransformation::Reversal {
-                schedule: DegreeSchedule::new(n0, rows[0].len() - 1, 1),
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn even_derivative_non_riordan_acceptance_candidates_report_identity_blockers() {
+        for (id, parent, c, reversed) in [
+            ("A318397", "A104684", ratio(&["1"], &["1", "2", "1"]), false),
+            ("A367177", "A104684", ratio(&["1"], &["1", "2", "1"]), true),
+            ("A095801", "A126216", ratio(&["1"], &["2", "3", "1"]), false),
+        ] {
+            let map = BasisMap::even_derivative(&c).unwrap();
+            let (parent, first, seeds) = catalog(parent);
+            let candidate = BasisMapLiftCandidate {
+                basis: map,
+                coefficient_family: RecurrenceJson::from_recurrence_rational(
+                    &parent, first, &seeds, None,
+                ),
             };
-            rows = rows
-                .iter()
-                .enumerate()
-                .map(|(i, row)| reversal.map_row(n0 + i, row).unwrap().remove(0))
-                .collect();
-            let TransportedRecurrence::Scalar(reversed_rule) = reversal.transport(&rule).unwrap()
-            else {
-                panic!("scalar reversal")
-            };
-            rule = reversed_rule;
+            let (mut rule, n0, seeds) = catalog(id);
+            let mut rows = rule.generate_rows_rational(&seeds, n0, 16).unwrap();
+            if reversed {
+                let reversal = RecurrenceTransformation::Reversal {
+                    schedule: DegreeSchedule::new(n0, rows[0].len() - 1, 1),
+                };
+                rows = rows
+                    .iter()
+                    .enumerate()
+                    .map(|(i, row)| reversal.map_row(n0 + i, row).unwrap().remove(0))
+                    .collect();
+                let TransportedRecurrence::Scalar(reversed_rule) =
+                    reversal.transport(&rule).unwrap()
+                else {
+                    panic!("scalar reversal")
+                };
+                rule = reversed_rule;
+            }
+            let result = certify_basis_map_lift(
+                &rule,
+                &rows,
+                n0,
+                &candidate,
+                &BasisMapLiftOptions::default(),
+            )
+            .unwrap();
+            assert!(
+                result.map_theorem.is_proved(),
+                "{id}: {:?}",
+                result.map_theorem.status
+            );
+            assert!(
+                matches!(result.identity, BasisMapIdentityStatus::Unsupported { .. }),
+                "{id}: {:?}",
+                result.identity
+            );
+            assert!(!result.is_proved());
+            eprintln!("acceptance {id}: {:?}", result.identity);
+            result.verify().unwrap();
         }
-        let result = certify_basis_map_lift(
-            &rule,
-            &rows,
-            n0,
-            &candidate,
-            &BasisMapLiftOptions::default(),
-        )
-        .unwrap();
-        assert!(
-            result.map_theorem.is_proved(),
-            "{id}: {:?}",
-            result.map_theorem.status
-        );
-        assert!(
-            matches!(result.identity, BasisMapIdentityStatus::Unsupported { .. }),
-            "{id}: {:?}",
-            result.identity
-        );
-        assert!(!result.is_proved());
-        eprintln!("acceptance {id}: {:?}", result.identity);
-        result.verify().unwrap();
     }
 }
 

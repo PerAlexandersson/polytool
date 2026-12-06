@@ -104,50 +104,52 @@ fn circle_theorem_proves_beyond_the_precomputed_geometry_range() {
     report.verify().unwrap();
 }
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "expensive BKW regression; run with --features full-tests"
-)]
-fn quartic_boundary_real_limit_spectrum_alone_is_inconclusive() {
-    let record: RecurrenceJson =
-        serde_json::from_value(json!({"schema":"polytool.recurrence.v1","first_index":0,
-        "initial_polynomials":[["1"],["0","1"],["-1","0","1"],["0","-2","0","1"]],
-        "recurrence":{"terms":[
-            {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}},
-            {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}},
-            {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
-        ]}}))
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier: expensive BKW regression"]
+    fn quartic_boundary_real_limit_spectrum_alone_is_inconclusive() {
+        let record: RecurrenceJson =
+            serde_json::from_value(json!({"schema":"polytool.recurrence.v1","first_index":0,
+            "initial_polynomials":[["1"],["0","1"],["-1","0","1"],["0","-2","0","1"]],
+            "recurrence":{"terms":[
+                {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}},
+                {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}},
+                {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
+            ]}}))
+            .unwrap();
+        let report = certify_recurrence(
+            &record,
+            &CertificationOptions {
+                maximum_row_index: 8,
+                ..Default::default()
+            },
+        )
         .unwrap();
-    let report = certify_recurrence(
-        &record,
-        &CertificationOptions {
-            maximum_row_index: 8,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    assert_eq!(report.result, "inconclusive");
-    assert_eq!(report.limit_set_status, LimitSetStatus::RealLimitSet);
-    assert_eq!(
-        report.toeplitz_region.as_ref().unwrap().limit_real,
-        Some(true)
-    );
-    assert!(report.circle.is_none());
-    assert!(report.proof_route.is_none());
-    assert!(report.product_proof.is_none());
-    assert!(report.first_failing_row.is_none());
-    assert!(report.conditional_on.is_empty());
-    assert_eq!(report.reason, "Schmidt-Spitzer region membership certifies a real limit spectrum exactly; this does not imply real-rootedness of every row");
-    report.verify().unwrap();
-    let mut stale = report.clone();
-    stale.result = "conditional".into();
-    assert!(stale.verify().is_err());
-    let mut stale = report;
-    stale
-        .conditional_on
-        .push("obsolete all-row assumption".into());
-    assert!(stale.verify().is_err());
+        assert_eq!(report.result, "inconclusive");
+        assert_eq!(report.limit_set_status, LimitSetStatus::RealLimitSet);
+        assert_eq!(
+            report.toeplitz_region.as_ref().unwrap().limit_real,
+            Some(true)
+        );
+        assert!(report.circle.is_none());
+        assert!(report.proof_route.is_none());
+        assert!(report.product_proof.is_none());
+        assert!(report.first_failing_row.is_none());
+        assert!(report.conditional_on.is_empty());
+        assert_eq!(report.reason, "Schmidt-Spitzer region membership certifies a real limit spectrum exactly; this does not imply real-rootedness of every row");
+        report.verify().unwrap();
+        let mut stale = report.clone();
+        stale.result = "conditional".into();
+        assert!(stale.verify().is_err());
+        let mut stale = report;
+        stale
+            .conditional_on
+            .push("obsolete all-row assumption".into());
+        assert!(stale.verify().is_err());
+    }
 }
 
 #[test]

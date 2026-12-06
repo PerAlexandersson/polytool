@@ -253,75 +253,151 @@ fn positive_infinity_edge_uses_exact_reflection() {
     );
     report.verify().unwrap();
 }
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "exact quartic elimination; run with --release --features full-tests"
-)]
-fn path_cube_uniform_compact_certificate() {
-    let r = certify_effective_bkw(&path_cube()).unwrap();
-    assert_eq!(r.status, "proved", "{}", r.reason);
-    let c = r.certificate.as_ref().unwrap();
-    assert_eq!(c.cutoff, 39);
-    assert_eq!(c.root_region, EffectiveBkwRootRegion::NegativeRay);
-    assert_eq!(c.finite_rows.len(), 39);
-    assert_eq!(c.finite_rows[1].coefficients, ["1", "1"]);
-    assert_eq!(c.finite_rows[2].coefficients, ["1", "4", "1"]);
-    assert_eq!(c.finite_rows[3].coefficients, ["1", "11", "11", "1"]);
-    assert_eq!(
-        c.tail_at_cutoff,
-        "1060190164870166829055606784/9094947017729282379150390625"
-    );
-    assert!(c.signs.iter().any(|s| !s.off_branch_boxes.is_empty()));
-    r.verify().unwrap();
 
-    let mut automatic = path_cube();
-    automatic.uniform_constants = None;
-    let rule = crate::recurrence::Recurrence {
-        terms: automatic
-            .generating_function
-            .denominator
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier: exact quartic elimination, fast in release builds"]
+    fn path_cube_uniform_compact_certificate() {
+        let r = certify_effective_bkw(&path_cube()).unwrap();
+        assert_eq!(r.status, "proved", "{}", r.reason);
+        let c = r.certificate.as_ref().unwrap();
+        assert_eq!(c.cutoff, 39);
+        assert_eq!(c.root_region, EffectiveBkwRootRegion::NegativeRay);
+        assert_eq!(c.finite_rows.len(), 39);
+        assert_eq!(c.finite_rows[1].coefficients, ["1", "1"]);
+        assert_eq!(c.finite_rows[2].coefficients, ["1", "4", "1"]);
+        assert_eq!(c.finite_rows[3].coefficients, ["1", "11", "11", "1"]);
+        assert_eq!(
+            c.tail_at_cutoff,
+            "1060190164870166829055606784/9094947017729282379150390625"
+        );
+        assert!(c.signs.iter().any(|s| !s.off_branch_boxes.is_empty()));
+        r.verify().unwrap();
+
+        let mut automatic = path_cube();
+        automatic.uniform_constants = None;
+        let rule = crate::recurrence::Recurrence {
+            terms: automatic
+                .generating_function
+                .denominator
+                .iter()
+                .enumerate()
+                .skip(1)
+                .map(|(offset, row)| {
+                    crate::recurrence::RecurrenceTerm::new(
+                        offset,
+                        0,
+                        crate::recurrence::BivarPoly::from_coefficients_normalized(vec![
+                            vec_poly::neg(decode(row).unwrap().coeffs()),
+                        ]),
+                    )
+                })
+                .collect(),
+            denominator: None,
+            inhomogeneous: None,
+        };
+        let seeds: Vec<_> = c
+            .finite_rows
             .iter()
-            .enumerate()
-            .skip(1)
-            .map(|(offset, row)| {
-                crate::recurrence::RecurrenceTerm::new(
-                    offset,
-                    0,
-                    crate::recurrence::BivarPoly::from_coefficients_normalized(vec![
-                        vec_poly::neg(decode(row).unwrap().coeffs()),
-                    ]),
-                )
-            })
-            .collect(),
-        denominator: None,
-        inhomogeneous: None,
-    };
-    let seeds: Vec<_> = c
-        .finite_rows
-        .iter()
-        .take(4)
-        .map(|row| decode(&row.coefficients).unwrap().coeffs().to_vec())
-        .collect();
-    let record =
-        crate::recurrence::RecurrenceJson::from_recurrence_rational(&rule, 0, &seeds, None);
-    let discovered = certify_effective_bkw_recurrence(&record).unwrap();
-    assert_eq!(discovered.request, automatic);
-    assert_eq!(discovered.status, "proved", "{}", discovered.reason);
-    let certificate = discovered.certificate.as_ref().unwrap();
-    eprintln!(
-        "automatic compact cutoff {}: {}",
-        certificate.cutoff, certificate.domination
-    );
-    assert_eq!(certificate.cutoff, 0);
-    assert_eq!(certificate.domination_cutoff, Some(0));
-    assert!(certificate
-        .domination
-        .starts_with("pointwise_two_real_remainders"));
-    assert_eq!(certificate.finite_rows.len(), certificate.cutoff);
-    assert_eq!(certificate.root_region, EffectiveBkwRootRegion::NegativeRay);
-    discovered.verify().unwrap();
+            .take(4)
+            .map(|row| decode(&row.coefficients).unwrap().coeffs().to_vec())
+            .collect();
+        let record =
+            crate::recurrence::RecurrenceJson::from_recurrence_rational(&rule, 0, &seeds, None);
+        let discovered = certify_effective_bkw_recurrence(&record).unwrap();
+        assert_eq!(discovered.request, automatic);
+        assert_eq!(discovered.status, "proved", "{}", discovered.reason);
+        let certificate = discovered.certificate.as_ref().unwrap();
+        eprintln!(
+            "automatic compact cutoff {}: {}",
+            certificate.cutoff, certificate.domination
+        );
+        assert_eq!(certificate.cutoff, 0);
+        assert_eq!(certificate.domination_cutoff, Some(0));
+        assert!(certificate
+            .domination
+            .starts_with("pointwise_two_real_remainders"));
+        assert_eq!(certificate.finite_rows.len(), certificate.cutoff);
+        assert_eq!(certificate.root_region, EffectiveBkwRootRegion::NegativeRay);
+        discovered.verify().unwrap();
+    }
+
+    #[test]
+    #[ignore = "full test tier: exact quartic negative controls, fast in release builds"]
+    fn path_cube_negative_controls() {
+        for (q, m) in [("39/50", "13/100"), ("4/5", "7/50")] {
+            let mut r = path_cube();
+            let c = r.uniform_constants.as_mut().unwrap();
+            c.modulus_ratio = q.into();
+            c.amplitude_lower_bound = m.into();
+            let report = certify_effective_bkw(&r).unwrap();
+            assert_eq!(report.status, "not_proved", "{q} {m}");
+            assert!(
+                report.reason.contains("uniform modulus gap")
+                    || report.reason.contains("amplitude"),
+                "{}",
+                report.reason
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "full test tier: automatic factorizations through order eight"]
+    fn automatic_polynomial_pairs_through_order_eight() {
+        for order in 5..=8 {
+            let mut input = chebyshev();
+            let mut h = B::one();
+            for j in 1..=order - 2 {
+                h = h.multiply(&B::new(vec![
+                    vec![q(1)],
+                    vec![-Q::new(1.into(), (100 * j).into())],
+                ]));
+            }
+            input.generating_function.denominator = encode_b(
+                &decode_b(&input.generating_function.denominator)
+                    .unwrap()
+                    .multiply(&h),
+            );
+            let report = certify_effective_bkw(&input).unwrap();
+            assert_eq!(report.status, "proved", "order {order}: {}", report.reason);
+            report.verify().unwrap();
+        }
+        // Two nonreal pairs: the constant quadratic cofactor is not dominant.
+        // Automatic search must continue to the other quadratic factor.
+        let mut input = chebyshev();
+        let mut h = B::new(vec![vec![q(1)], vec![], vec![q(1) / q(10000)]]);
+        for j in [1, 2] {
+            h = h.multiply(&B::new(vec![vec![q(1)], vec![-q(j) / q(100)]]));
+        }
+        input.generating_function.denominator = encode_b(
+            &decode_b(&input.generating_function.denominator)
+                .unwrap()
+                .multiply(&h),
+        );
+        let report = certify_effective_bkw(&input).unwrap();
+        assert_eq!(report.status, "proved", "{}", report.reason);
+        report.verify().unwrap();
+    }
+
+    #[test]
+    #[ignore = "full test tier: exact quartic Newton elimination"]
+    fn quartic_fractional_ray_with_two_fixed_real_modes() {
+        // D=((1-2z)^2-t*z^2)*(1-z^2). The pair tends to angle pi/2
+        // at infinity, with two fixed real cofactor modes +1 and -1.
+        let r = request(&[&[1]], &[&[1], &[-4], &[3, -1], &[4], &[-4, 1]]);
+        let report = certify_effective_bkw(&r).unwrap();
+        assert_eq!(report.status, "proved", "{}", report.reason);
+        let c = report.certificate.as_ref().unwrap();
+        assert_eq!(c.phase_limits.left_eigenvalue_argument, "1/2");
+        assert_eq!(c.domination_cutoff, Some(0));
+        assert_eq!(c.zero_count.divisor, 2);
+        report.verify().unwrap();
+    }
 }
+
 #[test]
 fn rejects_nonreal_rows_and_incorrect_targets() {
     // A genuine non-real-rooted family: P_2=(1+t)^2+1.
@@ -361,26 +437,6 @@ fn invalid_compact_constants_are_rejected() {
     let mut r = path_cube();
     r.uniform_constants.as_mut().unwrap().modulus_ratio = "1".into();
     assert!(certify_effective_bkw(&r).is_err());
-}
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "exact quartic negative controls; run with --release --features full-tests"
-)]
-fn path_cube_negative_controls() {
-    for (q, m) in [("39/50", "13/100"), ("4/5", "7/50")] {
-        let mut r = path_cube();
-        let c = r.uniform_constants.as_mut().unwrap();
-        c.modulus_ratio = q.into();
-        c.amplitude_lower_bound = m.into();
-        let report = certify_effective_bkw(&r).unwrap();
-        assert_eq!(report.status, "not_proved", "{q} {m}");
-        assert!(
-            report.reason.contains("uniform modulus gap") || report.reason.contains("amplitude"),
-            "{}",
-            report.reason
-        );
-    }
 }
 #[test]
 fn algebraic_refinement_keeps_the_requested_root() {
@@ -691,47 +747,6 @@ fn newton_cubic_ray_with_a_small_real_remainder() {
 }
 
 #[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "automatic factorizations through order eight"
-)]
-fn automatic_polynomial_pairs_through_order_eight() {
-    for order in 5..=8 {
-        let mut input = chebyshev();
-        let mut h = B::one();
-        for j in 1..=order - 2 {
-            h = h.multiply(&B::new(vec![
-                vec![q(1)],
-                vec![-Q::new(1.into(), (100 * j).into())],
-            ]));
-        }
-        input.generating_function.denominator = encode_b(
-            &decode_b(&input.generating_function.denominator)
-                .unwrap()
-                .multiply(&h),
-        );
-        let report = certify_effective_bkw(&input).unwrap();
-        assert_eq!(report.status, "proved", "order {order}: {}", report.reason);
-        report.verify().unwrap();
-    }
-    // Two nonreal pairs: the constant quadratic cofactor is not dominant.
-    // Automatic search must continue to the other quadratic factor.
-    let mut input = chebyshev();
-    let mut h = B::new(vec![vec![q(1)], vec![], vec![q(1) / q(10000)]]);
-    for j in [1, 2] {
-        h = h.multiply(&B::new(vec![vec![q(1)], vec![-q(j) / q(100)]]));
-    }
-    input.generating_function.denominator = encode_b(
-        &decode_b(&input.generating_function.denominator)
-            .unwrap()
-            .multiply(&h),
-    );
-    let report = certify_effective_bkw(&input).unwrap();
-    assert_eq!(report.status, "proved", "{}", report.reason);
-    report.verify().unwrap();
-}
-
-#[test]
 #[ignore = "bounded diagnostic for the higher-order algebraic subresultant"]
 fn algebraic_pair_subresultant_factorization_identity() {
     let mut input = chebyshev();
@@ -1026,24 +1041,6 @@ fn generic_triple_edge_and_equidominant_newton_face() {
     let mut altered = report;
     altered.certificate.as_mut().unwrap().domination_cutoff = Some(1);
     assert!(altered.verify().is_err());
-}
-
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "exact quartic Newton elimination"
-)]
-fn quartic_fractional_ray_with_two_fixed_real_modes() {
-    // D=((1-2z)^2-t*z^2)*(1-z^2). The pair tends to angle pi/2
-    // at infinity, with two fixed real cofactor modes +1 and -1.
-    let r = request(&[&[1]], &[&[1], &[-4], &[3, -1], &[4], &[-4, 1]]);
-    let report = certify_effective_bkw(&r).unwrap();
-    assert_eq!(report.status, "proved", "{}", report.reason);
-    let c = report.certificate.as_ref().unwrap();
-    assert_eq!(c.phase_limits.left_eigenvalue_argument, "1/2");
-    assert_eq!(c.domination_cutoff, Some(0));
-    assert_eq!(c.zero_count.divisor, 2);
-    report.verify().unwrap();
 }
 
 #[test]

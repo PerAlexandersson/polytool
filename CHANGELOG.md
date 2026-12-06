@@ -6,6 +6,19 @@
   exhausts its work limit. Use `recurrence prove --max-refutation-row-index N`
   for an explicit scan. BKW and exponential first-failure scans now check rows
   in parallel and report the same first counterexample at every thread count.
+- Breaking (features): the `full-tests` and `test-hooks` features of `polytool`,
+  `polytool-cli`, the layer crates and `polytool-version`, and the `full-tests`
+  feature of `polytool-mcp`, are removed. The full test tier is now the ignored
+  tests in `full_tests` modules (`cargo test -- --ignored full_tests`), so the
+  default and full tiers share one build. `polytool::linalg::ForcedFallback`
+  (behind `test-hooks`) is removed; use
+  `exact_algebra::integer_elimination::ForcedFallback` with `exact-algebra`'s
+  `test-hooks` feature, which stays, as does `exact-real-roots`'s.
+- Development: the dev profile builds dependencies at `opt-level = 1` and the
+  exact-arithmetic crates at `opt-level = 2` (`.cargo/config.toml`). CI builds
+  the library as one workspace (`scripts/ci-workspace.py`) in parallel jobs,
+  builds the Python wheel and CLI once for both pytest legs and caches the
+  documentation build.
 
 - Breaking (MCP): one convention for recurrence records. Every tool returns
   `recurrence_json` as a JSON object, and every tool that takes one

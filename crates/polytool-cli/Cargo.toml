@@ -25,10 +25,6 @@ needless_range_loop = "allow"
 default = ["parallel"]
 # Thread-level parallelism of the library (`--threads`, `POLYTOOL_THREADS`).
 parallel = ["polytool/parallel"]
-# Catalog sweeps and expensive CLI regressions in the integration tests.
-full-tests = ["polytool/full-tests"]
-# Kept for the standalone CI loop over `crates/polytool-*`, which passes it to every crate.
-test-hooks = ["polytool/test-hooks"]
 
 # The commands are the library part, so that their unit tests build once.
 [lib]

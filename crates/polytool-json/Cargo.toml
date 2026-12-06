@@ -18,10 +18,6 @@ unsafe_code = "forbid"
 [lints.clippy]
 needless_range_loop = "allow"
 
-[features]
-full-tests = ["polytool-proofs/full-tests"]
-test-hooks = ["polytool-proofs/test-hooks"]
-
 [dependencies]
 polytool-proofs = { version = "0.9.0", path = "../polytool-proofs", default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -30,3 +26,5 @@ serde_json = "1"
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
+# One `exact-algebra` feature set (with the test hooks) in every test build of the layers.
+exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }

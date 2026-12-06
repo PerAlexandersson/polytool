@@ -26,10 +26,6 @@ unsafe_code = "forbid"
 [lints.clippy]
 needless_range_loop = "allow"
 
-[features]
-# Expensive exact BKW certification regressions; small tool checks stay default.
-full-tests = []
-
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
 polytool-json = { path = "../crates/polytool-json" }

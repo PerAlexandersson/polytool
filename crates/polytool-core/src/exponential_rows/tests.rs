@@ -109,38 +109,42 @@ fn single_marked_size_matches_dense_including_rational_weights() {
         vec![vec![q(1)], vec![q(0)], vec![q(0)], vec![q(0)]]
     );
 }
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "expensive exact late failure scan"
-)]
-fn acceptance_late_failure_305_and_sparse_1000() {
-    let f = family(&[1, 2], &[7]);
-    let report = check_exponential_rows(&request(
-        f.clone(),
-        (0..=305).collect(),
-        ExponentialRowCheck::FirstFailure,
-    ))
-    .unwrap();
-    let failure = report.first_failure.unwrap();
-    assert_eq!(failure.index, 305);
-    assert_eq!(failure.degree, Some(43));
-    assert!(failure.distinct_real_roots < failure.squarefree_degree);
-    failure.verify().unwrap();
-    let sparse = f.selected_rows(&[304, 305, 1000]).unwrap();
-    assert_eq!(
-        strings(&sparse[0]),
-        report.rows[304].coefficients.clone().unwrap()
-    );
-    assert_eq!(
-        strings(&sparse[1]),
-        report.rows[305].coefficients.clone().unwrap()
-    );
-    assert_eq!(sparse[2].len(), 143);
-    let route = exponential_row_routes(&f).unwrap();
-    assert_eq!(route[0].status, "obstruction");
-    assert_eq!(route[0].evidence, ExponentialEvidenceLevel::PaperProof);
+
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier: expensive exact late failure scan"]
+    fn acceptance_late_failure_305_and_sparse_1000() {
+        let f = family(&[1, 2], &[7]);
+        let report = check_exponential_rows(&request(
+            f.clone(),
+            (0..=305).collect(),
+            ExponentialRowCheck::FirstFailure,
+        ))
+        .unwrap();
+        let failure = report.first_failure.unwrap();
+        assert_eq!(failure.index, 305);
+        assert_eq!(failure.degree, Some(43));
+        assert!(failure.distinct_real_roots < failure.squarefree_degree);
+        failure.verify().unwrap();
+        let sparse = f.selected_rows(&[304, 305, 1000]).unwrap();
+        assert_eq!(
+            strings(&sparse[0]),
+            report.rows[304].coefficients.clone().unwrap()
+        );
+        assert_eq!(
+            strings(&sparse[1]),
+            report.rows[305].coefficients.clone().unwrap()
+        );
+        assert_eq!(sparse[2].len(), 143);
+        let route = exponential_row_routes(&f).unwrap();
+        assert_eq!(route[0].status, "obstruction");
+        assert_eq!(route[0].evidence, ExponentialEvidenceLevel::PaperProof);
+    }
 }
+
 #[test]
 fn invalid_cubic_substitutions_fail_at_six() {
     // B=z^2+z^6 = z^2(1+z^4), with ordinary coefficients converted to weights.

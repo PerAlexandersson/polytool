@@ -51,8 +51,14 @@ jobs:
       - name: Lint the workflows
         run: actionlint -color
 
-  core:
-    name: Core crate
+  # The library and the CLI are built as one workspace: scripts/ci-workspace.py turns the
+  # checkout into a workspace of the crates under crates/ (the repository root is a package,
+  # not a workspace) and checks that it resolves from the committed lockfiles, so every
+  # layer compiles once per job. The jobs run in parallel. The standalone manifests are
+  # checked where the workspace cannot stand in for them: the committed lockfiles with
+  # --locked (lint), the exact crates without the thread pool (exact) and the MSRVs (msrv).
+  lint:
+    name: Formatting, lints and doctests
     runs-on: ubuntu-latest
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
@@ -81,60 +87,9 @@ jobs:
           cargo check --locked --lib --bins
           cargo check --locked --manifest-path crates/polytool-cli/Cargo.toml --lib --bins
 
-      # The library layer crates and the command-line program (crates/polytool-*)
-      # are not workspace members, so each is formatted, linted and tested through
-      # its own manifest (unlocked, like exact-algebra below) in the shared target
-      # directory. The CLI's integration and help-snapshot tests run in its loop
-      # iteration.
-      - name: Check formatting
-        run: |
-          cargo fmt --all -- --check
-          for manifest in crates/polytool-*/Cargo.toml; do
-            cargo fmt --manifest-path "$manifest" -- --check
-          done
-          # The theorem route modules are declared by a macro, which cargo fmt
-          # does not follow.
-          rustfmt --edition 2021 --check \
-            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs \
-            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs
-
-      # build.rs generates the catalog from data/oeis-catalog.jsonl and rejects
-      # malformed records; these tests check that the data file is canonical
-      # (sorted, one record per line, stable key order), that provenance is
-      # consistent, and that existing entries keep their recorded fingerprints.
-      - name: Check OEIS catalog data
-        run: cargo test --manifest-path crates/polytool-oeis/Cargo.toml --features full-tests --lib oeis::tests
-
-      - name: Check lints
-        run: |
-          cargo clippy --locked --all-targets --features examples -- -D warnings
-          for manifest in crates/polytool-*/Cargo.toml; do
-            cargo clippy --manifest-path "$manifest" --all-targets --features test-hooks -- -D warnings
-          done
-
-      - name: Run tests
-        # Debug builds on two-core runners need more than the 120 s local default for the
-        # slowest stretch-catalog discovery entries (e.g. A140982).
-        env:
-          POLYTOOL_DISCOVERY_ENTRY_SECONDS: "600"
-        run: |
-          cargo test --locked --features full-tests,test-hooks,examples --all-targets
-          for manifest in crates/polytool-*/Cargo.toml; do
-            cargo test --manifest-path "$manifest" --features full-tests,test-hooks --all-targets
-          done
-
-      # --all-targets skips doctests; the layer crates' doctests use the facade.
-      - name: Run doctests
-        run: |
-          cargo test --locked --doc
-          for manifest in crates/polytool-*/Cargo.toml; do
-            cargo test --manifest-path "$manifest" --doc
-          done
-
       # A full `cargo package` resolves the internal math dependencies from
       # crates.io, where some are not published yet. Check the polytool file
       # list and package the publishable path dependencies on their own.
-      # The in-tree exact-algebra crate has its own tests and MSRV check.
       - name: Verify package
         run: |
           cargo package --list | grep -x 'data/oeis-catalog.jsonl' > /dev/null
@@ -142,6 +97,109 @@ jobs:
           # yet (publish = false), so only their package contents can be checked here.
           cargo package --list --manifest-path crates/exact-real-roots/Cargo.toml > /dev/null
           cargo package --list --manifest-path crates/ore-algebra/Cargo.toml > /dev/null
+
+      - name: Make the checkout one workspace
+        run: python3 scripts/ci-workspace.py
+
+      - name: Check formatting
+        run: |
+          cargo fmt --all -- --check
+          # The theorem route modules are declared by a macro, which cargo fmt
+          # does not follow.
+          rustfmt --edition 2021 --check \
+            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs \
+            crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs
+
+      # The exact crates' code without the thread pool is linted in the `exact` job.
+      - name: Check lints
+        run: cargo clippy --locked --workspace --all-targets --features polytool/examples,exact-algebra/test-hooks -- -D warnings
+
+      # --all-targets skips doctests; the layer crates' doctests use the facade.
+      - name: Run doctests
+        run: cargo test --locked --workspace --doc
+
+  # The library integration tests and the CLI's unit, integration and help-snapshot tests,
+  # with the full tier (`-- --ignored full_tests`: catalog sweeps, workload fingerprints and
+  # expensive regressions) and the example programs.
+  test-facade:
+    name: Tests (facade and CLI)
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      # Debug builds on two-core runners need more than the 120 s local default for the
+      # slowest stretch-catalog discovery entries (e.g. A140982).
+      POLYTOOL_DISCOVERY_ENTRY_SECONDS: "600"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Make the checkout one workspace
+        run: python3 scripts/ci-workspace.py
+
+      - name: Run tests
+        run: cargo test --locked -p polytool -p polytool-cli --all-targets --features polytool/examples
+
+      - name: Run the full test tier
+        run: cargo test --locked -p polytool -p polytool-cli --all-targets --features polytool/examples -- --ignored full_tests
+
+  # The unit tests of the library layers, including the OEIS catalog data checks
+  # (`oeis::tests`: build.rs generates the catalog from data/oeis-catalog.jsonl and rejects
+  # malformed records; the tests check that the data file is canonical, that provenance is
+  # consistent and that existing entries keep their recorded fingerprints).
+  test-layers:
+    name: Tests (library layers)
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Make the checkout one workspace
+        run: python3 scripts/ci-workspace.py
+
+      - name: Run tests
+        run: |
+          cargo test --locked -p polytool-core -p polytool-oeis -p polytool-recurrence \
+            -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-json \
+            -p polytool-version --all-targets
+
+      - name: Run the full test tier
+        run: |
+          cargo test --locked -p polytool-core -p polytool-oeis -p polytool-recurrence \
+            -p polytool-theorems -p polytool-proofs -p polytool-combinatorics -p polytool-json \
+            -p polytool-version --all-targets -- --ignored full_tests
+
+  # The exact crates through their own manifests (unlocked): without the thread pool
+  # (`parallel` is off by default in exact-algebra), which the workspace jobs enable.
+  exact:
+    name: Exact crates
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
 
       - name: Check and test the exact-algebra crate
         run: |
@@ -164,7 +222,7 @@ jobs:
           cargo test --manifest-path crates/exact-stability/Cargo.toml
 
   # The default test tier with the library's thread pool enabled: results must not depend
-  # on POLYTOOL_THREADS (the seeded determinism gates run in the core job).
+  # on POLYTOOL_THREADS (the seeded determinism gates run in the test jobs).
   threads:
     name: Default tests with POLYTOOL_THREADS=4
     runs-on: ubuntu-latest
@@ -182,14 +240,15 @@ jobs:
         with:
           key: threads
 
+      - name: Make the checkout one workspace
+        run: python3 scripts/ci-workspace.py
+
       - name: Run the default tests on four threads
         env:
           POLYTOOL_THREADS: "4"
         run: |
-          cargo test --locked --all-targets
-          for manifest in crates/polytool-*/Cargo.toml; do
-            cargo test --manifest-path "$manifest" --all-targets
-          done
+          cargo test --locked --workspace --all-targets --exclude exact-algebra \
+            --exclude exact-real-roots --exclude exact-stability --exclude ore-algebra
 
   companions:
     name: Companion packages
@@ -213,7 +272,9 @@ jobs:
         run: cargo clippy --manifest-path mcp/Cargo.toml --all-targets -- -D warnings
 
       - name: Run MCP tests
-        run: cargo test --manifest-path mcp/Cargo.toml --features full-tests --all-targets
+        run: |
+          cargo test --manifest-path mcp/Cargo.toml --all-targets
+          cargo test --manifest-path mcp/Cargo.toml --all-targets -- --ignored full_tests
 
       - name: Check web package
         run: |

@@ -622,42 +622,43 @@ const NEWLY_PROVED: [&str; 21] = [
     "A317496", "A317497", "A318772", "A318773", "A321434",
 ];
 
-#[test]
-#[cfg_attr(
-    not(feature = "full-tests"),
-    ignore = "full test tier: cargo test -p polytool --features full-tests"
-)]
-fn newly_proved_catalog_rows_pass_the_exact_row_checks() {
-    for id in NEWLY_PROVED {
-        let (rule, seeds, first) = catalog(id);
-        let delay = check_variable_delay_theorem(&rule, first, &seeds, &options()).unwrap();
-        let classes =
-            check_residue_class_subsequence_theorem(&rule, first, &seeds, &options()).unwrap();
-        let report = if delay.is_proved() { delay } else { classes };
-        assert!(report.is_proved(), "{id}");
-        let conclusion = report.conclusion.as_ref().unwrap();
-        let region = conclusion.root_region.as_ref().map(|r| r.at(0).unwrap());
-        let generated = rule.generate_rows_rational(&seeds, first, 20).unwrap();
-        for (offset, row) in generated.iter().enumerate() {
-            let row = integer(row);
-            if row.iter().all(|c| c == &BigInt::from(0)) {
-                continue;
-            }
-            assert!(
-                polytool::is_real_rooted_bigint_coeffs(&row),
-                "{id}: P_{}",
-                first + offset
-            );
-            if region
-                .as_ref()
-                .is_some_and(|r| r.upper.as_ref().is_some_and(|u| u <= &q(0)) && r.lower.is_none())
-            {
-                let zero = BigInt::from(0);
+/// The full test tier: `cargo test -- --ignored full_tests` runs these.
+mod full_tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "full test tier"]
+    fn newly_proved_catalog_rows_pass_the_exact_row_checks() {
+        for id in NEWLY_PROVED {
+            let (rule, seeds, first) = catalog(id);
+            let delay = check_variable_delay_theorem(&rule, first, &seeds, &options()).unwrap();
+            let classes =
+                check_residue_class_subsequence_theorem(&rule, first, &seeds, &options()).unwrap();
+            let report = if delay.is_proved() { delay } else { classes };
+            assert!(report.is_proved(), "{id}");
+            let conclusion = report.conclusion.as_ref().unwrap();
+            let region = conclusion.root_region.as_ref().map(|r| r.at(0).unwrap());
+            let generated = rule.generate_rows_rational(&seeds, first, 20).unwrap();
+            for (offset, row) in generated.iter().enumerate() {
+                let row = integer(row);
+                if row.iter().all(|c| c == &BigInt::from(0)) {
+                    continue;
+                }
                 assert!(
-                    row.iter().all(|c| c >= &zero) || row.iter().all(|c| c <= &zero),
-                    "{id}: P_{} has coefficients of both signs",
+                    polytool::is_real_rooted_bigint_coeffs(&row),
+                    "{id}: P_{}",
                     first + offset
                 );
+                if region.as_ref().is_some_and(|r| {
+                    r.upper.as_ref().is_some_and(|u| u <= &q(0)) && r.lower.is_none()
+                }) {
+                    let zero = BigInt::from(0);
+                    assert!(
+                        row.iter().all(|c| c >= &zero) || row.iter().all(|c| c <= &zero),
+                        "{id}: P_{} has coefficients of both signs",
+                        first + offset
+                    );
+                }
             }
         }
     }

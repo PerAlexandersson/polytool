@@ -21,8 +21,6 @@ needless_range_loop = "allow"
 [features]
 default = ["parallel"]
 parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
-full-tests = []
-test-hooks = ["exact-algebra/test-hooks"]
 
 [dependencies]
 exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
@@ -40,5 +38,5 @@ sha2 = "0.10"
 [dev-dependencies]
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
+# One `exact-algebra` feature set (with the test hooks) in every test build of the layers.
 exact-algebra = { version = "0.1.0", path = "../exact-algebra", features = ["test-hooks"] }
-exact-real-roots = { version = "0.2.0", path = "../exact-real-roots", features = ["test-hooks"] }
