@@ -180,6 +180,8 @@
 //!   lower-unitriangular totally nonnegative matrices and monic polynomial
 //!   sequences, structured TNN diagnostics, and Brändén--Saud Maia Leite chain
 //!   polynomials
+pub mod stability;
+
 // Every layer, re-exported at the same paths.
 pub use polytool_combinatorics::*;
 pub use polytool_proofs::*;

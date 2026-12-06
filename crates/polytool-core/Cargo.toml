@@ -24,7 +24,6 @@ parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
 
 [dependencies]
 exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
-exact-stability = { version = "0.1.0", path = "../exact-stability" }
 exact-real-roots = { version = "0.2.0", path = "../exact-real-roots" }
 ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
 num-bigint = "0.4"

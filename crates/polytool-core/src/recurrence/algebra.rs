@@ -53,10 +53,18 @@ pub fn factorial(t: usize) -> Q {
 /// The conversions of [`Biv`] to and from the public coefficient type
 /// [`BivarPoly`] (an extension trait, since `Biv` is defined in the
 /// `ore-algebra` crate).
+///
+/// Both types hold the same `Vec<Vec<BigRational>>` (`[i][j]` the coefficient
+/// of `n^i x^j`), but with different invariants: `Biv` is trimmed (zero is
+/// empty, so equality is structural), while `BivarPoly` keeps its stored
+/// extent (padded rows, which its JSON form and `variable_width` report). These
+/// methods borrow and so copy the matrix; owned values convert without copying
+/// the coefficients through `From` (`Biv::from(bivar)`, `BivarPoly::from(biv)`),
+/// which only trims or pads in place.
 pub trait BivarConversion: Sized {
-    /// From the public coefficient type.
+    /// From the public coefficient type (copies; see `Biv::from` for a move).
     fn from_bivar(p: &BivarPoly) -> Self;
-    /// To the public coefficient type.
+    /// To the public coefficient type (copies; see `BivarPoly::from` for a move).
     fn to_bivar(&self) -> BivarPoly;
 }
 
@@ -66,6 +74,21 @@ impl BivarConversion for Biv {
     }
     fn to_bivar(&self) -> BivarPoly {
         BivarPoly::from_coefficients_normalized(self.rows().to_vec())
+    }
+}
+
+/// The trimmed form, moving the coefficients.
+impl From<BivarPoly> for Biv {
+    fn from(p: BivarPoly) -> Self {
+        Self::new(p.coeffs)
+    }
+}
+
+/// The rectangular (padded) form of [`BivarConversion::to_bivar`], moving the
+/// coefficients.
+impl From<Biv> for BivarPoly {
+    fn from(p: Biv) -> Self {
+        BivarPoly::from_coefficients_normalized(p.into_rows())
     }
 }
 
@@ -478,6 +501,22 @@ pub fn parse_polynomial_with_exponent_limit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owned_bivariate_conversions_match_the_copying_ones() {
+        let q = |v: i64| Q::from_integer(BigInt::from(v));
+        let ragged = BivarPoly {
+            coeffs: vec![vec![q(1), q(0)], vec![q(0), q(2), q(0), q(0)], vec![]],
+        };
+        let trimmed = Biv::from_bivar(&ragged);
+        assert_eq!(Biv::from(ragged.clone()), trimmed);
+        assert_eq!(trimmed.rows(), [vec![q(1)], vec![q(0), q(2)]]);
+        let padded = trimmed.to_bivar();
+        assert_eq!(BivarPoly::from(trimmed.clone()), padded);
+        assert_eq!(padded.coeffs, [vec![q(1), q(0)], vec![q(0), q(2)]]);
+        assert_eq!(BivarPoly::from(Biv::zero()), Biv::zero().to_bivar());
+        assert_eq!(BivarPoly::from(Biv::zero()).coeffs, [vec![q(0)]]);
+    }
 
     #[test]
     fn theta_round_trip_and_composition() {

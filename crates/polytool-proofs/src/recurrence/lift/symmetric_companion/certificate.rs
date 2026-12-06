@@ -311,7 +311,7 @@ fn parent_recurrence(parameters: &CompanionParameters) -> Recurrence {
         terms.push(RecurrenceTerm::new(
             1,
             *derivative,
-            coefficient.shift_index(-1).to_bivar(),
+            BivarPoly::from(coefficient.shift_index(-1)),
         ));
     }
     Recurrence {

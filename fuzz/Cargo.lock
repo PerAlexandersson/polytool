@@ -221,6 +221,7 @@ name = "polytool"
 version = "0.9.0"
 dependencies = [
  "exact-algebra",
+ "exact-stability",
  "num-bigint",
  "num-integer",
  "num-rational",
@@ -247,7 +248,6 @@ version = "0.9.0"
 dependencies = [
  "exact-algebra",
  "exact-real-roots",
- "exact-stability",
  "num-bigint",
  "num-integer",
  "num-rational",

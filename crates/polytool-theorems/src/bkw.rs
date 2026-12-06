@@ -20,7 +20,7 @@
 //! (ascending degree, entry `i` is the coefficient of `x^i`) and are indexed by
 //! ascending power of `z`.  All root computations are floating point
 //! (Durand--Kerner iteration in `f64`); their results are evidence only. The
-//! exact follow-up is `crate::stability::dominance` (CLI `polytool bkw
+//! exact follow-up is `polytool::stability::dominance` (CLI `polytool bkw
 //! dominance`), which decides whether some nonreal `x` has a dominant tie or
 //! compiles the question to an SMT-LIB formula;
 //! [`BkwSymbol::mathematica_equal_modulus_query`] still prints a Mathematica

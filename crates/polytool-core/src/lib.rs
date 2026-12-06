@@ -23,7 +23,6 @@ pub mod linalg;
 pub mod numeric;
 pub mod parallel;
 pub mod polynomial;
-pub mod stability;
 pub mod sturm;
 pub mod sturm_cf;
 pub mod vec_poly;

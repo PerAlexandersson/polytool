@@ -225,7 +225,7 @@ pub fn verify_latex_recurrence_output(
             .and_then(|s| s.strip_suffix('$'))
             .ok_or_else(|| invalid("invalid initial row label"))?;
         if polynomial(expression, limit)?
-            != Biv::from_bivar(&BivarPoly {
+            != Biv::from(BivarPoly {
                 coeffs: vec![row.clone()],
             })
         {

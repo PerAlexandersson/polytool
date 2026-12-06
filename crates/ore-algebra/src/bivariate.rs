@@ -33,6 +33,11 @@ impl BivariatePolynomial {
         &self.0
     }
 
+    /// The trimmed rows, moved out without copying the coefficients.
+    pub fn into_rows(self) -> Vec<Vec<Rational>> {
+        self.0
+    }
+
     /// The zero polynomial.
     pub fn zero() -> Self {
         Self(Vec::new())
