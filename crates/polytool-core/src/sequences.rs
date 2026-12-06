@@ -67,6 +67,151 @@ pub mod deco;
 pub mod literature;
 pub mod schur;
 
+/// The six standard sequences that the front ends offer by name (the CLI
+/// `sequence` command, the MCP `generate_sequence` tool and polynomial-lab's
+/// family registry): one table of names, aliases, symbols, first classical
+/// indices and generators.
+///
+/// The batch generator [`Self::polynomials_bigint`] follows the module's
+/// indexing rule (`rows[n]` is member `n`, from `n = 0`). The classical
+/// labels of the Eulerian and Narayana families start at `n = 1`
+/// ([`Self::first_classical_index`]; `A_0 = A_1` and `N_0 = N_1`), and
+/// [`Self::classical_polynomials_bigint`] returns the rows from that index.
+///
+/// ```
+/// use polytool::sequences::StandardSequence;
+///
+/// let eulerian = StandardSequence::from_name("eulerian").unwrap();
+/// assert_eq!(StandardSequence::from_name("type-b"), Some(StandardSequence::TypeBEulerian));
+/// assert_eq!(eulerian.first_classical_index(), 1);
+/// let rows = eulerian.classical_polynomials_bigint(3);
+/// assert_eq!(rows.len(), 3); // A_1, A_2, A_3
+/// assert_eq!(rows[2], [1, 4, 1].map(num_bigint::BigInt::from));
+/// assert_eq!(eulerian.label(3), "A_3(t)");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum StandardSequence {
+    /// Eulerian polynomials `A_n(t)` ([`eulerian_polynomials_bigint`]).
+    Eulerian,
+    /// Narayana polynomials `N_n(t)` ([`narayana_polynomials_bigint`]).
+    Narayana,
+    /// Type B Eulerian polynomials `B_n(t)` ([`type_b_eulerian_polynomials_bigint`]).
+    TypeBEulerian,
+    /// Chebyshev polynomials of the first kind `T_n(t)` ([`chebyshev_polynomials_t_bigint`]).
+    ChebyshevT,
+    /// Chebyshev polynomials of the second kind `U_n(t)` ([`chebyshev_polynomials_u_bigint`]).
+    ChebyshevU,
+    /// Probabilist Hermite polynomials `He_n(t)` ([`hermite_polynomials_bigint`]).
+    Hermite,
+}
+
+impl StandardSequence {
+    /// Every standard sequence, in the order of the front ends' listings.
+    pub const ALL: [Self; 6] = [
+        Self::Eulerian,
+        Self::Narayana,
+        Self::TypeBEulerian,
+        Self::ChebyshevT,
+        Self::ChebyshevU,
+        Self::Hermite,
+    ];
+
+    /// The canonical name (`eulerian`, `narayana`, `type_b_eulerian`,
+    /// `chebyshev_t`, `chebyshev_u`, `hermite`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Eulerian => "eulerian",
+            Self::Narayana => "narayana",
+            Self::TypeBEulerian => "type_b_eulerian",
+            Self::ChebyshevT => "chebyshev_t",
+            Self::ChebyshevU => "chebyshev_u",
+            Self::Hermite => "hermite",
+        }
+    }
+
+    /// The sequence with this canonical name or alias (`type-b-eulerian`,
+    /// `type-b`, `type_b`, `chebyshev-t`, `t`, `chebyshev-u`, `u`); `None` for
+    /// any other text.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "eulerian" => Some(Self::Eulerian),
+            "narayana" => Some(Self::Narayana),
+            "type_b_eulerian" | "type-b-eulerian" | "type-b" | "type_b" => {
+                Some(Self::TypeBEulerian)
+            }
+            "chebyshev_t" | "chebyshev-t" | "t" => Some(Self::ChebyshevT),
+            "chebyshev_u" | "chebyshev-u" | "u" => Some(Self::ChebyshevU),
+            "hermite" => Some(Self::Hermite),
+            _ => None,
+        }
+    }
+
+    /// A short English title, such as `Chebyshev polynomial of the first kind`.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Eulerian => "Eulerian polynomial",
+            Self::Narayana => "Narayana polynomial",
+            Self::TypeBEulerian => "Type B Eulerian polynomial",
+            Self::ChebyshevT => "Chebyshev polynomial of the first kind",
+            Self::ChebyshevU => "Chebyshev polynomial of the second kind",
+            Self::Hermite => "Probabilist Hermite polynomial",
+        }
+    }
+
+    /// The symbol of a member without its index: `A`, `N`, `B`, `T`, `U`, `He`.
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Eulerian => "A",
+            Self::Narayana => "N",
+            Self::TypeBEulerian => "B",
+            Self::ChebyshevT => "T",
+            Self::ChebyshevU => "U",
+            Self::Hermite => "He",
+        }
+    }
+
+    /// The label of member `n`, such as `A_4(t)`.
+    pub fn label(self, n: usize) -> String {
+        format!("{}_{n}(t)", self.symbol())
+    }
+
+    /// The first index of the classical labels: `1` for the Eulerian and
+    /// Narayana families (whose generator rows 0 and 1 agree), `0` otherwise.
+    pub fn first_classical_index(self) -> usize {
+        match self {
+            Self::Eulerian | Self::Narayana => 1,
+            Self::TypeBEulerian | Self::ChebyshevT | Self::ChebyshevU | Self::Hermite => 0,
+        }
+    }
+
+    /// The batch generator: `generator(max_n)[n]` is member `n` for
+    /// `0 <= n <= max_n` (exact `BigInt` coefficients, ascending).
+    pub fn bigint_generator(self) -> fn(usize) -> Vec<Vec<BigInt>> {
+        match self {
+            Self::Eulerian => eulerian_polynomials_bigint,
+            Self::Narayana => narayana_polynomials_bigint,
+            Self::TypeBEulerian => type_b_eulerian_polynomials_bigint,
+            Self::ChebyshevT => chebyshev_polynomials_t_bigint,
+            Self::ChebyshevU => chebyshev_polynomials_u_bigint,
+            Self::Hermite => hermite_polynomials_bigint,
+        }
+    }
+
+    /// Members `0..=max_n` ([`Self::bigint_generator`]).
+    pub fn polynomials_bigint(self, max_n: usize) -> Vec<Vec<BigInt>> {
+        self.bigint_generator()(max_n)
+    }
+
+    /// Members `first_classical_index()..=max_n` (empty when `max_n` is
+    /// below the first index): the rows labelled `A_1, ..., A_max_n` for the
+    /// Eulerian family and `T_0, ..., T_max_n` for Chebyshev `T`.
+    pub fn classical_polynomials_bigint(self, max_n: usize) -> Vec<Vec<BigInt>> {
+        let mut rows = self.polynomials_bigint(max_n);
+        rows.drain(..self.first_classical_index().min(rows.len()));
+        rows
+    }
+}
+
 /// Lazy, endless iterator over the members of a recurrence-defined polynomial
 /// family, as exact integer coefficient vectors (ascending degree order).
 ///
@@ -776,6 +921,47 @@ pub fn s_eulerian_polynomial_bigint(s: &[usize]) -> Vec<BigInt> {
 mod tests {
     use super::*;
     use crate::real_rootedness::*;
+
+    #[test]
+    fn standard_sequence_table_is_consistent() {
+        for sequence in StandardSequence::ALL {
+            assert_eq!(StandardSequence::from_name(sequence.name()), Some(sequence));
+            let rows = sequence.polynomials_bigint(6);
+            assert_eq!(rows, sequence.bigint_generator()(6));
+            assert_eq!(rows.len(), 7);
+            let classical = sequence.classical_polynomials_bigint(6);
+            assert_eq!(classical, rows[sequence.first_classical_index()..]);
+            // Member 0 of the Eulerian and Narayana generators repeats member 1.
+            if sequence.first_classical_index() == 1 {
+                assert_eq!(rows[0], rows[1]);
+            }
+        }
+        let names: Vec<_> = StandardSequence::ALL.map(StandardSequence::name).to_vec();
+        assert_eq!(
+            names,
+            [
+                "eulerian",
+                "narayana",
+                "type_b_eulerian",
+                "chebyshev_t",
+                "chebyshev_u",
+                "hermite"
+            ]
+        );
+        for (alias, sequence) in [
+            ("type-b-eulerian", StandardSequence::TypeBEulerian),
+            ("type_b", StandardSequence::TypeBEulerian),
+            ("t", StandardSequence::ChebyshevT),
+            ("chebyshev-u", StandardSequence::ChebyshevU),
+        ] {
+            assert_eq!(StandardSequence::from_name(alias), Some(sequence));
+        }
+        assert_eq!(StandardSequence::from_name("legendre"), None);
+        assert_eq!(StandardSequence::Hermite.label(4), "He_4(t)");
+        assert!(StandardSequence::Eulerian
+            .classical_polynomials_bigint(0)
+            .is_empty());
+    }
 
     #[test]
     fn test_eulerian_values() {

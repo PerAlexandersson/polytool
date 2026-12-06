@@ -9,6 +9,7 @@
 
 pub mod binomial;
 pub mod chinese_remainder;
+pub mod coefficient_ring;
 pub mod denominators;
 pub mod dense_modular;
 pub mod factorial;
@@ -28,6 +29,7 @@ pub mod rational;
 pub mod rational_polynomial;
 pub mod rational_reconstruction;
 pub mod sparse_modular;
+pub mod vec_poly;
 
 pub use dense_modular::modular_leading_principal_minors_bigint;
 pub use linear_systems::{

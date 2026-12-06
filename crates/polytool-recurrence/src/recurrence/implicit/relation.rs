@@ -139,9 +139,10 @@ pub fn evidence_is_certified(evidence: &str) -> bool {
 #[doc(hidden)]
 pub fn biv_json(p: &Biv) -> BivarPolyJson {
     BivarPolyJson {
+        // `to_bivar` already pads to the rectangular form of `normalized_coefficients`.
         coeffs: p
             .to_bivar()
-            .normalized_coefficients()
+            .coeffs
             .iter()
             .map(|row| row.iter().map(format_rational_coeff).collect())
             .collect(),
@@ -288,12 +289,12 @@ impl ImplicitRelation {
         for ((i, d), c) in &op.0 {
             let coeff = c.shift_index(shift);
             if *i == r {
-                leader = Some(coeff.to_bivar());
+                leader = Some(BivarPoly::from(coeff));
             } else {
                 terms.push(RecurrenceTerm::new(
                     r - i,
                     *d,
-                    coeff.scale(&-Q::one()).to_bivar(),
+                    BivarPoly::from(coeff.scale(&-Q::one())),
                 ));
             }
         }

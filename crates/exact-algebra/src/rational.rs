@@ -322,7 +322,7 @@ impl Rational {
 
 /// `(scale, integers)` with `integers[i] = scale * values[i]` and `scale` the
 /// positive least common multiple of the denominators, `1` for an empty
-/// slice; the same result as `polytool::vec_poly::clear_denominators_with_scale`
+/// slice; the same result as `crate::vec_poly::clear_denominators_with_scale`
 /// on the corresponding [`BigRational`] values.
 ///
 /// ```
@@ -617,7 +617,7 @@ pub fn least_common_denominator<'a>(values: impl IntoIterator<Item = &'a BigRati
 
 /// `(scale, integers)` with `scale` the [`least_common_denominator`] of
 /// `values` and `integers[i] = scale * values[i]`: the same result as
-/// `polytool::vec_poly::clear_denominators_with_scale` (canonical inputs,
+/// `crate::vec_poly::clear_denominators_with_scale` (canonical inputs,
 /// positive denominators), with word-size arithmetic while the scale fits.
 ///
 /// ```

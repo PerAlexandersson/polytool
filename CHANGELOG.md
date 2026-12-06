@@ -74,6 +74,24 @@
     browser replay"); the unused `oeis_text_for_recurrence` and
     `generate_oeis_rows` exports are removed (`polytool recurrence generate
     --format oeis-json|bfile` remains).
+- Layering: `polytool-core` no longer depends on `exact-stability`. The
+  `stability` module (with `stability::wire` and `stability::dominance_wire`)
+  moved to the `polytool` facade, so `polytool::stability::*` is unchanged;
+  `polytool_core::stability` is removed (use `polytool::stability` or
+  `exact_stability` directly). Consumers of the layer crates no longer build
+  `exact-stability`.
+- Layering: the coefficient-vector kernel moved below Polytool, into
+  `exact-algebra`: `polytool::CoeffRing` is now a re-export of
+  `exact_algebra::coefficient_ring::CoeffRing` and `polytool::vec_poly::*` of
+  `exact_algebra::vec_poly::*` (same items and behaviour), so crates that
+  depend only on `exact-algebra` share it. `FieldRing` and `Polynomial<C>`
+  stay in `polytool-core`.
+- `recurrence::algebra`: owned values convert between `BivarPoly` and
+  `ore_algebra::BivariatePolynomial` without copying the coefficients
+  (`From` in both directions; new `BivariatePolynomial::into_rows`).
+- New `sequences::StandardSequence`: one table of the six standard sequences
+  (names and aliases, titles, symbols, first classical index, generators).
+
 - Proof discovery reports “not refuted within budget” when its automatic row scan
   exhausts its work limit. Use `recurrence prove --max-refutation-row-index N`
   for an explicit scan. BKW and exponential first-failure scans now check rows

@@ -28,7 +28,7 @@
     `sturm_cf`; `real_rooted_enumeration`); `linalg`; `factorization`
     (including cyclotomic polynomials); `integer_range_sign` and
     `index_real_rootedness`; `basis`, `decomposition`, `coefficient_tests`,
-    `complex_roots`, `hurwitz`, `stability`; `power_series`,
+    `complex_roots`, `hurwitz`; `power_series`,
     `exponential_rows`; `digest`, `exact_encoding`, `exact_binary`;
     `family_check`; `parallel`; standard sequences (`sequences`); and
     `recurrence`: the recurrence model (`recurrence/base`: types, evaluation,
@@ -73,7 +73,9 @@
     library type; that keeps the serde code of each report in one unit. A
     new report a front end reads or writes gets an entry there with the
     conversions it uses.
-  - `polytool`: the facade (re-exports only, no build script).
+  - `polytool`: the facade (re-exports, no build script), plus `stability`
+    (`crates/exact-stability` with its CLI/MCP parser and wire forms), which
+    only the front ends use, so consumers of the layer crates do not build it.
   - `polytool-cli` (the `polytool` binary; front end like `mcp/` and `web/`):
     the command code is its library part, so its unit tests build once, and
     the binary target (`src/main.rs`, `test = false`) only calls
