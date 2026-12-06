@@ -675,8 +675,7 @@ fn replay_stability(
         max_coefficient_bits: 1_000_000,
         max_literal_bytes: 16 * 1024 * 1024,
     };
-    let verified =
-        polytool::stability::wire::verify_report(&report, limits).map_err(error_text)?;
+    let verified = polytool::stability::wire::verify_report(&report, limits).map_err(error_text)?;
     let outcome = if verified {
         ReplayOutcome::Verified
     } else {
