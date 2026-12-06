@@ -213,7 +213,7 @@ enclosures with multiplicities, degree, valuation and exact interval verdicts.
 From the repository root:
 
 ```sh
-cargo build --release --manifest-path mcp/Cargo.toml --target-dir target
+cargo build --locked --release -p polytool-mcp
 ```
 
 The binary is:
@@ -1345,7 +1345,7 @@ cargo test --manifest-path web/Cargo.toml
 Format the MCP package:
 
 ```sh
-cargo fmt --manifest-path mcp/Cargo.toml
+cargo fmt -p polytool-mcp
 ```
 
 ## Support

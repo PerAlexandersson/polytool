@@ -1,40 +1,35 @@
 [package]
 name = "polytool-json"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "Polytool JSON conversions: the serde code of the reports and requests that the command-line program, the MCP server and the web application read and write, compiled once"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "json", "combinatorics"]
 categories = ["mathematics", "science"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [features]
 # `schemars::JsonSchema` for the wire structs of `combinatorics_wire` (the MCP output schemas).
 schemars = ["dep:schemars", "polytool-oeis/schemars"]
 
 [dependencies]
-polytool-proofs = { version = "0.9.0", path = "../polytool-proofs", default-features = false }
+polytool-proofs.workspace = true
 # `polytool::stability`, which lives in the facade (only the front ends need it).
-polytool = { version = "0.9.0", path = "../..", default-features = false }
+polytool.workspace = true
 # The certificates of `combinatorics_wire`.
-polytool-combinatorics = { version = "0.9.0", path = "../polytool-combinatorics", default-features = false }
+polytool-combinatorics.workspace = true
 # `polytool::wire` (in the graph through `polytool-proofs`), named for its `schemars` feature.
-polytool-oeis = { version = "0.9.0", path = "../polytool-oeis", default-features = false }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-schemars = { version = "1", optional = true }
+polytool-oeis.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
-num-bigint = "0.4"
+num-bigint.workspace = true
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }

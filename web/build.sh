@@ -9,6 +9,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/pol
 output_dir="${POLYTOOL_WASM_DIR:-$CARGO_TARGET_DIR/web-pkg}"
 [[ $output_dir == /* ]] || output_dir="$PWD/$output_dir"
 wasm_pack="${WASM_PACK:-wasm-pack}"
+# Build the web member, with its single-threaded feature selection.
 cd "$script_dir"
 "$wasm_pack" build --target no-modules --release --out-dir "$output_dir" "$@"
 printf '\nBuild complete: %s\n' "$output_dir"

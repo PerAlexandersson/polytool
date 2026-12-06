@@ -5,7 +5,9 @@
 - The crate must build standalone.  Its manifest, tests, examples, build script,
   and published sources must not use path dependencies outside this directory
   (the in-tree `crates/`, `mcp/`, `web/`, and `python/` packages are fine).
-- Validate with `cargo metadata --locked --format-version 1 --no-deps`.
+- Run Cargo from this workspace root. Plain builds include the library layers,
+  CLI, MCP and web. Select the Python extension with `-p polytool-python`.
+  Validate the workspace and fuzz locks with `bash scripts/check-lockfiles.sh`.
 - Keep build output (`target/`, `pkg/`, and similar) out of the source tree,
   for example by setting `CARGO_TARGET_DIR`.
 
@@ -200,11 +202,9 @@
   `web.md`, `development.md`, `algorithms.md`) and in `CHANGELOG.md`.  Put CLI
   details in the matching `doc/cli*.md` page and release notes in `CHANGELOG.md`.
 - Every module starts with `//!` documentation (purpose, entry points,
-  conventions, related modules).  Public items need rustdoc: each package's
-  `[lints.rust]` table in `Cargo.toml` sets `missing_docs`,
-  `rust_2018_idioms` and `forbid(unsafe_code)` (kept identical to the root
-  `[workspace.lints]`, since the standalone repository has no workspace;
-  `mcp/` omits `missing_docs` because its doc comments become the published
+  conventions, related modules).  Public items need rustdoc: members inherit the workspace
+  lint table with `[lints] workspace = true` (`mcp/` omits `missing_docs`
+  because its doc comments become the published
   tool schemas), and Clippy with `-D warnings` enforces it, also in the
   generated OEIS catalog, whose generator emits accessor docs.  Examples and
   integration tests need a `//!` line too.  Doc examples must compile as doctests and
@@ -221,11 +221,7 @@
   focused unit and integration tests on small inputs (the unit tests live in
   the layer crates; `-p polytool` alone runs the library integration tests;
   `-p polytool-<layer>` tests one layer; `-p polytool-cli` runs the CLI's
-  unit, integration and help-snapshot tests). In the standalone repository the
-  layers and the CLI are not workspace members: run `cargo test` for the
-  facade and `cargo test --manifest-path crates/polytool-<crate>/Cargo.toml`
-  for each layer and for `polytool-cli` (CI first makes the checkout one
-  workspace with `scripts/ci-workspace.py`). All integration modules share the single
+  unit, integration and help-snapshot tests). All integration modules share the single
   `tests/integration/main.rs` test binary and `tests/integration/common/mod.rs`
   helpers; select a module with `cargo test -p polytool --test integration
   module_name::`.
@@ -247,9 +243,7 @@
 - Run focused library and CLI tests before broader checks. Include
   `cargo test --manifest-path crates/exact-algebra/Cargo.toml --features parallel`
   when changing the shared exact kernels.
-- Before finishing a change run `cargo fmt --all -- --check` (in the standalone
-  repository also `cargo fmt --manifest-path crates/polytool-<layer>/Cargo.toml
-  -- --check` for each layer),
+- Before finishing a change run `cargo fmt --all -- --check`,
   `rustfmt --edition 2021 --check crates/polytool-theorems/src/recurrence/lift/parent_theorems/*.rs crates/polytool-theorems/src/recurrence/lift/parent_theorems/*/mod.rs`
   from this directory (route modules are declared by a macro),
   and, with `P="-p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence
@@ -264,11 +258,10 @@
   provenance tiers, recorded fingerprints) without external data.  With a
   local OEIS copy, `polytool oeis check --oeis-data DIR` re-validates every
   entry term by term.
-- Verify that `cargo package --list` excludes agent notes, CI configuration,
+- Verify that `cargo package --list -p polytool` excludes agent notes, CI configuration,
   and benchmark output, while retaining `data/oeis-catalog.jsonl` and the
   recurrence fixtures that `polytool bench recurrence-fixtures` reads by
   default (from this directory, two levels above `crates/polytool-cli`).
-- After a dependency change, refresh the six standalone lockfiles for the
-  library, CLI, fuzz targets, MCP server, web app and Python bindings as
-  described in `doc/development.md`.
+- After a dependency change, refresh `Cargo.lock` and, when its graph changes,
+  `fuzz/Cargo.lock` as described in `doc/development.md`.
 - Preserve unrelated changes when editing.

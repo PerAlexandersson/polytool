@@ -68,3 +68,22 @@ path = "fuzz_targets/bkw_symbol.rs"
 test = false
 doc = false
 bench = false
+
+[profile.dev.package."*"]
+opt-level = 1
+
+# Match the exact-kernel settings when compiling this independent workspace.
+[profile.dev.package.exact-algebra]
+opt-level = 2
+
+[profile.dev.package.exact-real-roots]
+opt-level = 2
+
+[profile.dev.package.exact-stability]
+opt-level = 2
+
+[profile.dev.package.ore-algebra]
+opt-level = 2
+
+[profile.release]
+overflow-checks = true

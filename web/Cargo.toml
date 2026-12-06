@@ -1,30 +1,24 @@
 [package]
 name = "polytool-web"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 description = "WebAssembly interface for polytool"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 publish = false
 
 [lib]
 crate-type = ["cdylib"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-# Index loops over matrix and digraph entries are the clearest form here.
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [dependencies]
 # No `parallel` feature: the WebAssembly build stays single-threaded (no rayon).
 polytool = { path = "..", default-features = false }
 polytool-json = { path = "../crates/polytool-json" }
-num-bigint = "0.4"
+num-bigint.workspace = true
 wasm-bindgen = "0.2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true

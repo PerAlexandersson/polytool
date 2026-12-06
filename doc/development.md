@@ -75,37 +75,24 @@ operating system and the sdist) are built only for a release tag (`v*` for
   shellcheck on the `run:` scripts) over every
   workflow, so an invalid expression or context fails the pull request instead
   of making GitHub reject the workflow file.
-- The library jobs build one workspace: `scripts/ci-workspace.py` appends a
-  `[workspace]` table over `crates/*` (without `mcp`, `web`, `python` and
-  `fuzz`) to `Cargo.toml`, adds the CLI's locked packages to `Cargo.lock` and
-  fails unless the workspace resolves from the committed lockfiles, so each
-  crate compiles once per job and the later steps run with `--locked`. Do not
-  commit its changes; to reproduce a job locally, run it on an export
-  (`git archive`).
-- `lint`: locked standalone dependency resolution before cache actions and a
-  locked library/CLI check (the command-line program `crates/polytool-cli` has
-  its own committed `Cargo.lock`), the package check, then on the workspace
-  formatting, clippy (with the example programs and the `exact-algebra` test
-  hooks) and the doctests of every crate.
+- `lint` resolves the workspace and fuzz lockfiles, checks the library and CLI,
+  verifies package contents, formats the workspace, runs strict Clippy with
+  examples and runs doctests.
 - `test-facade`: the library integration tests and the CLI's unit, integration
   and help-snapshot tests, then the full test tier (`-- --ignored full_tests`).
 - `test-layers`: the unit tests of the layer crates (including the OEIS catalog
   data tests, `oeis::tests`), then their full test tier.
 - `exact`: clippy and tests of `exact-algebra` (with its fallback hook),
-  `exact-real-roots`, `ore-algebra` and `exact-stability`, each through its own
-  manifest, so without the thread pool that the workspace enables.
-- `threads`: the default tier of the workspace without the exact crates, with
+  `exact-real-roots`, `ore-algebra` and `exact-stability`, with their default
+  features and the thread pool disabled.
+- `threads`: the default tier of the facade, CLI and layers, with
   `POLYTOOL_THREADS=4`.
-- `companions`: MCP formatting, clippy, tests and full test tier; `cargo check`
-  of the web crate and of the fuzz targets in `fuzz/`.
+- `companions`: MCP clippy, tests and full test tier, web clippy and `cargo check`
+  of the fuzz targets in `fuzz/`.
 - `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
-  `exact-algebra`, `mcp` and
+  `exact-algebra`, `exact-stability`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
   and 1.89 for `mcp`) and runs `cargo check --lib --bins` on that toolchain.
-  An exact crate without a committed `Cargo.lock` is first resolved
-  by stable Cargo with `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback`,
-  so dependency releases that need a newer Rust are skipped. Raise an MSRV
-  only in the manifest.
 - `mcp-release` (release tags and manual runs only): `cargo build --release` of
   `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
   as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
@@ -120,7 +107,7 @@ operating system and the sdist) are built only for a release tag (`v*` for
   `bash web/build.sh --no-opt`, which keeps Rust's release profile and skips
   wasm-opt. Release tags and manual runs use the fully optimized default.
 - `web` downloads the CLI and the browser-tested site. The Node suite checks
-  the wasm32 dependency graph against the committed web lockfile. It runs
+  the wasm32 dependency graph against the workspace lockfile. It runs
   `web/tests/string_safety.mjs` and every `web/tests/*.test.cjs` with the real
   WASM exports, CLI parity and site provenance checks enabled. The two
   intermediate artifacts expire after one day. On tags and manual runs,
@@ -151,39 +138,24 @@ on `main` with `publish` left enabled, deploys to GitHub Pages through the
 Pages source to "GitHub Actions". The site is separate from the WebAssembly
 application.
 
-### Refreshing standalone lockfiles
+### Workspace and lockfiles
 
-Each of the six standalone Cargo roots has its own `Cargo.lock`:
+The facade, libraries under `crates/`, CLI, MCP, web and Python share the root
+`Cargo.lock`. A plain build includes MCP and needs Rust 1.89. The library
+and CLI can be built individually on Rust 1.82. Use
+`cargo check --locked -p polytool-python` to include the extension explicitly.
+The cargo-fuzz workspace retains its own `fuzz/Cargo.lock`.
 
-| Build | Lockfile |
-| --- | --- |
-| Library and its tests | `Cargo.lock` |
-| Command-line program | `crates/polytool-cli/Cargo.lock` |
-| Fuzz targets | `fuzz/Cargo.lock` |
-| MCP server | `mcp/Cargo.lock` |
-| Web app | `web/Cargo.lock` |
-| Python bindings | `python/Cargo.lock` |
-
-After changing dependencies, refresh all six from the root of a standalone
-checkout or export, before running `scripts/ci-workspace.py`. To carry an
-existing resolution into the MCP, web and Python builds, first copy the
-reference lockfile to each of those three paths. Cargo keeps the applicable
-pins and removes unrelated packages. Preserve the fuzz lock as the starting
-point for its fuzz-only dependencies.
+After a manifest edit, resolve each affected graph and check both committed locks:
 
 ```sh
-for dir in . crates/polytool-cli fuzz mcp web python; do
-    cargo metadata --offline --format-version 1 --manifest-path "$dir/Cargo.toml" >/dev/null || exit 1
-done
+cargo metadata --format-version 1 >/dev/null
+cargo metadata --manifest-path fuzz/Cargo.toml --format-version 1 >/dev/null
 bash scripts/check-lockfiles.sh --offline
 ```
 
-The offline check needs all locked crates in the local Cargo cache. For an
-intentional version upgrade, select the new version with
-`cargo update --manifest-path <manifest> -p <crate> --precise <version>`
-in each affected root. Review and commit the resulting lockfile diffs with
-the dependency change. CI validates all six graphs before creating its
-temporary library workspace.
+For a targeted upgrade use `cargo update -p <crate> --precise <version>` in
+each affected workspace. Review its lockfile diff with the manifest change.
 
 ## Checks
 
@@ -199,17 +171,7 @@ cargo test -p polytool -p polytool-core -p polytool-oeis -p polytool-recurrence 
 ```
 
 A change inside one layer can be tested with that crate alone, for example
-`cargo test -p polytool-recurrence`. That form needs a workspace in which the
-layers are members (as in the development monorepo, or CI after
-`scripts/ci-workspace.py`). In this standalone repository they are path
-dependencies of `polytool`, and Cargo refuses `-p` for a non-member with
-dev-dependencies, so test the facade with `cargo test` and each layer and the
-CLI through its manifest:
-
-```sh
-cargo test
-for manifest in crates/polytool-*/Cargo.toml; do cargo test --manifest-path "$manifest"; done
-```
+`cargo test -p polytool-recurrence`.
 
 The full test tier (catalog sweeps, workload fingerprints and expensive
 regressions) is the ignored tests in modules named `full_tests`; run it with
@@ -223,14 +185,13 @@ default tier. The degree-40 fibre screen is not in the full tier; run it
 separately when investigating that screen:
 
 ```sh
-cargo test --release --test integration degree_forty_fibre_screen -- --ignored
+cargo test -p polytool --release --test integration degree_forty_fibre_screen -- --ignored
 ```
 Library integration tests are modules of one `tests/integration/main.rs` binary;
 `cargo test -p polytool --test integration module_name::` selects one module.
 The CLI's integration tests are the same kind of binary in
 `crates/polytool-cli/tests/integration/` (`cargo test -p polytool-cli --test
-integration module_name::`, or `--manifest-path crates/polytool-cli/Cargo.toml`
-in the standalone repository); they run the `polytool` binary of that package.
+integration module_name::`); they run the `polytool` binary of that package.
 Use an external `CARGO_TARGET_DIR` to keep generated artifacts outside the
 source checkout. Avoid concurrent builds from different source checkouts in
 the same target directory.
@@ -468,7 +429,7 @@ runs in the full test tier; the ignored full sweep takes about 50 s at one threa
 release mode (about 7 s with `POLYTOOL_THREADS=8`; each entry has a limit of 120 s, `POLYTOOL_DISCOVERY_ENTRY_SECONDS`):
 
 ```text
-cargo test --release --test integration discovery_fingerprints::every_ -- --ignored
+cargo test -p polytool --release --test integration discovery_fingerprints::every_ -- --ignored
 ```
 
 The `discovery-sweep.yml` workflow runs this sweep every week.
@@ -483,7 +444,7 @@ and replay and ratchets tools/list description and input-schema sizes using
 [`../mcp/tests/fixtures/tool-list-budget.tsv`](../mcp/tests/fixtures/tool-list-budget.tsv).
 
 Re-bless only for an intentional change of results:
-`POLYTOOL_BLESS_DISCOVERY_FINGERPRINTS=1 cargo test --release --test
+`POLYTOOL_BLESS_DISCOVERY_FINGERPRINTS=1 cargo test -p polytool --release --test
 integration discovery_fingerprints::every_ -- --ignored`.
 
 Library integration tests share the exact-rational constructors in
@@ -505,11 +466,11 @@ fingerprint test runs in the full test tier. Timings (median and
 minimum of `ORE_WORKLOAD_REPEAT` runs, filtered by `ORE_WORKLOAD_ONLY`):
 
 ```text
-cargo test --release --test integration ore_algebra_workloads::time_ -- --ignored --nocapture
+cargo test -p polytool --release --test integration ore_algebra_workloads::time_ -- --ignored --nocapture
 ```
 
 Re-bless the fingerprints only for an intentional change of results:
-`POLYTOOL_BLESS_ORE_WORKLOADS=1 cargo test --release --test
+`POLYTOOL_BLESS_ORE_WORKLOADS=1 cargo test -p polytool --release --test
 integration ore_algebra_workloads::every_ -- --ignored`.
 
 ## Linear-algebra workloads
@@ -533,11 +494,11 @@ Timings (median and minimum of `LINALG_WORKLOAD_REPEAT` runs, filtered
 by `LINALG_WORKLOAD_ONLY`):
 
 ```text
-cargo test --release --test integration linalg_workloads::time_ -- --ignored --nocapture
+cargo test -p polytool --release --test integration linalg_workloads::time_ -- --ignored --nocapture
 ```
 
 Re-bless the fingerprints only for an intentional change of results:
-`POLYTOOL_BLESS_LINALG_WORKLOADS=1 cargo test --release --test integration
+`POLYTOOL_BLESS_LINALG_WORKLOADS=1 cargo test -p polytool --release --test integration
 linalg_workloads::every_ -- --ignored`.
 
 To profile, `valgrind --tool=callgrind` on the test binary (with

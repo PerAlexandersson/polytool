@@ -1,14 +1,14 @@
 [package]
 name = "polytool-python"
 version = "0.9.0"
-edition = "2021"
+edition.workspace = true
 # PyO3 0.30 needs Rust 1.85.
 rust-version = "1.85"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+license.workspace = true
+authors.workspace = true
 description = "Python bindings for polytool (PyO3, abi3 wheels for CPython >= 3.10)"
 readme = "README.md"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 publish = false
 
 # The extension module `polytool._polytool`; maturin builds it and packages it
@@ -17,23 +17,17 @@ publish = false
 name = "_polytool"
 crate-type = ["cdylib"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-# Index loops over matrix and digraph entries are the clearest form here.
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
-num-bigint = "0.4"
-num-rational = "0.4"
-num-traits = "0.2"
-num-integer = "0.1"
-serde = "1"
-serde_json = "1"
+num-bigint.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true
+num-integer.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 # `abi3-py310`: one wheel per platform for every CPython >= 3.10.  maturin sets
 # PYO3_BUILD_EXTENSION_MODULE, so the deprecated `extension-module` feature is
 # not needed and `cargo test` links against libpython.

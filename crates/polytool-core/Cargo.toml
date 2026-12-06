@@ -1,37 +1,32 @@
 [package]
 name = "polytool-core"
 version = "0.9.0"
-edition = "2021"
-rust-version = "1.82"
-license = "MIT"
-authors = ["Per Alexandersson <per.w.alexandersson@gmail.com>"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
 description = "Polytool core: exact polynomials, real-rootedness, interlacing, root counting, linear algebra, standard sequences and the recurrence model"
-repository = "https://github.com/PerAlexandersson/polytool"
+repository.workspace = true
 keywords = ["polynomials", "real-rootedness", "interlacing", "combinatorics"]
 categories = ["mathematics", "science"]
 
-[lints.rust]
-missing_docs = "warn"
-rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
-
-[lints.clippy]
-needless_range_loop = "allow"
+[lints]
+workspace = true
 
 [features]
 default = ["parallel"]
 parallel = ["exact-algebra/parallel", "exact-real-roots/parallel"]
 
 [dependencies]
-exact-algebra = { version = "0.1.0", path = "../exact-algebra" }
-exact-real-roots = { version = "0.2.0", path = "../exact-real-roots" }
-ore-algebra = { version = "0.1.0", path = "../ore-algebra" }
-num-bigint = "0.4"
-num-rational = "0.4"
-num-traits = "0.2"
-num-integer = "0.1"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+exact-algebra.workspace = true
+exact-real-roots.workspace = true
+ore-algebra.workspace = true
+num-bigint.workspace = true
+num-rational.workspace = true
+num-traits.workspace = true
+num-integer.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 sha2 = "0.10"
 
 [dev-dependencies]

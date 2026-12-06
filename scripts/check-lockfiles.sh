@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Run in a standalone checkout, before creating the temporary CI workspace.
+# Resolve both committed graphs, including every platform and optional package.
 set -euo pipefail
 
-for dir in . crates/polytool-cli fuzz mcp web python; do
-    cargo metadata --locked --format-version 1 --manifest-path "$dir/Cargo.toml" "$@" >/dev/null
+cd "$(dirname "$0")/.."
+for manifest in Cargo.toml fuzz/Cargo.toml; do
+    cargo metadata --locked --format-version 1 --manifest-path "$manifest" "$@" >/dev/null
 done

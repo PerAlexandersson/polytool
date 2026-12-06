@@ -421,9 +421,7 @@ The quartic proof and its two exact negative controls are in the full test
 tier because elimination is costly in debug builds. Run the focused suite with
 `cargo test --release -p polytool-theorems --lib bkw::effective::tests` and its
 full tier with
-`cargo test --release -p polytool-theorems --lib -- --ignored bkw::effective::tests::full_tests`
-(in the standalone repository, `--manifest-path crates/polytool-theorems/Cargo.toml`
-instead of `-p polytool-theorems`).
+`cargo test --release -p polytool-theorems --lib -- --ignored bkw::effective::tests::full_tests`.
 
 ## Stored-witness replay and remaining regeneration
 
