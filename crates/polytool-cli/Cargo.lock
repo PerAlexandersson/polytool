@@ -297,6 +297,9 @@ dependencies = [
 name = "polytool-json"
 version = "0.9.0"
 dependencies = [
+ "polytool",
+ "polytool-combinatorics",
+ "polytool-oeis",
  "polytool-proofs",
  "serde",
  "serde_json",
