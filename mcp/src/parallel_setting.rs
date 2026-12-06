@@ -113,7 +113,7 @@ mod tests {
                 .map_err(|error| error.message.to_string());
             let proofs = server
                 .discover_recurrence_proofs(Parameters(DiscoverRecurrenceProofsRequest {
-                    recurrence_json: Some(record.clone()),
+                    recurrence_json: Some(record.clone().into()),
                     parallel,
                     ..Default::default()
                 }))

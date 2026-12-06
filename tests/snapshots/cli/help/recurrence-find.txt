@@ -21,10 +21,10 @@ verified by exact re-expansion, e.g. (n + 2) P_{n} = (2n + 1)(1 + t) P_{n-1} -
 budget stays expanded, noted by a % comment line), lean (checked real-polynomial
 definition and examples), and python (exact Python code). LaTeX definitions are
 parsed back symbolically; JSON includes latex_checked: true with attached LaTeX.
---latex and --python are shorthands for the matching --format value. JSON
-includes Lean text or a refusal reason only when --lean-name NAME is supplied;
-without it neither Lean field is present. --format lean uses P when no name is
-supplied.
+The hidden switches --latex and --python are deprecated spellings of the
+matching --format value. JSON includes Lean text or a refusal reason only when
+--lean-name NAME is supplied; without it neither Lean field is present. --format
+lean uses P when no name is supplied.
 
 `recurrence [OPTIONS]` without a subcommand is the same search. The bounded
 complete spaces are `recurrence spaces` and `recurrence verify-spaces`.
@@ -39,8 +39,6 @@ Options:
       --representations        Return a menu of length/derivative tradeoffs
       --theorem-matches        Also report conditional theorem matches
       --lean-name <NAME>       Request Lean metadata in JSON; name the definition (Lean format default P)
-      --latex                  Emit LaTeX (same as --format latex)
-      --python                 Emit exact Python code (same as --format python)
       --verbose                Print candidate search details
   -h, --help                   Print help
 

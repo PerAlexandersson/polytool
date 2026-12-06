@@ -160,13 +160,6 @@ fn normalize_bigint_coefficients(mut coefficients: Vec<BigInt>) -> Vec<BigInt> {
     coefficients
 }
 
-fn bigint_degree(coefficients: &[BigInt]) -> usize {
-    coefficients
-        .iter()
-        .rposition(|c| c != &BigInt::from(0))
-        .unwrap_or(0)
-}
-
 pub(crate) fn bigint_strings(coefficients: &[BigInt]) -> Vec<String> {
     coefficients.iter().map(ToString::to_string).collect()
 }
@@ -174,11 +167,7 @@ pub(crate) fn bigint_strings(coefficients: &[BigInt]) -> Vec<String> {
 pub(crate) fn normalize_bigint_polynomial(coefficients: Vec<BigInt>) -> NormalizedBigIntPolynomial {
     let coefficients = normalize_bigint_coefficients(coefficients);
     NormalizedBigIntPolynomial {
-        display: BigIntNormalizedPolynomial {
-            polynomial: format_poly_bigint_coeffs(&coefficients),
-            coefficients: bigint_strings(&coefficients),
-            degree: bigint_degree(&coefficients),
-        },
+        display: BigIntNormalizedPolynomial::from_bigint_coeffs(&coefficients),
         coefficients,
     }
 }

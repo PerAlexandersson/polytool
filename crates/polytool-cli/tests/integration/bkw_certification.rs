@@ -75,3 +75,27 @@ fn cli_discovery_refutation_is_late_and_replayable() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn cli_certify_exit_status_follows_the_verdict() {
+    // Exit 0 for proved is covered above; a row with nonreal zeros refutes (exit 1).
+    let bad = record(
+        &[(3, &[0, 0, 0, 1]), (4, &[0, 0, 0, -1])],
+        &[&[1], &[0, 1], &[0, 0, 1], &[0, 0, 0, 1]],
+    );
+    let input = serde_json::to_string(&bad).unwrap();
+    let output = crate::common::run_polytool(&["bkw", "certify", "--json"], &input);
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["result"], "refuted");
+    let replay = crate::common::run_polytool(
+        &["bkw", "certify", "--verify", "--json"],
+        &String::from_utf8(output.stdout).unwrap(),
+    );
+    assert!(replay.status.success(), "a verified replay exits 0");
+}

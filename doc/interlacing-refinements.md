@@ -53,6 +53,10 @@ Search failure does not refute real-rootedness of the target family.
 The report schema is `polytool.interlacing-refinement.v1`. Replay checks
 recorded candidates and transitions directly; successful fits are not rerun. The field
 `lean_replay` is `not_attempted`.
+`interlacing-refine` exits 0 for a `proved` report or a verified replay, 1 for
+any other report, 3 when the report is not proved and
+`candidate_limit_reached` is set (inconclusive within the candidate cap), and
+2 for invalid input or a failed replay.
 
 ## Algebra and search bounds
 

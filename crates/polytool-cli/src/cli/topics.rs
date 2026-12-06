@@ -302,12 +302,16 @@ real-rootedness of every row. conditional_on is reserved and always empty.";
 
 const EXIT_CODES: &str = "\
 General rule:
-  0  the command answered, also when the mathematical answer is negative
-     (a polynomial that is not real-rooted, a search that found nothing)
-  1  a decided negative where the command documents it (family-check with
-     --require-*, failed certificates and replays, impossible networks)
-  2  usage error or invalid input; stdout stays empty
-  3  inconclusive: a search budget was exhausted before a decision
+  0  answered, or proved (a replayed certificate is valid)
+  1  a negative answer or not proved, only for commands whose purpose is a
+     verdict (recurrence prove, bkw certify, family-check with --require-*,
+     certificate commands such as tnn-network); commands that report a batch
+     of answers (real-rooted, properties, interlacing) or a search result
+     (recurrence find) exit 0 with a negative answer
+  2  usage error or invalid input (also a failed replay); stdout stays empty
+  3  inconclusive: a search budget was exhausted before a decision (the
+     partial report is still printed)
+  101 internal error (a failed self-check or a panic; please report it)
   141 stdout was closed early (broken pipe)";
 
 const BUDGETS: &str = "\
@@ -320,7 +324,7 @@ answer on every machine (time limits are only used by `oeis evidence`).
   --max-search-nodes N      brenti-recognize, pf-network: search-tree nodes
   --max-integer-search-nodes N  brenti-recognize, pf-network: integer search
                             per column (old spelling --max-integer-nodes)
-  --max-results, --max-nodes, --max-coefficient-bits
+  --max-results, --max-search-nodes, --max-coefficient-bits
                             enumerate-real-rooted
   --max-iterations N        bkw-scout: Durand--Kerner iterations
   --max-start-delay N       recurrence prove

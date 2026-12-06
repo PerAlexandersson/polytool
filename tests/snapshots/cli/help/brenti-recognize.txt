@@ -15,7 +15,7 @@ The verdict is one of:
 Usage: polytool brenti-recognize [OPTIONS]
 
 Options:
-      --first-index <0|1>    Index of the first input row (0: it must be P_0 = 1) [default: 1]
+      --first-index <N>      Index of the first input row, 0 or 1 (0: it must be P_0 = 1) [default: 1] [at most: 1]
       --max-target-span <K>  At most K consecutive target heights per height [default: no bound]
       --weights <KIND>       Nonnegative rational or integer weights [default: rational] [possible values: rational, integer]
   -h, --help                 Print help

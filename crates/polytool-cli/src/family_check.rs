@@ -3,14 +3,14 @@
 
 use crate::cli::arguments::Arguments;
 use crate::input::{read_poly_parse_results_bigint, strip_trailing_zeros_bigint, OutputFormat};
-use crate::interlacing::{interlacing_report, interlacing_report_json};
-use crate::json_out::{json_bool_option, json_string};
-use crate::properties::{property_labels, property_report, property_report_json};
+use crate::json_out::{json_bool_option, json_string, json_text};
+use crate::properties::property_labels;
 use num_bigint::BigInt;
 use polytool::family_check::{
     first_family_failure, FamilyFailure, FamilyPolynomialProperties, FamilyRequirements,
 };
 use polytool::recurrence::*;
+use polytool::wire::{Indexed, InterlacingPair, InterlacingVerdict, PolynomialProperties};
 
 #[derive(Clone, Debug)]
 struct FamilyCheckOptions {
@@ -183,20 +183,24 @@ pub(crate) fn cmd_family_check(args: &[String]) {
     }
     let reports = polys
         .iter()
-        .map(|(index, coeffs)| property_report(*index, coeffs))
+        .map(|(index, coeffs)| {
+            Indexed::new(*index, PolynomialProperties::check_bigint_coeffs(coeffs))
+        })
         .collect::<Vec<_>>();
     let pairs = if parse_errors.is_empty() {
         (0..polys.len().saturating_sub(1))
             .map(|pair_index| {
                 let left_index = polys[pair_index].0;
                 let right_index = polys[pair_index + 1].0;
-                interlacing_report(
+                InterlacingPair {
                     pair_index,
                     left_index,
                     right_index,
-                    &polys[pair_index].1,
-                    &polys[pair_index + 1].1,
-                )
+                    verdict: InterlacingVerdict::check_bigint_coeffs(
+                        &polys[pair_index].1,
+                        &polys[pair_index + 1].1,
+                    ),
+                }
             })
             .collect::<Vec<_>>()
     } else {
@@ -234,17 +238,17 @@ pub(crate) fn cmd_family_check(args: &[String]) {
             &requirements,
             reports.iter().map(|report| FamilyPolynomialProperties {
                 index: report.index,
-                real_rooted: report.real_rooted,
-                palindromic: report.palindromic,
-                gamma_positive: report.gamma_positive,
-                unimodal: report.unimodal,
-                log_concave: report.log_concave,
-                ultra_log_concave: report.ultra_log_concave,
+                real_rooted: report.value.real_rooted,
+                palindromic: report.value.palindromic,
+                gamma_positive: report.value.gamma_positive,
+                unimodal: report.value.unimodal,
+                log_concave: report.value.log_concave,
+                ultra_log_concave: report.value.ultra_log_concave,
                 ..Default::default()
             }),
             pairs
                 .iter()
-                .map(|pair| (pair.left_index, pair.right_index, pair.weak)),
+                .map(|pair| (pair.left_index, pair.right_index, pair.verdict.weak)),
             None,
             recurrence.as_ref().map(|summary| summary.found),
         )
@@ -268,16 +272,8 @@ pub(crate) fn cmd_family_check(args: &[String]) {
             .map(parse_error_report_json)
             .collect::<Vec<_>>()
             .join(",");
-        let items = reports
-            .iter()
-            .map(property_report_json)
-            .collect::<Vec<_>>()
-            .join(",");
-        let pair_items = pairs
-            .iter()
-            .map(interlacing_report_json)
-            .collect::<Vec<_>>()
-            .join(",");
+        let items = reports.iter().map(json_text).collect::<Vec<_>>().join(",");
+        let pair_items = pairs.iter().map(json_text).collect::<Vec<_>>().join(",");
         let recurrence_json = recurrence
             .as_ref()
             .map(recurrence_summary_json)
@@ -323,7 +319,11 @@ pub(crate) fn cmd_family_check(args: &[String]) {
     println!();
     println!("Properties:");
     for report in &reports {
-        println!("{}: {}", report.index, property_labels(report).join(", "));
+        println!(
+            "{}: {}",
+            report.index,
+            property_labels(&report.value).join(", ")
+        );
     }
     if !pairs.is_empty() {
         println!();
@@ -333,9 +333,9 @@ pub(crate) fn cmd_family_check(args: &[String]) {
                 "{}-{}: weak={}, strict={}, status={}",
                 pair.left_index,
                 pair.right_index,
-                json_bool_option(pair.weak),
-                json_bool_option(pair.strict),
-                pair.status
+                json_bool_option(pair.verdict.weak),
+                json_bool_option(pair.verdict.strict),
+                pair.verdict.status
             );
         }
     }

@@ -67,7 +67,7 @@ fn json_keeps_integers_beyond_double_precision_exact() {
         "2",
         "--json",
     ]);
-    assert!(output.status.success());
+    assert_eq!(output.status.code(), Some(3), "budget stop exits 3");
     let value = json(&output);
     assert_eq!(value["status"], "resource_limit");
     assert_eq!(value["limit_reached"], "max_results");
@@ -108,7 +108,7 @@ fn empty_complete_result_is_distinct_from_limits_and_errors() {
         "0",
         "--json",
     ]);
-    assert!(output.status.success());
+    assert_eq!(output.status.code(), Some(3), "budget stop exits 3");
     let value = json(&output);
     assert_eq!(value["status"], "resource_limit");
     assert_eq!(value["limit_reached"], "max_nodes");

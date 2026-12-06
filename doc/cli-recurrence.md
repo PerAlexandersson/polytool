@@ -68,13 +68,10 @@ Options:
                       Disable default modular candidate rejection
 --max-candidates <n> Inspect at most n adaptive candidate configurations
 --max-work <n>       Stop after n deterministic work units across the whole search
---json               Emit recurrence JSON with initial conditions
---latex              Emit normalized LaTeX with initial conditions and starting index
+--json               Emit recurrence JSON with initial conditions (same as --format json)
+--format latex       Emit normalized LaTeX with initial conditions and starting index
+--format python      Emit exact standalone Python code using Fraction arithmetic
 --lean-name NAME     Request Lean metadata in JSON; name the definition (Lean format default P)
---python             Emit exact standalone Python code using Fraction arithmetic
---format json        Alias for --json
---format latex       Alias for --latex
---format python      Alias for --python
 --verbose            Print each candidate tried
 ```
 
@@ -686,7 +683,7 @@ other menu formats retain the existing budget-exhaustion exit 3. `RecurrenceJson
 ### LaTeX presentation
 
 ```sh
-polytool recurrence --first-index 0 --latex < polys.txt
+polytool recurrence --first-index 0 --format latex < polys.txt
 ```
 
 The output contains one formula per line, with subscripts, exact fractions,
@@ -739,7 +736,7 @@ uses the exact recurrence data and ignores presentation fields. Older
 records without it remain accepted. With `--theorem-matches`, the field is in
 the nested `recurrence_json`; theorem notes go to stderr in LaTeX mode.
 
-`--representations --latex` prints each definition with a numbered LaTeX
+`--representations --format latex` prints each definition with a numbered LaTeX
 comment. Representation JSON retains its bare formula in `latex` and includes
 the complete definition in `recurrence_json.latex`.
 
@@ -822,7 +819,7 @@ generation instructions instead of emitting a large standalone Python program.
 Use Python output when a sequence extension script is more convenient than JSON:
 
 ```sh
-polytool recurrence --python < polys.txt > recurrence.py
+polytool recurrence --format python < polys.txt > recurrence.py
 ```
 
 The generated Python uses exact `fractions.Fraction` arithmetic and dense
@@ -894,7 +891,8 @@ optional `state_system` with `matrix`, `start_vector`, `projection`.
 Matrix entries and vector entries are ascending rational-string coefficient
 lists; projection entries are constant rational strings. The report schema
 is `polytool.matrix-orbit.v1`; exits are 0 for a proof or verified replay,
-1 for no proof within the bounds, and 2 for invalid input or replay failure.
+1 for not proved (no admissible realization in the fixed search menu), and 2
+for invalid input or replay failure.
 See [matrix-orbit algorithms and limits](matrix-orbits.md).
 
 For example, this supplied one-state system proves `P_n=(1+x)^n`:

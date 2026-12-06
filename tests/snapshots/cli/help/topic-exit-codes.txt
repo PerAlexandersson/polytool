@@ -1,12 +1,16 @@
 Exit statuses of every command
 
 General rule:
-  0  the command answered, also when the mathematical answer is negative
-     (a polynomial that is not real-rooted, a search that found nothing)
-  1  a decided negative where the command documents it (family-check with
-     --require-*, failed certificates and replays, impossible networks)
-  2  usage error or invalid input; stdout stays empty
-  3  inconclusive: a search budget was exhausted before a decision
+  0  answered, or proved (a replayed certificate is valid)
+  1  a negative answer or not proved, only for commands whose purpose is a
+     verdict (recurrence prove, bkw certify, family-check with --require-*,
+     certificate commands such as tnn-network); commands that report a batch
+     of answers (real-rooted, properties, interlacing) or a search result
+     (recurrence find) exit 0 with a negative answer
+  2  usage error or invalid input (also a failed replay); stdout stays empty
+  3  inconclusive: a search budget was exhausted before a decision (the
+     partial report is still printed)
+  101 internal error (a failed self-check or a panic; please report it)
   141 stdout was closed early (broken pipe)
 
 Per command:
@@ -37,9 +41,10 @@ Per command:
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
   enumerate-real-rooted
-      0 complete, or stopped by a budget (status resource_limit)
-      1 internal certification error
+      0 complete (status complete)
       2 usage error or invalid arguments
+      3 stopped by a budget (status resource_limit); the polynomials found so far are printed
+      101 internal certification error (a bug; please report it)
   root-enclosures
       0 success (or a valid replay with --verify)
       2 invalid input, or a replay that does not match
@@ -101,12 +106,13 @@ Per command:
       3 some requested shape is not completed within its bounds
   matrix-orbit
       0 proved or replay verified
-      1 no proof within the search bounds
+      1 not proved (no admissible realization in the fixed search menu)
       2 invalid input or certificate
   interlacing-refine
       0 proved or replay verified
-      1 finite evidence or no proof within limits
+      1 not proved (finite evidence or no admissible candidate)
       2 invalid input or certificate
+      3 not proved and the candidate cap (limits.maximum_candidates) was reached
   oeis
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
@@ -235,10 +241,13 @@ Per command:
       0 answered (also when the mathematical answer is negative)
       2 usage error or invalid input
   bkw certify
-      0 exact report or successful replay
+      0 proved, or a successful replay
+      1 refuted (a row with nonreal zeros)
       2 invalid input or failed replay
+      3 inconclusive within --max-index and --max-pencil-degree
   bkw effective
-      0 proved/not_proved report or successful replay
+      0 proved, or a successful replay
+      1 not_proved
       2 invalid input or failed replay
   bkw dominance
       0 exact decision or formula (with optional solver answer)

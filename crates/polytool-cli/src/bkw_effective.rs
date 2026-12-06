@@ -10,12 +10,19 @@ use polytool::bkw::effective::{
 use polytool_json::{FromJson, ToJson};
 
 pub(crate) fn cmd_bkw_effective(args: &[String]) {
-    if let Err(error) = run(args) {
-        eprintln!("{error}");
-        std::process::exit(2);
+    match run(args) {
+        Ok(0) => {}
+        Ok(code) => std::process::exit(code),
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::exit(2);
+        }
     }
 }
-fn run(args: &[String]) -> Result<(), String> {
+
+/// Runs `bkw effective`; returns the exit status: 0 proved (or a verified
+/// replay), 1 not proved.
+fn run(args: &[String]) -> Result<i32, String> {
     let arguments = Arguments::parse("bkw effective", args);
     let request_path = arguments.text("request");
     let recurrence_path = arguments.text("recurrence");
@@ -37,7 +44,7 @@ fn run(args: &[String]) -> Result<(), String> {
         } else {
             println!("Effective-BKW certificate verified: {}", report.status);
         }
-        return Ok(());
+        return Ok(0);
     }
     if request_path.is_some() && recurrence_path.is_some() {
         return Err("choose --request or --recurrence".into());
@@ -57,6 +64,7 @@ fn run(args: &[String]) -> Result<(), String> {
             EffectiveBkwRequest::from_json_str(&text).map_err(error_text)?;
         certify_effective_bkw(&request).map_err(error_text)?
     };
+    let code = if report.status == "proved" { 0 } else { 1 };
     if json {
         println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {
@@ -77,5 +85,5 @@ fn run(args: &[String]) -> Result<(), String> {
             );
         }
     }
-    Ok(())
+    Ok(code)
 }

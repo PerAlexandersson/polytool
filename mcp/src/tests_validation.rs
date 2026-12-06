@@ -127,7 +127,8 @@ fn family_sequence_source_matches_classical_rows() {
         .items
         .iter()
         .map(|item| {
-            item.polynomial
+            item.value
+                .polynomial
                 .coefficients
                 .iter()
                 .map(|c| c.parse().unwrap())
@@ -141,11 +142,11 @@ fn family_sequence_source_matches_classical_rows() {
     assert!(response.all_required_checks_passed);
     assert_eq!(response.consecutive_pairs.len(), 3);
     assert!(response.consecutive_pairs.iter().all(|pair| pair
-        .result
+        .verdict
         .as_ref()
-        .and_then(|result| result.weak)
+        .and_then(|verdict| verdict.weak)
         == Some(true)));
-    assert!(response.items.iter().all(|item| item.gamma_positive));
+    assert!(response.items.iter().all(|item| item.value.gamma_positive));
     assert!(response.markdown.contains("Consecutive interlacing"));
 
     // The other sequence kinds follow their defining recurrences.
@@ -159,7 +160,8 @@ fn family_sequence_source_matches_classical_rows() {
             .items
             .iter()
             .map(|item| {
-                item.polynomial
+                item.value
+                    .polynomial
                     .coefficients
                     .iter()
                     .map(|c| c.parse().unwrap())
@@ -1271,14 +1273,14 @@ fn sieving_tools_reject_invalid_parameters() {
     .contains("`orbit_sizes` may have at most 65536 entries"));
     assert!(cyclic_error(&["1", "x"], 2, None).starts_with("polynomial: "));
 
-    let bicyclic = |order1, order2, matrix: Vec<Vec<i64>>| {
+    let bicyclic = |q_group_order, t_group_order, matrix: Vec<Vec<i64>>| {
         server.bicyclic_sieving(Parameters(BicyclicSievingRequest {
             matrix: matrix
                 .into_iter()
                 .map(|row| row.into_iter().map(BigIntCoefficientInput::from).collect())
                 .collect(),
-            order1,
-            order2,
+            q_group_order,
+            t_group_order,
             fixed_table: None,
         }))
     };
@@ -1287,7 +1289,7 @@ fn sieving_tools_reject_invalid_parameters() {
             .err()
             .expect("expected an error")
     )
-    .contains("`order1` and `order2` must be positive"));
+    .contains("`q_group_order` and `t_group_order` must be positive"));
     assert!(message(
         bicyclic(2, 0, vec![vec![1]])
             .err()
@@ -1296,8 +1298,8 @@ fn sieving_tools_reject_invalid_parameters() {
     .contains("must be positive"));
     let table_error = server.bicyclic_sieving(Parameters(BicyclicSievingRequest {
         matrix: vec![vec![1.into(), 1.into()], vec![1.into(), 1.into()]],
-        order1: 2,
-        order2: 2,
+        q_group_order: 2,
+        t_group_order: 2,
         fixed_table: Some(vec![vec![BigIntCoefficientInput::Text("z".to_string())]]),
     }));
     assert!(table_error.is_err());
@@ -1647,7 +1649,7 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
     let recurrence_json = found.recurrence_json.clone().expect("recurrence json");
     let generate = |count: Option<usize>, additional_count: Option<usize>| {
         server.generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-            recurrence_json: recurrence_json.clone(),
+            recurrence_json: recurrence_json.clone().into(),
             count,
             additional_count,
         }))
@@ -1677,7 +1679,7 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
     assert!(message(
         server
             .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-                recurrence_json: "not json".to_string(),
+                recurrence_json: "not json".into(),
                 count: Some(3),
                 additional_count: None,
             }))
@@ -1688,7 +1690,7 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
     assert!(message(
         server
             .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-                recurrence_json: "x".repeat(MCP_MAX_TEXT_BYTES + 1),
+                recurrence_json: "x".repeat(MCP_MAX_TEXT_BYTES + 1).into(),
                 count: Some(3),
                 additional_count: None,
             }))
@@ -2068,14 +2070,14 @@ fn batch_tools_report_malformed_entries_in_place() {
     assert!(properties.items[0].ok && properties.items[2].ok);
     assert!(!properties.items[1].ok);
     assert!(properties.items[1].error.is_some());
-    assert!(properties.items[1].real_rooted.is_none());
+    assert!(properties.items[1].value.is_none());
     // (1 + t)^2 is real-rooted, 1 + t^2 is not.
-    assert_eq!(properties.items[0].real_rooted, Some(true));
-    assert_eq!(properties.items[2].real_rooted, Some(false));
+    assert!(properties.items[0].value.as_ref().unwrap().real_rooted);
+    assert!(!properties.items[2].value.as_ref().unwrap().real_rooted);
 
     let Json(tests) = server.coefficient_tests(Parameters(batch())).unwrap();
     assert!(tests.items[0].ok && !tests.items[1].ok);
-    assert!(tests.items[1].newton.is_none() && tests.items[1].kurtz.is_none());
+    assert!(tests.items[1].value.is_none());
 
     // Discriminants: disc((1 + t)^2) = 0 (double root), disc(1 + t^2) = -4.
     let Json(discriminants) = server.discriminant(Parameters(batch())).unwrap();
@@ -2106,18 +2108,18 @@ fn batch_tools_report_malformed_entries_in_place() {
     assert!(hstar.items[1].error.is_some());
     assert!(hstar.items[1].checks.is_empty() && hstar.items[1].dimension.is_none());
 
-    // Profile: a malformed entry has no polynomial, and the pairs around it carry its error.
+    // Profile: a malformed entry is an error item, and it ends the backward walk
+    // of the later entries.
     let Json(profile) = server
         .check_interlacing_profile(Parameters(batch()))
         .unwrap();
-    assert!(!profile.profile[1].ok);
-    assert_eq!(profile.profile[1].previous_count, 1);
-    assert_eq!(profile.profile[1].checked_previous_count, 0);
-    assert!(profile.profile[1].error.is_some());
-    assert!(profile.profile[2].ok);
-    assert_eq!(profile.profile[2].checked_previous_count, 1);
-    assert_eq!(profile.profile[2].interlacing_previous_count, 0);
-    assert!(!profile.profile[2].previous[0].ok);
+    assert!(!profile.items[1].ok);
+    assert!(profile.items[1].error.is_some() && profile.items[1].value.is_none());
+    assert!(profile.items[2].ok);
+    let row = profile.items[2].value.as_ref().unwrap();
+    assert_eq!(row.previous_count, 2);
+    assert_eq!(row.checked_previous_count, 0);
+    assert_eq!(row.interlacing_previous_count, 0);
 }
 
 #[test]
@@ -2129,9 +2131,11 @@ fn empty_coefficient_lists_normalize_to_the_zero_polynomial() {
             text: None,
         }))
         .unwrap();
+    // The zero polynomial has no coefficients and no degree (as on the CLI).
     for item in &parsed.items {
-        assert_eq!(item.coefficients, Some(strings(&[0])));
-        assert_eq!(item.degree, Some(0));
+        assert_eq!(item.coefficients, Some(Vec::new()));
+        assert_eq!(item.degree, None);
+        assert_eq!(item.polynomial.as_deref(), Some("0"));
     }
     // Exact integers beyond i64 round-trip through the BigInt normalization, and
     // trailing zeros are removed there as well.
@@ -2147,12 +2151,12 @@ fn empty_coefficient_lists_normalize_to_the_zero_polynomial() {
             text: None,
         }))
         .unwrap();
-    let zero = properties.items[0].polynomial.as_ref().unwrap();
-    assert_eq!(zero.coefficients, vec!["0"]);
-    let one = properties.items[1].polynomial.as_ref().unwrap();
+    let zero = &properties.items[0].value.as_ref().unwrap().polynomial;
+    assert!(zero.coefficients.is_empty() && zero.degree.is_none());
+    let one = &properties.items[1].value.as_ref().unwrap().polynomial;
     assert_eq!(
         (one.coefficients.clone(), one.degree),
-        (vec!["1".to_string()], 0)
+        (vec!["1".to_string()], Some(0))
     );
     // Rational recurrence rows drop trailing zeros too (the rows 1, 1, 2, 3 stay constant).
     let rows = parse_recurrence_batch_rational(&FindRecurrenceRequest {
@@ -2217,9 +2221,9 @@ fn polynomial_properties_reports_exact_gamma_coefficients_for_rows_that_fit_in_i
             text: None,
         }))
         .unwrap();
-    let item = &response.items[0];
-    assert_eq!(item.palindromic, Some(true));
-    assert_eq!(item.gamma_positive, Some(false));
+    let item = response.items[0].value.as_ref().unwrap();
+    assert!(item.palindromic);
+    assert!(!item.gamma_positive);
     let gamma = item
         .gamma_coefficients
         .as_ref()
@@ -2232,8 +2236,8 @@ fn polynomial_properties_reports_exact_gamma_coefficients_for_rows_that_fit_in_i
         .any(|value| value.trim_start_matches('-').len() >= 20));
 
     // Small rows are unchanged: 1 + 4t + t^2 = 1 (1+t)^2 + 2 t.
-    let small = &response.items[1];
-    assert_eq!(small.gamma_positive, Some(true));
+    let small = response.items[1].value.as_ref().unwrap();
+    assert!(small.gamma_positive);
     assert_eq!(
         small.gamma_coefficients,
         Some(vec!["1".to_string(), "2".to_string()])
@@ -2400,7 +2404,7 @@ fn analyze_decomposition_accepts_coefficients_beyond_i64() {
     assert!(item.ok, "{:?}", item.error);
     let report = item.report.as_ref().unwrap();
     assert_eq!(report.polynomial.coefficients, row);
-    assert_eq!(report.polynomial.degree, 2);
+    assert_eq!(report.polynomial.degree, Some(2));
     assert_eq!(report.reciprocal.coefficients, scaled(&[2, 4, 1]));
     assert_eq!(report.a.coefficients, scaled(&[1, 3, 1]));
     assert_eq!(report.b.coefficients, scaled(&[1, 1]));
@@ -2563,17 +2567,17 @@ fn check_polynomial_family_accepts_coefficients_beyond_i64() {
     assert_eq!(response.source, "polynomials");
     assert_eq!(response.item_count, 6);
     assert!(response.parse_errors.is_empty());
-    assert!(response.items.iter().all(|item| item.real_rooted));
-    let last = response.items.last().unwrap();
+    assert!(response.items.iter().all(|item| item.value.real_rooted));
+    let last = &response.items.last().unwrap().value;
     assert_eq!(last.polynomial.coefficients, rows[6]);
-    assert_eq!(last.polynomial.degree, 6);
+    assert_eq!(last.polynomial.degree, Some(6));
     assert!(!last.palindromic && !last.simple_roots);
     assert!(last.unimodal && last.log_concave);
     assert_eq!(response.consecutive_pairs.len(), 5);
     assert!(response
         .consecutive_pairs
         .iter()
-        .all(|pair| pair.ok && pair.result.is_some()));
+        .all(|pair| pair.ok && pair.verdict.is_some()));
     let recurrence = response.recurrence.as_ref().expect("recurrence searched");
     assert!(recurrence.found, "{:?}", recurrence.error);
     let lace = response.lace.as_ref().expect("lace checked");
@@ -2604,7 +2608,7 @@ fn check_polynomial_family_accepts_coefficients_beyond_i64() {
             ..family_request(&[])
         }))
         .unwrap();
-    let item = &response.items[0];
+    let item = &response.items[0].value;
     assert!(item.palindromic && !item.gamma_positive);
     let gamma = item
         .gamma_coefficients
@@ -2621,7 +2625,10 @@ fn check_polynomial_family_accepts_coefficients_beyond_i64() {
         }))
         .unwrap();
     assert_eq!(response.source, "text");
-    assert_eq!(response.items[0].polynomial.coefficients[1], TWO_TO_64);
+    assert_eq!(
+        response.items[0].value.polynomial.coefficients[1],
+        TWO_TO_64
+    );
 }
 
 #[test]

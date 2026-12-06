@@ -84,7 +84,7 @@ fn bicyclic_sieving_report_json(report: &BicyclicSievingReport) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "{{\"order1\":{},\"order2\":{},\"coefficient_matrix\":{},\
+        "{{\"q_group_order\":{},\"t_group_order\":{},\"coefficient_matrix\":{},\
          \"reduced_matrix\":{},\"evaluations\":{},\"integral\":{},\
          \"natural_coefficients\":{},\"divisors1\":{},\"divisors2\":{},\
          \"product_basis_form\":{},\"product_coordinates\":{},\
@@ -188,13 +188,13 @@ fn print_bicyclic_sieving_report_text(report: &BicyclicSievingReport) {
 pub(crate) fn cmd_bicyclic_sieving(args: &[String]) {
     let arguments = Arguments::parse("bicyclic-sieving", args);
     let format = arguments.output_format();
-    let order1: Option<usize> = arguments.value("order1");
-    let order2: Option<usize> = arguments.value("order2");
+    let order1: Option<usize> = arguments.value("q-group-order");
+    let order2: Option<usize> = arguments.value("t-group-order");
     let fixed_table = arguments
         .text("fixed-table")
         .map(|value| arguments.or_fail(parse_bigint_matrix_json(value, "--fixed-table")));
     let (Some(order1), Some(order2)) = (order1, order2) else {
-        eprintln!("bicyclic-sieving requires --order1 <n1> and --order2 <n2>");
+        eprintln!("bicyclic-sieving requires --q-group-order <n1> and --t-group-order <n2>");
         std::process::exit(2);
     };
     let matrix = match parse_bigint_matrix_json(&read_stdin_or_exit(), "stdin") {

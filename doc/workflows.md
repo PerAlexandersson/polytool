@@ -73,7 +73,7 @@ for consistency with other commands and `--compact` for one-line output.
 ## Get formulas and exact scalar results
 
 ```sh
-polytool recurrence --latex < rows.txt
+polytool recurrence --format latex < rows.txt
 printf '2,-3,1\n' | polytool discriminant --json
 printf '%s\n' '-1,1' '-3,1' | polytool resultant --json
 ```

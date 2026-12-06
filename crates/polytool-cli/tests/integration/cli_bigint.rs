@@ -506,9 +506,9 @@ fn bicyclic_sieving_one_plus_qt() {
     let output = run_polytool(
         &[
             "bicyclic-sieving",
-            "--order1",
+            "--q-group-order",
             "2",
-            "--order2",
+            "--t-group-order",
             "2",
             "--fixed-table",
             "[[2,0],[0,2]]",
@@ -535,9 +535,9 @@ fn bicyclic_sieving_one_plus_qt() {
     let output = run_polytool(
         &[
             "bicyclic-sieving",
-            "--order1",
+            "--q-group-order",
             "2",
-            "--order2",
+            "--t-group-order",
             "2",
             "--fixed-table",
             "[[2,0],[0,0]]",
@@ -555,8 +555,8 @@ fn bicyclic_sieving_one_plus_qt() {
 fn bicyclic_sieving_help_and_errors() {
     let output = run_polytool(&["bicyclic-sieving", "--help"], "");
     let stdout = String::from_utf8(output.stdout).expect("stdout is utf8");
-    assert!(stdout.contains("--order1"));
+    assert!(stdout.contains("--q-group-order"));
     assert!(stdout.contains("1, -1, -1, 2"));
-    let output = run_polytool(&["bicyclic-sieving", "--order1", "2"], "[[1]]\n");
-    assert!(String::from_utf8_lossy(&output.stderr).contains("requires --order1"));
+    let output = run_polytool(&["bicyclic-sieving", "--q-group-order", "2"], "[[1]]\n");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("requires --q-group-order"));
 }

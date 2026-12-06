@@ -348,4 +348,18 @@ fn scout_json_with_mathematica_is_one_valid_document() {
     augmented.as_object_mut().unwrap().remove("mathematica");
     assert_eq!(augmented, plain);
     assert!(!plain["candidates"].as_array().unwrap().is_empty());
+    let skeleton = success(run(
+        &["bkw-scout", "--grid", "1", "--format", "mathematica"],
+        "1;0;1",
+    ));
+    assert_eq!(
+        skeleton.trim_end(),
+        augmented_skeleton(&with_formula),
+        "--format mathematica prints the skeleton of the deprecated switch"
+    );
+}
+
+fn augmented_skeleton(args: &[&str]) -> String {
+    let value: Value = serde_json::from_str(&success(run(args, "1;0;1"))).unwrap();
+    value["mathematica"].as_str().unwrap().to_string()
 }

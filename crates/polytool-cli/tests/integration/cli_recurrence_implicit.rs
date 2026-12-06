@@ -82,7 +82,7 @@ fn cli_searches_implicit_relations_directly_and_replays_them() {
         "x D^2 Q[n] + (1 + x) D Q[n] - n Q[n] = 0"
     );
     assert_eq!(row["relation"]["role"], "row_equation");
-    let verified = call(&["--verify-search"], &report.to_string());
+    let verified = call(&["--verify"], &report.to_string());
     assert!(verified.status.success(), "{verified:?}");
     let mut tampered = report.clone();
     tampered["results"][1]["representatives"][0]["relation"]["evidence"] =

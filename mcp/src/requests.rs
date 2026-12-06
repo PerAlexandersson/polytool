@@ -18,10 +18,14 @@ pub struct ToolHelpRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BkwCertificationToolRequest {
-    /// polytool.recurrence.v1 text or object with all seed rows.
-    pub recurrence_json: serde_json::Value,
-    /// Inclusive absolute row-search bound (default 200, at most 200).
-    #[serde(rename = "max_row_index", alias = "maximum_row_index")]
+    /// polytool.recurrence.v1 record with all seed rows.
+    pub recurrence_json: RecurrenceJsonInput,
+    /// Inclusive sequence-index bound of the row search (default 200, at most 200).
+    #[serde(
+        rename = "max_index",
+        alias = "max_row_index",
+        alias = "maximum_row_index"
+    )]
     pub maximum_row_index: Option<usize>,
     /// Optional positive exact rational circle radius.
     #[serde(rename = "radius", alias = "circle_radius")]
@@ -153,6 +157,64 @@ impl JsonSchema for BigIntPolynomialInput {
             ]
         }))
         .expect("valid BigIntPolynomialInput schema")
+    }
+}
+
+/// A `polytool.recurrence.v1` record given to a tool: the JSON object (as
+/// `find_recurrence`, `find_recurrence_representations` and
+/// `get_oeis_sequence` return it) or its JSON text.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct RecurrenceJsonInput(pub serde_json::Value);
+
+impl RecurrenceJsonInput {
+    /// The record; text is size-checked before it is parsed.
+    pub(crate) fn record(&self) -> Result<polytool::recurrence::RecurrenceJson, rmcp::ErrorData> {
+        use polytool_json::FromJson;
+        let parsed = match &self.0 {
+            serde_json::Value::String(text) => {
+                crate::parsing::validate_mcp_text(text, "recurrence JSON")
+                    .map_err(crate::parsing::invalid_params)?;
+                polytool::recurrence::RecurrenceJson::from_json_str(text)
+            }
+            object => polytool::recurrence::RecurrenceJson::from_json_value(object.clone()),
+        };
+        parsed.map_err(|error| {
+            crate::parsing::invalid_params(format!("failed to parse recurrence JSON: {error}"))
+        })
+    }
+}
+
+impl From<serde_json::Value> for RecurrenceJsonInput {
+    fn from(value: serde_json::Value) -> Self {
+        Self(value)
+    }
+}
+
+impl From<String> for RecurrenceJsonInput {
+    fn from(text: String) -> Self {
+        Self(serde_json::Value::String(text))
+    }
+}
+
+impl From<&str> for RecurrenceJsonInput {
+    fn from(text: &str) -> Self {
+        Self(serde_json::Value::String(text.to_string()))
+    }
+}
+
+impl JsonSchema for RecurrenceJsonInput {
+    fn schema_name() -> Cow<'static, str> {
+        "RecurrenceJsonInput".into()
+    }
+
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+        Schema::try_from(json!({"type": ["object", "string"]}))
+            .expect("valid RecurrenceJsonInput schema")
     }
 }
 
@@ -569,9 +631,11 @@ pub struct BicyclicSievingRequest {
     /// Coefficient matrix: `matrix[i][j]` is the coefficient of `q^i t^j`.
     pub matrix: Vec<Vec<BigIntCoefficientInput>>,
     /// Order `n1` of the cyclic group acting through `q`.
-    pub order1: usize,
+    #[serde(alias = "order1")]
+    pub q_group_order: usize,
     /// Order `n2` of the cyclic group acting through `t`.
-    pub order2: usize,
+    #[serde(alias = "order2")]
+    pub t_group_order: usize,
     /// Optional `n1 x n2` table of fixed-point counts `fix(g1^d1 g2^d2)`.
     pub fixed_table: Option<Vec<Vec<BigIntCoefficientInput>>>,
 }
@@ -658,7 +722,7 @@ pub enum SequenceKind {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GenerateRecurrenceRowsRequest {
-    pub recurrence_json: String,
+    pub recurrence_json: RecurrenceJsonInput,
     #[serde(alias = "rows")]
     pub count: Option<usize>,
     #[serde(alias = "additional")]
@@ -670,7 +734,7 @@ pub struct GenerateRecurrenceRowsRequest {
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RecurrenceTheoremsRequest {
-    pub recurrence_json: String,
+    pub recurrence_json: RecurrenceJsonInput,
 }
 
 /// General proof search for a recurrence-defined sequence; only one
@@ -682,7 +746,7 @@ pub struct DiscoverRecurrenceProofsRequest {
     /// False runs this request on one thread; results never depend on it.
     pub parallel: Option<bool>,
     /// A polytool.recurrence.v1 record, including seeds; exactly one source.
-    pub recurrence_json: Option<String>,
+    pub recurrence_json: Option<RecurrenceJsonInput>,
     /// Bundled catalog id, using its recurrence indices and seeds.
     pub oeis_id: Option<String>,
     /// Summary by default; full restores the complete report unchanged.
@@ -745,11 +809,11 @@ pub struct ReadReportRequest {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VeroneseSectionLiftsRequest {
-    /// The sequence as `polytool.recurrence.v1` JSON text (for example
+    /// The sequence as a `polytool.recurrence.v1` record (for example
     /// `recurrence_json` from `find_recurrence`): constant coefficients in `n`,
     /// no derivative, alternating or inhomogeneous terms, a constant or no
     /// denominator, order at most 12.
-    pub recurrence_json: String,
+    pub recurrence_json: RecurrenceJsonInput,
     /// Largest modulus `r` tried, 2 to 6 (default 4).
     pub max_modulus: Option<usize>,
     /// Number of parent rows checked exactly for real roots and one
@@ -764,10 +828,10 @@ pub struct VeroneseSectionLiftsRequest {
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CertifyVeroneseSectionLiftRequest {
-    /// The sequence as `polytool.recurrence.v1` JSON text: homogeneous, no
+    /// The sequence as a `polytool.recurrence.v1` record: homogeneous, no
     /// `(-1)^n` factors; index-dependent coefficients, derivatives on earlier
     /// rows and a denominator `f(n, y)` are allowed; order at most 12.
-    pub recurrence_json: String,
+    pub recurrence_json: RecurrenceJsonInput,
     /// The candidate object: `{"modulus": r, "residue": j, "parent": <a
     /// polytool.recurrence.v1 record whose denominator is free of x>,
     /// "index_shift": s, "gauge": {"kind": "none"} | {"kind": "ratio",
@@ -990,7 +1054,8 @@ pub struct EnumerateRealRootedRequest {
     /// Stop after this many polynomials (default 500, maximum 2000).
     pub max_results: Option<usize>,
     /// Stop after this many search nodes (default 5000, maximum 25000).
-    pub max_nodes: Option<u64>,
+    #[serde(alias = "max_nodes")]
+    pub max_search_nodes: Option<u64>,
     /// Stop when a derivative-tower coefficient needs more than this many
     /// bits (default 1024, maximum 2048).
     pub max_coefficient_bits: Option<u64>,

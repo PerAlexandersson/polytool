@@ -1,65 +1,11 @@
 //! `polytool coefficient-tests`: Newton and Kurtz coefficient criteria.
 
-use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
-use crate::json_out::{json_bigint_vec, json_integer_text, json_string};
-use polytool::*;
+use crate::input::{read_polys_bigint, OutputFormat};
+use crate::json_out::print_json_result;
+use polytool::wire::{CoefficientTests, Indexed, ItemsDocument};
 
-fn coefficient_check_json(check: &CoefficientInequalityCheck) -> String {
-    format!(
-        "{{\"index\":{},\"lhs\":{},\"rhs\":{},\"comparison\":{},\"holds\":{}}}",
-        check.index,
-        json_string(&json_integer_text(&check.lhs)),
-        json_string(&json_integer_text(&check.rhs)),
-        json_string(check.comparison),
-        check.holds
-    )
-}
-
-fn coefficient_criterion_json(report: &CoefficientCriterionReport) -> String {
-    let checks = report
-        .checks
-        .iter()
-        .map(coefficient_check_json)
-        .collect::<Vec<_>>()
-        .join(",");
-    format!(
-        "{{\"name\":{},\"reference\":{},\"applicable\":{},\"holds\":{},\
-         \"implies_real_rooted\":{},\"reason\":{},\"checks\":[{}]}}",
-        json_string(report.name),
-        json_string(report.reference),
-        report.applicable,
-        report.holds,
-        report.implies_real_rooted,
-        report
-            .reason
-            .as_ref()
-            .map(|reason| json_string(reason))
-            .unwrap_or_else(|| "null".to_string()),
-        checks
-    )
-}
-
-fn coefficient_test_report_json(index: usize, report: &CoefficientTestReport) -> String {
-    format!(
-        "{{\"index\":{},\"coefficients\":{},\"polynomial\":{},\"degree\":{},\
-         \"newton\":{},\"kurtz\":{}}}",
-        index,
-        json_bigint_vec(&report.coefficients),
-        json_string(&format_poly_bigint_coeffs(&report.coefficients)),
-        report
-            .degree
-            .map(|degree| degree.to_string())
-            .unwrap_or_else(|| "null".to_string()),
-        coefficient_criterion_json(&report.newton),
-        coefficient_criterion_json(&report.kurtz)
-    )
-}
-
-fn print_coefficient_test_report_text(index: usize, report: &CoefficientTestReport) {
-    println!(
-        "row {index}: {}",
-        format_poly_bigint_coeffs(&report.coefficients)
-    );
+fn print_coefficient_test_report_text(index: usize, report: &CoefficientTests) {
+    println!("row {index}: {}", report.polynomial.polynomial);
     for criterion in [&report.newton, &report.kurtz] {
         println!(
             "  {}: {}{}",
@@ -85,21 +31,16 @@ fn print_coefficient_test_report_text(index: usize, report: &CoefficientTestRepo
 
 pub(crate) fn cmd_coefficient_tests(args: &[String]) {
     let format = crate::cli::arguments::Arguments::parse("coefficient-tests", args).output_format();
-    let reports = read_polys_bigint()
+    let items = read_polys_bigint()
         .into_iter()
-        .map(|coeffs| coefficient_test_report_bigint(strip_trailing_zeros_bigint(&coeffs)))
+        .enumerate()
+        .map(|(index, coeffs)| Indexed::new(index, CoefficientTests::check_bigint_coeffs(&coeffs)))
         .collect::<Vec<_>>();
     if format == OutputFormat::Json {
-        let items = reports
-            .iter()
-            .enumerate()
-            .map(|(index, report)| coefficient_test_report_json(index, report))
-            .collect::<Vec<_>>()
-            .join(",");
-        println!("{{\"items\":[{}]}}", items);
+        print_json_result(Ok(ItemsDocument { items }), true);
         return;
     }
-    for (index, report) in reports.iter().enumerate() {
-        print_coefficient_test_report_text(index, report);
+    for item in &items {
+        print_coefficient_test_report_text(item.index, &item.value);
     }
 }

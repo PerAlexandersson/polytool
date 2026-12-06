@@ -51,14 +51,14 @@ pub(crate) fn recurrence_json_record(
         .expect("validated recurrence presentation")
 }
 
-pub(crate) fn recurrence_json_string(
+pub(crate) fn recurrence_json_value(
     result: &AdaptiveSearchResult,
     polynomials: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
     source_rows: usize,
-) -> String {
+) -> serde_json::Value {
     recurrence_json_record(result, polynomials, search, source_rows)
-        .to_json_string_pretty()
+        .to_json_value()
         .expect("serialize recurrence JSON")
 }
 

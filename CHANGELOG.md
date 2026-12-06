@@ -2,6 +2,95 @@
 
 ## Unreleased
 
+- Breaking (MCP): one convention for recurrence records. Every tool returns
+  `recurrence_json` as a JSON object, and every tool that takes one
+  (`generate_recurrence_rows`, `recurrence_theorems`,
+  `discover_recurrence_proofs`, `find_veronese_section_lifts`,
+  `certify_veronese_section_lift`, `bkw_certify`) accepts the object or its
+  JSON text (new request type `RecurrenceJsonInput`). Old -> new:
+  `find_recurrence` `recurrence_json` pretty JSON text, only with
+  `include_code: true` -> an object, always present when found
+  (`include_code` now adds only Mathematica, Python and Sage code, as its
+  description and the server instructions say); `get_oeis_sequence`
+  `recurrence_json` compact text -> object; `check_polynomial_family`
+  `recurrence.recurrence_json` text -> object. The object that
+  `find_recurrence_representations` returns, which five consumers rejected
+  with "invalid type: map, expected a string", is now accepted everywhere.
+- Breaking (JSON, CLI and MCP): one wire format for the polynomial checks.
+  The new library module `polytool::wire` (in `polytool-oeis`, with an
+  optional `schemars` feature) holds the serde structs of `properties`,
+  `coefficient-tests`, `interlacing` and `interlacing-profile`; the CLI prints
+  them and the MCP tools `polynomial_properties`, `coefficient_tests`,
+  `check_interlacing_pair`, `check_interlacing_sequence` and
+  `check_interlacing_profile` return them with only a per-item `ok`/`error`
+  envelope. A parity test compares each tool with the CLI's snapshot
+  (`tests/snapshots/cli/twins/`). Changes (old -> new):
+  - MCP `polynomial_properties`, `coefficient_tests`, the `items` of
+    `check_interlacing_sequence` and `parse_polynomials`-style batch items:
+    `polynomial: {polynomial, coefficients, degree}` -> the three keys
+    flattened into the item (as the CLI and `check_polynomial_family` already
+    wrote them); `gamma_coefficients` and a criterion's `reason` are `null`
+    instead of omitted;
+  - MCP pairs (`check_interlacing_sequence`, `check_polynomial_family`
+    `consecutive_pairs`): `result: {p, q, strict, weak, status}` -> those keys
+    flattened into the pair;
+  - MCP `check_interlacing_profile`: `{items, profile}` -> `{items}`, one
+    profile row per input with the polynomial flattened; an input that does
+    not parse ends the backward scan of later rows instead of appearing as a
+    failed pair;
+  - CLI `interlacing --json` and `family-check --json` pairs: `p`, `q`
+    display strings -> `{polynomial, coefficients, degree}` objects;
+    `interlacing --json` gains the `items` list of the input polynomials;
+  - CLI `interlacing-profile --json` rows: gain `coefficients` and `degree`;
+  - CLI `coefficient-tests --json`: key order `index, polynomial,
+    coefficients, degree` (values unchanged).
+  The string helpers of the CLI's JSON writer that these commands used are
+  gone.
+- Breaking (JSON): one convention for the zero polynomial: `coefficients: []`
+  and `degree: null` (display text `0`), as in `polytool::row_checks` and
+  `Polynomial::coeffs`. Old -> new: MCP `["0"]`/`0` -> `[]`/`null` in every
+  normalized polynomial (properties, interlacing, coefficient tests,
+  `parse_polynomials`, family checks, cyclic sieving, the `polynomial` of a
+  decomposition);
+  `ehrhart-to-hstar --json` `hstar` `["0"]` -> `[]`; CLI `properties` and
+  `coefficient-tests` degree `0` -> `null` for the zero polynomial.
+- Breaking (CLI and MCP names): the naming residue of #41 (old spellings keep
+  working with a deprecation warning, or as hidden aliases):
+  - `oeis add --recurrence-json FILE` -> `--recurrence FILE`, as in the other
+    commands that read a recurrence record;
+  - `brenti-recognize`, `pf-network`, `left-production`: `--first-index` takes
+    an integer `N` (0 or 1) instead of the text `0|1`;
+  - `enumerate-real-rooted --max-nodes` -> `--max-search-nodes` (MCP
+    `max_nodes` -> `max_search_nodes`), as in `brenti-recognize` and
+    `pf-network`;
+  - `bkw certify --max-row-index` -> `--max-index` (MCP `max_row_index` ->
+    `max_index`), as in `bench interlacing`: sequence positions are indices;
+  - `recurrence find --latex`, `--python` -> `--format latex|python` (the
+    switches are hidden and warn); `bkw-scout --mathematica` -> `--format
+    mathematica`, which prints only the Mathematica skeleton (the hidden
+    switch keeps its old behaviour and warns);
+  - `bicyclic-sieving --order1`, `--order2` -> `--q-group-order`,
+    `--t-group-order` (MCP `order1`, `order2` -> `q_group_order`,
+    `t_group_order`, also in both JSON outputs);
+  - `--format` synonyms are hidden aliases of one canonical value:
+    `polynomials`, `poly` -> `polynomial`; `coefficients` -> `rows`; `table`
+    -> `triangle`; `json-lines` -> `jsonl`; `b-file` -> `bfile` (`oeis
+    generate`, `recurrence generate`);
+  - `recurrence implicit --verify-search` -> `--verify`, which replays a
+    transport report or a search report (told apart by `schema`).
+- Breaking (CLI exit statuses): one rule for every command, stated in
+  `polytool help exit-codes`: 0 answered or proved, 1 a negative answer or
+  not proved (only for commands whose purpose is a verdict), 2 usage error or
+  invalid input, 3 inconclusive within a budget, and 101 an internal error.
+  Changed commands (old -> new):
+  - `enumerate-real-rooted`: status `resource_limit` 0 -> 3 (the polynomials
+    found so far are still printed); an internal certification error 1 -> 101;
+  - `bkw certify`: `refuted` 0 -> 1, `inconclusive` 0 -> 3;
+  - `bkw effective`: `not_proved` 0 -> 1;
+  - `interlacing-refine`: a `not_proved` report with `candidate_limit_reached`
+    1 -> 3 (other unproved reports stay 1).
+  `matrix-orbit` keeps 1 for `not_proved`: its search menu is fixed, not a
+  user budget.
 - Breaking (build): the command-line program moved out of the `polytool`
   crate into its own package, `crates/polytool-cli`; the binary is still
   called `polytool` and every command, help page, JSON output and exit

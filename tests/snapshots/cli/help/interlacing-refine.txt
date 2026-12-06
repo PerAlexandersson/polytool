@@ -45,8 +45,9 @@ Examples:
 
 Exit status:
   0  proved or replay verified
-  1  finite evidence or no proof within limits
+  1  not proved (finite evidence or no admissible candidate)
   2  invalid input or certificate
+  3  not proved and the candidate cap (limits.maximum_candidates) was reached
 
 See also:
   polytool matrix-orbit, polytool recurrence prove, polytool interlacing

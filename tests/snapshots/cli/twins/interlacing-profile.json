@@ -1,0 +1,227 @@
+{
+  "command": [
+    "interlacing-profile",
+    "--json"
+  ],
+  "input": [
+    [
+      1,
+      11,
+      11,
+      1
+    ],
+    [
+      1,
+      4,
+      1
+    ],
+    [
+      0,
+      1,
+      2,
+      1
+    ],
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      0
+    ]
+  ],
+  "output": {
+    "items": [
+      {
+        "checked_previous_count": 0,
+        "coefficients": [
+          "1",
+          "11",
+          "11",
+          "1"
+        ],
+        "degree": 3,
+        "index": 0,
+        "interlacing_previous_count": 0,
+        "polynomial": "1 + 11t + 11t^2 + t^3",
+        "previous": [],
+        "previous_count": 0,
+        "previous_interlacing_indices": [],
+        "strict_previous_count": 0,
+        "weak_previous_count": 0
+      },
+      {
+        "checked_previous_count": 1,
+        "coefficients": [
+          "1",
+          "4",
+          "1"
+        ],
+        "degree": 2,
+        "index": 1,
+        "interlacing_previous_count": 0,
+        "polynomial": "1 + 4t + t^2",
+        "previous": [
+          {
+            "left_index": 0,
+            "p": {
+              "coefficients": [
+                "1",
+                "11",
+                "11",
+                "1"
+              ],
+              "degree": 3,
+              "polynomial": "1 + 11t + 11t^2 + t^3"
+            },
+            "pair_index": 0,
+            "q": {
+              "coefficients": [
+                "1",
+                "4",
+                "1"
+              ],
+              "degree": 2,
+              "polynomial": "1 + 4t + t^2"
+            },
+            "right_index": 1,
+            "status": "not_real_rooted_or_incompatible",
+            "strict": null,
+            "weak": null
+          }
+        ],
+        "previous_count": 1,
+        "previous_interlacing_indices": [],
+        "strict_previous_count": 0,
+        "weak_previous_count": 0
+      },
+      {
+        "checked_previous_count": 1,
+        "coefficients": [
+          "0",
+          "1",
+          "2",
+          "1"
+        ],
+        "degree": 3,
+        "index": 2,
+        "interlacing_previous_count": 0,
+        "polynomial": "t + 2t^2 + t^3",
+        "previous": [
+          {
+            "left_index": 1,
+            "p": {
+              "coefficients": [
+                "1",
+                "4",
+                "1"
+              ],
+              "degree": 2,
+              "polynomial": "1 + 4t + t^2"
+            },
+            "pair_index": 1,
+            "q": {
+              "coefficients": [
+                "0",
+                "1",
+                "2",
+                "1"
+              ],
+              "degree": 3,
+              "polynomial": "t + 2t^2 + t^3"
+            },
+            "right_index": 2,
+            "status": "do_not_interlace",
+            "strict": false,
+            "weak": false
+          }
+        ],
+        "previous_count": 2,
+        "previous_interlacing_indices": [],
+        "strict_previous_count": 0,
+        "weak_previous_count": 0
+      },
+      {
+        "checked_previous_count": 1,
+        "coefficients": [
+          "1",
+          "2",
+          "3"
+        ],
+        "degree": 2,
+        "index": 3,
+        "interlacing_previous_count": 0,
+        "polynomial": "1 + 2t + 3t^2",
+        "previous": [
+          {
+            "left_index": 2,
+            "p": {
+              "coefficients": [
+                "0",
+                "1",
+                "2",
+                "1"
+              ],
+              "degree": 3,
+              "polynomial": "t + 2t^2 + t^3"
+            },
+            "pair_index": 2,
+            "q": {
+              "coefficients": [
+                "1",
+                "2",
+                "3"
+              ],
+              "degree": 2,
+              "polynomial": "1 + 2t + 3t^2"
+            },
+            "right_index": 3,
+            "status": "not_real_rooted_or_incompatible",
+            "strict": null,
+            "weak": null
+          }
+        ],
+        "previous_count": 3,
+        "previous_interlacing_indices": [],
+        "strict_previous_count": 0,
+        "weak_previous_count": 0
+      },
+      {
+        "checked_previous_count": 1,
+        "coefficients": [],
+        "degree": null,
+        "index": 4,
+        "interlacing_previous_count": 0,
+        "polynomial": "0",
+        "previous": [
+          {
+            "left_index": 3,
+            "p": {
+              "coefficients": [
+                "1",
+                "2",
+                "3"
+              ],
+              "degree": 2,
+              "polynomial": "1 + 2t + 3t^2"
+            },
+            "pair_index": 3,
+            "q": {
+              "coefficients": [],
+              "degree": null,
+              "polynomial": "0"
+            },
+            "right_index": 4,
+            "status": "not_real_rooted_or_incompatible",
+            "strict": null,
+            "weak": false
+          }
+        ],
+        "previous_count": 4,
+        "previous_interlacing_indices": [],
+        "strict_previous_count": 0,
+        "weak_previous_count": 0
+      }
+    ]
+  }
+}

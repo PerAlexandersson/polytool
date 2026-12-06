@@ -11,6 +11,12 @@
 //!   ...), or listed in [`MCP_ONLY`] with the reason it has no flag.
 //!
 //! A new MCP field therefore either uses the CLI's word or is recorded here.
+//!
+//! The outputs are compared too: for every command whose JSON document comes
+//! from the shared wire structs (`polytool::wire`), the CLI's snapshot
+//! `tests/snapshots/cli/twins/<command>.json` records its input rows and
+//! output, and the twin tool must return the same document once its per-item
+//! `ok` envelopes are removed ([`mcp_outputs_match_the_cli_twin_snapshots`]).
 
 use crate::PolynomialToolsServer;
 use serde_json::Value;
@@ -394,7 +400,7 @@ fn every_recorded_exception_is_still_used() {
 fn renamed_fields_accept_their_old_names() {
     use crate::requests::{BkwCertificationToolRequest, FamilyCheckOptions, LaceCheckRequest};
     let new: BkwCertificationToolRequest = serde_json::from_value(serde_json::json!({
-        "recurrence_json": {}, "max_row_index": 50, "radius": "3/2"
+        "recurrence_json": {}, "max_index": 50, "radius": "3/2"
     }))
     .unwrap();
     let old: BkwCertificationToolRequest = serde_json::from_value(serde_json::json!({
@@ -402,6 +408,11 @@ fn renamed_fields_accept_their_old_names() {
     }))
     .unwrap();
     assert_eq!(new.maximum_row_index, old.maximum_row_index);
+    let previous: BkwCertificationToolRequest = serde_json::from_value(serde_json::json!({
+        "recurrence_json": {}, "max_row_index": 50
+    }))
+    .unwrap();
+    assert_eq!(previous.maximum_row_index, Some(50));
     assert_eq!(new.circle_radius, old.circle_radius);
     for key in ["block_columns", "block_cols"] {
         let lace: LaceCheckRequest = serde_json::from_value(serde_json::json!({ key: 7 })).unwrap();
@@ -414,5 +425,102 @@ fn renamed_fields_accept_their_old_names() {
         let options: FamilyCheckOptions =
             serde_json::from_value(serde_json::json!({ key: true })).unwrap();
         assert_eq!(options.require_consecutive_weak_interlacing, Some(true));
+    }
+}
+
+/// CLI twin snapshot -> MCP tool that must return the same document.
+const OUTPUT_TWINS: &[(&str, &str)] = &[
+    ("properties", "polynomial_properties"),
+    ("coefficient-tests", "coefficient_tests"),
+    ("interlacing", "check_interlacing_sequence"),
+    ("interlacing-profile", "check_interlacing_profile"),
+];
+
+/// `value` without the `ok: true` keys of the MCP item envelopes; an `ok:
+/// false` item (an `error`) is a test failure, since the CLI never emits one.
+fn without_envelopes(value: Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            assert!(
+                map.get("ok") != Some(&Value::Bool(false)),
+                "an MCP error item: {map:?}"
+            );
+            Value::Object(
+                map.into_iter()
+                    .filter(|(key, value)| !(key == "ok" && value == &Value::Bool(true)))
+                    .map(|(key, value)| (key, without_envelopes(value)))
+                    .collect(),
+            )
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(without_envelopes).collect()),
+        other => other,
+    }
+}
+
+#[test]
+fn mcp_outputs_match_the_cli_twin_snapshots() {
+    use crate::requests::{
+        BigIntCoefficientInput, BigIntPolynomialBatchInput, BigIntPolynomialInput,
+    };
+    use rmcp::{handler::server::wrapper::Parameters, Json};
+
+    let server = PolynomialToolsServer::new();
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/snapshots/cli/twins");
+    for &(name, tool) in OUTPUT_TWINS {
+        let path = format!("{directory}/{name}.json");
+        let snapshot: Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("twin snapshot")).unwrap();
+        let rows: Vec<Vec<i64>> = serde_json::from_value(snapshot["input"].clone()).unwrap();
+        let batch = || BigIntPolynomialBatchInput {
+            polynomials: Some(
+                rows.iter()
+                    .map(|row| BigIntPolynomialInput {
+                        coefficients: Some(
+                            row.iter()
+                                .copied()
+                                .map(BigIntCoefficientInput::from)
+                                .collect(),
+                        ),
+                        expression: None,
+                    })
+                    .collect(),
+            ),
+            text: None,
+        };
+        let output = match tool {
+            "polynomial_properties" => {
+                let Json(response) = server.polynomial_properties(Parameters(batch())).unwrap();
+                serde_json::to_value(response)
+            }
+            "coefficient_tests" => {
+                let Json(response) = server.coefficient_tests(Parameters(batch())).unwrap();
+                serde_json::to_value(response)
+            }
+            "check_interlacing_sequence" => {
+                let Json(response) = server
+                    .check_interlacing_sequence(Parameters(batch()))
+                    .unwrap();
+                serde_json::to_value(response)
+            }
+            "check_interlacing_profile" => {
+                let Json(response) = server
+                    .check_interlacing_profile(Parameters(batch()))
+                    .unwrap();
+                serde_json::to_value(response)
+            }
+            other => panic!("no call for {other}"),
+        }
+        .unwrap();
+        assert_eq!(
+            without_envelopes(output),
+            snapshot["output"],
+            "{tool} differs from `polytool {name} --json` ({path})"
+        );
+        assert!(
+            TWINS
+                .iter()
+                .any(|&(twin, command)| twin == tool && command == name),
+            "{tool} is not recorded as the twin of `{name}`"
+        );
     }
 }

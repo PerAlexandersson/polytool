@@ -414,10 +414,11 @@ echo '{"oeis_id":"A007318",
   "supports":[{"role":"implicit_successor","max_shift":1,"derivative_order":1},
     {"role":"row_equation","derivative_order":2,"index_degree":1,"variable_degree":1}]}' \
   | polytool recurrence implicit --search > search.json
-polytool recurrence implicit --verify-search < search.json
+polytool recurrence implicit --verify < search.json
 ```
 
-`--verify-search` reruns the search, requires equality, and re-checks every
+`--verify` on a search report (the old spelling `--verify-search` is
+deprecated) reruns the search, requires equality, and re-checks every
 kernel and condition certificate against matrices rebuilt from the reported
 rows, every relation and condition on the rows, every division certificate
 and every assessment. The report is `polytool.recurrence-implicit-search.v1`

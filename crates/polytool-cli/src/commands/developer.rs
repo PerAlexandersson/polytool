@@ -29,7 +29,7 @@ const BKW_EFFECTIVE:CommandSpec=CommandSpec{
         switch("verify","Replay an EffectiveBkwReport from stdin"),
     ],
     examples:&["polytool bkw effective --request request.json --json","polytool bkw effective --recurrence recurrence.json --json","polytool bkw effective --verify --json < certificate.json"],
-    exit_codes:&[(0,"proved/not_proved report or successful replay"),(2,"invalid input or failed replay")],
+    exit_codes:&[(0,"proved, or a successful replay"),(1,"not_proved"),(2,"invalid input or failed replay")],
     see_also:&["bkw certify","recurrence prove"],
     ..COMMAND
 };
@@ -64,13 +64,13 @@ const BKW_CERTIFY: CommandSpec = CommandSpec {
     flags: &[
         option("recurrence","FILE","Recurrence JSON, theorem report or representation menu; - reads stdin"),
         option("candidate","N","Zero-based representation-menu candidate"),
-        option("max-row-index","N","Largest absolute row index searched, inclusive").default("200"),
+        option("max-index","N","Largest sequence index searched, inclusive").default("200").deprecated(&["max-row-index"]),
         option("max-pencil-degree","N","Degree cap for exact symbolic elimination").default("24"),
         option("radius","R","Positive rational circle radius to try first"),
         switch("verify","Replay a certification report from stdin"),
     ],
     examples: &["polytool bkw certify --recurrence recurrence.json --json", "polytool bkw certify --verify --json < certificate.json"],
-    exit_codes: &[(0,"exact report or successful replay"),(2,"invalid input or failed replay")],
+    exit_codes: &[(0,"proved, or a successful replay"),(1,"refuted (a row with nonreal zeros)"),(2,"invalid input or failed replay"),(3,"inconclusive within --max-index and --max-pencil-degree")],
     see_also: &["bkw-scout","recurrence prove"],
     ..COMMAND
 };
@@ -337,7 +337,10 @@ by semicolons. For example, F(x,z) = 1 - xz + z^2 is `1; -x; 1`. Without --symbo
 symbol is read from standard input. All floating-point options must be finite; \
 --min-imaginary-part must be nonnegative.",
     input: InputKind::Text,
-    output: OutputKind::JsonSwitch,
+    output: OutputKind::Formats {
+        values: &["text", "json", "mathematica"],
+        default: "text",
+    },
     flags: &[
         option(
             "symbol",
@@ -380,10 +383,13 @@ symbol is read from standard input. All floating-point options must be finite; \
         .deprecated(&["max-iter"]),
         switch(
             "mathematica",
-            "Also print an exact Mathematica Reduce skeleton",
-        ),
+            "Deprecated: also print the Mathematica skeleton (use --format mathematica)",
+        )
+        .hidden(),
     ],
-    details: "With --json, --mathematica adds a `mathematica` string field.",
+    details: "--format mathematica prints only the exact Mathematica Reduce skeleton of the \
+equal-modulus question. The hidden switch --mathematica (deprecated) adds the skeleton to \
+the text output, or a `mathematica` string field to the JSON output.",
     examples: &[
         "polytool bkw-scout --symbol '1; -x; 1' --top 5",
         "echo '1; -x; 1' | polytool bkw-scout --box -2 2 -2 2 --grid 41 --json",

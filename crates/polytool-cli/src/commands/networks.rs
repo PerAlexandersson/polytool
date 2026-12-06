@@ -79,10 +79,11 @@ The verdict is one of:\n\n\
     flags: &[
         option(
             "first-index",
-            "0|1",
-            "Index of the first input row (0: it must be P_0 = 1)",
+            "N",
+            "Index of the first input row, 0 or 1 (0: it must be P_0 = 1)",
         )
         .default("1")
+        .at_most(1)
         .deprecated(&["first-row"]),
         option(
             "max-target-span",
@@ -154,10 +155,11 @@ The verdict is one of:\n\n\
     flags: &[
         option(
             "first-index",
-            "0|1",
-            "Index of the first input row (0: it must be P_0 = 1)",
+            "N",
+            "Index of the first input row, 0 or 1 (0: it must be P_0 = 1)",
         )
         .default("1")
+        .at_most(1)
         .deprecated(&["first-row"]),
         option("max-step-length", "L", "Largest step length")
             .natural()
@@ -228,10 +230,11 @@ By default the input is P_1, P_2, ... with P_0 = 1 prepended.",
     output: OutputKind::JsonSwitch,
     flags: &[option(
         "first-index",
-        "0|1",
-        "Index of the first input row (1: P_0 = 1 is prepended)",
+        "N",
+        "Index of the first input row, 0 or 1 (1: P_0 = 1 is prepended)",
     )
     .default("1")
+    .at_most(1)
     .deprecated(&["first-row"])],
     details: "Guardrails:\n\n\
 \x20\x20The criterion is sufficient, not necessary: if Q_N is not TNN nothing follows\n\

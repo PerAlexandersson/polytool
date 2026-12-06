@@ -40,9 +40,12 @@ pub(crate) fn cmd_bkw_scout(args: &[String]) {
         None => "text".to_string(),
     };
     let print_mathematica = arguments.switch("mathematica");
+    if print_mathematica {
+        crate::cli::warn_deprecated("bkw-scout", "--mathematica", "--format mathematica");
+    }
 
-    if !matches!(format.as_str(), "text" | "json") {
-        eprintln!("Unknown output format: {format}; expected text or json.");
+    if !matches!(format.as_str(), "text" | "json" | "mathematica") {
+        eprintln!("Unknown output format: {format}; expected text, json or mathematica.");
         std::process::exit(2);
     }
     if options.re_min > options.re_max || options.im_min > options.im_max {
@@ -87,6 +90,10 @@ pub(crate) fn cmd_bkw_scout(args: &[String]) {
             std::process::exit(2);
         }
     };
+    if format == "mathematica" {
+        println!("{}", symbol.mathematica_equal_modulus_query());
+        return;
+    }
 
     let scout = symbol.scout_equal_modulus_locus_with_failures(&options);
     if let Some((x, error)) = &scout.failures.first {

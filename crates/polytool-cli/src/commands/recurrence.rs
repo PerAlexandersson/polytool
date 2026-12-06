@@ -33,7 +33,7 @@ A failed candidate search does not refute real-rootedness. Rust replay is not Le
         "polytool interlacing-refine --input request.json > certificate.json",
         "polytool interlacing-refine --verify --input certificate.json",
     ],
-    exit_codes: &[(0, "proved or replay verified"), (1, "finite evidence or no proof within limits"), (2, "invalid input or certificate")],
+    exit_codes: &[(0, "proved or replay verified"), (1, "not proved (finite evidence or no admissible candidate)"), (2, "invalid input or certificate"), (3, "not proved and the candidate cap (limits.maximum_candidates) was reached")],
     see_also: &["matrix-orbit", "recurrence prove", "interlacing"],
     run: Some(crate::interlacing_refine::cmd_interlacing_refine),
     ..COMMAND
@@ -69,7 +69,7 @@ Certificates replay exact rational pencil, basis, identity and support data. Rus
         "polytool matrix-orbit --input request.json > certificate.json",
         "polytool matrix-orbit --verify --input certificate.json",
     ],
-    exit_codes: &[(0,"proved or replay verified"),(1,"no proof within the search bounds"),(2,"invalid input or certificate")],
+    exit_codes: &[(0,"proved or replay verified"),(1,"not proved (no admissible realization in the fixed search menu)"),(2,"invalid input or certificate")],
     see_also: &["recurrence prove", "interlacing"],
     run: Some(crate::matrix_orbit::cmd_matrix_orbit),
     ..COMMAND
@@ -158,8 +158,9 @@ verified by exact re-expansion, e.g.
 a coefficient whose factorization exhausts its budget stays expanded, noted by
 a % comment line), lean (checked real-polynomial definition and examples),
 and python (exact Python code). LaTeX definitions are parsed back symbolically;
-JSON includes latex_checked: true with attached LaTeX. --latex and --python are
-shorthands for the matching --format value. JSON includes Lean text or a
+JSON includes latex_checked: true with attached LaTeX. The hidden switches
+--latex and --python are deprecated spellings of the matching --format value.
+JSON includes Lean text or a
 refusal reason only when --lean-name NAME is supplied; without it neither
 Lean field is present. --format lean uses P when no name is supplied.
 
@@ -203,8 +204,8 @@ complete spaces are `recurrence spaces` and `recurrence verify-spaces`."#,
             "NAME",
             "Request Lean metadata in JSON; name the definition (Lean format default P)",
         ),
-        switch("latex", "Emit LaTeX (same as --format latex)"),
-        switch("python", "Emit exact Python code (same as --format python)"),
+        switch("latex", "Deprecated: use --format latex").hidden(),
+        switch("python", "Deprecated: use --format python").hidden(),
         switch("verbose", "Print candidate search details"),
         switch(
             "modular-prefilter",
@@ -361,7 +362,6 @@ and every coefficient must be an integer. A term cap never splits a row."#,
             "json",
             "cbor",
             "bfile",
-            "b-file",
             "oeis-example",
             "oeis-formula",
             "mathematica",
@@ -987,7 +987,7 @@ pub(crate) const RECURRENCE_IMPLICIT: CommandSpec = CommandSpec {
         "recurrence implicit --verify < report.json",
         "recurrence implicit --assess < description.json",
         "recurrence implicit --search [--compact] < search.json",
-        "recurrence implicit --verify-search < search-report.json",
+        "recurrence implicit --verify < search-report.json",
     ],
     description: r#"Map a sequence with a defining rule by a diagonal coefficient map or a derivative
 antecedent, transport the rule into an implicit differential relation
@@ -996,15 +996,19 @@ resulting generating description: annihilation evidence and a uniqueness
 argument are reported separately. Prints a polytool.recurrence-implicit.v1
 report. All bounds belong in the JSON request on standard input.
 
-The modes are exclusive: transport (default), --verify, --assess, --search and
---verify-search."#,
+The modes are exclusive: transport (default), --verify, --assess and --search.
+--verify replays a transport report or a search report (told apart by the
+schema identifier; --verify-search is its deprecated spelling)."#,
     input: InputKind::Json,
     output: OutputKind::JsonOnly,
     flags: &[
-        switch("verify", "Replay a report exactly and re-check every certificate"),
+        switch(
+            "verify",
+            "Replay a transport or search report exactly and re-check every certificate",
+        )
+        .deprecated(&["verify-search"]),
         switch("assess", "Assess a generating description and print the assessment"),
         switch("search", "Search implicit relations directly (JSON search request)"),
-        switch("verify-search", "Replay a search report and re-check every kernel certificate"),
         switch("compact", "Print compact JSON"),
     ],
     details: r#"Request fields:
@@ -1056,12 +1060,13 @@ Report:
                      evidence only), assumption checks and observations
 
 Modes:
-  --verify         Replay a report exactly and re-check every certificate
+  --verify         Replay a transport or search report exactly and re-check
+                   every certificate (old spelling for search reports:
+                   --verify-search)
   --assess         Assess a generating description (for example after removing a
                    condition) and print the assessment
   --search         Search implicit relations directly
                    (polytool.recurrence-implicit-search.v1)
-  --verify-search  Replay a search report and re-check every kernel certificate
 
 Direct search (--search) request fields:
   source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)

@@ -69,24 +69,23 @@ fn bkw_certificate_tool_uses_exact_library_and_limits() {
     ]}});
     let server = PolynomialToolsServer::new();
     let request = crate::requests::BkwCertificationToolRequest {
-        recurrence_json: recurrence,
+        recurrence_json: recurrence.into(),
         maximum_row_index: Some(10),
         circle_radius: None,
     };
     let Json(report) = server.bkw_certify(Parameters(request.clone())).unwrap();
     assert_eq!(report["result"], "refuted");
-    // recurrence_json is JSON text in the other tools (and find_recurrence
-    // returns text); bkw_certify accepts that form as well as the object.
+    // Every consumer accepts the record as an object or as JSON text.
     let Json(from_text) = server
         .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
-            recurrence_json: json!(request.recurrence_json.to_string()),
+            recurrence_json: request.recurrence_json.0.to_string().into(),
             ..request.clone()
         }))
         .unwrap();
     assert_eq!(from_text, report);
     let invalid = server
         .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
-            recurrence_json: json!("not json"),
+            recurrence_json: "not json".into(),
             ..request.clone()
         }))
         .err()
@@ -110,7 +109,8 @@ fn bkw_certificate_tool_uses_exact_library_and_limits() {
                 {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-3","1"]]}},
                 {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-3"]]}},
                 {"offset":3,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}}
-            ]}}),
+            ]}})
+            .into(),
             maximum_row_index: Some(48),
             circle_radius: Some("1".into()),
         }))
@@ -142,7 +142,7 @@ fn bkw_certificate_tool_real_limit_spectrum_alone_is_inconclusive() {
     let server = PolynomialToolsServer::new();
     let Json(report) = server
         .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
-            recurrence_json: recurrence,
+            recurrence_json: recurrence.into(),
             maximum_row_index: Some(8),
             circle_radius: None,
         }))
@@ -169,7 +169,7 @@ fn bkw_certificate_tool_small_real_limit_replays_and_rejects_stale_claims() {
     });
     let Json(report) = PolynomialToolsServer::new()
         .bkw_certify(Parameters(crate::requests::BkwCertificationToolRequest {
-            recurrence_json: recurrence,
+            recurrence_json: recurrence.into(),
             maximum_row_index: Some(3),
             circle_radius: None,
         }))
@@ -237,7 +237,7 @@ fn parses_coefficients_and_expression() {
         BigIntNormalizedPolynomial {
             polynomial: "1 + 2t + 3t^2".to_string(),
             coefficients: vec!["1".to_string(), "2".to_string(), "3".to_string()],
-            degree: 2,
+            degree: Some(2),
         }
     );
     assert_eq!(parse(&expr("3t^2 + 2t + 1")).coefficients, ["1", "2", "3"]);
@@ -265,14 +265,14 @@ fn checks_eulerian_properties() {
             text: None,
         }))
         .unwrap();
-    let item = &response.items[0];
-    assert_eq!(item.real_rooted, Some(true));
-    assert_eq!(item.gamma_positive, Some(true));
+    let item = response.items[0].value.as_ref().unwrap();
+    assert!(item.real_rooted);
+    assert!(item.gamma_positive);
     assert_eq!(
         item.gamma_coefficients,
         Some(vec!["1".to_string(), "8".to_string()])
     );
-    assert_eq!(item.unimodal, Some(true));
+    assert!(item.unimodal);
 }
 
 #[test]
@@ -288,13 +288,13 @@ fn polynomial_properties_accepts_bigint_coefficients() {
     let item = &response.items[0];
     assert!(item.ok);
     assert_eq!(
-        item.polynomial
+        item.value
             .as_ref()
-            .and_then(|polynomial| polynomial.coefficients.first()),
+            .and_then(|properties| properties.polynomial.coefficients.first()),
         Some(&large.to_string())
     );
     let value = serde_json::to_value(response).unwrap();
-    assert_eq!(value["items"][0]["polynomial"]["coefficients"][0], large);
+    assert_eq!(value["items"][0]["coefficients"][0], large);
 }
 
 #[test]
@@ -308,8 +308,9 @@ fn coefficient_tests_report_kurtz() {
         .unwrap();
     let item = &response.items[0];
     assert!(item.ok);
-    assert!(item.kurtz.as_ref().unwrap().holds);
-    assert!(item.kurtz.as_ref().unwrap().implies_real_rooted);
+    let tests = item.value.as_ref().unwrap();
+    assert!(tests.kurtz.holds);
+    assert!(tests.kurtz.implies_real_rooted);
 }
 
 #[test]
@@ -455,8 +456,8 @@ fn bicyclic_sieving_one_plus_qt() {
     let Json(response) = server
         .bicyclic_sieving(Parameters(BicyclicSievingRequest {
             matrix: matrix(&[&[1, 0], &[0, 1]]),
-            order1: 2,
-            order2: 2,
+            q_group_order: 2,
+            t_group_order: 2,
             fixed_table: Some(matrix(&[&[2, 0], &[0, 2]])),
         }))
         .unwrap();
@@ -469,8 +470,8 @@ fn bicyclic_sieving_one_plus_qt() {
     let Json(response) = server
         .bicyclic_sieving(Parameters(BicyclicSievingRequest {
             matrix: matrix(&[&[1, 0], &[0, 1]]),
-            order1: 2,
-            order2: 2,
+            q_group_order: 2,
+            t_group_order: 2,
             fixed_table: Some(matrix(&[&[2, 0], &[0, 0]])),
         }))
         .unwrap();
@@ -479,8 +480,8 @@ fn bicyclic_sieving_one_plus_qt() {
     assert!(server
         .bicyclic_sieving(Parameters(BicyclicSievingRequest {
             matrix: matrix(&[&[1]]),
-            order1: 0,
-            order2: 2,
+            q_group_order: 0,
+            t_group_order: 2,
             fixed_table: None,
         }))
         .is_err());
@@ -549,7 +550,7 @@ fn interlacing_accepts_bigint_coefficients() {
 
     assert_eq!(result.strict, Some(true));
     assert_eq!(result.p.coefficients[0], format!("-{center}"));
-    assert_eq!(result.q.degree, 2);
+    assert_eq!(result.q.degree, Some(2));
 }
 
 #[test]
@@ -568,14 +569,15 @@ fn interlacing_profile_stops_at_first_failure() {
         }))
         .unwrap();
 
-    assert_eq!(response.profile[2].previous_count, 2);
-    assert_eq!(response.profile[2].checked_previous_count, 2);
-    assert_eq!(response.profile[2].interlacing_previous_count, 1);
-    assert_eq!(response.profile[2].previous_interlacing_indices, vec![1]);
+    let row = |index: usize| response.items[index].value.as_ref().unwrap();
+    assert_eq!(row(2).previous_count, 2);
+    assert_eq!(row(2).checked_previous_count, 2);
+    assert_eq!(row(2).interlacing_previous_count, 1);
+    assert_eq!(row(2).previous_interlacing_indices, vec![1]);
 
-    assert_eq!(response.profile[3].previous_count, 3);
-    assert_eq!(response.profile[3].checked_previous_count, 1);
-    assert_eq!(response.profile[3].interlacing_previous_count, 0);
+    assert_eq!(row(3).previous_count, 3);
+    assert_eq!(row(3).checked_previous_count, 1);
+    assert_eq!(row(3).interlacing_previous_count, 0);
 }
 
 #[test]
@@ -589,7 +591,7 @@ fn generate_sequence_returns_bigint_coefficients() {
         .unwrap();
 
     let last = response.polynomials.last().expect("T_64");
-    assert_eq!(last.degree, 64);
+    assert_eq!(last.degree, Some(64));
     assert_eq!(
         last.coefficients.last().map(String::as_str),
         Some("9223372036854775808")
@@ -852,10 +854,50 @@ fn compact_recurrence_is_default_and_explicit_code_restores_exports() {
     assert!(compact.mathematica.is_none());
     assert!(compact.python.is_none());
     assert!(compact.sage.is_none());
-    assert!(compact.recurrence_json.is_none());
+    // The record is always returned, as an object; only code is opt-in.
+    assert_eq!(compact.recurrence_json, full.recurrence_json);
+    assert!(compact.recurrence_json.as_ref().unwrap().is_object());
     let serialized = serde_json::to_value(compact).unwrap();
-    for absent in ["mathematica", "python", "sage", "recurrence_json"] {
+    for absent in ["mathematica", "python", "sage"] {
         assert!(serialized.get(absent).is_none(), "unexpected {absent}");
+    }
+}
+
+#[test]
+fn recurrence_records_chain_into_every_consumer_as_object_or_text() {
+    let server = PolynomialToolsServer::new();
+    let find: FindRecurrenceRequest = serde_json::from_value(json!({
+        "coefficients": [[1], [1, 1], [1, 4, 1], [1, 11, 11, 1], [1, 26, 66, 26, 1],
+            [1, 57, 302, 302, 57, 1], [1, 120, 1191, 2416, 1191, 120, 1]]
+    }))
+    .unwrap();
+    let Json(found) = server.find_recurrence(Parameters(find)).unwrap();
+    let record = found
+        .recurrence_json
+        .expect("the record is returned by default");
+    assert!(record.is_object());
+    for form in [record.clone(), json!(record.to_string())] {
+        // Each request is deserialized from JSON, as the protocol does; the
+        // object form used to fail with "invalid type: map, expected a string".
+        let rows: GenerateRecurrenceRowsRequest =
+            serde_json::from_value(json!({"recurrence_json": form, "count": 6})).unwrap();
+        let Json(rows) = server.generate_recurrence_rows(Parameters(rows)).unwrap();
+        assert_eq!(rows.polynomials.len(), 6);
+        let theorems: crate::requests::RecurrenceTheoremsRequest =
+            serde_json::from_value(json!({"recurrence_json": form})).unwrap();
+        server.recurrence_theorems(Parameters(theorems)).unwrap();
+        let proofs: crate::requests::DiscoverRecurrenceProofsRequest =
+            serde_json::from_value(json!({"recurrence_json": form})).unwrap();
+        assert!(proofs.recurrence_json.unwrap().record().is_ok());
+        let lifts: crate::requests::VeroneseSectionLiftsRequest =
+            serde_json::from_value(json!({"recurrence_json": form})).unwrap();
+        assert!(lifts.recurrence_json.record().is_ok());
+        let certify: crate::requests::CertifyVeroneseSectionLiftRequest =
+            serde_json::from_value(json!({"recurrence_json": form, "candidate": {}})).unwrap();
+        assert!(certify.recurrence_json.record().is_ok());
+        let bkw: crate::requests::BkwCertificationToolRequest =
+            serde_json::from_value(json!({"recurrence_json": form, "max_index": 8})).unwrap();
+        assert!(bkw.recurrence_json.record().is_ok());
     }
 }
 
@@ -1031,7 +1073,7 @@ fn recurrence_search_examples() {
         .expect("recurrence JSON output");
     let Json(generated) = server
         .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-            recurrence_json,
+            recurrence_json: recurrence_json.into(),
             count: Some(6),
             additional_count: None,
         }))
@@ -1493,7 +1535,7 @@ fn mcp_bounds_generation_and_reports_exact_conversion_errors() {
     let recurrence_json = found.recurrence_json.expect("small recurrence found");
     let too_many_rows =
         server.generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-            recurrence_json,
+            recurrence_json: recurrence_json.into(),
             count: Some(MCP_MAX_RECURRENCE_ROWS + 1),
             additional_count: None,
         }));
@@ -2201,7 +2243,7 @@ fn enumerate_real_rooted_rejects_invalid_and_excessive_requests() {
             .contains("degree = 33 exceeds the MCP limit 32")
     );
     for (name, value) in [
-        ("max_nodes", 25_001u64),
+        ("max_search_nodes", 25_001u64),
         ("max_results", 2_001),
         ("max_coefficient_bits", 2_049),
     ] {
@@ -2237,7 +2279,7 @@ fn enumerate_real_rooted_schema_documents_the_cli_fields() {
         "degree",
         "leading_coefficients_descending",
         "max_results",
-        "max_nodes",
+        "max_search_nodes",
         "max_coefficient_bits",
     ] {
         assert!(properties.contains_key(name), "missing {name}");
@@ -2245,7 +2287,7 @@ fn enumerate_real_rooted_schema_documents_the_cli_fields() {
     let required = schema["required"].as_array().expect("required fields");
     assert!(required.contains(&json!("degree")));
     assert!(required.contains(&json!("leading_coefficients_descending")));
-    assert!(!required.contains(&json!("max_nodes")));
+    assert!(!required.contains(&json!("max_search_nodes")));
 }
 
 #[test]
@@ -2533,11 +2575,14 @@ fn interlacing_sequence_reports_chebyshev_pairs_and_malformed_neighbors() {
         assert!(pair.ok);
         assert_eq!(pair.pair_index, index);
         assert_eq!((pair.left_index, pair.right_index), (index, index + 1));
-        let result = pair.result.as_ref().unwrap();
+        let result = pair.verdict.as_ref().unwrap();
         assert_eq!(result.strict, Some(true), "T_{index}, T_{}", index + 1);
         assert_eq!(result.status, "strictly_interlace");
     }
-    assert_eq!(response.pairs[2].result.as_ref().unwrap().q.degree, 3);
+    assert_eq!(
+        response.pairs[2].verdict.as_ref().unwrap().q.degree,
+        Some(3)
+    );
 
     // A real-rooted pair that does not interlace: the root 5 lies outside the two roots
     // {0, 3} (equal degrees are not admissible for the directed test and give `None`).
@@ -2550,7 +2595,7 @@ fn interlacing_sequence_reports_chebyshev_pairs_and_malformed_neighbors() {
             text: None,
         }))
         .unwrap();
-    let result = response.pairs[0].result.as_ref().unwrap();
+    let result = response.pairs[0].verdict.as_ref().unwrap();
     assert_eq!(result.strict, Some(false));
     assert_eq!(result.status, "do_not_interlace");
 
@@ -2566,7 +2611,7 @@ fn interlacing_sequence_reports_chebyshev_pairs_and_malformed_neighbors() {
     assert_eq!(response.pairs.len(), 2);
     for pair in &response.pairs {
         assert!(!pair.ok);
-        assert!(pair.result.is_none());
+        assert!(pair.verdict.is_none());
         assert!(pair.error.as_deref().unwrap().contains("polynomial 1"));
     }
 
@@ -2658,7 +2703,7 @@ fn analyze_decomposition_reports_symmetric_decomposition_of_a_small_example() {
     assert!(item.ok);
     let report = item.report.as_ref().unwrap();
     assert_eq!(report.polynomial.coefficients, strings(&[1, 4, 2]));
-    assert_eq!(report.polynomial.degree, 2);
+    assert_eq!(report.polynomial.degree, Some(2));
     assert_eq!(report.reciprocal.coefficients, strings(&[2, 4, 1]));
     assert_eq!(report.a.coefficients, strings(&[1, 3, 1]));
     assert_eq!(report.b.coefficients, strings(&[1, 1]));
@@ -2725,7 +2770,7 @@ const VERONESE_WORKED_JSON: &str = r#"{"schema":"polytool.recurrence.v1","first_
 
 fn veronese_request(json: &str) -> crate::requests::VeroneseSectionLiftsRequest {
     crate::requests::VeroneseSectionLiftsRequest {
-        recurrence_json: json.to_string(),
+        recurrence_json: json.to_string().into(),
         ..Default::default()
     }
 }
@@ -2800,7 +2845,7 @@ fn veronese_section_lifts_finds_the_worked_example() {
     // The parent record feeds generate_recurrence_rows: (1 + x)^n.
     let Json(rows) = server
         .generate_recurrence_rows(Parameters(GenerateRecurrenceRowsRequest {
-            recurrence_json: best["parent_recurrence"].to_string(),
+            recurrence_json: best["parent_recurrence"].to_string().into(),
             count: Some(4),
             additional_count: None,
         }))
@@ -2813,7 +2858,7 @@ fn certify_request(
     candidate: serde_json::Value,
 ) -> crate::requests::CertifyVeroneseSectionLiftRequest {
     crate::requests::CertifyVeroneseSectionLiftRequest {
-        recurrence_json: VERONESE_WORKED_JSON.to_string(),
+        recurrence_json: VERONESE_WORKED_JSON.into(),
         candidate,
         ..Default::default()
     }
@@ -3082,8 +3127,7 @@ fn recurrence_presentations_share_seeds_normalization_and_checked_lean() {
     }))
     .unwrap();
     let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
-    let nested: serde_json::Value =
-        serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+    let nested: serde_json::Value = response.recurrence_json.clone().unwrap();
     assert_eq!(nested["presentation"]["start_index"], 2);
     assert_eq!(nested["initial_polynomials"].as_array().unwrap().len(), 1);
     assert!(nested["normalized_recurrence"].is_object());
@@ -3116,8 +3160,7 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
         }
         let request: FindRecurrenceRequest = serde_json::from_value(source.clone()).unwrap();
         let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
-        let record: serde_json::Value =
-            serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+        let record: serde_json::Value = response.recurrence_json.clone().unwrap();
         assert!(record["presentation"].is_object());
         assert!(record["normalized_recurrence"].is_object());
         assert_eq!(record.get("lean").is_some(), name.is_some());
@@ -3182,8 +3225,7 @@ fn recurrence_lean_refusal_requires_an_explicit_name() {
         }
         let request: FindRecurrenceRequest = serde_json::from_value(source).unwrap();
         let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
-        let record: serde_json::Value =
-            serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+        let record: serde_json::Value = response.recurrence_json.clone().unwrap();
         assert!(record.get("lean").is_none());
         assert_eq!(record.get("lean_reason").is_some(), name.is_some());
         assert!(response.lean.is_none());
@@ -3203,8 +3245,7 @@ fn recurrence_code_exports_keep_extended_seeds_and_fitted_scaling() {
     }))
     .unwrap();
     let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
-    let record: serde_json::Value =
-        serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+    let record: serde_json::Value = response.recurrence_json.clone().unwrap();
     assert_eq!(record["initial_polynomials"].as_array().unwrap().len(), 2);
     let python = response.python.unwrap();
     assert!(python.contains("    1: [1],"), "{python}");

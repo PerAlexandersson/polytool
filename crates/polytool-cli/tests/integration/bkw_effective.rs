@@ -80,8 +80,9 @@ fn prefix_shift_failures_are_replayable_not_proved_reports() {
             &["bkw", "effective", "--recurrence", "-", "--json"],
             &record.to_string(),
         );
-        assert!(
-            result.status.success(),
+        assert_eq!(
+            result.status.code(),
+            Some(1),
             "{}",
             String::from_utf8_lossy(&result.stderr)
         );

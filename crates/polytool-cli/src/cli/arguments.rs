@@ -306,8 +306,8 @@ mod tests {
 
     #[test]
     fn values_may_start_with_a_dash() {
-        let words = tokens(&["--order1", "-3"]);
+        let words = tokens(&["--q-group-order", "-3"]);
         let arguments = Arguments::parse("bicyclic-sieving", &words);
-        assert_eq!(arguments.text("order1"), Some("-3"));
+        assert_eq!(arguments.text("q-group-order"), Some("-3"));
     }
 }

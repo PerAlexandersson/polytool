@@ -24,12 +24,11 @@ Options:
       --no-refine                  Disable local refinement
       --tolerance <EPS>            Positive Durand--Kerner root tolerance
       --max-iterations <N>         Positive Durand--Kerner iteration limit
-      --mathematica                Also print an exact Mathematica Reduce skeleton
   -h, --help                       Print help
 
 Input and output:
       --input <FILE>     Read the input from FILE instead of stdin (`-` is stdin)
-      --format <FORMAT>  Output format [default: text] [possible values: text, json]
+      --format <FORMAT>  Output format [default: text] [possible values: text, json, mathematica]
       --json             Emit machine-readable JSON (same as --format json)
 
 Global options:
@@ -40,7 +39,9 @@ Input:
   Text on stdin (or --input FILE); see the description above.
 
 Details:
-  With --json, --mathematica adds a `mathematica` string field.
+  --format mathematica prints only the exact Mathematica Reduce skeleton of the
+  equal-modulus question. The hidden switch --mathematica (deprecated) adds the
+  skeleton to the text output, or a `mathematica` string field to the JSON output.
 
 Examples:
   polytool bkw-scout --symbol '1; -x; 1' --top 5

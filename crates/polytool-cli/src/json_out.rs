@@ -1,8 +1,8 @@
 //! JSON fragments and result printing shared by the CLI report adapters.
 //!
 //! This is also the one place that knows the global `--integer-encoding`:
-//! every writer of exact integer strings goes through [`json_integer_text`],
-//! [`json_bigint_vec`] or [`encode_integer_strings`] (row documents go
+//! every writer of exact integer strings goes through [`json_bigint_vec`],
+//! [`encode_integer_strings`] or [`json_text`] / [`print_json_result`] (row documents go
 //! through `polytool::rows_document` with the same encoding).  With `hex` the integer strings
 //! are canonical hexadecimal (`0x1f`, `-0xff`, rationals `0x1/0x2`) and the
 //! schema identifier gains the suffix [`HEX_SCHEMA_SUFFIX`].
@@ -46,11 +46,6 @@ pub(crate) fn set_integer_encoding(encoding: IntegerEncoding) {
 /// The encoding of exact integers in JSON output and input.
 pub(crate) fn integer_encoding() -> IntegerEncoding {
     INTEGER_ENCODING.get().copied().unwrap_or_default()
-}
-
-/// The text of `value` in the global encoding (without quotes).
-pub(crate) fn json_integer_text(value: &BigInt) -> String {
-    format_integer(value, integer_encoding())
 }
 
 /// True for a canonical decimal integer or rational (`-12`, `3/4`).
@@ -196,6 +191,21 @@ pub(crate) fn print_json_result<T: ToJson>(result: Result<T, String>, compact: b
             std::process::exit(2);
         }
     }
+}
+
+/// Compact JSON text of a wire value, with integer strings and schema
+/// identifiers in the global `--integer-encoding`.
+pub(crate) fn json_text<T: ToJson>(value: &T) -> String {
+    if integer_encoding() == IntegerEncoding::Decimal {
+        return value
+            .to_json_string()
+            .expect("wire structs serialize to JSON");
+    }
+    let mut value = value
+        .to_json_value()
+        .expect("wire structs serialize to JSON");
+    encode_integer_strings(&mut value);
+    value.to_string()
 }
 
 fn write_json<T: ToJson>(value: &T, compact: bool) -> Result<String, String> {

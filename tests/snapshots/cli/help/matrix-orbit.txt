@@ -50,7 +50,7 @@ Examples:
 
 Exit status:
   0  proved or replay verified
-  1  no proof within the search bounds
+  1  not proved (no admissible realization in the fixed search menu)
   2  invalid input or certificate
 
 See also:

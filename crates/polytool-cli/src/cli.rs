@@ -27,7 +27,7 @@ pub(crate) mod topics;
 
 use crate::cli::spec::{CommandSpec, FlagSpec, InputKind, OutputKind, ValueKind};
 use crate::commands::{COMMANDS, GLOBAL_FLAGS};
-use clap::builder::PossibleValuesParser;
+use clap::builder::{PossibleValue, PossibleValuesParser};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command};
@@ -134,7 +134,12 @@ fn universal_flags(spec: &CommandSpec) -> Vec<Arg> {
                 .num_args(1)
                 .action(ArgAction::Append)
                 .allow_hyphen_values(true)
-                .value_parser(PossibleValuesParser::new(values))
+                .value_parser(PossibleValuesParser::new(
+                    values.iter().map(|value| PossibleValue::new(*value)).chain(
+                        crate::cli::spec::format_value_aliases(values)
+                            .map(|(alias, _)| PossibleValue::new(alias).hide(true)),
+                    ),
+                ))
                 .help(format!("Output format [default: {default}]"))
                 .help_heading("Input and output"),
         );
@@ -458,7 +463,9 @@ pub(crate) fn root_command() -> Command {
 // ---------------------------------------------------------------------------
 // Normalizing parsed arguments for the handlers.
 
-fn warn_deprecated(command: &str, old: &str, new: &str) {
+/// The deprecation warning for an old flag spelling (silenced by
+/// `POLYTOOL_DEPRECATION_WARNINGS=0`).
+pub(crate) fn warn_deprecated(command: &str, old: &str, new: &str) {
     if std::env::var(DEPRECATION_WARNINGS_VARIABLE).is_ok_and(|value| value == "0") {
         return;
     }
@@ -614,7 +621,22 @@ fn normalize_output(
                 items.push((position, vec!["--json".to_string()]));
             }
             if command_line(matches, "format") && !declares("format") {
-                items.extend(option_occurrences(matches, "format", "format", 1));
+                let values = spec.output.format_values();
+                items.extend(
+                    option_occurrences(matches, "format", "format", 1)
+                        .into_iter()
+                        .map(|(position, mut tokens)| {
+                            for token in tokens.iter_mut().skip(1) {
+                                if let Some((_, canonical)) =
+                                    crate::cli::spec::format_value_aliases(values)
+                                        .find(|(alias, _)| alias == token)
+                                {
+                                    *token = canonical.to_string();
+                                }
+                            }
+                            (position, tokens)
+                        }),
+                );
             }
         }
         OutputKind::JsonSwitch | OutputKind::JsonOnly => {

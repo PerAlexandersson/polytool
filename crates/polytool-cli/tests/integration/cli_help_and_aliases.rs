@@ -747,6 +747,43 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
         "eulerian.txt",
     ),
     (
+        &[
+            "enumerate-real-rooted",
+            "--degree",
+            "4",
+            "--leading-coefficients-descending",
+            "1,0,-6",
+            "--max-nodes",
+            "50",
+        ],
+        &[
+            "enumerate-real-rooted",
+            "--degree",
+            "4",
+            "--leading-coefficients-descending",
+            "1,0,-6",
+            "--max-search-nodes",
+            "50",
+        ],
+        "",
+    ),
+    (
+        &["bicyclic-sieving", "--order1", "2", "--order2", "2"],
+        &[
+            "bicyclic-sieving",
+            "--q-group-order",
+            "2",
+            "--t-group-order",
+            "2",
+        ],
+        "bicyclic-identity.txt",
+    ),
+    (
+        &["recurrence", "--latex"],
+        &["recurrence", "--format", "latex"],
+        "eulerian.txt",
+    ),
+    (
         &["cyclic-sieving-sequence", "--offsets", "0,1", "--json"],
         &[
             "cyclic-sieving-sequence",
@@ -960,4 +997,57 @@ fn typed_options_reject_malformed_numbers_uniformly() {
         }
     }
     assert!(checked > 100, "{checked}");
+}
+
+#[test]
+fn format_synonyms_are_hidden_aliases_of_one_value() {
+    let index = index();
+    for (old, new) in [
+        ("b-file", "bfile"),
+        ("poly", "polynomial"),
+        ("table", "triangle"),
+    ] {
+        let generate = |format: &str| {
+            run(
+                &[
+                    "oeis", "generate", "A008292", "--count", "3", "--format", format,
+                ],
+                "",
+            )
+        };
+        let (old_output, new_output) = (generate(old), generate(new));
+        assert!(
+            new_output.status.success(),
+            "{new}: {}",
+            stderr(&new_output)
+        );
+        assert_eq!(old_output.status.code(), new_output.status.code(), "{old}");
+        assert_eq!(stdout(&old_output), stdout(&new_output), "{old} vs {new}");
+    }
+    let oeis = index["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|command| command["name"] == "oeis")
+        .unwrap();
+    let generate = oeis["subcommands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|command| command["name"] == "generate")
+        .unwrap();
+    let formats = generate["output"]["formats"].as_array().unwrap();
+    for hidden in [
+        "b-file",
+        "poly",
+        "polynomials",
+        "json-lines",
+        "table",
+        "coefficients",
+    ] {
+        assert!(
+            !formats.contains(&Value::from(hidden)),
+            "{hidden} is listed"
+        );
+    }
 }

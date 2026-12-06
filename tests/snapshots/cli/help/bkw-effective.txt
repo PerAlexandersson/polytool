@@ -41,7 +41,8 @@ Examples:
   polytool bkw effective --verify --json < certificate.json
 
 Exit status:
-  0  proved/not_proved report or successful replay
+  0  proved, or a successful replay
+  1  not_proved
   2  invalid input or failed replay
 
 See also:

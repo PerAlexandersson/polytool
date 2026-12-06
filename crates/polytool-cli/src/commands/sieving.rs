@@ -95,7 +95,7 @@ pub(crate) const BICYCLIC_SIEVING: CommandSpec = CommandSpec {
     name: "bicyclic-sieving",
     group: GROUP,
     summary: "Check bicyclic sieving for C_n1 x C_n2 and f(q,t)",
-    usage: &["bicyclic-sieving --order1 <N1> --order2 <N2> [OPTIONS]"],
+    usage: &["bicyclic-sieving --q-group-order <N1> --t-group-order <N2> [OPTIONS]"],
     description: "Check bicyclic sieving (Barcelo-Reiner-Stanton) of f(q,t) for \
 G = C_n1 x C_n2.\n\n\
 Input is a JSON coefficient matrix: f[i][j] is the coefficient of q^i t^j, for \
@@ -118,15 +118,29 @@ f(zeta^d1, omega^d2) = fix(g1^d1 g2^d2) for all d1, d2.",
     input: InputKind::Json,
     output: OutputKind::JsonSwitch,
     flags: &[
-        option("order1", "N1", "Order of the cyclic group acting through q").positive(),
-        option("order2", "N2", "Order of the cyclic group acting through t").positive(),
+        option(
+            "q-group-order",
+            "N1",
+            "Order of the cyclic group acting through q",
+        )
+        .positive()
+        .deprecated(&["order1"]),
+        option(
+            "t-group-order",
+            "N2",
+            "Order of the cyclic group acting through t",
+        )
+        .positive()
+        .deprecated(&["order2"]),
         option(
             "fixed-table",
             "JSON",
             "N1 x N2 JSON matrix of fix(g1^d1 g2^d2), d1<N1, d2<N2",
         ),
     ],
-    examples: &["echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --order1 2 --order2 2"],
+    examples: &[
+        "echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --q-group-order 2 --t-group-order 2",
+    ],
     exit_codes: EXIT_ANSWERED,
     see_also: &["cyclic-sieving"],
     run: Some(crate::cmd_bicyclic_sieving),

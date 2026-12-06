@@ -18,6 +18,7 @@ Deprecated spellings (old -> new):
       --recurrence -> --find-recurrence
   enumerate-real-rooted:
       --leading-desc -> --leading-coefficients-descending
+      --max-nodes -> --max-search-nodes
   recurrence find:
       --max-laurent-x-power -> --max-laurent-power
       --min-rec-len -> --min-recurrence-length
@@ -45,6 +46,8 @@ Deprecated spellings (old -> new):
       --offset -> --first-term-index
       --first-row -> --from-index
       --reversed -> --descending
+  recurrence implicit:
+      --verify-search -> --verify
   recurrence degree:
       --rows -> --count
   recurrence-generate -> recurrence generate
@@ -60,6 +63,7 @@ Deprecated spellings (old -> new):
       --start-row -> --from-index
   oeis add:
       --offset -> --first-term-index
+      --recurrence-json -> --recurrence
       --min-rec-len -> --min-recurrence-length
       --max-rec-len -> --max-recurrence-length
       --min-var-deg -> --min-variable-degree
@@ -83,6 +87,9 @@ Deprecated spellings (old -> new):
       --rows -> --count
   cyclic-sieving-sequence:
       --offsets -> --order-offsets
+  bicyclic-sieving:
+      --order1 -> --q-group-order
+      --order2 -> --t-group-order
   brenti-recognize:
       --first-row -> --first-index
       --max-span -> --max-target-span
@@ -101,3 +108,5 @@ Deprecated spellings (old -> new):
       --min-imag -> --min-imaginary-part
       --tol -> --tolerance
       --max-iter -> --max-iterations
+  bkw certify:
+      --max-row-index -> --max-index

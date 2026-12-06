@@ -52,7 +52,7 @@ pub(crate) fn cmd_ehrhart_to_hstar(args: &[String]) {
                 "{{\"index\":{},\"ehrhart_coefficients\":{},\"hstar\":{}}}",
                 index,
                 json_string_vec(&display),
-                json_bigint_vec(&hstar)
+                json_bigint_vec(strip_trailing_zeros_bigint(&hstar))
             ));
         } else {
             println!(

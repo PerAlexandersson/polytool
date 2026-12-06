@@ -33,6 +33,8 @@ full-tests = []
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
 polytool-json = { path = "../crates/polytool-json" }
+# The wire structs shared with the CLI, with `JsonSchema` for the output schemas.
+polytool-oeis = { path = "../crates/polytool-oeis", default-features = false, features = ["schemars"] }
 # The Git commit in the server version; a new commit rebuilds only it and this package.
 polytool-version = { path = "../crates/polytool-version" }
 num-bigint = "0.4"

@@ -15,14 +15,14 @@ regular_triangle, tabl) treats the terms as a regular triangle; --layout table
 the number of rows to the search (default: all but max(2, rows/4), which are
 held out).
 
-Supplied recurrence (no search): --recurrence-json reads a
-polytool.recurrence.v1 object (rule, first_index and initial polynomials; one
-A-number only). Its first initial row is matched with the first OEIS row after
-the prefix, and the rows it generates are compared exactly with every OEIS term.
-Provenance is `supplied_recurrence`, status `validated`. A table layout may omit
---row-widths: the generated rows give the widths. An explicit --row-widths
-stores coordinate lengths, preserving trailing zeros in every table row
-(including prefix rows). Search options and --fit-rows do not apply.
+Supplied recurrence (no search): --recurrence reads a polytool.recurrence.v1
+object (rule, first_index and initial polynomials; one A-number only). Its first
+initial row is matched with the first OEIS row after the prefix, and the rows it
+generates are compared exactly with every OEIS term. Provenance is
+`supplied_recurrence`, status `validated`. A table layout may omit --row-widths:
+the generated rows give the widths. An explicit --row-widths stores coordinate
+lengths, preserving trailing zeros in every table row (including prefix rows).
+Search options and --fit-rows do not apply.
 
 Outcomes per A-number: added, updated, already_present, no_recurrence (nothing
 within the bounds or budget), layout_unsupported, insufficient_data, mismatch (a
@@ -31,7 +31,7 @@ held-out term differs) and unavailable (no record).
 Usage: polytool oeis add <A-NUMBER>... [OPTIONS]
        polytool oeis add --ids-file <FILE> [OPTIONS]
        polytool oeis add <A-NUMBER> --bfile <FILE> --name <TITLE> --layout <LAYOUT> [OPTIONS]
-       polytool oeis add <A-NUMBER> --recurrence-json <FILE> [--prefix-rows <P>] [OPTIONS]
+       polytool oeis add <A-NUMBER> --recurrence <FILE> [--prefix-rows <P>] [OPTIONS]
 
 Arguments:
   [A-NUMBER]...  OEIS A-number (A followed by six digits)
@@ -52,8 +52,8 @@ Rows:
       --fit-rows <N>          Rows given to the search (rest are held out)
 
 Supplied recurrence:
-      --recurrence-json <FILE>  Use a supplied polytool.recurrence.v1 record (no search)
-      --prefix-rows <P>         Store the first P OEIS rows as authoritative prefix rows [default: 0]
+      --recurrence <FILE>  Use a supplied polytool.recurrence.v1 record (no search)
+      --prefix-rows <P>    Store the first P OEIS rows as authoritative prefix rows [default: 0]
 
 Catalog:
       --catalog <FILE>  Catalog data file (default: ./data/oeis-catalog.jsonl if present)
@@ -134,7 +134,7 @@ Details:
 Examples:
   polytool oeis add A008292 --oeis-data ~/oeis --dry-run
   polytool oeis add --ids-file ids.txt --max-candidates 20000
-  polytool oeis add A008292 --oeis-data ~/oeis --recurrence-json rec.json --dry-run
+  polytool oeis add A008292 --oeis-data ~/oeis --recurrence rec.json --dry-run
 
 Exit status:
   0  every outcome is added, updated or already_present
@@ -143,6 +143,7 @@ Exit status:
 
 Deprecated spellings (still accepted; they print a warning on stderr):
   --offset -> --first-term-index
+  --recurrence-json -> --recurrence
   --min-rec-len -> --min-recurrence-length
   --max-rec-len -> --max-recurrence-length
   --min-var-deg -> --min-variable-degree

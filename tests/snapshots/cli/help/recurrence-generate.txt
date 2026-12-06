@@ -54,7 +54,7 @@ B-file output:
 
 Input and output:
       --input <FILE>     Read the input from FILE instead of stdin (`-` is stdin)
-      --format <FORMAT>  Output format [default: text] [possible values: text, rows, json, cbor, bfile, b-file, oeis-example, oeis-formula, mathematica, pari, oeis-json]
+      --format <FORMAT>  Output format [default: text] [possible values: text, rows, json, cbor, bfile, oeis-example, oeis-formula, mathematica, pari, oeis-json]
       --json             Emit machine-readable JSON (same as --format json)
 
 Global options:

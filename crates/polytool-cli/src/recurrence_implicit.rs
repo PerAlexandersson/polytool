@@ -19,18 +19,19 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
     let verify = arguments.switch("verify");
     let assess = arguments.switch("assess");
     let search = arguments.switch("search");
-    let verify_search = arguments.switch("verify-search");
     let compact = arguments.switch("compact");
-    if [verify, assess, search, verify_search]
+    if [verify, assess, search]
         .iter()
         .filter(|flag| **flag)
         .count()
         > 1
     {
-        eprintln!("give at most one of --verify, --assess, --search and --verify-search");
+        eprintln!("give at most one of --verify, --assess and --search");
         std::process::exit(2);
     }
     let input = read_stdin_or_exit();
+    // `--verify` replays either report; the schema identifier tells them apart.
+    let verify_search = verify && is_search_report(&input);
     let outcome = if search {
         ImplicitRelationSearchRequest::from_json_str(&input)
             .map_err(error_text)
@@ -80,4 +81,14 @@ pub(crate) fn cmd_recurrence_implicit(args: &[String]) {
             .and_then(|report| report.to_json_value().map_err(error_text))
     };
     print_json_result(outcome, compact);
+}
+
+/// True when `input` is a JSON object whose `schema` names an implicit-relation
+/// search report (`polytool.recurrence-implicit-search.v1`).
+fn is_search_report(input: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(input).is_ok_and(|value| {
+        value["schema"]
+            .as_str()
+            .is_some_and(|schema| schema == polytool::recurrence::RECURRENCE_IMPLICIT_SEARCH_SCHEMA)
+    })
 }

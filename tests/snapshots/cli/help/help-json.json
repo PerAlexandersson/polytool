@@ -875,15 +875,19 @@
       "exit_codes": [
         {
           "code": 0,
-          "meaning": "complete, or stopped by a budget (status resource_limit)"
-        },
-        {
-          "code": 1,
-          "meaning": "internal certification error"
+          "meaning": "complete (status complete)"
         },
         {
           "code": 2,
           "meaning": "usage error or invalid arguments"
+        },
+        {
+          "code": 3,
+          "meaning": "stopped by a budget (status resource_limit); the polynomials found so far are printed"
+        },
+        {
+          "code": 101,
+          "meaning": "internal certification error (a bug; please report it)"
         }
       ],
       "flags": [
@@ -933,12 +937,14 @@
           "arity": 1,
           "choices": [],
           "default": "1000000",
-          "deprecated_aliases": [],
+          "deprecated_aliases": [
+            "--max-nodes"
+          ],
           "heading": "Limits",
           "help": "Stop after examining K search nodes",
           "hidden": false,
-          "long": "--max-nodes",
-          "name": "max-nodes",
+          "long": "--max-search-nodes",
+          "name": "max-search-nodes",
           "value": "K|none",
           "value_kind": "text"
         },
@@ -1289,7 +1295,8 @@
           "choices": [
             "text",
             "rows",
-            "json"
+            "json",
+            "coefficients"
           ],
           "default": null,
           "deprecated_aliases": [],
@@ -1557,7 +1564,7 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Search adaptively for a linear differential-polynomial recurrence among the input\npolynomial sequence. The recurrence relates P_n to earlier rows P_(n-k) and\ntheir derivatives with coefficients that are polynomials in t and in the index\nn. A recurrence found this way is a finite fit (evidence on the supplied rows),\nnot a proof for all n; held-out rows are used to check it unless\n--no-held-out-rows is given.\n\nInput is read as dense coefficient lists, one polynomial per line, ascending\ndegree, with arbitrary-size integers or exact rationals such as 42, -17 or 3/7.\nThis command expects coefficient lists, not expanded expressions.\n\n--first-index labels the first input row (nonnegative); with --skip-prefix the\ndiscarded rows still count. By default the retained rows are renumbered from 1.\n\nOutput formats: text (default), json (the recurrence JSON with initial\nconditions), latex (every coefficient is factored over Q and the product\nverified by exact re-expansion, e.g.\n(n + 2) P_{n} = (2n + 1)(1 + t) P_{n-1} - (n - 1)(1 - t)^{2} P_{n-2};\na coefficient whose factorization exhausts its budget stays expanded, noted by\na % comment line), lean (checked real-polynomial definition and examples),\nand python (exact Python code). LaTeX definitions are parsed back symbolically;\nJSON includes latex_checked: true with attached LaTeX. --latex and --python are\nshorthands for the matching --format value. JSON includes Lean text or a\nrefusal reason only when --lean-name NAME is supplied; without it neither\nLean field is present. --format lean uses P when no name is supplied.\n\n`recurrence [OPTIONS]` without a subcommand is the same search. The bounded\ncomplete spaces are `recurrence spaces` and `recurrence verify-spaces`.",
+          "description": "Search adaptively for a linear differential-polynomial recurrence among the input\npolynomial sequence. The recurrence relates P_n to earlier rows P_(n-k) and\ntheir derivatives with coefficients that are polynomials in t and in the index\nn. A recurrence found this way is a finite fit (evidence on the supplied rows),\nnot a proof for all n; held-out rows are used to check it unless\n--no-held-out-rows is given.\n\nInput is read as dense coefficient lists, one polynomial per line, ascending\ndegree, with arbitrary-size integers or exact rationals such as 42, -17 or 3/7.\nThis command expects coefficient lists, not expanded expressions.\n\n--first-index labels the first input row (nonnegative); with --skip-prefix the\ndiscarded rows still count. By default the retained rows are renumbered from 1.\n\nOutput formats: text (default), json (the recurrence JSON with initial\nconditions), latex (every coefficient is factored over Q and the product\nverified by exact re-expansion, e.g.\n(n + 2) P_{n} = (2n + 1)(1 + t) P_{n-1} - (n - 1)(1 - t)^{2} P_{n-2};\na coefficient whose factorization exhausts its budget stays expanded, noted by\na % comment line), lean (checked real-polynomial definition and examples),\nand python (exact Python code). LaTeX definitions are parsed back symbolically;\nJSON includes latex_checked: true with attached LaTeX. The hidden switches\n--latex and --python are deprecated spellings of the matching --format value.\nJSON includes Lean text or a\nrefusal reason only when --lean-name NAME is supplied; without it neither\nLean field is present. --format lean uses P when no name is supplied.\n\n`recurrence [OPTIONS]` without a subcommand is the same search. The bounded\ncomplete spaces are `recurrence spaces` and `recurrence verify-spaces`.",
           "details": "Budgets:\n  --max-work counts deterministic work units over the whole search (modular and\n  exact solves, held-out checks, precomputation) from the dimensions of the\n  systems, never from the clock: the same N gives the same output on every\n  machine. A step runs only if its whole cost fits, so the units used never\n  exceed N. One solve of r equations in c unknowns costs r*c*(min(r,c)+1) units.\n  Reaching --max-work or --max-candidates ends the search as budget_exhausted\n  (exit status 3). JSON reports work_units and max_work (a found record has\n  search.work_units). --max-work is not supported with --representations.\n\n--representations:\n  Text output is a comparison table and numbered formulas; JSON is the full\n  menu. Save the menu with --json and select an entry with --candidate N in\n  recurrence generate or recurrence theorems. It cannot be combined with\n  --theorem-matches or --format python. Lean menus print a refusal comment for\n  each unsupported candidate, retain all successful definitions and exit 2\n  only when no candidate can be rendered. A renderable incomplete Lean menu\n  exits 0 with a budget comment.\n\n--theorem-matches:\n  Also report conditional theorem matches (weighted renewal, fixed-delay\n  predecessor), kept separate from the finite fit evidence. With --json the\n  output is polytool.recurrence-theorems.v1 (the usual record is its\n  recurrence_json). Without the flag a match is only noted on stderr.",
           "examples": [
             "printf '1\\n1\\n2\\n3\\n5\\n8\\n' | polytool recurrence find",
@@ -1691,8 +1698,8 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Emit LaTeX (same as --format latex)",
-              "hidden": false,
+              "help": "Deprecated: use --format latex",
+              "hidden": true,
               "long": "--latex",
               "name": "latex",
               "value": null,
@@ -1704,8 +1711,8 @@
               "default": null,
               "deprecated_aliases": [],
               "heading": "Options",
-              "help": "Emit exact Python code (same as --format python)",
-              "hidden": false,
+              "help": "Deprecated: use --format python",
+              "hidden": true,
               "long": "--python",
               "name": "python",
               "value": null,
@@ -2346,12 +2353,13 @@
                 "json",
                 "cbor",
                 "bfile",
-                "b-file",
                 "oeis-example",
                 "oeis-formula",
                 "mathematica",
                 "pari",
-                "oeis-json"
+                "oeis-json",
+                "coefficients",
+                "b-file"
               ],
               "default": null,
               "deprecated_aliases": [],
@@ -2386,7 +2394,6 @@
               "json",
               "cbor",
               "bfile",
-              "b-file",
               "oeis-example",
               "oeis-formula",
               "mathematica",
@@ -2811,8 +2818,8 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Map a sequence with a defining rule by a diagonal coefficient map or a derivative\nantecedent, transport the rule into an implicit differential relation\n(derivatives on any row) with exceptional-index conditions, and assess the\nresulting generating description: annihilation evidence and a uniqueness\nargument are reported separately. Prints a polytool.recurrence-implicit.v1\nreport. All bounds belong in the JSON request on standard input.\n\nThe modes are exclusive: transport (default), --verify, --assess, --search and\n--verify-search.",
-          "details": "Request fields:\n  transformation   {\"kind\": \"diagonal\", \"weight\": W} with W one of\n                     {\"kind\":\"factorial_power\",\"power\":m}  lambda = 1/(k!)^m\n                     {\"kind\":\"binomial\",\"m\":m}             lambda = binom(k+m,m), Q = W_m P\n                     {\"kind\":\"inverse_binomial\",\"m\":m}     lambda = 1/binom(k+m,m), P = W_m Q\n                     {\"kind\":\"product\",\"scale\":\"c\",\"factorial_exponent\":p,\n                      \"factors\":[{\"coeffs\":{\"coeffs\":[[..]]},\"exponent\":e}]}\n                                     lambda = c (k!)^p prod f(n,k)^e\n                   or {\"kind\": \"derivative_antecedent\", \"g\": [\"g0\", ...]}:\n                     Q_n with P_n = D^m(g Q_n)/m!, m = deg g (exact back substitution)\n                   ({\"kind\": \"derivative\", \"order\": m}, Q_n = D^m P_n, is lossy:\n                   it is searched and transported by --search and the representation\n                   search, which record the lost coefficients)\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled OEIS family (e.g. \"A065826\")\n  row_count        rows generated from the source (default 10)\n  source_relations [{relation, first_base}] further relations of P, transported\n  target_relations [{relation, first_base}] relations of Q to store (checked on rows)\n  boundary_conditions [{condition, first_base}] coefficient conditions of Q\n  search           {} or bounds: fit a successor rule to Q and try to prove it\n                   by a reconstruction certificate L o T = sum H_nu S^nu M\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions, ...} as in\n                   recurrence transform: multiplier-sequence (diagonal) and Rolle\n                   (derivative antecedent) adapters with their direction, Rolle\n                   inductions on the defining rule of P and on a certified fit of\n                   Q, assumptions, a fixed-cap Jensen test and exact root enclosures\n\nA relation is {\"terms\": [{\"shift\": i, \"deriv_order\": d, \"coeff\": {\"coeffs\": ...}}]}\nmeaning sum c(n,x) D^d Q[n+i] = 0 (coeffs[a][b] multiplies n^a x^b); a condition\nis {\"terms\": [{\"shift\": i, \"coefficient_index\": k, \"coeff\": [..]}]} meaning\nsum c(n) [x^k] Q[n+i] = 0 (coeff ascending in n).\n\nReport:\n  map_conditions     weights defined and nonzero: certified_all_indices or\n                     checked_supplied_rows (uncertified, visible)\n  transports         transported relation, clearing certificate (common\n                     multiplier H, exceptional indices), reconstruction certificate\n  description        seeds, relations, exceptional_index_conditions,\n                     boundary_conditions\n  assessment         equivalent_description | certified_consequence |\n                     finite_evidence | inconsistent_seeds, with the uniqueness argument\n  additional_relations  stored relations outside the description (row equations)\n  independent_search finite_fit, or certified_by_reconstruction after an upgrade\n  root_domain        when requested: its request, implications, claims (with\n                     evidence labels), Rolle theorems, jensen_fixed_cap (fixed_cap\n                     evidence only), assumption checks and observations\n\nModes:\n  --verify         Replay a report exactly and re-check every certificate\n  --assess         Assess a generating description (for example after removing a\n                   condition) and print the assessment\n  --search         Search implicit relations directly\n                   (polytool.recurrence-implicit-search.v1)\n  --verify-search  Replay a search report and re-check every kernel certificate\n\nDirect search (--search) request fields:\n  source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)\n  transformation   optional scalar map Q = T(P) applied first (diagonal,\n                   derivative_antecedent, derivative {order}, Moebius-class maps, ...)\n  supports         [{role, max_shift, derivative_order, index_degree, variable_degree}]\n                   role successor (no derivative on row n+R) | implicit_successor\n                   (derivatives on every row) | row_equation (max_shift 0); default:\n                   implicit_successor (1,1,1,1) and row_equation (0,2,1,1)\n  row_count, domain_start, conditions (default true), condition_index_degree (1),\n  limits           complete-space limits {max_rows, max_columns, max_degree, ...}\nEach support is one exact kernel with a rank certificate. With a constant-index\nmonic pure-lag source and the identity, factorial_power or derivative map a\nfinite theorem makes the kernel the complete space (certified_complete_space);\notherwise relations are finite_fit, or certified_by_division when\nM o T = sum H S^nu L for the defining rule L. Moebius-class maps (multiply_power,\ndivide_power, affine; reversal, mobius, f_polynomial with an unbounded schedule)\nneed k(max(u+s)+1) residuals (transported-source theorem), and diagonal weights\nc (k!)^(-m) prod f_j(n,k)^(e_j), e_j > 0 (binomial, product), need\nk(max(u+s)+w+1) for m = 0 or k(U+m(A+J)+w+1), w the total (n,k) degree (weight\ntheorem); completeness_basis names the theorem. Exceptional indices of a leader\nget a coefficient-condition search; every representative carries a generating\ndescription and assessment.",
+          "description": "Map a sequence with a defining rule by a diagonal coefficient map or a derivative\nantecedent, transport the rule into an implicit differential relation\n(derivatives on any row) with exceptional-index conditions, and assess the\nresulting generating description: annihilation evidence and a uniqueness\nargument are reported separately. Prints a polytool.recurrence-implicit.v1\nreport. All bounds belong in the JSON request on standard input.\n\nThe modes are exclusive: transport (default), --verify, --assess and --search.\n--verify replays a transport report or a search report (told apart by the\nschema identifier; --verify-search is its deprecated spelling).",
+          "details": "Request fields:\n  transformation   {\"kind\": \"diagonal\", \"weight\": W} with W one of\n                     {\"kind\":\"factorial_power\",\"power\":m}  lambda = 1/(k!)^m\n                     {\"kind\":\"binomial\",\"m\":m}             lambda = binom(k+m,m), Q = W_m P\n                     {\"kind\":\"inverse_binomial\",\"m\":m}     lambda = 1/binom(k+m,m), P = W_m Q\n                     {\"kind\":\"product\",\"scale\":\"c\",\"factorial_exponent\":p,\n                      \"factors\":[{\"coeffs\":{\"coeffs\":[[..]]},\"exponent\":e}]}\n                                     lambda = c (k!)^p prod f(n,k)^e\n                   or {\"kind\": \"derivative_antecedent\", \"g\": [\"g0\", ...]}:\n                     Q_n with P_n = D^m(g Q_n)/m!, m = deg g (exact back substitution)\n                   ({\"kind\": \"derivative\", \"order\": m}, Q_n = D^m P_n, is lossy:\n                   it is searched and transported by --search and the representation\n                   search, which record the lost coefficients)\n  source_recurrence  defining polytool.recurrence.v1 rule with seeds, or\n  oeis_id          a bundled OEIS family (e.g. \"A065826\")\n  row_count        rows generated from the source (default 10)\n  source_relations [{relation, first_base}] further relations of P, transported\n  target_relations [{relation, first_base}] relations of Q to store (checked on rows)\n  boundary_conditions [{condition, first_base}] coefficient conditions of Q\n  search           {} or bounds: fit a successor rule to Q and try to prove it\n                   by a reconstruction certificate L o T = sum H_nu S^nu M\n  limits           {max_rows, max_degree, ...} resource limits\n  root_domain      optional {} or {candidate_intervals, assumptions, ...} as in\n                   recurrence transform: multiplier-sequence (diagonal) and Rolle\n                   (derivative antecedent) adapters with their direction, Rolle\n                   inductions on the defining rule of P and on a certified fit of\n                   Q, assumptions, a fixed-cap Jensen test and exact root enclosures\n\nA relation is {\"terms\": [{\"shift\": i, \"deriv_order\": d, \"coeff\": {\"coeffs\": ...}}]}\nmeaning sum c(n,x) D^d Q[n+i] = 0 (coeffs[a][b] multiplies n^a x^b); a condition\nis {\"terms\": [{\"shift\": i, \"coefficient_index\": k, \"coeff\": [..]}]} meaning\nsum c(n) [x^k] Q[n+i] = 0 (coeff ascending in n).\n\nReport:\n  map_conditions     weights defined and nonzero: certified_all_indices or\n                     checked_supplied_rows (uncertified, visible)\n  transports         transported relation, clearing certificate (common\n                     multiplier H, exceptional indices), reconstruction certificate\n  description        seeds, relations, exceptional_index_conditions,\n                     boundary_conditions\n  assessment         equivalent_description | certified_consequence |\n                     finite_evidence | inconsistent_seeds, with the uniqueness argument\n  additional_relations  stored relations outside the description (row equations)\n  independent_search finite_fit, or certified_by_reconstruction after an upgrade\n  root_domain        when requested: its request, implications, claims (with\n                     evidence labels), Rolle theorems, jensen_fixed_cap (fixed_cap\n                     evidence only), assumption checks and observations\n\nModes:\n  --verify         Replay a transport or search report exactly and re-check\n                   every certificate (old spelling for search reports:\n                   --verify-search)\n  --assess         Assess a generating description (for example after removing a\n                   condition) and print the assessment\n  --search         Search implicit relations directly\n                   (polytool.recurrence-implicit-search.v1)\n\nDirect search (--search) request fields:\n  source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)\n  transformation   optional scalar map Q = T(P) applied first (diagonal,\n                   derivative_antecedent, derivative {order}, Moebius-class maps, ...)\n  supports         [{role, max_shift, derivative_order, index_degree, variable_degree}]\n                   role successor (no derivative on row n+R) | implicit_successor\n                   (derivatives on every row) | row_equation (max_shift 0); default:\n                   implicit_successor (1,1,1,1) and row_equation (0,2,1,1)\n  row_count, domain_start, conditions (default true), condition_index_degree (1),\n  limits           complete-space limits {max_rows, max_columns, max_degree, ...}\nEach support is one exact kernel with a rank certificate. With a constant-index\nmonic pure-lag source and the identity, factorial_power or derivative map a\nfinite theorem makes the kernel the complete space (certified_complete_space);\notherwise relations are finite_fit, or certified_by_division when\nM o T = sum H S^nu L for the defining rule L. Moebius-class maps (multiply_power,\ndivide_power, affine; reversal, mobius, f_polynomial with an unbounded schedule)\nneed k(max(u+s)+1) residuals (transported-source theorem), and diagonal weights\nc (k!)^(-m) prod f_j(n,k)^(e_j), e_j > 0 (binomial, product), need\nk(max(u+s)+w+1) for m = 0 or k(U+m(A+J)+w+1), w the total (n,k) degree (weight\ntheorem); completeness_basis names the theorem. Exceptional indices of a leader\nget a coefficient-condition search; every representative carries a generating\ndescription and assessment.",
           "examples": [
             "echo '{\"oeis_id\":\"A065826\",\"row_count\":9,\"search\":{},\n  \"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"inverse_binomial\",\"m\":1}}}' \\\n  | polytool recurrence implicit",
             "echo '{\"oeis_id\":\"A007318\",\"transformation\":{\"kind\":\"diagonal\",\n  \"weight\":{\"kind\":\"factorial_power\",\"power\":1}},\n  \"supports\":[{\"role\":\"implicit_successor\",\"max_shift\":1,\"derivative_order\":1}]}' \\\n  | polytool recurrence implicit --search"
@@ -2832,9 +2839,11 @@
               "arity": 0,
               "choices": [],
               "default": null,
-              "deprecated_aliases": [],
+              "deprecated_aliases": [
+                "--verify-search"
+              ],
               "heading": "Options",
-              "help": "Replay a report exactly and re-check every certificate",
+              "help": "Replay a transport or search report exactly and re-check every certificate",
               "hidden": false,
               "long": "--verify",
               "name": "verify",
@@ -2864,19 +2873,6 @@
               "hidden": false,
               "long": "--search",
               "name": "search",
-              "value": null,
-              "value_kind": null
-            },
-            {
-              "arity": 0,
-              "choices": [],
-              "default": null,
-              "deprecated_aliases": [],
-              "heading": "Options",
-              "help": "Replay a search report and re-check every kernel certificate",
-              "hidden": false,
-              "long": "--verify-search",
-              "name": "verify-search",
               "value": null,
               "value_kind": null
             },
@@ -2954,7 +2950,7 @@
             "polytool recurrence implicit --verify < report.json",
             "polytool recurrence implicit --assess < description.json",
             "polytool recurrence implicit --search [--compact] < search.json",
-            "polytool recurrence implicit --verify-search < search-report.json"
+            "polytool recurrence implicit --verify < search-report.json"
           ]
         },
         {
@@ -3556,7 +3552,7 @@
         },
         {
           "code": 1,
-          "meaning": "no proof within the search bounds"
+          "meaning": "not proved (no admissible realization in the fixed search menu)"
         },
         {
           "code": 2,
@@ -3663,11 +3659,15 @@
         },
         {
           "code": 1,
-          "meaning": "finite evidence or no proof within limits"
+          "meaning": "not proved (finite evidence or no admissible candidate)"
         },
         {
           "code": 2,
           "meaning": "invalid input or certificate"
+        },
+        {
+          "code": 3,
+          "meaning": "not proved and the candidate cap (limits.maximum_candidates) was reached"
         }
       ],
       "flags": [
@@ -3949,7 +3949,7 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Generate OEIS polynomial rows from the bundled exact recurrence of one family.\n--count gives the number of complete rows and is required. --from-index selects\nthe first displayed OEIS row (default: the catalog's start row); strict b-file\noutput must begin at the catalog's start row.\n\nFormats (several have aliases):\n  polynomial   expanded polynomials, one per row (default; poly, polynomials)\n  rows         coefficient lists, ascending degree (coefficients, text)\n  triangle     aligned triangle (table)\n  json         rows as JSON\n  jsonl        one JSON row per line (json-lines)\n  csv          comma-separated coefficients\n  bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the\n               number of terms and never splits a row\n  cbor         exact binary container of the json document: native big\n               integers, a row count and SHA-256 trailer (doc/binary-format.md);\n               binary, so redirect it; `polytool convert` turns it into json\n\nRows are written as they are generated (all formats but bfile), so memory does\nnot grow with --count and `| head` stops generation early.\n\nAn experimental catalog entry needs --include-experimental.",
+          "description": "Generate OEIS polynomial rows from the bundled exact recurrence of one family.\n--count gives the number of complete rows and is required. --from-index selects\nthe first displayed OEIS row (default: the catalog's start row); strict b-file\noutput must begin at the catalog's start row.\n\nFormats:\n  polynomial   expanded polynomials, one per row (default)\n  rows         coefficient lists, ascending degree (also: text)\n  triangle     aligned triangle\n  json         rows as JSON\n  jsonl        one JSON row per line\n  csv          comma-separated coefficients\n  bfile        OEIS b-file lines `index value`; --max-terms caps the\n               number of terms and never splits a row\n  cbor         exact binary container of the json document: native big\n               integers, a row count and SHA-256 trailer (doc/binary-format.md);\n               binary, so redirect it; `polytool convert` turns it into json\n\nRows are written as they are generated (all formats but bfile), so memory does\nnot grow with --count and `| head` stops generation early.\n\nAn experimental catalog entry needs --include-experimental.",
           "details": "",
           "examples": [
             "polytool oeis generate A008292 --count 6 --format triangle",
@@ -4028,20 +4028,20 @@
               "arity": 1,
               "choices": [
                 "polynomial",
-                "polynomials",
-                "poly",
                 "rows",
-                "coefficients",
                 "text",
                 "triangle",
-                "table",
                 "json",
                 "jsonl",
-                "json-lines",
                 "csv",
                 "bfile",
-                "b-file",
-                "cbor"
+                "cbor",
+                "polynomials",
+                "poly",
+                "coefficients",
+                "table",
+                "json-lines",
+                "b-file"
               ],
               "default": null,
               "deprecated_aliases": [],
@@ -4072,19 +4072,13 @@
             "default": "polynomial",
             "formats": [
               "polynomial",
-              "polynomials",
-              "poly",
               "rows",
-              "coefficients",
               "text",
               "triangle",
-              "table",
               "json",
               "jsonl",
-              "json-lines",
               "csv",
               "bfile",
-              "b-file",
               "cbor"
             ]
           },
@@ -4112,12 +4106,12 @@
         {
           "aliases": [],
           "deprecated_aliases": [],
-          "description": "Read OEIS terms, cut them into complete rows, run the adaptive recurrence search\n(the same search and options as `polytool recurrence`) on a prefix of the rows,\nand check the recurrence exactly against every remaining term through the\ncatalog's own row generator. A passing entry is written to the catalog data file\nwith provenance `polytool_recurrence_search`; its status is `verified` when\nheld-out rows were checked, else `validated`. Rebuild polytool to bundle new\nentries. This is a maintenance command for a source checkout.\n\nRows: OEIS `tabl` sequences are read as regular triangles (rows of length\n1, 2, 3, ...). Other sequences need an explicit rule: --layout triangle (also\nregular_triangle, tabl) treats the terms as a regular triangle; --layout table\n(also tabf) is an irregular table and requires --row-widths. --fit-rows gives\nthe number of rows to the search (default: all but max(2, rows/4), which are\nheld out).\n\nSupplied recurrence (no search): --recurrence-json reads a polytool.recurrence.v1\nobject (rule, first_index and initial polynomials; one A-number only). Its first\ninitial row is matched with the first OEIS row after the prefix, and the rows it\ngenerates are compared exactly with every OEIS term. Provenance is\n`supplied_recurrence`, status `validated`. A table layout may omit --row-widths:\nthe generated rows give the widths. An explicit --row-widths stores coordinate\nlengths, preserving trailing zeros in every table row (including prefix rows).\nSearch options and --fit-rows do not apply.\n\nOutcomes per A-number: added, updated, already_present, no_recurrence (nothing\nwithin the bounds or budget), layout_unsupported, insufficient_data, mismatch (a\nheld-out term differs) and unavailable (no record).",
+          "description": "Read OEIS terms, cut them into complete rows, run the adaptive recurrence search\n(the same search and options as `polytool recurrence`) on a prefix of the rows,\nand check the recurrence exactly against every remaining term through the\ncatalog's own row generator. A passing entry is written to the catalog data file\nwith provenance `polytool_recurrence_search`; its status is `verified` when\nheld-out rows were checked, else `validated`. Rebuild polytool to bundle new\nentries. This is a maintenance command for a source checkout.\n\nRows: OEIS `tabl` sequences are read as regular triangles (rows of length\n1, 2, 3, ...). Other sequences need an explicit rule: --layout triangle (also\nregular_triangle, tabl) treats the terms as a regular triangle; --layout table\n(also tabf) is an irregular table and requires --row-widths. --fit-rows gives\nthe number of rows to the search (default: all but max(2, rows/4), which are\nheld out).\n\nSupplied recurrence (no search): --recurrence reads a polytool.recurrence.v1\nobject (rule, first_index and initial polynomials; one A-number only). Its first\ninitial row is matched with the first OEIS row after the prefix, and the rows it\ngenerates are compared exactly with every OEIS term. Provenance is\n`supplied_recurrence`, status `validated`. A table layout may omit --row-widths:\nthe generated rows give the widths. An explicit --row-widths stores coordinate\nlengths, preserving trailing zeros in every table row (including prefix rows).\nSearch options and --fit-rows do not apply.\n\nOutcomes per A-number: added, updated, already_present, no_recurrence (nothing\nwithin the bounds or budget), layout_unsupported, insufficient_data, mismatch (a\nheld-out term differs) and unavailable (no record).",
           "details": "Row widths: --row-widths 1+2 gives rows of 1, 3, 5, ... terms; 1+1/2 gives\n1, 1, 2, 2, ... The triangle layout means --row-widths 1+1.\n\n--replace: a replaced entry loses its real_rootedness flag and evidence record.\n\n--bfile needs --name and --layout, and applies to exactly one A-number.\nOtherwise OEIS data is required: --oeis-data <dir> or $OEIS_DATA_DIR. It reads\n<dir>/seq/A123/A123456.seq (or <dir>/A123/...), and a real b-file\n<dir>/files/A123/b123456.txt when it extends the %S/%T/%U terms.\n\nJSON output is polytool.oeis-add.v1.",
           "examples": [
             "polytool oeis add A008292 --oeis-data ~/oeis --dry-run",
             "polytool oeis add --ids-file ids.txt --max-candidates 20000",
-            "polytool oeis add A008292 --oeis-data ~/oeis --recurrence-json rec.json --dry-run"
+            "polytool oeis add A008292 --oeis-data ~/oeis --recurrence rec.json --dry-run"
           ],
           "exit_codes": [
             {
@@ -4244,12 +4238,14 @@
               "arity": 1,
               "choices": [],
               "default": null,
-              "deprecated_aliases": [],
+              "deprecated_aliases": [
+                "--recurrence-json"
+              ],
               "heading": "Supplied recurrence",
               "help": "Use a supplied polytool.recurrence.v1 record (no search)",
               "hidden": false,
-              "long": "--recurrence-json",
-              "name": "recurrence-json",
+              "long": "--recurrence",
+              "name": "recurrence",
               "value": "FILE",
               "value_kind": "text"
             },
@@ -4726,7 +4722,7 @@
             "polytool oeis add <A-NUMBER>... [OPTIONS]",
             "polytool oeis add --ids-file <FILE> [OPTIONS]",
             "polytool oeis add <A-NUMBER> --bfile <FILE> --name <TITLE> --layout <LAYOUT> [OPTIONS]",
-            "polytool oeis add <A-NUMBER> --recurrence-json <FILE> [--prefix-rows <P>] [OPTIONS]"
+            "polytool oeis add <A-NUMBER> --recurrence <FILE> [--prefix-rows <P>] [OPTIONS]"
           ]
         },
         {
@@ -5449,7 +5445,8 @@
               "choices": [
                 "rows",
                 "terms",
-                "json"
+                "json",
+                "coefficients"
               ],
               "default": null,
               "deprecated_aliases": [],
@@ -6505,7 +6502,7 @@
       "description": "Check bicyclic sieving (Barcelo-Reiner-Stanton) of f(q,t) for G = C_n1 x C_n2.\n\nInput is a JSON coefficient matrix: f[i][j] is the coefficient of q^i t^j, for example\n\n  [[1,0],[0,1]]   represents   1 + q t\n\nEntries are integers or decimal strings (use strings beyond 64 bits).\n\nThe polynomial is reduced modulo (q^n1-1, t^n2-1) and evaluated exactly at all points (zeta_n1^d1, zeta_n2^d2); the limit is n1*n2 <= 2500. If every coefficient c_(j1,j2) equals c_(gcd(j1,n1),gcd(j2,n2)), the polynomial lies in the product basis h_r1(q) h_r2(t) (Alexandersson-Amini, multivariate basis theorem) and its coordinates a_(r1,r2) (two-dimensional Moebius inversion) are reported, with f(zeta^d1, omega^d2) = sum over (n1/r1)|d1, (n2/r2)|d2 of (n1/r1)(n2/r2) a_(r1,r2).\n\nThese coordinates are NOT orbit counts and need not be nonnegative: for the diagonal action of C_2 x C_2 on two points,\n  f = 1 + qt  has coordinates  1, -1, -1, 2.\n\nIntegrality at all points is reported separately from product form (they differ in general when gcd(n1,n2) > 1). With --fixed-table the command checks f(zeta^d1, omega^d2) = fix(g1^d1 g2^d2) for all d1, d2.",
       "details": "",
       "examples": [
-        "echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --order1 2 --order2 2"
+        "echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --q-group-order 2 --t-group-order 2"
       ],
       "exit_codes": [
         {
@@ -6522,12 +6519,14 @@
           "arity": 1,
           "choices": [],
           "default": null,
-          "deprecated_aliases": [],
+          "deprecated_aliases": [
+            "--order1"
+          ],
           "heading": "Options",
           "help": "Order of the cyclic group acting through q",
           "hidden": false,
-          "long": "--order1",
-          "name": "order1",
+          "long": "--q-group-order",
+          "name": "q-group-order",
           "value": "N1",
           "value_kind": "positive"
         },
@@ -6535,12 +6534,14 @@
           "arity": 1,
           "choices": [],
           "default": null,
-          "deprecated_aliases": [],
+          "deprecated_aliases": [
+            "--order2"
+          ],
           "heading": "Options",
           "help": "Order of the cyclic group acting through t",
           "hidden": false,
-          "long": "--order2",
-          "name": "order2",
+          "long": "--t-group-order",
+          "name": "t-group-order",
           "value": "N2",
           "value_kind": "positive"
         },
@@ -6614,7 +6615,7 @@
       "subcommands": [],
       "summary": "Check bicyclic sieving for C_n1 x C_n2 and f(q,t)",
       "usage": [
-        "polytool bicyclic-sieving --order1 <N1> --order2 <N2> [OPTIONS]"
+        "polytool bicyclic-sieving --q-group-order <N1> --t-group-order <N2> [OPTIONS]"
       ]
     },
     {
@@ -6765,12 +6766,13 @@
             "--first-row"
           ],
           "heading": "Options",
-          "help": "Index of the first input row (0: it must be P_0 = 1)",
+          "help": "Index of the first input row, 0 or 1 (0: it must be P_0 = 1)",
           "hidden": false,
           "long": "--first-index",
+          "maximum": 1,
           "name": "first-index",
-          "value": "0|1",
-          "value_kind": "text"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -6929,12 +6931,13 @@
             "--first-row"
           ],
           "heading": "Options",
-          "help": "Index of the first input row (0: it must be P_0 = 1)",
+          "help": "Index of the first input row, 0 or 1 (0: it must be P_0 = 1)",
           "hidden": false,
           "long": "--first-index",
+          "maximum": 1,
           "name": "first-index",
-          "value": "0|1",
-          "value_kind": "text"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -7101,12 +7104,13 @@
             "--first-row"
           ],
           "heading": "Options",
-          "help": "Index of the first input row (1: P_0 = 1 is prepended)",
+          "help": "Index of the first input row, 0 or 1 (1: P_0 = 1 is prepended)",
           "hidden": false,
           "long": "--first-index",
+          "maximum": 1,
           "name": "first-index",
-          "value": "0|1",
-          "value_kind": "text"
+          "value": "N",
+          "value_kind": "natural"
         },
         {
           "arity": 1,
@@ -7930,7 +7934,7 @@
       "aliases": [],
       "deprecated_aliases": [],
       "description": "Scout, numerically, the equal-modulus loci of the roots of a recurrence symbol on a grid of complex values of x. The result is floating-point evidence, not a proof; it comes with a Mathematica Reduce skeleton for exact follow-up.\n\nThe symbol is given as z-coefficient polynomials in x in ascending z-degree, separated by semicolons. For example, F(x,z) = 1 - xz + z^2 is `1; -x; 1`. Without --symbol the symbol is read from standard input. All floating-point options must be finite; --min-imaginary-part must be nonnegative.",
-      "details": "With --json, --mathematica adds a `mathematica` string field.",
+      "details": "--format mathematica prints only the exact Mathematica Reduce skeleton of the equal-modulus question. The hidden switch --mathematica (deprecated) adds the skeleton to the text output, or a `mathematica` string field to the JSON output.",
       "examples": [
         "polytool bkw-scout --symbol '1; -x; 1' --top 5",
         "echo '1; -x; 1' | polytool bkw-scout --box -2 2 -2 2 --grid 41 --json"
@@ -8118,8 +8122,8 @@
           "default": null,
           "deprecated_aliases": [],
           "heading": "Options",
-          "help": "Also print an exact Mathematica Reduce skeleton",
-          "hidden": false,
+          "help": "Deprecated: also print the Mathematica skeleton (use --format mathematica)",
+          "hidden": true,
           "long": "--mathematica",
           "name": "mathematica",
           "value": null,
@@ -8141,7 +8145,8 @@
           "arity": 1,
           "choices": [
             "text",
-            "json"
+            "json",
+            "mathematica"
           ],
           "default": null,
           "deprecated_aliases": [],
@@ -8172,7 +8177,8 @@
         "default": "text",
         "formats": [
           "text",
-          "json"
+          "json",
+          "mathematica"
         ]
       },
       "positionals": [],
@@ -8224,11 +8230,19 @@
           "exit_codes": [
             {
               "code": 0,
-              "meaning": "exact report or successful replay"
+              "meaning": "proved, or a successful replay"
+            },
+            {
+              "code": 1,
+              "meaning": "refuted (a row with nonreal zeros)"
             },
             {
               "code": 2,
               "meaning": "invalid input or failed replay"
+            },
+            {
+              "code": 3,
+              "meaning": "inconclusive within --max-index and --max-pencil-degree"
             }
           ],
           "flags": [
@@ -8262,12 +8276,14 @@
               "arity": 1,
               "choices": [],
               "default": "200",
-              "deprecated_aliases": [],
+              "deprecated_aliases": [
+                "--max-row-index"
+              ],
               "heading": "Options",
-              "help": "Largest absolute row index searched, inclusive",
+              "help": "Largest sequence index searched, inclusive",
               "hidden": false,
-              "long": "--max-row-index",
-              "name": "max-row-index",
+              "long": "--max-index",
+              "name": "max-index",
               "value": "N",
               "value_kind": "natural"
             },
@@ -8382,7 +8398,11 @@
           "exit_codes": [
             {
               "code": 0,
-              "meaning": "proved/not_proved report or successful replay"
+              "meaning": "proved, or a successful replay"
+            },
+            {
+              "code": 1,
+              "meaning": "not_proved"
             },
             {
               "code": 2,
@@ -8942,12 +8962,12 @@
       "title": "JSON schema identifiers and their versioning policy"
     },
     {
-      "body": "General rule:\n  0  the command answered, also when the mathematical answer is negative\n     (a polynomial that is not real-rooted, a search that found nothing)\n  1  a decided negative where the command documents it (family-check with\n     --require-*, failed certificates and replays, impossible networks)\n  2  usage error or invalid input; stdout stays empty\n  3  inconclusive: a search budget was exhausted before a decision\n  141 stdout was closed early (broken pipe)",
+      "body": "General rule:\n  0  answered, or proved (a replayed certificate is valid)\n  1  a negative answer or not proved, only for commands whose purpose is a\n     verdict (recurrence prove, bkw certify, family-check with --require-*,\n     certificate commands such as tnn-network); commands that report a batch\n     of answers (real-rooted, properties, interlacing) or a search result\n     (recurrence find) exit 0 with a negative answer\n  2  usage error or invalid input (also a failed replay); stdout stays empty\n  3  inconclusive: a search budget was exhausted before a decision (the\n     partial report is still printed)\n  101 internal error (a failed self-check or a panic; please report it)\n  141 stdout was closed early (broken pipe)",
       "name": "exit-codes",
       "title": "Exit statuses of every command"
     },
     {
-      "body": "Searches are bounded by deterministic budgets: the same budget gives the same answer on every machine (time limits are only used by `oeis evidence`).\n\n  --max-candidates N        recurrence, oeis add, recurrence veronese-lifts:\n                            candidate configurations inspected\n  --max-work N              recurrence: deterministic work units (solve sizes)\n  --max-search-nodes N      brenti-recognize, pf-network: search-tree nodes\n  --max-integer-search-nodes N  brenti-recognize, pf-network: integer search\n                            per column (old spelling --max-integer-nodes)\n  --max-results, --max-nodes, --max-coefficient-bits\n                            enumerate-real-rooted\n  --max-iterations N        bkw-scout: Durand--Kerner iterations\n  --max-start-delay N       recurrence prove\n  --max-representation-candidates N  recurrence prove: finder configurations\n                            per alternative-representation pass\n  --max-lift-candidates N   recurrence prove: catalog families certified by\n                            the catalog-lift stage\n  --max-affine-coordinates N  recurrence prove: coordinates x = a u + b tried\n                            by the affine-coordinate stage\n  --per-entry-timeout-seconds S  oeis evidence (wall clock)\n  limits {...}              JSON requests of recurrence --space,\n                            recurrence search-representations, recurrence implicit\n\nWhen a budget is exhausted the answer is never a negative: the report says so (`budget_exhausted`, `inconclusive`, `incomplete_budget`, `resource_limit`). recurrence, recurrence --representations, recurrence --space, brenti-recognize and pf-network then exit with status 3; enumerate-real-rooted exits 0 with status resource_limit and an initial segment of the sorted list. Each command's help page lists its exit statuses.",
+      "body": "Searches are bounded by deterministic budgets: the same budget gives the same answer on every machine (time limits are only used by `oeis evidence`).\n\n  --max-candidates N        recurrence, oeis add, recurrence veronese-lifts:\n                            candidate configurations inspected\n  --max-work N              recurrence: deterministic work units (solve sizes)\n  --max-search-nodes N      brenti-recognize, pf-network: search-tree nodes\n  --max-integer-search-nodes N  brenti-recognize, pf-network: integer search\n                            per column (old spelling --max-integer-nodes)\n  --max-results, --max-search-nodes, --max-coefficient-bits\n                            enumerate-real-rooted\n  --max-iterations N        bkw-scout: Durand--Kerner iterations\n  --max-start-delay N       recurrence prove\n  --max-representation-candidates N  recurrence prove: finder configurations\n                            per alternative-representation pass\n  --max-lift-candidates N   recurrence prove: catalog families certified by\n                            the catalog-lift stage\n  --max-affine-coordinates N  recurrence prove: coordinates x = a u + b tried\n                            by the affine-coordinate stage\n  --per-entry-timeout-seconds S  oeis evidence (wall clock)\n  limits {...}              JSON requests of recurrence --space,\n                            recurrence search-representations, recurrence implicit\n\nWhen a budget is exhausted the answer is never a negative: the report says so (`budget_exhausted`, `inconclusive`, `incomplete_budget`, `resource_limit`). recurrence, recurrence --representations, recurrence --space, brenti-recognize and pf-network then exit with status 3; enumerate-real-rooted exits 0 with status resource_limit and an initial segment of the sorted list. Each command's help page lists its exit statuses.",
       "name": "budgets",
       "title": "Search budgets and what happens when one is exhausted"
     },

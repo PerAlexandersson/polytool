@@ -29,11 +29,9 @@ pub(crate) fn search_theorem_matches(
 
 /// `polytool.recurrence-theorems.v1` report for a supplied recurrence record.
 pub(crate) fn supplied_theorem_report(
-    recurrence_json: &str,
+    recurrence_json: &crate::requests::RecurrenceJsonInput,
 ) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
-    validate_mcp_text(recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-    let record = RecurrenceJson::from_json_str(recurrence_json)
-        .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
+    let record = recurrence_json.record()?;
     let report = RecurrenceTheoremReport::for_supplied(&record)
         .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
     let serde_json::Value::Object(fields) =
@@ -61,11 +59,7 @@ pub(crate) fn discover_proofs(
         ));
     }
     let record = match (&input.recurrence_json, &input.oeis_id) {
-        (Some(text), None) => {
-            validate_mcp_text(text, "recurrence JSON").map_err(invalid_params)?;
-            RecurrenceJson::from_json_str(text)
-                .map_err(|e| invalid_params(format!("invalid recurrence JSON: {e}")))?
-        }
+        (Some(recurrence_json), None) => recurrence_json.record()?,
         (None, Some(id)) => catalog_record(id)?,
         _ => {
             return Err(invalid_params(
@@ -218,7 +212,7 @@ mod tests {
         });
         let Json(report) = server
             .discover_recurrence_proofs(Parameters(DiscoverRecurrenceProofsRequest {
-                recurrence_json: Some(record.to_string()),
+                recurrence_json: Some(record.to_string().into()),
                 detail: crate::Detail::Full,
                 maximum_start_delay: Some(0),
                 max_representation_candidates: None,
@@ -248,7 +242,7 @@ mod tests {
             .is_err());
         assert!(server
             .discover_recurrence_proofs(Parameters(DiscoverRecurrenceProofsRequest {
-                recurrence_json: Some(record.to_string()),
+                recurrence_json: Some(record.to_string().into()),
                 detail: crate::Detail::Full,
                 maximum_start_delay: Some(17),
                 max_representation_candidates: None,
@@ -259,7 +253,7 @@ mod tests {
             .is_err());
         assert!(server
             .discover_recurrence_proofs(Parameters(DiscoverRecurrenceProofsRequest {
-                recurrence_json: Some(record.to_string()),
+                recurrence_json: Some(record.to_string().into()),
                 detail: crate::Detail::Full,
                 maximum_start_delay: None,
                 max_representation_candidates: None,
@@ -270,7 +264,7 @@ mod tests {
             .is_err());
         assert!(server
             .discover_recurrence_proofs(Parameters(DiscoverRecurrenceProofsRequest {
-                recurrence_json: Some(record.to_string()),
+                recurrence_json: Some(record.to_string().into()),
                 detail: crate::Detail::Full,
                 maximum_start_delay: None,
                 max_representation_candidates: None,
@@ -324,7 +318,7 @@ mod tests {
 
         let Json(report) = server
             .recurrence_theorems(Parameters(RecurrenceTheoremsRequest {
-                recurrence_json: found.recurrence_json.unwrap(),
+                recurrence_json: found.recurrence_json.unwrap().into(),
             }))
             .unwrap();
         assert_eq!(report["schema"], "polytool.recurrence-theorems.v1");
@@ -352,7 +346,7 @@ mod tests {
         assert!(value.get("theorem_matches").is_none());
         let Json(report) = server
             .recurrence_theorems(Parameters(RecurrenceTheoremsRequest {
-                recurrence_json: fibonacci.recurrence_json.unwrap(),
+                recurrence_json: fibonacci.recurrence_json.unwrap().into(),
             }))
             .unwrap();
         assert_eq!(report["theorem_matches"], serde_json::json!([]));

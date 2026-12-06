@@ -17,7 +17,8 @@ pub(crate) fn cmd_bkw(args: &[String]) {
         crate::input::usage_error("bkw", "expected certify, effective or dominance");
     }
     match run(&args[1..]) {
-        Ok(()) => {}
+        Ok(0) => {}
+        Ok(code) => std::process::exit(code),
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(2);
@@ -25,15 +26,17 @@ pub(crate) fn cmd_bkw(args: &[String]) {
     }
 }
 
-fn run(args: &[String]) -> Result<(), String> {
+/// Runs `bkw certify`; returns the exit status: 0 proved (or a verified
+/// replay), 1 refuted, 3 inconclusive within the row and pencil bounds.
+fn run(args: &[String]) -> Result<i32, String> {
     let arguments = Arguments::parse("bkw certify", args);
     let mut options = CertificationOptions::default();
-    arguments.set("max-row-index", &mut options.maximum_row_index);
+    arguments.set("max-index", &mut options.maximum_row_index);
     arguments.set("max-pencil-degree", &mut options.maximum_pencil_degree);
     if let Some(radius) = arguments.text("radius") {
         options.circle_radius = Some(radius.to_string());
     }
-    let supplied_options = ["max-row-index", "max-pencil-degree", "radius"]
+    let supplied_options = ["max-index", "max-pencil-degree", "radius"]
         .iter()
         .any(|name| arguments.switch(name));
     let path = arguments.text("recurrence");
@@ -55,7 +58,7 @@ fn run(args: &[String]) -> Result<(), String> {
         } else {
             println!("BKW certificate verified: {}", report.result);
         }
-        return Ok(());
+        return Ok(0);
     }
     let record = read_recurrence_json(path.unwrap_or("-"), candidate)?;
     let report = certify_recurrence(&record, &options).map_err(error_text)?;
@@ -73,5 +76,9 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("Circle radius: {}; {}", circle.radius, circle.conclusion);
         }
     }
-    Ok(())
+    Ok(match report.result.as_str() {
+        "proved" => 0,
+        "refuted" => 1,
+        _ => 3,
+    })
 }

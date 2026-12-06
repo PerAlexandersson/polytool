@@ -19,9 +19,9 @@ fn cli_real_limit_spectrum_is_inconclusive_and_stale_reports_are_rejected() {
         {"offset":4,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1/12"]]}}
     ]}})
     .to_string();
-    let arguments = ["bkw", "certify", "--max-row-index", "8", "--json"];
+    let arguments = ["bkw", "certify", "--max-index", "8", "--json"];
     let output = run_polytool(&arguments, &input);
-    assert!(output.status.success(), "{:?}", output);
+    assert_eq!(output.status.code(), Some(3), "{:?}", output);
     let mut report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["result"], "inconclusive");
     assert_eq!(report["limit_set_status"], "real_limit_set");
@@ -34,7 +34,7 @@ fn cli_real_limit_spectrum_is_inconclusive_and_stale_reports_are_rejected() {
         json!({"verified":true,"result":"inconclusive"})
     );
     let output = run_polytool(&arguments[..4], &input);
-    assert!(output.status.success());
+    assert_eq!(output.status.code(), Some(3));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.starts_with("inconclusive; limit set: RealLimitSet\n"));
     assert!(text.contains("does not imply real-rootedness of every row"));
@@ -69,9 +69,9 @@ fn cli_small_real_limit_certificate_replays_and_rejects_stale_claims() {
     use crate::common::run_polytool;
 
     let input = serde_json::to_string(&small_real_limit_recurrence()).unwrap();
-    let arguments = ["bkw", "certify", "--max-row-index", "3", "--json"];
+    let arguments = ["bkw", "certify", "--max-index", "3", "--json"];
     let output = run_polytool(&arguments, &input);
-    assert!(output.status.success(), "{:?}", output);
+    assert_eq!(output.status.code(), Some(3), "{:?}", output);
     let mut report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["result"], "inconclusive");
     assert_eq!(report["limit_set_status"], "real_limit_set");
@@ -84,7 +84,7 @@ fn cli_small_real_limit_certificate_replays_and_rejects_stale_claims() {
         json!({"verified": true, "result": "inconclusive"})
     );
     let output = run_polytool(&arguments[..4], &input);
-    assert!(output.status.success());
+    assert_eq!(output.status.code(), Some(3));
     assert!(String::from_utf8(output.stdout)
         .unwrap()
         .starts_with("inconclusive; limit set: RealLimitSet\n"));

@@ -1,14 +1,50 @@
 //! Tool response types.  Exact integers and rationals are serialized as strings.
+//!
+//! The polynomial checks shared with the CLI (properties, coefficient tests,
+//! interlacing) use the library's wire structs (`polytool::wire`); this module
+//! only adds the per-item `ok`/`error` envelope ([`ItemOutcome`]).
 
 use crate::requests::{EhrhartHstarMode, SequenceKind};
+pub use polytool::wire::{
+    CoefficientCriterion, CoefficientInequality, CoefficientTests, Indexed, InterlacingProfile,
+    InterlacingVerdict, PolynomialProperties, PolynomialSummary,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
+/// A polynomial as the tools report it (the CLI's `polytool::wire::PolynomialSummary`).
+pub type BigIntNormalizedPolynomial = PolynomialSummary;
+
+/// One item of a batch: `ok: true` with the item's fields (flattened), or
+/// `ok: false` with `error` for an input that could not be parsed or checked.
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct BigIntNormalizedPolynomial {
-    pub polynomial: String,
-    pub coefficients: Vec<String>,
-    pub degree: usize,
+pub struct ItemOutcome<T> {
+    pub index: usize,
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(flatten)]
+    pub value: Option<T>,
+}
+
+impl<T> ItemOutcome<T> {
+    /// The outcome of the item at `index`.
+    pub fn from_result(index: usize, result: Result<T, String>) -> Self {
+        match result {
+            Ok(value) => Self {
+                index,
+                ok: true,
+                error: None,
+                value: Some(value),
+            },
+            Err(error) => Self {
+                index,
+                ok: false,
+                error: Some(error),
+                value: None,
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
@@ -47,7 +83,7 @@ pub struct GetOeisSequenceResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python: Option<String>,
     /// Complete polytool.recurrence.v1 record, including canonical seeds.
-    pub recurrence_json: String,
+    pub recurrence_json: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
@@ -82,61 +118,26 @@ pub struct ParsePolynomialItem {
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct BigIntParsePolynomialItem {
-    pub index: usize,
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub polynomial: Option<BigIntNormalizedPolynomial>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
+/// A parsed polynomial of a batch.
+pub type BigIntParsePolynomialItem = ItemOutcome<PolynomialSummary>;
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct ParsePolynomialsResponse {
     pub items: Vec<ParsePolynomialItem>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct PolynomialPropertiesItem {
-    pub index: usize,
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub polynomial: Option<BigIntNormalizedPolynomial>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub real_rooted: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub simple_roots: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub palindromic: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gamma_positive: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gamma_coefficients: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unimodal: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub log_concave: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub ultra_log_concave: Option<bool>,
-}
+/// The properties of one polynomial of a batch.
+pub type PolynomialPropertiesItem = ItemOutcome<PolynomialProperties>;
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct PolynomialPropertiesResponse {
     pub items: Vec<PolynomialPropertiesItem>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct InterlacingPairResult {
-    pub p: BigIntNormalizedPolynomial,
-    pub q: BigIntNormalizedPolynomial,
-    pub strict: Option<bool>,
-    pub weak: Option<bool>,
-    pub status: String,
-}
+/// The verdict of `check_interlacing_pair`.
+pub type InterlacingPairResult = InterlacingVerdict;
 
+/// One pair of a batch: the verdict (flattened) when both polynomials parsed.
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct InterlacingPairItem {
     pub pair_index: usize,
@@ -144,9 +145,9 @@ pub struct InterlacingPairItem {
     pub right_index: usize,
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub result: Option<InterlacingPairResult>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(flatten)]
+    pub verdict: Option<InterlacingVerdict>,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
@@ -155,27 +156,12 @@ pub struct InterlacingSequenceResponse {
     pub pairs: Vec<InterlacingPairItem>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct InterlacingProfileItem {
-    pub index: usize,
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub polynomial: Option<BigIntNormalizedPolynomial>,
-    pub previous_count: usize,
-    pub checked_previous_count: usize,
-    pub interlacing_previous_count: usize,
-    pub strict_previous_count: usize,
-    pub weak_previous_count: usize,
-    pub previous_interlacing_indices: Vec<usize>,
-    pub previous: Vec<InterlacingPairItem>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
+/// The interlacing profile of one polynomial of a batch.
+pub type InterlacingProfileItem = ItemOutcome<InterlacingProfile>;
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct InterlacingProfileResponse {
-    pub items: Vec<BigIntParsePolynomialItem>,
-    pub profile: Vec<InterlacingProfileItem>,
+    pub items: Vec<InterlacingProfileItem>,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
@@ -220,8 +206,9 @@ pub struct FindRecurrenceResponse {
     pub sage: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub python: Option<String>,
+    /// The found `polytool.recurrence.v1` record (always present when found).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub recurrence_json: Option<String>,
+    pub recurrence_json: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unknowns: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -338,40 +325,14 @@ pub struct HStarInequalitiesResponse {
     pub items: Vec<HStarInequalitiesItem>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CoefficientInequalityCheckItem {
-    pub index: usize,
-    pub lhs: String,
-    pub rhs: String,
-    pub comparison: String,
-    pub holds: bool,
-}
+/// One coefficient inequality (the CLI's wire struct).
+pub type CoefficientInequalityCheckItem = CoefficientInequality;
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CoefficientCriterionItem {
-    pub name: String,
-    pub reference: String,
-    pub applicable: bool,
-    pub holds: bool,
-    pub implies_real_rooted: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    pub checks: Vec<CoefficientInequalityCheckItem>,
-}
+/// One coefficient criterion (the CLI's wire struct).
+pub type CoefficientCriterionItem = CoefficientCriterion;
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CoefficientTestsItem {
-    pub index: usize,
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub polynomial: Option<BigIntNormalizedPolynomial>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub newton: Option<CoefficientCriterionItem>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub kurtz: Option<CoefficientCriterionItem>,
-}
+/// The coefficient criteria of one polynomial of a batch.
+pub type CoefficientTestsItem = ItemOutcome<CoefficientTests>;
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct CoefficientTestsResponse {
@@ -474,8 +435,8 @@ pub struct CyclicSievingResponse {
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct BicyclicSievingResponse {
-    pub order1: usize,
-    pub order2: usize,
+    pub q_group_order: usize,
+    pub t_group_order: usize,
     pub reduced_matrix: Vec<Vec<String>>,
     /// `f(zeta1^d1, zeta2^d2)`; `null` where the value is not an integer.
     pub evaluations: Vec<Vec<Option<String>>>,
@@ -582,21 +543,8 @@ pub struct GenerateSequenceResponse {
     pub polynomials: Vec<BigIntNormalizedPolynomial>,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct FamilyPolynomialReport {
-    pub index: usize,
-    #[serde(flatten)]
-    pub polynomial: BigIntNormalizedPolynomial,
-    pub real_rooted: bool,
-    pub simple_roots: bool,
-    pub palindromic: bool,
-    pub gamma_positive: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gamma_coefficients: Option<Vec<String>>,
-    pub unimodal: bool,
-    pub log_concave: bool,
-    pub ultra_log_concave: bool,
-}
+/// The properties of one family member (the CLI's `family-check` item).
+pub type FamilyPolynomialReport = Indexed<PolynomialProperties>;
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct LaceCheckResponse {

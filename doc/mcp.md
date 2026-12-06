@@ -35,9 +35,9 @@ Available MCP tools:
   `inconclusive`: it does not imply real-rootedness of every row. The stable
   `conditional_on` field is reserved and always empty. Region evaluations
   include rational coordinates and input/output SHA-256 hashes.
-  Takes a seeded recurrence object, optional `max_row_index` (at most
-  200) and optional rational `radius` (the older `maximum_row_index` and
-  `circle_radius` are accepted too). The report embeds its input for
+  Takes a seeded recurrence object, optional `max_index` (at most
+  200) and optional rational `radius` (the older `max_row_index`,
+  `maximum_row_index` and `circle_radius` are accepted too). The report embeds its input for
   exact library or CLI replay; no Lean replay is claimed.
 
 - `parse_polynomials`
@@ -72,12 +72,12 @@ Available MCP tools:
 - `certify_veronese_section_lift`
 
 `enumerate_real_rooted` takes `{"degree", "leading_coefficients_descending",
-"max_results", "max_nodes", "max_coefficient_bits"}` (the options of
+"max_results", "max_search_nodes", "max_coefficient_bits"}` (the options of
 `polytool enumerate-real-rooted`; the prefix `a_0, a_1, ...` is descending,
 `leading_desc` is accepted as an alias) and returns the fields of its JSON
 output with ascending exact integer strings.  Unlike the CLI, the MCP server
 bounds the work: degree at most 32, at most 33 prefix coefficients of at most
-256 bits, `max_nodes` default 5000 and at most 25000, `max_results` default 500
+256 bits, `max_search_nodes` (alias `max_nodes`) default 5000 and at most 25000, `max_results` default 500
 and at most 2000, `max_coefficient_bits` default 1024 and at most 2048.  A
 larger value is rejected and a limit cannot be lifted.  A budget that stops the
 search yields `status: "resource_limit"` with `limit_reached`, never an empty
@@ -239,7 +239,27 @@ Use `query` for a case-insensitive substring of id/name, `status` for
 `count` is this page's count, `total` is the filtered count, and `next_offset`
 is null at the last page. Experimental entries still require
 `include_experimental: true`. `get_oeis_sequence` always includes the canonical
-`recurrence_json` as JSON text and includes code only with `include_code: true`.
+`recurrence_json` object and includes code only with `include_code: true`.
+
+Every tool returns `recurrence_json` as a JSON object (`find_recurrence`
+always, when a recurrence is found; `include_code` adds only the generated
+code), and every tool that takes `recurrence_json` accepts that object, or
+its JSON text, unchanged.
+
+## Shared output shapes
+
+`polynomial_properties`, `coefficient_tests`, `check_interlacing_pair`,
+`check_interlacing_sequence` and `check_interlacing_profile` return the
+documents of `polytool properties`, `coefficient-tests`, `interlacing` and
+`interlacing-profile --json`, built from the same library wire structs
+(`polytool::wire`); the server only adds `ok` (and `error` for an input that
+does not parse) to each item. A polynomial is `polynomial` (display text),
+`coefficients` (exact ascending decimal strings without trailing zeros) and
+`degree`, flattened into an item about one polynomial and nested as `p` and
+`q` in a pair; the zero polynomial has `"coefficients": []` and
+`"degree": null`, in these tools and in every other response that reports a
+normalized polynomial. Absent values are `null`. A parity test compares each
+tool with the CLI's snapshot.
 
 ## Renamed request fields
 
@@ -262,6 +282,9 @@ clients keep working; the published tool schemas show the new names only.
 | `rows`, `additional` | `count`, `additional_count` | generate_recurrence_rows |
 | `maximum_start_delay` | `max_start_delay` | discover_recurrence_proofs |
 | `offsets` | `order_offsets` | cyclic_sieving_sequence |
+| `max_nodes` | `max_search_nodes` | enumerate_real_rooted |
+| `max_row_index`, `maximum_row_index` | `max_index` | bkw_certify |
+| `order1`, `order2` | `q_group_order`, `t_group_order` | bicyclic_sieving (also the response keys) |
 
 Responses are additive: `first_index` is reported next to `first_row`
 (OEIS tools) and next to `first_row_index` (planar-network tools).

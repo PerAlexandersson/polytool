@@ -231,6 +231,6 @@ fn catalog_paging_filters_fields_and_code_opt_in() {
     assert!(compact.python.is_none());
     assert!(full.python.is_some());
     let record: polytool::recurrence::RecurrenceJson =
-        serde_json::from_str(&compact.recurrence_json).unwrap();
+        serde_json::from_value(compact.recurrence_json.clone()).unwrap();
     assert_eq!(record, crate::theorems::catalog_record("A001263").unwrap());
 }

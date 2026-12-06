@@ -136,6 +136,15 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     let mut search = AdaptiveSearchOptions::default().with_laurent(true);
     let mut budget = AdaptiveSearchBudget::unbounded();
     apply_search_arguments(&arguments, &mut search, &mut budget);
+    for (switch, value) in [("latex", "latex"), ("python", "python")] {
+        if arguments.switch(switch) {
+            crate::cli::warn_deprecated(
+                "recurrence find",
+                &format!("--{switch}"),
+                &format!("--format {value}"),
+            );
+        }
+    }
     let format = match arguments.last_of(&["json", "python", "latex", "format"]) {
         Some("json") => RecurrenceOutputFormat::Json,
         Some("python") => RecurrenceOutputFormat::Python,
@@ -495,7 +504,6 @@ pub(crate) fn cmd_recurrence_generate(args: &[String]) {
     let format = match arguments.last_of(&["json", "format"]) {
         Some("json") => "json",
         Some(_) => match arguments.text("format").unwrap_or("text") {
-            "bfile" | "b-file" => "bfile",
             "rows" => "text",
             // The parser accepts only the declared format names.
             other => other,

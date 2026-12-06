@@ -440,6 +440,28 @@ impl CommandSpec {
     }
 }
 
+/// Hidden spellings of `--format` values, `(alias, canonical)`. An alias is
+/// accepted wherever its canonical value is, replaced by it before the
+/// handler runs, and left out of help pages, `help --json` and completion.
+pub(crate) const FORMAT_VALUE_ALIASES: &[(&str, &str)] = &[
+    ("polynomials", "polynomial"),
+    ("poly", "polynomial"),
+    ("coefficients", "rows"),
+    ("table", "triangle"),
+    ("json-lines", "jsonl"),
+    ("b-file", "bfile"),
+];
+
+/// The hidden aliases of the `--format` values `values`.
+pub(crate) fn format_value_aliases(
+    values: &'static [&'static str],
+) -> impl Iterator<Item = (&'static str, &'static str)> {
+    FORMAT_VALUE_ALIASES
+        .iter()
+        .copied()
+        .filter(move |(alias, canonical)| values.contains(canonical) && !values.contains(alias))
+}
+
 /// Exit statuses shared by commands that always answer.
 pub(crate) const EXIT_ANSWERED: &[ExitCode] = &[
     (

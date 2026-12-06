@@ -64,8 +64,8 @@ pub(crate) fn enumerate_real_rooted_response(
     }
     let limits = EnumerateRealRootedLimits {
         max_nodes: bounded_limit(
-            "max_nodes",
-            input.max_nodes,
+            "max_search_nodes",
+            input.max_search_nodes,
             MCP_DEFAULT_ENUMERATE_NODES,
             MCP_MAX_ENUMERATE_NODES,
         )?,

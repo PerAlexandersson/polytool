@@ -326,7 +326,8 @@ fn lists_tools_and_calls_properties() {
     assert_eq!(structured["recurrence"], "P(n) = P(n-1) + P(n-2)");
     assert!(structured["latex"].is_string());
     assert!(structured["candidates_considered"].is_number());
-    for absent in ["mathematica", "python", "sage", "recurrence_json"] {
+    assert!(structured["recurrence_json"].is_object());
+    for absent in ["mathematica", "python", "sage"] {
         assert!(structured.get(absent).is_none(), "unexpected {absent}");
     }
 

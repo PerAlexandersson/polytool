@@ -51,6 +51,10 @@ use polytool_proofs::recurrence::{
     VeroneseSectionCertification, VeroneseSectionLiftReport,
 };
 use polytool_proofs::renewal::{RecurrenceTheoremMatch, RecurrenceTheoremReport};
+use polytool_proofs::wire::{
+    CoefficientTests, Indexed, InterlacingDocument, InterlacingPair, InterlacingProfile,
+    ItemsDocument, PolynomialProperties,
+};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter};
@@ -239,6 +243,12 @@ to_json_conversions! {
     RecurrenceTheoremMatch: to(value);
     VeroneseSectionCertification: to(value);
     VeroneseSectionLiftReport: to(value, text);
+    ItemsDocument<Indexed<PolynomialProperties>>: to(value, text);
+    ItemsDocument<Indexed<CoefficientTests>>: to(value, text);
+    ItemsDocument<Indexed<InterlacingProfile>>: to(value, text);
+    InterlacingDocument: to(value, text);
+    Indexed<PolynomialProperties>: to(value, text);
+    InterlacingPair: to(value, text);
 }
 
 from_json_conversions! {

@@ -24,6 +24,8 @@ default = ["parallel"]
 parallel = ["polytool-core/parallel"]
 full-tests = ["polytool-core/full-tests"]
 test-hooks = ["polytool-core/test-hooks"]
+# `schemars::JsonSchema` for the wire structs of `wire` (the MCP server's output schemas).
+schemars = ["dep:schemars"]
 
 [dependencies]
 polytool-core = { version = "0.9.0", path = "../polytool-core", default-features = false }
@@ -33,6 +35,7 @@ num-rational = "0.4"
 num-traits = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+schemars = { version = "1", optional = true }
 
 [build-dependencies]
 serde = { version = "1", features = ["derive"] }

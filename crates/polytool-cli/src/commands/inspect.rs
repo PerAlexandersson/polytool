@@ -184,9 +184,14 @@ each output polynomial is ASCENDING, as in all other polytool commands
         option("max-results", "K|none", "Stop after K results")
             .default("10000")
             .heading("Limits"),
-        option("max-nodes", "K|none", "Stop after examining K search nodes")
-            .default("1000000")
-            .heading("Limits"),
+        option(
+            "max-search-nodes",
+            "K|none",
+            "Stop after examining K search nodes",
+        )
+        .default("1000000")
+        .deprecated(&["max-nodes"])
+        .heading("Limits"),
         option(
             "max-coefficient-bits",
             "B|none",
@@ -207,9 +212,13 @@ on stdout. JSON coefficients are strings, so they stay exact beyond 2^53.",
         "polytool enumerate-real-rooted --degree 6 --leading-coefficients-descending 1,0,-15 --json",
     ],
     exit_codes: &[
-        (0, "complete, or stopped by a budget (status resource_limit)"),
-        (1, "internal certification error"),
+        (0, "complete (status complete)"),
         (2, "usage error or invalid arguments"),
+        (
+            3,
+            "stopped by a budget (status resource_limit); the polynomials found so far are printed",
+        ),
+        (101, "internal certification error (a bug; please report it)"),
     ],
     see_also: &["real-rooted", "topic:coefficient-order", "topic:budgets"],
     run: Some(crate::cmd_enumerate_real_rooted),

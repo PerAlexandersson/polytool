@@ -112,7 +112,7 @@ fn parse_add_options(args: &[String]) -> Result<AddOptions, String> {
         .map(RowWidths::parse)
         .transpose()?;
     options.fit_rows = arguments.value("fit-rows");
-    options.recurrence_json = arguments.text("recurrence-json").map(str::to_string);
+    options.recurrence_json = arguments.text("recurrence").map(str::to_string);
     options.prefix_rows = arguments.value("prefix-rows");
     options.catalog = arguments.text("catalog").map(str::to_string);
     options.dry_run = arguments.switch("dry-run");
@@ -126,16 +126,16 @@ fn parse_add_options(args: &[String]) -> Result<AddOptions, String> {
     options.ids.retain(|id| seen.insert(id.clone()));
     if options.recurrence_json.is_some() {
         if options.ids.len() != 1 {
-            return Err("--recurrence-json applies to exactly one A-number".to_string());
+            return Err("--recurrence applies to exactly one A-number".to_string());
         }
         if options.search_option_given || options.fit_rows.is_some() {
             return Err(
-                "--recurrence-json runs no search: search options and --fit-rows do not apply"
+                "--recurrence runs no search: search options and --fit-rows do not apply"
                     .to_string(),
             );
         }
     } else if options.prefix_rows.is_some() {
-        return Err("--prefix-rows is only used with --recurrence-json".to_string());
+        return Err("--prefix-rows is only used with --recurrence".to_string());
     }
     if options.bfile.is_some() {
         if options.ids.len() != 1 {

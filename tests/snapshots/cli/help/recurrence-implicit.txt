@@ -7,22 +7,22 @@ resulting generating description: annihilation evidence and a uniqueness
 argument are reported separately. Prints a polytool.recurrence-implicit.v1
 report. All bounds belong in the JSON request on standard input.
 
-The modes are exclusive: transport (default), --verify, --assess, --search and
---verify-search.
+The modes are exclusive: transport (default), --verify, --assess and --search.
+--verify replays a transport report or a search report (told apart by the schema
+identifier; --verify-search is its deprecated spelling).
 
 Usage: polytool recurrence implicit [--compact] < request.json
        polytool recurrence implicit --verify < report.json
        polytool recurrence implicit --assess < description.json
        polytool recurrence implicit --search [--compact] < search.json
-       polytool recurrence implicit --verify-search < search-report.json
+       polytool recurrence implicit --verify < search-report.json
 
 Options:
-      --verify         Replay a report exactly and re-check every certificate
-      --assess         Assess a generating description and print the assessment
-      --search         Search implicit relations directly (JSON search request)
-      --verify-search  Replay a search report and re-check every kernel certificate
-      --compact        Print compact JSON
-  -h, --help           Print help
+      --verify   Replay a transport or search report exactly and re-check every certificate
+      --assess   Assess a generating description and print the assessment
+      --search   Search implicit relations directly (JSON search request)
+      --compact  Print compact JSON
+  -h, --help     Print help
 
 Input and output:
       --input <FILE>     Read the input from FILE instead of stdin (`-` is stdin)
@@ -86,12 +86,13 @@ Details:
                        evidence only), assumption checks and observations
 
   Modes:
-    --verify         Replay a report exactly and re-check every certificate
+    --verify         Replay a transport or search report exactly and re-check
+                     every certificate (old spelling for search reports:
+                     --verify-search)
     --assess         Assess a generating description (for example after removing a
                      condition) and print the assessment
     --search         Search implicit relations directly
                      (polytool.recurrence-implicit-search.v1)
-    --verify-search  Replay a search report and re-check every kernel certificate
 
   Direct search (--search) request fields:
     source_recurrence | oeis_id | rows (+ row_origin)   the rows P (rows only: finite fits)
@@ -129,6 +130,9 @@ Examples:
 Exit status:
   0  success (or a replay that verified)
   2  invalid input or a failed replay
+
+Deprecated spellings (still accepted; they print a warning on stderr):
+  --verify-search -> --verify
 
 See also:
   polytool recurrence transform, polytool recurrence search-representations, polytool help json-schemas

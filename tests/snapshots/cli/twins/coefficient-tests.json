@@ -1,0 +1,253 @@
+{
+  "command": [
+    "coefficient-tests",
+    "--json"
+  ],
+  "input": [
+    [
+      1,
+      11,
+      11,
+      1
+    ],
+    [
+      1,
+      4,
+      1
+    ],
+    [
+      0,
+      1,
+      2,
+      1
+    ],
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      0
+    ]
+  ],
+  "output": {
+    "items": [
+      {
+        "coefficients": [
+          "1",
+          "11",
+          "11",
+          "1"
+        ],
+        "degree": 3,
+        "index": 0,
+        "kurtz": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">",
+              "holds": true,
+              "index": 1,
+              "lhs": "121",
+              "rhs": "44"
+            },
+            {
+              "comparison": ">",
+              "holds": true,
+              "index": 2,
+              "lhs": "121",
+              "rhs": "44"
+            }
+          ],
+          "holds": true,
+          "implies_real_rooted": true,
+          "name": "Kurtz condition",
+          "reason": null,
+          "reference": "Kurtz, A sufficient condition for all the roots of a polynomial to be real"
+        },
+        "newton": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">=",
+              "holds": true,
+              "index": 1,
+              "lhs": "363",
+              "rhs": "99"
+            },
+            {
+              "comparison": ">=",
+              "holds": true,
+              "index": 2,
+              "lhs": "363",
+              "rhs": "99"
+            }
+          ],
+          "holds": true,
+          "implies_real_rooted": false,
+          "name": "Newton inequalities",
+          "reason": null,
+          "reference": "Newton inequalities for real-rooted nonnegative coefficient sequences"
+        },
+        "polynomial": "1 + 11t + 11t^2 + t^3"
+      },
+      {
+        "coefficients": [
+          "1",
+          "4",
+          "1"
+        ],
+        "degree": 2,
+        "index": 1,
+        "kurtz": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">",
+              "holds": true,
+              "index": 1,
+              "lhs": "16",
+              "rhs": "4"
+            }
+          ],
+          "holds": true,
+          "implies_real_rooted": true,
+          "name": "Kurtz condition",
+          "reason": null,
+          "reference": "Kurtz, A sufficient condition for all the roots of a polynomial to be real"
+        },
+        "newton": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">=",
+              "holds": true,
+              "index": 1,
+              "lhs": "16",
+              "rhs": "4"
+            }
+          ],
+          "holds": true,
+          "implies_real_rooted": false,
+          "name": "Newton inequalities",
+          "reason": null,
+          "reference": "Newton inequalities for real-rooted nonnegative coefficient sequences"
+        },
+        "polynomial": "1 + 4t + t^2"
+      },
+      {
+        "coefficients": [
+          "0",
+          "1",
+          "2",
+          "1"
+        ],
+        "degree": 3,
+        "index": 2,
+        "kurtz": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">",
+              "holds": false,
+              "index": 1,
+              "lhs": "4",
+              "rhs": "4"
+            }
+          ],
+          "holds": false,
+          "implies_real_rooted": false,
+          "name": "Kurtz condition",
+          "reason": null,
+          "reference": "Kurtz, A sufficient condition for all the roots of a polynomial to be real"
+        },
+        "newton": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">=",
+              "holds": true,
+              "index": 1,
+              "lhs": "4",
+              "rhs": "4"
+            }
+          ],
+          "holds": true,
+          "implies_real_rooted": false,
+          "name": "Newton inequalities",
+          "reason": null,
+          "reference": "Newton inequalities for real-rooted nonnegative coefficient sequences"
+        },
+        "polynomial": "t + 2t^2 + t^3"
+      },
+      {
+        "coefficients": [
+          "1",
+          "2",
+          "3"
+        ],
+        "degree": 2,
+        "index": 3,
+        "kurtz": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">",
+              "holds": false,
+              "index": 1,
+              "lhs": "4",
+              "rhs": "12"
+            }
+          ],
+          "holds": false,
+          "implies_real_rooted": false,
+          "name": "Kurtz condition",
+          "reason": null,
+          "reference": "Kurtz, A sufficient condition for all the roots of a polynomial to be real"
+        },
+        "newton": {
+          "applicable": true,
+          "checks": [
+            {
+              "comparison": ">=",
+              "holds": false,
+              "index": 1,
+              "lhs": "4",
+              "rhs": "12"
+            }
+          ],
+          "holds": false,
+          "implies_real_rooted": false,
+          "name": "Newton inequalities",
+          "reason": null,
+          "reference": "Newton inequalities for real-rooted nonnegative coefficient sequences"
+        },
+        "polynomial": "1 + 2t + 3t^2"
+      },
+      {
+        "coefficients": [],
+        "degree": null,
+        "index": 4,
+        "kurtz": {
+          "applicable": false,
+          "checks": [],
+          "holds": false,
+          "implies_real_rooted": false,
+          "name": "Kurtz condition",
+          "reason": "degree less than 2 after removing initial zeros",
+          "reference": "Kurtz, A sufficient condition for all the roots of a polynomial to be real"
+        },
+        "newton": {
+          "applicable": false,
+          "checks": [],
+          "holds": true,
+          "implies_real_rooted": false,
+          "name": "Newton inequalities",
+          "reason": "degree less than 2 after removing initial zeros",
+          "reference": "Newton inequalities for real-rooted nonnegative coefficient sequences"
+        },
+        "polynomial": "0"
+      }
+    ]
+  }
+}

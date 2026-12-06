@@ -133,7 +133,7 @@ The `source` field records where the recurrence came from:
 | `lean_definition` | 630 | Fitted by an earlier version of the polytool recurrence search and transcribed into generated Lean definitions; validated against the OEIS data prefix (16 rows); records the last compared row as `validation_row` |
 | `curated_queue` | 71 | Fitted by recurrence search on database-cached rows; `verified` when checked on held-out rows |
 | `polytool_recurrence_search` | 54 | `polytool oeis add` (below); records `fit_rows`, `checked_terms`, `search_options` and the polytool version |
-| `supplied_recurrence` | 102 | `polytool oeis add --recurrence-json` (below): a supplied recurrence, validated against every OEIS term of the snapshot; records `checked_terms`, `terms_source`, the last compared row and the polytool version |
+| `supplied_recurrence` | 102 | `polytool oeis add --recurrence` (below): a supplied recurrence, validated against every OEIS term of the snapshot; records `checked_terms`, `terms_source`, the last compared row and the polytool version |
 
 The first three tiers were produced by an earlier offline generator, which
 combined the benchmark fixtures, a curated recurrence queue, and generated
@@ -175,7 +175,7 @@ evidence, not a proof that the recurrence holds for every row.
 
 ### Supplied recurrences
 
-`oeis add <A-number> --recurrence-json FILE` records a known recurrence instead
+`oeis add <A-number> --recurrence FILE` records a known recurrence instead
 of searching for one.  `FILE` is a `polytool.recurrence.v1` object (the
 `recurrence_data` member of `oeis info --json` has this form): the rule, the
 recurrence index `first_index` of its first initial row, and the initial rows.
@@ -197,9 +197,9 @@ with the first differing term.  Search options and `--fit-rows` do not apply.
 
 ```sh
 polytool oeis info A008292 --json | jq .recurrence_data > a008292.json
-polytool oeis add A008292 --recurrence-json a008292.json --replace --dry-run
-polytool oeis add A051142 --recurrence-json a051142.json --prefix-rows 2
-polytool oeis add A266178 --recurrence-json a266178.json --layout table --row-widths 1+2
+polytool oeis add A008292 --recurrence a008292.json --replace --dry-run
+polytool oeis add A051142 --recurrence a051142.json --prefix-rows 2
+polytool oeis add A266178 --recurrence a266178.json --layout table --row-widths 1+2
 ```
 
 As with the search, a finite match is evidence that the supplied rule produces

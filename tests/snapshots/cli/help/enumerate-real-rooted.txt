@@ -25,7 +25,7 @@ Options:
 
 Limits:
       --max-results <K|none>           Stop after K results [default: 10000]
-      --max-nodes <K|none>             Stop after examining K search nodes [default: 1000000]
+      --max-search-nodes <K|none>      Stop after examining K search nodes [default: 1000000]
       --max-coefficient-bits <B|none>  Stop if a derivative-tower coefficient needs more than B bits [default: none]
 
 Input and output:
@@ -50,12 +50,14 @@ Examples:
   polytool enumerate-real-rooted --degree 6 --leading-coefficients-descending 1,0,-15 --json
 
 Exit status:
-  0  complete, or stopped by a budget (status resource_limit)
-  1  internal certification error
+  0  complete (status complete)
   2  usage error or invalid arguments
+  3  stopped by a budget (status resource_limit); the polynomials found so far are printed
+  101  internal certification error (a bug; please report it)
 
 Deprecated spellings (still accepted; they print a warning on stderr):
   --leading-desc -> --leading-coefficients-descending
+  --max-nodes -> --max-search-nodes
 
 See also:
   polytool real-rooted, polytool help coefficient-order, polytool help budgets

@@ -1,4 +1,4 @@
-//! `polytool oeis add --recurrence-json`: record a supplied recurrence after
+//! `polytool oeis add --recurrence`: record a supplied recurrence after
 //! checking it exactly against every available OEIS term.
 //!
 //! No search runs.  The supplied `polytool.recurrence.v1` object gives the

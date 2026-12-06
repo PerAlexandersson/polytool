@@ -3,11 +3,11 @@
 
 use crate::limits::{MCP_MAX_LACE_MATRIX_CELLS, MCP_MAX_LACE_MINORS, MCP_MAX_SEQUENCE_N};
 use crate::parsing::{
-    bigint_strings, invalid_params, normalize_bigint_polynomial, parse_bigint_batch,
-    BigIntParsedBatch, NormalizedBigIntPolynomial,
+    invalid_params, normalize_bigint_polynomial, parse_bigint_batch, BigIntParsedBatch,
+    NormalizedBigIntPolynomial,
 };
-use crate::recurrence_options::{recurrence_failure_response, recurrence_json_string};
-use crate::report_items::{bigint_matrix_strings, interlacing_result, polynomial_property_values};
+use crate::recurrence_options::{recurrence_failure_response, recurrence_json_value};
+use crate::report_items::{bigint_matrix_strings, interlacing_result};
 use crate::requests::{
     BigIntPolynomialBatchInput, CheckPolynomialFamilyRequest, FamilyCheckOptions, LaceCheckRequest,
     SequenceKind,
@@ -34,21 +34,10 @@ pub(crate) fn family_report(
     index: usize,
     polynomial: NormalizedBigIntPolynomial,
 ) -> FamilyPolynomialReport {
-    let values = polynomial_property_values(&polynomial.coefficients);
-    FamilyPolynomialReport {
+    FamilyPolynomialReport::new(
         index,
-        polynomial: polynomial.display,
-        real_rooted: values.real_rooted,
-        simple_roots: values.simple_roots,
-        palindromic: values.palindromic,
-        gamma_positive: values.gamma_positive,
-        gamma_coefficients: values
-            .gamma_coefficients
-            .map(|gamma| bigint_strings(&gamma)),
-        unimodal: values.unimodal,
-        log_concave: values.log_concave,
-        ultra_log_concave: values.ultra_log_concave,
-    }
+        polytool::wire::PolynomialProperties::check_bigint_coeffs(&polynomial.coefficients),
+    )
 }
 
 /// Consecutive interlacing results of the family.
@@ -63,8 +52,8 @@ pub(crate) fn family_consecutive_pairs(
             left_index: pair_index,
             right_index: pair_index + 1,
             ok: true,
-            result: Some(interlacing_result(pair[0].clone(), pair[1].clone())),
             error: None,
+            verdict: Some(interlacing_result(pair[0].clone(), pair[1].clone())),
         })
         .collect()
 }
@@ -297,7 +286,7 @@ pub(crate) fn check_family_lace(
         polynomials.iter().map(|p| p.coefficients.clone()).collect();
     let max_degree = polynomials
         .iter()
-        .map(|p| p.display.degree)
+        .map(|p| p.display.degree.unwrap_or(0))
         .max()
         .unwrap_or(0);
     let (block_rows, block_cols, max_minor_size) =
@@ -384,7 +373,7 @@ fn family_recurrence_response_rational(
             ),
             sage: Some(result.recurrence.to_sage_definition_rational_indexed(&seeds, first)),
             python: Some(result.recurrence.to_python_definition_rational_indexed(&seeds, first)),
-            recurrence_json: Some(recurrence_json_string(
+            recurrence_json: Some(recurrence_json_value(
                 &result,
                 polynomials,
                 search,
@@ -476,19 +465,19 @@ pub(crate) fn family_failure_message(
         &requirements,
         items.iter().map(|item| FamilyPolynomialProperties {
             index: item.index,
-            real_rooted: item.real_rooted,
-            simple_roots: item.simple_roots,
-            palindromic: item.palindromic,
-            gamma_positive: item.gamma_positive,
-            unimodal: item.unimodal,
-            log_concave: item.log_concave,
-            ultra_log_concave: item.ultra_log_concave,
+            real_rooted: item.value.real_rooted,
+            simple_roots: item.value.simple_roots,
+            palindromic: item.value.palindromic,
+            gamma_positive: item.value.gamma_positive,
+            unimodal: item.value.unimodal,
+            log_concave: item.value.log_concave,
+            ultra_log_concave: item.value.ultra_log_concave,
         }),
         pairs.iter().map(|pair| {
             (
                 pair.left_index,
                 pair.right_index,
-                pair.result.as_ref().and_then(|r| r.weak),
+                pair.verdict.as_ref().and_then(|verdict| verdict.weak),
             )
         }),
         lace.map(|lace| (lace.totally_nonnegative, lace.max_minor_size)),
@@ -545,14 +534,17 @@ pub(crate) fn family_markdown(
         out.push_str(&format!(
             "| {} | `{}` | {} | {} | {} | {} | {} | {} | {} |\n",
             item.index,
-            item.polynomial.polynomial,
-            item.polynomial.degree,
-            yes_no(item.real_rooted),
-            yes_no(item.gamma_positive),
-            yes_no(item.unimodal),
-            yes_no(item.log_concave),
-            yes_no(item.ultra_log_concave),
-            yes_no(item.palindromic)
+            item.value.polynomial.polynomial,
+            item.value
+                .polynomial
+                .degree
+                .map_or_else(|| "-".to_string(), |degree| degree.to_string()),
+            yes_no(item.value.real_rooted),
+            yes_no(item.value.gamma_positive),
+            yes_no(item.value.unimodal),
+            yes_no(item.value.log_concave),
+            yes_no(item.value.ultra_log_concave),
+            yes_no(item.value.palindromic)
         ));
     }
 
@@ -561,7 +553,7 @@ pub(crate) fn family_markdown(
         out.push_str("| pair | weak | strict | status |\n");
         out.push_str("|---:|:---:|:---:|---|\n");
         for pair in pairs {
-            if let Some(result) = &pair.result {
+            if let Some(result) = &pair.verdict {
                 out.push_str(&format!(
                     "| {}-{} | {} | {} | `{}` |\n",
                     pair.left_index,
@@ -777,13 +769,13 @@ mod tests {
             let big: Vec<BigInt> = row.iter().copied().map(BigInt::from).collect();
             let report = family_report(index, normalize_bigint_polynomial(big));
             assert_eq!(report.index, index);
-            assert_eq!(report.polynomial.polynomial, format_poly(row));
+            assert_eq!(report.value.polynomial.polynomial, format_poly(row));
             assert_eq!(
                 (
-                    report.real_rooted,
-                    report.simple_roots,
-                    report.palindromic,
-                    report.gamma_positive
+                    report.value.real_rooted,
+                    report.value.simple_roots,
+                    report.value.palindromic,
+                    report.value.gamma_positive
                 ),
                 (
                     is_real_rooted(row),
@@ -795,9 +787,9 @@ mod tests {
             );
             assert_eq!(
                 (
-                    report.unimodal,
-                    report.log_concave,
-                    report.ultra_log_concave
+                    report.value.unimodal,
+                    report.value.log_concave,
+                    report.value.ultra_log_concave
                 ),
                 (
                     is_unimodal(row),
@@ -806,7 +798,7 @@ mod tests {
                 )
             );
             assert_eq!(
-                report.gamma_coefficients,
+                report.value.gamma_coefficients,
                 gamma_coefficients_ignoring_initial_zeros(row)
                     .map(|gamma| gamma.iter().map(ToString::to_string).collect()),
                 "{row:?}"
@@ -826,16 +818,18 @@ mod tests {
             .collect();
         for (index, report) in reports.iter().enumerate() {
             let degree = 67 + index;
-            assert!(report.real_rooted && report.palindromic && report.gamma_positive);
-            assert!(!report.simple_roots);
+            assert!(
+                report.value.real_rooted && report.value.palindromic && report.value.gamma_positive
+            );
+            assert!(!report.value.simple_roots);
             // (1 + x)^d = 1 * (1 + x)^d: gamma = (1, 0, ..., 0).
-            let gamma = report.gamma_coefficients.as_ref().unwrap();
+            let gamma = report.value.gamma_coefficients.as_ref().unwrap();
             assert_eq!(gamma.len(), degree / 2 + 1);
             assert_eq!(gamma[0], "1");
             assert!(gamma[1..].iter().all(|value| value == "0"));
         }
         assert_eq!(
-            reports[1].polynomial.coefficients[34],
+            reports[1].value.polynomial.coefficients[34],
             rows[1][34].to_string()
         );
 
@@ -851,8 +845,8 @@ mod tests {
         let scaled_pairs = family_consecutive_pairs(&normalized(&scaled));
         for (pair, scaled_pair) in small_pairs.iter().zip(&scaled_pairs) {
             let (pair, scaled_pair) = (
-                pair.result.as_ref().unwrap(),
-                scaled_pair.result.as_ref().unwrap(),
+                pair.verdict.as_ref().unwrap(),
+                scaled_pair.verdict.as_ref().unwrap(),
             );
             assert_eq!(
                 (pair.strict, pair.weak),
@@ -871,8 +865,10 @@ mod tests {
         row[0] = BigInt::from(1);
         row[100] = BigInt::from(1);
         let report = family_report(0, normalize_bigint_polynomial(row));
-        assert!(report.palindromic && !report.gamma_positive && !report.real_rooted);
-        let gamma = report.gamma_coefficients.unwrap();
+        assert!(
+            report.value.palindromic && !report.value.gamma_positive && !report.value.real_rooted
+        );
+        let gamma = report.value.gamma_coefficients.unwrap();
         assert_eq!(gamma.len(), 51);
         assert_eq!(&gamma[..3], ["1", "-100", "4850"]);
         assert_eq!(gamma[50], "2");
@@ -891,9 +887,11 @@ mod tests {
             family_source_and_polynomials_from(&empty, Some(&SequenceKind::Eulerian), Some(30))
                 .unwrap();
         let report = family_report(3, parsed.unwrap()[3].clone());
-        assert!(report.real_rooted && report.palindromic && report.gamma_positive);
+        assert!(
+            report.value.real_rooted && report.value.palindromic && report.value.gamma_positive
+        );
         assert_eq!(
-            report.gamma_coefficients,
+            report.value.gamma_coefficients,
             Some(vec!["1".to_string(), "8".to_string()])
         );
     }
@@ -1052,7 +1050,7 @@ mod tests {
         assert_eq!(response.equations, Some(expected.num_equations));
         assert_eq!(response.candidates_tried, Some(expected.candidates_tried));
         let record: serde_json::Value =
-            serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+            serde_json::from_value(response.recurrence_json.clone().unwrap()).unwrap();
         assert!(record.get("lean").is_none());
         assert!(record.get("lean_reason").is_none());
         assert!(response.lean.is_none() && response.lean_reason.is_none());
@@ -1090,7 +1088,7 @@ mod tests {
         let response = family_recurrence_response_rational(&rows, &search, budget);
         assert!(response.found, "{:?}", response.error);
         let record: serde_json::Value =
-            serde_json::from_str(response.recurrence_json.as_ref().unwrap()).unwrap();
+            serde_json::from_value(response.recurrence_json.clone().unwrap()).unwrap();
         assert_eq!(record["initial_polynomials"].as_array().unwrap().len(), 2);
         assert!(response.python.unwrap().contains("    2: [-1, 1],"));
         assert!(response.sage.unwrap().contains("    2: R([-1, 1]),"));

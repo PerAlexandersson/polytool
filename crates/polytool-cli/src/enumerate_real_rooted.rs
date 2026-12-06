@@ -55,8 +55,8 @@ fn parse_args(arguments: &Arguments<'_>, format: OutputFormat) -> Result<Enumera
     if let Some(value) = arguments.text("max-results") {
         limits.max_results = parse_limit(value, "--max-results")?;
     }
-    if let Some(value) = arguments.text("max-nodes") {
-        limits.max_nodes = parse_limit(value, "--max-nodes")?;
+    if let Some(value) = arguments.text("max-search-nodes") {
+        limits.max_nodes = parse_limit(value, "--max-search-nodes")?;
     }
     if let Some(value) = arguments.text("max-coefficient-bits") {
         limits.max_coefficient_bits = parse_limit(value, "--max-coefficient-bits")?;
@@ -220,12 +220,15 @@ pub(crate) fn cmd_enumerate_real_rooted(args: &[String]) {
     ) {
         Ok(result) => result,
         Err(error @ RealRootedEnumerationError::CertificationFailure { .. }) => {
-            fail(options.format, "internal_error", &error.to_string(), 1)
+            fail(options.format, "internal_error", &error.to_string(), 101)
         }
         Err(error) => fail(options.format, "invalid_input", &error.to_string(), 2),
     };
     match options.format {
         OutputFormat::Json => println!("{}", result_json(&options, &result)),
         OutputFormat::Text => print_text(&options, &result),
+    }
+    if limit_reached(result.status).is_some() {
+        std::process::exit(3);
     }
 }

@@ -31,7 +31,7 @@ The verdict is one of:
 Usage: polytool pf-network [OPTIONS]
 
 Options:
-      --first-index <0|1>    Index of the first input row (0: it must be P_0 = 1) [default: 1]
+      --first-index <N>      Index of the first input row, 0 or 1 (0: it must be P_0 = 1) [default: 1] [at most: 1]
       --max-step-length <L>  Largest step length [default: 3]
       --max-rise <R>         Largest rise [default: 3]
       --weights <KIND>       Nonnegative rational or integer weights [default: rational] [possible values: rational, integer]

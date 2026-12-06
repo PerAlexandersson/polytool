@@ -1,0 +1,134 @@
+{
+  "command": [
+    "properties",
+    "--json"
+  ],
+  "input": [
+    [
+      1,
+      11,
+      11,
+      1
+    ],
+    [
+      1,
+      4,
+      1
+    ],
+    [
+      0,
+      1,
+      2,
+      1
+    ],
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      0
+    ]
+  ],
+  "output": {
+    "items": [
+      {
+        "coefficients": [
+          "1",
+          "11",
+          "11",
+          "1"
+        ],
+        "degree": 3,
+        "gamma_coefficients": [
+          "1",
+          "8"
+        ],
+        "gamma_positive": true,
+        "index": 0,
+        "log_concave": true,
+        "palindromic": true,
+        "polynomial": "1 + 11t + 11t^2 + t^3",
+        "real_rooted": true,
+        "simple_roots": true,
+        "ultra_log_concave": true,
+        "unimodal": true
+      },
+      {
+        "coefficients": [
+          "1",
+          "4",
+          "1"
+        ],
+        "degree": 2,
+        "gamma_coefficients": [
+          "1",
+          "2"
+        ],
+        "gamma_positive": true,
+        "index": 1,
+        "log_concave": true,
+        "palindromic": true,
+        "polynomial": "1 + 4t + t^2",
+        "real_rooted": true,
+        "simple_roots": true,
+        "ultra_log_concave": true,
+        "unimodal": true
+      },
+      {
+        "coefficients": [
+          "0",
+          "1",
+          "2",
+          "1"
+        ],
+        "degree": 3,
+        "gamma_coefficients": [
+          "1",
+          "0"
+        ],
+        "gamma_positive": true,
+        "index": 2,
+        "log_concave": true,
+        "palindromic": true,
+        "polynomial": "t + 2t^2 + t^3",
+        "real_rooted": true,
+        "simple_roots": false,
+        "ultra_log_concave": true,
+        "unimodal": true
+      },
+      {
+        "coefficients": [
+          "1",
+          "2",
+          "3"
+        ],
+        "degree": 2,
+        "gamma_coefficients": null,
+        "gamma_positive": false,
+        "index": 3,
+        "log_concave": true,
+        "palindromic": false,
+        "polynomial": "1 + 2t + 3t^2",
+        "real_rooted": false,
+        "simple_roots": true,
+        "ultra_log_concave": false,
+        "unimodal": true
+      },
+      {
+        "coefficients": [],
+        "degree": null,
+        "gamma_coefficients": [],
+        "gamma_positive": true,
+        "index": 4,
+        "log_concave": true,
+        "palindromic": true,
+        "polynomial": "0",
+        "real_rooted": true,
+        "simple_roots": false,
+        "ultra_log_concave": true,
+        "unimodal": true
+      }
+    ]
+  }
+}

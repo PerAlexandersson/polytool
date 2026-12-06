@@ -6,14 +6,15 @@ use crate::parsing::{
 };
 use crate::responses::RejectedOrderItem;
 use crate::responses::{
-    BigIntParsePolynomialItem, CoefficientCriterionItem, CoefficientInequalityCheckItem,
-    CoefficientTestsItem, CyclicSievingPowerCheckItem, CyclicSievingReportItem,
-    CyclicSievingSequenceItemResponse, DisplayedPolynomial, HStarInequalitiesItem,
-    HStarInequalityCheckItem, InterlacingPairItem, InterlacingPairResult, OeisSequenceSummary,
-    OrbitDecompositionItem, OrbitSizeEntryItem, OrbitSizesCheckItem, ParsePolynomialItem,
-    PolynomialPropertiesItem, ResidueClassItem, RootOfUnityEvaluationItem,
+    BigIntParsePolynomialItem, CoefficientTestsItem, CyclicSievingPowerCheckItem,
+    CyclicSievingReportItem, CyclicSievingSequenceItemResponse, DisplayedPolynomial,
+    HStarInequalitiesItem, HStarInequalityCheckItem, InterlacingPairItem, InterlacingPairResult,
+    ItemOutcome, OeisSequenceSummary, OrbitDecompositionItem, OrbitSizeEntryItem,
+    OrbitSizesCheckItem, ParsePolynomialItem, PolynomialPropertiesItem, ResidueClassItem,
+    RootOfUnityEvaluationItem,
 };
 use num_bigint::BigInt;
+use polytool::wire::{CoefficientTests, PolynomialProperties};
 use polytool::*;
 
 pub(crate) fn parse_items(batch: &BigIntParsedBatch) -> Vec<ParsePolynomialItem> {
@@ -26,7 +27,7 @@ pub(crate) fn parse_items(batch: &BigIntParsedBatch) -> Vec<ParsePolynomialItem>
                 ok: true,
                 polynomial: Some(polynomial.display.polynomial.clone()),
                 coefficients: Some(polynomial.display.coefficients.clone()),
-                degree: Some(polynomial.display.degree),
+                degree: polynomial.display.degree,
                 error: None,
             },
             Err(error) => ParsePolynomialItem {
@@ -45,19 +46,13 @@ pub(crate) fn parse_bigint_items(batch: &BigIntParsedBatch) -> Vec<BigIntParsePo
     batch
         .iter()
         .enumerate()
-        .map(|(index, item)| match item {
-            Ok(polynomial) => BigIntParsePolynomialItem {
+        .map(|(index, item)| {
+            ItemOutcome::from_result(
                 index,
-                ok: true,
-                polynomial: Some(polynomial.display.clone()),
-                error: None,
-            },
-            Err(error) => BigIntParsePolynomialItem {
-                index,
-                ok: false,
-                polynomial: None,
-                error: Some(error.clone()),
-            },
+                item.as_ref()
+                    .map(|polynomial| polynomial.display.clone())
+                    .map_err(Clone::clone),
+            )
         })
         .collect()
 }
@@ -113,53 +108,14 @@ pub(crate) fn hstar_inequalities_item(
     }
 }
 
-fn coefficient_check_item(check: &CoefficientInequalityCheck) -> CoefficientInequalityCheckItem {
-    CoefficientInequalityCheckItem {
-        index: check.index,
-        lhs: check.lhs.to_string(),
-        rhs: check.rhs.to_string(),
-        comparison: check.comparison.to_string(),
-        holds: check.holds,
-    }
-}
-
-fn coefficient_criterion_item(report: &CoefficientCriterionReport) -> CoefficientCriterionItem {
-    CoefficientCriterionItem {
-        name: report.name.to_string(),
-        reference: report.reference.to_string(),
-        applicable: report.applicable,
-        holds: report.holds,
-        implies_real_rooted: report.implies_real_rooted,
-        reason: report.reason.clone(),
-        checks: report.checks.iter().map(coefficient_check_item).collect(),
-    }
-}
-
 pub(crate) fn coefficient_tests_item(
     index: usize,
     item: Result<NormalizedBigIntPolynomial, String>,
 ) -> CoefficientTestsItem {
-    match item {
-        Ok(polynomial) => {
-            let report = coefficient_test_report_bigint(&polynomial.coefficients);
-            CoefficientTestsItem {
-                index,
-                ok: true,
-                error: None,
-                polynomial: Some(polynomial.display),
-                newton: Some(coefficient_criterion_item(&report.newton)),
-                kurtz: Some(coefficient_criterion_item(&report.kurtz)),
-            }
-        }
-        Err(error) => CoefficientTestsItem {
-            index,
-            ok: false,
-            error: Some(error),
-            polynomial: None,
-            newton: None,
-            kurtz: None,
-        },
-    }
+    ItemOutcome::from_result(
+        index,
+        item.map(|polynomial| CoefficientTests::check_bigint_coeffs(&polynomial.coefficients)),
+    )
 }
 
 fn root_evaluation_item(evaluation: &RootOfUnityEvaluation) -> RootOfUnityEvaluationItem {
@@ -279,26 +235,7 @@ pub(crate) fn interlacing_result(
     p: NormalizedBigIntPolynomial,
     q: NormalizedBigIntPolynomial,
 ) -> InterlacingPairResult {
-    let check = polytool::row_checks::check_interlacing_pair_bigint_coeffs(
-        &p.coefficients,
-        &q.coefficients,
-    );
-    InterlacingPairResult {
-        p: p.display,
-        q: q.display,
-        strict: check.strict,
-        weak: check.weak,
-        status: check.status.as_str().to_string(),
-    }
-}
-
-pub(crate) fn interlacing_pair_has_interlacing(item: &InterlacingPairItem) -> bool {
-    item.result.as_ref().is_some_and(|result| {
-        matches!(
-            result.status.as_str(),
-            "strictly_interlace" | "weakly_interlace"
-        )
-    })
+    InterlacingPairResult::check_bigint_coeffs(&p.coefficients, &q.coefficients)
 }
 
 pub(crate) fn interlacing_pair_item(
@@ -314,8 +251,8 @@ pub(crate) fn interlacing_pair_item(
             left_index,
             right_index,
             ok: true,
-            result: Some(interlacing_result(p.clone(), q.clone())),
             error: None,
+            verdict: Some(interlacing_result(p.clone(), q.clone())),
         },
         _ => {
             let mut messages = Vec::new();
@@ -330,42 +267,23 @@ pub(crate) fn interlacing_pair_item(
                 left_index,
                 right_index,
                 ok: false,
-                result: None,
                 error: Some(messages.join("; ")),
+                verdict: None,
             }
         }
     }
-}
-
-/// The exact property verdicts of one integer polynomial (the library's
-/// shared row check, also used by the CLI).
-pub(crate) fn polynomial_property_values(
-    coefficients: &[BigInt],
-) -> polytool::row_checks::PolynomialPropertyVerdicts {
-    polytool::row_checks::polynomial_property_verdicts_bigint_coeffs(coefficients)
 }
 
 pub(crate) fn polynomial_properties_item_bigint(
     index: usize,
     polynomial: NormalizedBigIntPolynomial,
 ) -> PolynomialPropertiesItem {
-    let values = polynomial_property_values(&polynomial.coefficients);
-    PolynomialPropertiesItem {
+    ItemOutcome::from_result(
         index,
-        ok: true,
-        error: None,
-        polynomial: Some(polynomial.display),
-        real_rooted: Some(values.real_rooted),
-        simple_roots: Some(values.simple_roots),
-        palindromic: Some(values.palindromic),
-        gamma_positive: Some(values.gamma_positive),
-        gamma_coefficients: values
-            .gamma_coefficients
-            .map(|gamma| bigint_strings(&gamma)),
-        unimodal: Some(values.unimodal),
-        log_concave: Some(values.log_concave),
-        ultra_log_concave: Some(values.ultra_log_concave),
-    }
+        Ok(PolynomialProperties::check_bigint_coeffs(
+            &polynomial.coefficients,
+        )),
+    )
 }
 
 pub(crate) fn oeis_sequence_summary(

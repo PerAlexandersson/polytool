@@ -176,6 +176,18 @@ Every command with structured output accepts `--json` (or `--format json`)
 for machine-readable output; `polytool help <command>` lists its formats.
 Large integer coefficients in JSON output are serialized as strings.
 
+JSON conventions. A polynomial is written as `polynomial` (display text),
+`coefficients` (exact ascending decimal strings without trailing zeros) and
+`degree`; the zero polynomial has `"coefficients": []` and `"degree": null`.
+An item about one polynomial carries these three keys next to its zero-based
+`index`; a pair carries its polynomials as the objects `p` and `q`. Every key
+is written, with `null` for an absent value. `properties`, `coefficient-tests`,
+`interlacing` and `interlacing-profile` print the same documents as the MCP
+tools `polynomial_properties`, `coefficient_tests`,
+`check_interlacing_sequence` and `check_interlacing_profile` (which add a
+per-item `ok`/`error` envelope); both are built from the library's
+`polytool::wire` structs.
+
 The exact property commands `real-rooted`, `interlacing`,
 `interlacing-profile`, `properties`, `gamma-expansion`, and the non-recurrence
 checks inside `family-check` accept arbitrary-size integer coefficients.
@@ -226,8 +238,16 @@ polytool interlacing-profile < polys.txt
 polytool interlacing-profile --json < polys.txt
 ```
 
-The JSON output includes `previous_count`, `checked_previous_count`, and
-`interlacing_previous_count`, plus the checked pair reports.
+`interlacing --json` prints `items` (each `index`, `polynomial`, `coefficients`,
+`degree`) and `pairs` (`pair_index`, `left_index`, `right_index`, the
+polynomials `p` and `q` as `{polynomial, coefficients, degree}`, `strict`,
+`weak` and `status`). `interlacing-profile --json` prints `items`, one per
+polynomial: `index`, `polynomial`, `coefficients`, `degree`,
+`previous_count`, `checked_previous_count`, `interlacing_previous_count`,
+the strict and weak counts, `previous_interlacing_indices`, and the checked
+pairs `previous`. These documents, `properties --json` and
+`coefficient-tests --json` are the ones the MCP tools return (see "JSON
+conventions" below).
 Both commands accept arbitrary-size integer coefficients in dense-list and
 expanded-polynomial input.
 
@@ -242,6 +262,11 @@ polytool properties --json < polys.txt
 and expanded-polynomial input.  When all coefficients fit in `i64`, it uses the
 same fast exact path as the rest of the CLI; otherwise it falls back to exact
 BigInt property checks.
+
+`--json` prints `{"items": [...]}` with, per polynomial, `index`,
+`polynomial`, `coefficients`, `degree`, `real_rooted`, `simple_roots`,
+`palindromic`, `gamma_positive`, `gamma_coefficients` (`null` unless
+palindromic), `unimodal`, `log_concave` and `ultra_log_concave`.
 
 Output includes all properties for each polynomial:
 
@@ -369,7 +394,7 @@ polytool family-check \
 ## Exact BKW certification
 
 ```sh
-polytool bkw certify --recurrence recurrence.json --max-row-index 200 --json
+polytool bkw certify --recurrence recurrence.json --max-index 200 --json
 polytool bkw certify --verify --json < certificate.json
 ```
 
@@ -455,7 +480,7 @@ The circle theorem can give `proved` beyond that region bandwidth range.
 Single standard active branches (including diagonal Toeplitz families) reuse
 the existing product-induction route and retain its report in `product_proof`.
 
-For unproved families, exact row search runs through `--max-row-index`
+For unproved families, exact row search runs through `--max-index`
 (default 200), stopping at the first nonzero row with nonreal zeros. Its
 coefficients and counts are in `first_failing_row`. Zero rows are recorded
 separately. A completed all-row proof makes this finite search unnecessary.
@@ -464,9 +489,10 @@ No failed row search proves anything about later rows.
 After its proof routes fail, `recurrence prove` tries this refutation stage
 and records `refuted` with `bkw_refutation` when successful. This stage
 never replaces a proof, and a real limit set is never promoted to a proof.
-Certification exits 0 when it produces a report (including inconclusive);
-bad input or failed replay exits 2. `recurrence prove` retains exit 1 for
-every outcome other than `proved`.
+Certification exits 0 for `proved` (or a verified replay), 1 for
+`refuted` and 3 for `inconclusive` (undecided within `--max-index` and
+`--max-pencil-degree`); bad input or failed replay exits 2. `recurrence
+prove` exits 1 for every outcome other than `proved`.
 
 ## Effective BKW all-index proofs
 
@@ -558,9 +584,10 @@ polytool bkw-scout \
 
 The same symbol can be supplied on stdin, one coefficient polynomial per line.
 Use `--json` (or `--format json`) for machine-readable output, and
-`--mathematica` for a `Reduce` skeleton for exact equal-modulus follow-up.
-Together these options put the skeleton in a `mathematica` string field in
-the same JSON document. Floating-point options must be finite; `--tolerance` and
+`--format mathematica` for only the `Reduce` skeleton for exact equal-modulus
+follow-up. (The deprecated hidden switch `--mathematica` still adds the
+skeleton to the text output, or a `mathematica` string field to the JSON
+document.) Floating-point options must be finite; `--tolerance` and
 `--max-iterations` must be positive, and `--min-imaginary-part` nonnegative. Invalid options
 are rejected before reading or scouting the symbol. If numerical overflow
 prevents valid JSON, the command fails with a diagnostic and no partial result.
@@ -601,11 +628,12 @@ The prefix `--leading-coefficients-descending` is in **descending** order (`a_0,
 every output polynomial is in the usual **ascending** order `c_0, ..., c_n`
 (`c_k = a_(n-k)`), one per line, so the rows can be piped into
 `polytool real-rooted`.  Rows are sorted lexicographically by
-`(a_t, ..., a_n)`.  Budgets: `--max-results` (default 10000), `--max-nodes`
+`(a_t, ..., a_n)`.  Budgets: `--max-results` (default 10000), `--max-search-nodes`
 (default 1000000) and `--max-coefficient-bits` (default none); pass `none` to
 lift one.  The status is `complete` (the full set, possibly empty) or
 `resource_limit` (an initial segment of the full sorted set; JSON
-`limit_reached` names the budget).  Invalid arguments exit with code 2 and,
+`limit_reached` names the budget), with exit status 0 and 3 respectively.
+Invalid arguments exit with code 2 and,
 with JSON output, print `{"status":"invalid_input", ...}`.  Text and JSON
 output report the active limits and the search statistics.  With only two
 prescribed coefficients the set can be infinite (`x^(n-2) (x^2 - k)` for all

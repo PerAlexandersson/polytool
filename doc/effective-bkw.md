@@ -114,7 +114,8 @@ An unsupported `not_proved` result records the current search outcome;
 its diagnostic and completeness are allowed to change as suppliers improve.
 The verifier still rejects any recorded result that differs from its current
 reconstruction. Prefix-shift failures produce source-bound `not_proved`
-reports with exit 0, while malformed input remains an error with exit 2.
+reports with exit 1 (as does every `not_proved` report of `bkw effective`),
+while malformed input remains an error with exit 2.
 Order-two no-remainder requests reject supplied `uniform_constants` rather
 than ignoring them; legacy reports cannot bypass this rejection.
 

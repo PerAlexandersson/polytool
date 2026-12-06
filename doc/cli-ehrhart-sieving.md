@@ -114,7 +114,7 @@ polynomial is a JSON coefficient matrix on stdin, `f[i][j]` being the
 coefficient of `q^i t^j`; entries are integers or decimal strings:
 
 ```sh
-echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --order1 2 --order2 2 \
+echo '[[1,0],[0,1]]' | polytool bicyclic-sieving --q-group-order 2 --t-group-order 2 \
   --fixed-table '[[2,0],[0,2]]'
 ```
 

@@ -26,9 +26,8 @@ use crate::recurrence_options::{
 use crate::report_items::{
     bigint_matrix_strings, coefficient_tests_item, cyclic_sequence_item_response,
     cyclic_sieving_report_item, displayed, format_rational, hstar_inequalities_item,
-    interlacing_pair_has_interlacing, interlacing_pair_item, interlacing_result,
-    oeis_sequence_summary, orbit_decomposition_item, orbit_sizes_check_item, parse_bigint_items,
-    parse_items, polynomial_properties_item_bigint,
+    interlacing_pair_item, interlacing_result, oeis_sequence_summary, orbit_decomposition_item,
+    orbit_sizes_check_item, parse_bigint_items, parse_items, polynomial_properties_item_bigint,
 };
 use crate::requests::{
     AssessGeneratingDescriptionToolRequest, RecurrenceImplicitToolRequest,
@@ -340,20 +339,7 @@ impl PolynomialToolsServer {
             .enumerate()
             .map(|(index, item)| match item {
                 Ok(polynomial) => polynomial_properties_item_bigint(index, polynomial),
-                Err(error) => PolynomialPropertiesItem {
-                    index,
-                    ok: false,
-                    error: Some(error),
-                    polynomial: None,
-                    real_rooted: None,
-                    simple_roots: None,
-                    palindromic: None,
-                    gamma_positive: None,
-                    gamma_coefficients: None,
-                    unimodal: None,
-                    log_concave: None,
-                    ultra_log_concave: None,
-                },
+                Err(error) => PolynomialPropertiesItem::from_result(index, Err(error)),
             })
             .collect();
         Ok(Json(PolynomialPropertiesResponse { items }))
@@ -441,74 +427,47 @@ impl PolynomialToolsServer {
         Parameters(input): Parameters<BigIntPolynomialBatchInput>,
     ) -> Result<Json<InterlacingProfileResponse>, McpError> {
         let batch = parse_bigint_batch(&input)?;
-        let items = parse_bigint_items(&batch);
         let mut pair_index = 0;
-        let profile = batch
+        // A polynomial that does not parse ends the backward walk of every
+        // later polynomial (it is reported as an error item).
+        let items = batch
             .iter()
             .enumerate()
-            .map(|(index, item)| match item {
-                Err(error) => InterlacingProfileItem {
-                    index,
-                    ok: false,
-                    polynomial: None,
-                    previous_count: index,
-                    checked_previous_count: 0,
-                    interlacing_previous_count: 0,
-                    strict_previous_count: 0,
-                    weak_previous_count: 0,
-                    previous_interlacing_indices: Vec::new(),
-                    previous: Vec::new(),
-                    error: Some(error.clone()),
-                },
-                Ok(polynomial) => {
+            .map(
+                |(index, item)| -> Result<polytool::wire::InterlacingProfile, String> {
+                    let polynomial = item.as_ref().map_err(Clone::clone)?;
                     let mut previous = Vec::new();
                     for left_index in (0..index).rev() {
-                        let pair = interlacing_pair_item(
+                        let Ok(left) = &batch[left_index] else {
+                            break;
+                        };
+                        let verdict = InterlacingPairResult::check_bigint_coeffs(
+                            &left.coefficients,
+                            &polynomial.coefficients,
+                        );
+                        let interlaces = verdict.interlaces();
+                        previous.push(polytool::wire::InterlacingPair {
                             pair_index,
                             left_index,
-                            index,
-                            &batch[left_index],
-                            item,
-                        );
+                            right_index: index,
+                            verdict,
+                        });
                         pair_index += 1;
-                        let interlaces = interlacing_pair_has_interlacing(&pair);
-                        previous.push(pair);
                         if !interlaces {
                             break;
                         }
                     }
-                    let previous_interlacing_indices = previous
-                        .iter()
-                        .filter(|pair| interlacing_pair_has_interlacing(pair))
-                        .map(|pair| pair.left_index)
-                        .collect::<Vec<_>>();
-                    InterlacingProfileItem {
+                    Ok(polytool::wire::InterlacingProfile::from_pairs(
                         index,
-                        ok: true,
-                        polynomial: Some(polynomial.display.clone()),
-                        previous_count: index,
-                        checked_previous_count: previous.len(),
-                        interlacing_previous_count: previous_interlacing_indices.len(),
-                        strict_previous_count: previous
-                            .iter()
-                            .filter(|pair| {
-                                pair.result.as_ref().and_then(|result| result.strict) == Some(true)
-                            })
-                            .count(),
-                        weak_previous_count: previous
-                            .iter()
-                            .filter(|pair| {
-                                pair.result.as_ref().and_then(|result| result.weak) == Some(true)
-                            })
-                            .count(),
-                        previous_interlacing_indices,
+                        &polynomial.coefficients,
                         previous,
-                        error: None,
-                    }
-                }
-            })
+                    ))
+                },
+            )
+            .enumerate()
+            .map(|(index, result)| InterlacingProfileItem::from_result(index, result))
             .collect();
-        Ok(Json(InterlacingProfileResponse { items, profile }))
+        Ok(Json(InterlacingProfileResponse { items }))
     }
 
     #[tool(
@@ -557,7 +516,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search adaptively for a polynomial recurrence. Provide exactly one of `polynomials`, `coefficients`, `expressions`, or `text`. Pass search controls such as `min_recurrence_length`, `max_recurrence_length`, degree bounds (`max_variable_degree`, `max_index_degree`, ...; the older abbreviated names such as `max_rec_len` are accepted as aliases), `try_denominator`, `fit_extra_rows`, `modular_prefilter`, and `max_candidates` as top-level arguments. Legacy nested `options` is accepted; a top-level control wins when both are supplied. Set `include_code` to false for a compact result without Mathematica, Python, Sage, or recurrence JSON. When the found recurrence matches a supported interlacing theorem (weighted renewal, fixed-delay predecessor), the additive field theorem_matches lists conditional matches: exact hypotheses, conclusion, window and a finite boundary-row check. They are separate from the finite-fit evidence and never prove the recurrence for all n."
+        description = "Search adaptively for a polynomial recurrence. Provide exactly one of `polynomials`, `coefficients`, `expressions`, or `text`. Pass search controls such as `min_recurrence_length`, `max_recurrence_length`, degree bounds (`max_variable_degree`, `max_index_degree`, ...; the older abbreviated names such as `max_rec_len` are accepted as aliases), `try_denominator`, `fit_extra_rows`, `modular_prefilter`, and `max_candidates` as top-level arguments. Legacy nested `options` is accepted; a top-level control wins when both are supplied. `recurrence_json` is always returned; `include_code: true` adds Mathematica, Python and Sage code. When the found recurrence matches a supported interlacing theorem (weighted renewal, fixed-delay predecessor), the additive field theorem_matches lists conditional matches: exact hypotheses, conclusion, window and a finite boundary-row check. They are separate from the finite-fit evidence and never prove the recurrence for all n."
     )]
     pub fn find_recurrence(
         &self,
@@ -626,11 +585,9 @@ impl PolynomialToolsServer {
                                 .recurrence
                                 .to_python_definition_rational_indexed(&seeds, first)
                         }),
-                        recurrence_json: include_code.then(|| {
-                            record
-                                .to_json_string_pretty()
-                                .expect("serialize recurrence JSON")
-                        }),
+                        recurrence_json: Some(
+                            record.to_json_value().expect("serialize recurrence JSON"),
+                        ),
                         unknowns: Some(result.num_unknowns),
                         weighted_unknowns: Some(result.weighted_unknowns),
                         equations: Some(result.num_equations),
@@ -1025,9 +982,7 @@ impl PolynomialToolsServer {
                 "provide exactly one of count or additional_count",
             ));
         }
-        validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let recurrence_json: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
-            .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
+        let recurrence_json: RecurrenceJson = input.recurrence_json.record()?;
         let (recurrence, first_index, initial_polys) = recurrence_json
             .to_recurrence_parts()
             .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
@@ -1079,21 +1034,14 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<crate::requests::BkwCertificationToolRequest>,
     ) -> Result<Json<serde_json::Value>, McpError> {
-        let record: RecurrenceJson = match input.recurrence_json {
-            serde_json::Value::String(text) => {
-                validate_mcp_text(&text, "recurrence JSON").map_err(invalid_params)?;
-                RecurrenceJson::from_json_str(&text)
-            }
-            object => RecurrenceJson::from_json_value(object),
-        }
-        .map_err(|e| invalid_params(format!("failed to parse recurrence JSON: {e}")))?;
+        let record: RecurrenceJson = input.recurrence_json.record()?;
         let (rule, _, seeds) = record
             .to_recurrence_parts()
             .map_err(|e| invalid_params(e.to_string()))?;
         validate_recurrence_for_generation(&rule, &seeds)?;
         let maximum_row_index = input.maximum_row_index.unwrap_or(200);
         if maximum_row_index > 200 {
-            return Err(invalid_params("max_row_index exceeds 200"));
+            return Err(invalid_params("max_index exceeds 200"));
         }
         let options = polytool::bkw::certified::CertificationOptions {
             maximum_row_index,
@@ -1278,9 +1226,7 @@ impl PolynomialToolsServer {
         use polytool::recurrence::{
             find_veronese_section_lifts, VeroneseSectionLiftOptions, MAX_VERONESE_SECTION_MODULUS,
         };
-        validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let record: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
-            .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
+        let record: RecurrenceJson = input.recurrence_json.record()?;
         let (recurrence, first_index, initial_rows) = record
             .to_recurrence_parts()
             .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
@@ -1349,9 +1295,7 @@ impl PolynomialToolsServer {
             certify_veronese_section_lift, VeroneseParentAttestation, VeroneseSectionCandidate,
             VeroneseSectionCertifyOptions,
         };
-        validate_mcp_text(&input.recurrence_json, "recurrence JSON").map_err(invalid_params)?;
-        let record: RecurrenceJson = RecurrenceJson::from_json_str(&input.recurrence_json)
-            .map_err(|error| invalid_params(format!("failed to parse recurrence JSON: {error}")))?;
+        let record: RecurrenceJson = input.recurrence_json.record()?;
         let (recurrence, first_index, initial_rows) = record
             .to_recurrence_parts()
             .map_err(|error| invalid_params(format!("invalid recurrence JSON: {error}")))?;
@@ -1629,8 +1573,10 @@ impl PolynomialToolsServer {
         &self,
         Parameters(input): Parameters<BicyclicSievingRequest>,
     ) -> Result<Json<BicyclicSievingResponse>, McpError> {
-        if input.order1 == 0 || input.order2 == 0 {
-            return Err(invalid_params("`order1` and `order2` must be positive"));
+        if input.q_group_order == 0 || input.t_group_order == 0 {
+            return Err(invalid_params(
+                "`q_group_order` and `t_group_order` must be positive",
+            ));
         }
         let matrix = parse_bigint_matrix(&input.matrix, "matrix")?;
         let table = input
@@ -1638,12 +1584,16 @@ impl PolynomialToolsServer {
             .as_ref()
             .map(|table| parse_bigint_matrix(table, "fixed_table"))
             .transpose()?;
-        let report =
-            bicyclic_sieving_report_bigint(&matrix, input.order1, input.order2, table.as_deref())
-                .map_err(|error| invalid_params(error.to_string()))?;
+        let report = bicyclic_sieving_report_bigint(
+            &matrix,
+            input.q_group_order,
+            input.t_group_order,
+            table.as_deref(),
+        )
+        .map_err(|error| invalid_params(error.to_string()))?;
         Ok(Json(BicyclicSievingResponse {
-            order1: report.order1,
-            order2: report.order2,
+            q_group_order: report.order1,
+            t_group_order: report.order2,
             reduced_matrix: bigint_matrix_strings(&report.reduced_matrix),
             evaluations: report
                 .evaluations
@@ -1958,7 +1908,7 @@ impl PolynomialToolsServer {
             python: include_code.then(|| {
                 recurrence.to_python_definition_rational_indexed(&initial_rows, first_index)
             }),
-            recurrence_json: record.to_json_string().unwrap(),
+            recurrence_json: record.to_json_value().unwrap(),
         }))
     }
 
@@ -2152,7 +2102,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "List EVERY real-rooted integer polynomial p(x) = a_0 x^n + a_1 x^(n-1) + ... + a_n of degree n whose first t leading coefficients are prescribed (3 <= t <= n + 1, a_0 != 0 of either sign); reducible polynomials and repeated roots are included. Exact Greaves--Syatriadi derivative-tower search (arXiv:2504.09241) with certified endpoints; no floating point. Arguments: degree (2..=32), leading_coefficients_descending (a_0, a_1, ..., a_(t-1) in DESCENDING order; integers or exact decimal strings of at most 256 bits; alias leading_desc), and optional budgets max_results (default 500, maximum 2000), max_nodes (default 5000, maximum 25000), max_coefficient_bits (default 1024, maximum 2048); a larger value is rejected. Returns the fields of `polytool enumerate-real-rooted --json`: polynomials as ASCENDING exact integer strings c_0..c_n (c_k = a_(n-k)) sorted lexicographically by (a_t, ..., a_n), count, status complete (the full set, possibly empty) or resource_limit (an initial segment of the full sorted set; limit_reached names max_nodes, max_results or max_coefficient_bits), the applied limits, and deterministic search stats. A complete enumeration is a certified finite computation for that one prefix, not a statement about a family; with only two prescribed coefficients the set can be infinite, which is why t >= 3 is required."
+        description = "List EVERY real-rooted integer polynomial p(x) = a_0 x^n + a_1 x^(n-1) + ... + a_n of degree n whose first t leading coefficients are prescribed (3 <= t <= n + 1, a_0 != 0 of either sign); reducible polynomials and repeated roots are included. Exact Greaves--Syatriadi derivative-tower search (arXiv:2504.09241) with certified endpoints; no floating point. Arguments: degree (2..=32), leading_coefficients_descending (a_0, a_1, ..., a_(t-1) in DESCENDING order; integers or exact decimal strings of at most 256 bits; alias leading_desc), and optional budgets max_results (default 500, maximum 2000), max_search_nodes (default 5000, maximum 25000), max_coefficient_bits (default 1024, maximum 2048); a larger value is rejected. Returns the fields of `polytool enumerate-real-rooted --json`: polynomials as ASCENDING exact integer strings c_0..c_n (c_k = a_(n-k)) sorted lexicographically by (a_t, ..., a_n), count, status complete (the full set, possibly empty) or resource_limit (an initial segment of the full sorted set; limit_reached names max_nodes, max_results or max_coefficient_bits), the applied limits, and deterministic search stats. A complete enumeration is a certified finite computation for that one prefix, not a statement about a family; with only two prescribed coefficients the set can be infinite, which is why t >= 3 is required."
     )]
     pub fn enumerate_real_rooted(
         &self,

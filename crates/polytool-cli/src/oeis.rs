@@ -35,13 +35,14 @@ enum OeisOutputFormat {
 impl OeisOutputFormat {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
-            "rows" | "coefficients" | "text" => Ok(Self::Rows),
-            "triangle" | "table" => Ok(Self::Triangle),
-            "polynomial" | "polynomials" | "poly" => Ok(Self::Polynomial),
+            // Hidden aliases (`polynomials`, `b-file`, ...) are mapped by the parser.
+            "rows" | "text" => Ok(Self::Rows),
+            "triangle" => Ok(Self::Triangle),
+            "polynomial" => Ok(Self::Polynomial),
             "json" => Ok(Self::Json),
-            "jsonl" | "json-lines" => Ok(Self::JsonLines),
+            "jsonl" => Ok(Self::JsonLines),
             "csv" => Ok(Self::Csv),
-            "bfile" | "b-file" => Ok(Self::BFile),
+            "bfile" => Ok(Self::BFile),
             "cbor" => Ok(Self::Cbor),
             other => Err(format!("unknown OEIS output format: {other}")),
         }

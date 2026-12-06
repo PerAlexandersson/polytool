@@ -108,14 +108,14 @@ const GENERATE: CommandSpec = CommandSpec {
 the first displayed OEIS row (default: the catalog's start row); strict b-file
 output must begin at the catalog's start row.
 
-Formats (several have aliases):
-  polynomial   expanded polynomials, one per row (default; poly, polynomials)
-  rows         coefficient lists, ascending degree (coefficients, text)
-  triangle     aligned triangle (table)
+Formats:
+  polynomial   expanded polynomials, one per row (default)
+  rows         coefficient lists, ascending degree (also: text)
+  triangle     aligned triangle
   json         rows as JSON
-  jsonl        one JSON row per line (json-lines)
+  jsonl        one JSON row per line
   csv          comma-separated coefficients
-  bfile        OEIS b-file lines `index value` (b-file); --max-terms caps the
+  bfile        OEIS b-file lines `index value`; --max-terms caps the
                number of terms and never splits a row
   cbor         exact binary container of the json document: native big
                integers, a row count and SHA-256 trailer (doc/binary-format.md);
@@ -129,19 +129,13 @@ An experimental catalog entry needs --include-experimental."#,
     output: OutputKind::Formats {
         values: &[
             "polynomial",
-            "polynomials",
-            "poly",
             "rows",
-            "coefficients",
             "text",
             "triangle",
-            "table",
             "json",
             "jsonl",
-            "json-lines",
             "csv",
             "bfile",
-            "b-file",
             "cbor",
         ],
         default: "polynomial",
@@ -191,7 +185,7 @@ const ADD: CommandSpec = CommandSpec {
         "oeis add <A-NUMBER>... [OPTIONS]",
         "oeis add --ids-file <FILE> [OPTIONS]",
         "oeis add <A-NUMBER> --bfile <FILE> --name <TITLE> --layout <LAYOUT> [OPTIONS]",
-        "oeis add <A-NUMBER> --recurrence-json <FILE> [--prefix-rows <P>] [OPTIONS]",
+        "oeis add <A-NUMBER> --recurrence <FILE> [--prefix-rows <P>] [OPTIONS]",
     ],
     description: r#"Read OEIS terms, cut them into complete rows, run the adaptive recurrence search
 (the same search and options as `polytool recurrence`) on a prefix of the rows,
@@ -208,7 +202,7 @@ regular_triangle, tabl) treats the terms as a regular triangle; --layout table
 the number of rows to the search (default: all but max(2, rows/4), which are
 held out).
 
-Supplied recurrence (no search): --recurrence-json reads a polytool.recurrence.v1
+Supplied recurrence (no search): --recurrence reads a polytool.recurrence.v1
 object (rule, first_index and initial polynomials; one A-number only). Its first
 initial row is matched with the first OEIS row after the prefix, and the rows it
 generates are compared exactly with every OEIS term. Provenance is
@@ -259,10 +253,11 @@ held-out term differs) and unavailable (no record)."#,
         )
         .heading("Rows"),
         option(
-            "recurrence-json",
+            "recurrence",
             "FILE",
             "Use a supplied polytool.recurrence.v1 record (no search)",
         )
+        .deprecated(&["recurrence-json"])
         .heading("Supplied recurrence"),
         option(
             "prefix-rows",
@@ -313,7 +308,7 @@ JSON output is polytool.oeis-add.v1."#,
     examples: &[
         "polytool oeis add A008292 --oeis-data ~/oeis --dry-run",
         "polytool oeis add --ids-file ids.txt --max-candidates 20000",
-        "polytool oeis add A008292 --oeis-data ~/oeis --recurrence-json rec.json --dry-run",
+        "polytool oeis add A008292 --oeis-data ~/oeis --recurrence rec.json --dry-run",
     ],
     exit_codes: &[
         (0, "every outcome is added, updated or already_present"),

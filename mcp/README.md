@@ -11,14 +11,17 @@ or see [the stability guide](../doc/stability.md).
 `polytool`. It exposes exact univariate polynomial computations to MCP
 clients over stdio.
 
-Recurrence and report inputs follow one rule: `recurrence_json` and
-`report_json` are JSON text (the `recurrence_json` string that
-`find_recurrence` returns can be passed on unchanged), while `request` and
-`report` are JSON objects. `bkw_certify` also accepts `recurrence_json` as an
-object.
+Recurrence records follow one rule: every tool returns `recurrence_json` as
+a JSON object (`find_recurrence`, `find_recurrence_representations`,
+`get_oeis_sequence`), and every tool that takes `recurrence_json`
+(`generate_recurrence_rows`, `recurrence_theorems`,
+`discover_recurrence_proofs`, `find_veronese_section_lifts`,
+`certify_veronese_section_lift`, `bkw_certify`) accepts that object, or its
+JSON text, unchanged. `report_json` is JSON text, while `request` and
+`report` are JSON objects.
 
 `bkw_certify` accepts a `polytool.recurrence.v1` record with seeds,
-`max_row_index` (optional, default and maximum 200), and `radius`
+`max_index` (optional, default and maximum 200), and `radius`
 (optional rational string). It returns `polytool.bkw-certification.v1`:
 exact sparse BKW decisions, separate finite refutations, and public
 quadratic-product proofs or Toeplitz circle proofs. The circle route gives
@@ -120,8 +123,8 @@ The budget applies globally; `budget_exhausted` can return useful partial
 results. Denominators are never implicitly enabled in this mode.
 
 Each candidate includes its checked start, actual complexity, held-out count,
-and a nested `recurrence_json` object. Serialize that object to a string when
-passing it to `generate_recurrence_rows`. `include_code` is accepted for request
+and a nested `recurrence_json` object, which `generate_recurrence_rows` and the
+other consumers accept as it is. `include_code` is accepted for request
 compatibility but does not remove this structural object; the menu does not
 generate separate Mathematica/Python/Sage strings.
 
@@ -441,7 +444,7 @@ Use `query` (case-insensitive id/name substring), `status`, `layout`, `limit`
 (1–1000), `offset` and `fields` (`["*"]` for all metadata). `count` is this
 page's count, `total` is the filtered count and `next_offset` is null at the
 end. Experimental entries still need `include_experimental: true`.
-`get_oeis_sequence` always includes canonical `recurrence_json` as JSON text;
+`get_oeis_sequence` always includes canonical `recurrence_json` as an object;
 generated code requires `include_code: true`.
 
 Integer values that may exceed machine size are serialized as strings. Rational
@@ -622,6 +625,13 @@ This tool accepts arbitrary-size integer coefficients.  In explicit
 Returned coefficients and gamma coefficients are strings so JSON clients do not
 lose precision.
 
+Returns `items`, one per input: `index`, `ok` (and `error` when the input does
+not parse), then the fields of `polytool properties --json`: `polynomial`
+(display text), `coefficients`, `degree`, the verdicts and `gamma_coefficients`
+(`null` when the polynomial is not palindromic).  The zero polynomial has
+`coefficients: []` and `degree: null`.  Without the `ok` keys the document
+equals the CLI's (see "Shared output shapes" below).
+
 Example arguments:
 
 ```json
@@ -637,6 +647,9 @@ Example arguments:
 
 Check Newton inequalities and Kurtz's sufficient condition for each polynomial.
 When Kurtz holds, the response marks that the criterion implies real-rootedness.
+Each item carries `index`, `ok`, the polynomial's `polynomial`, `coefficients`
+and `degree`, and the criteria `newton` and `kurtz` (`reason` is `null` when a
+criterion applies), as in `polytool coefficient-tests --json`.
 
 Example arguments:
 
@@ -662,7 +675,8 @@ Example arguments:
 }
 ```
 
-Returns normalized `p` and `q`, plus `strict`, `weak`, and a status string.
+Returns normalized `p` and `q` (each `{polynomial, coefficients, degree}`), plus
+`strict`, `weak`, and a status string.
 Returned coefficients are strings so JSON clients do not lose precision.
 `strict` and `weak` can be `null` when degrees are incompatible or a required
 real-rootedness condition fails.
@@ -705,7 +719,10 @@ Example arguments:
 }
 ```
 
-Returns parsed `items` and pairwise `pairs`.
+Returns parsed `items` (`index`, `ok`, `polynomial`, `coefficients`, `degree`)
+and pairwise `pairs` (`pair_index`, `left_index`, `right_index`, `ok`, then the
+fields of `check_interlacing_pair`; a pair next to an input that does not parse
+has `ok: false` and `error` instead), as in `polytool interlacing --json`.
 
 ### `check_interlacing_profile`
 
@@ -723,11 +740,14 @@ Example arguments:
 }
 ```
 
-Returns parsed `items` and a `profile` array.  Each profile row includes
+Returns `items`, one per input, as in `polytool interlacing-profile --json`:
+`index`, `ok`, the polynomial's `polynomial`, `coefficients` and `degree`,
 `previous_count`, `checked_previous_count`, `interlacing_previous_count`,
 strict/weak counts, the successful previous indices, and the checked pair
-reports.  The checked pair reports are ordered backward from the immediately
-previous row and include the first failure when there is one.
+reports `previous`.  The checked pair reports are ordered backward from the
+immediately previous row and include the first failure when there is one.  An
+input that does not parse is an error item and ends the backward scan of every
+later row.
 
 ### `real_roots`
 
@@ -851,15 +871,14 @@ When a recurrence is found, the response includes:
 - `mathematica`
 - `sage`
 - `python`: exact standalone Python code using `fractions.Fraction`
-- `recurrence_json`: a saved recurrence record with initial values, suitable
-  for `generate_recurrence_rows` or `polytool recurrence generate`
+- `recurrence_json`: the found recurrence record with initial values, as an
+  object, suitable for `generate_recurrence_rows` or `polytool recurrence
+  generate`
 - search metadata such as `unknowns`, `equations`, `fit_polynomials`,
   `verification_polynomials`, `candidates_tried`, and `candidates_considered`
 
-Set `include_code: true` to request this full response. The default
-`include_code: false` omits `mathematica`, `sage`, `python`, and
-`recurrence_json`; `recurrence`, `latex`, status, and all search statistics
-remain present.
+`recurrence_json` is always present when a recurrence is found. The generated
+code (`mathematica`, `sage`, `python`) is opt-in: set `include_code: true`.
 
 Every response includes a `status`: `found`, `not_found`,
 `budget_exhausted`, or `invalid_input`. In particular, `budget_exhausted` is
@@ -884,7 +903,7 @@ Example arguments:
 
 ```json
 {
-  "recurrence_json": "{ ... JSON string returned by find_recurrence ... }",
+  "recurrence_json": { "...": "the recurrence_json object returned by find_recurrence" },
   "count": 20
 }
 ```
@@ -899,7 +918,7 @@ coefficients are exact rational strings in ascending powers of `t`.
 
 ### `recurrence_theorems`
 
-Check a supplied `recurrence_json` string (`polytool.recurrence.v1`, e.g. from
+Check a supplied `recurrence_json` record (`polytool.recurrence.v1`, e.g. from
 `find_recurrence`) against the supported interlacing theorems:
 
 - `weighted_renewal_window`: `P_n = sum_j r_j t^j P_(n-1-ell*j)` with `r_0 = 1`,
@@ -926,7 +945,7 @@ certificate.
 
 Search for parent sequences `P_n(x)` whose Veronese coefficient section
 `V_(r,j)(P_n)(y) = sum_k [x^(r k + j)] P_n(x) y^k` is the sequence `Q_n(y)` of
-a supplied `recurrence_json` string (`polytool.recurrence.v1`), for every
+a supplied `recurrence_json` record (`polytool.recurrence.v1`), for every
 `n >= n0`.  A real-rooted parent with coefficients of one sign has zero or
 real-rooted sections, so a lift can transfer real-rootedness to `Q_n`.
 
@@ -1150,8 +1169,8 @@ equalities and lists `mismatches`.
 ```json
 {
   "matrix": [[1, 0], [0, 1]],
-  "order1": 2,
-  "order2": 2,
+  "q_group_order": 2,
+  "t_group_order": 2,
   "fixed_table": [[2, 0], [0, 2]]
 }
 ```
@@ -1304,8 +1323,8 @@ lexicographically by `(a_t, ..., a_n)`; for the example the five polynomials
 initial segment of the full sorted set; `limit_reached` is `max_nodes`,
 `max_results` or `max_coefficient_bits`). The server enforces ceilings that the
 CLI does not: degree at most 32, at most 256 bits per prescribed coefficient,
-`max_nodes` default 5000 and at most 25000, `max_results` default 500 and at
-most 2000, `max_coefficient_bits` default 1024 and at most 2048. A larger value
+`max_search_nodes` (alias `max_nodes`) default 5000 and at most 25000,
+`max_results` default 500 and at most 2000, `max_coefficient_bits` default 1024 and at most 2048. A larger value
 is an `invalid_params` error, and the budgets cannot be lifted. A complete
 enumeration is a certified finite computation for one prefix, not a statement
 about a family.

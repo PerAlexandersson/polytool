@@ -141,7 +141,7 @@ totally nonnegative (Lindström--Gessel--Viennot) and the row is PF
 inclusion-minimal set of steps that is planar together with the edges already
 chosen and admits nonnegative weights for that row; this is exact for the
 bounds `--max-step-length <L>` and `--max-rise <R>` (default 3 and 3).  Other
-options: `--first-index <0|1>`, `--weights rational|integer`,
+options: `--first-index N` (0 or 1), `--weights rational|integer`,
 `--max-search-nodes <n>`, `--max-integer-search-nodes <n>`.  The certificate is
 re-verified exactly: structure, planarity, every row, and the path matrix
 rebuilt over the explicit lattice against the `(deg + 1) x (deg + 1)` Toeplitz

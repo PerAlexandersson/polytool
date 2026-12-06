@@ -269,7 +269,7 @@ fn oeis_add_validates_a_supplied_recurrence_and_rejects_a_wrong_one() {
         data_arg,
         "--catalog",
         catalog_arg,
-        "--recurrence-json",
+        "--recurrence",
         wrong.to_str().unwrap(),
     ]);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
@@ -287,7 +287,7 @@ fn oeis_add_validates_a_supplied_recurrence_and_rejects_a_wrong_one() {
         "oeis",
         "add",
         "A008292",
-        "--recurrence-json",
+        "--recurrence",
         right.to_str().unwrap(),
         "--max-rec-len",
         "2",
@@ -305,7 +305,7 @@ fn oeis_add_validates_a_supplied_recurrence_and_rejects_a_wrong_one() {
         data_arg,
         "--catalog",
         catalog_arg,
-        "--recurrence-json",
+        "--recurrence",
         right.to_str().unwrap(),
     ]);
     assert!(output.status.success(), "{output:?}");
@@ -358,7 +358,7 @@ fn oeis_add_validates_a_supplied_recurrence_and_rejects_a_wrong_one() {
         data_arg,
         "--catalog",
         fresh.to_str().unwrap(),
-        "--recurrence-json",
+        "--recurrence",
         shifted.to_str().unwrap(),
         "--prefix-rows",
         "1",
@@ -579,7 +579,7 @@ fn oeis_add_and_check_preserve_padded_table_coordinates() {
             "table",
             "--row-widths",
             "1+2",
-            "--recurrence-json",
+            "--recurrence",
             rule.to_str().unwrap(),
             "--json",
         ]);
