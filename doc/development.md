@@ -96,8 +96,11 @@ operating system and the sdist) are built only for a release tag (`v*` for
   manifest, so without the thread pool that the workspace enables.
 - `threads`: the default tier of the workspace without the exact crates, with
   `POLYTOOL_THREADS=4`.
-- `companions`: MCP formatting, clippy, tests and full test tier; `cargo check`
-  of the web crate and of the fuzz targets in `fuzz/`.
+- `mcp` runs formatting, all-target clippy, the default tests and the full
+  test tier against the standalone MCP manifest. In parallel, `web-fuzz`
+  runs formatting and all-target clippy for the native web crate and checks
+  every fuzz binary. Each job caches its packages’ target directories.
+  The `Companion packages` status check requires both jobs to pass.
 - `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,
@@ -108,7 +111,7 @@ operating system and the sdist) are built only for a release tag (`v*` for
   only in the manifest.
 - `mcp-release` (release tags and manual runs only): `cargo build --release` of
   `polytool-mcp`, the stdio smoke test in release mode, and the binary uploaded
-  as artifact `polytool-mcp-linux-x86_64`. The `companions` job runs the same
+  as artifact `polytool-mcp-linux-x86_64`. The `mcp` job runs the same
   smoke test in debug mode on every push and pull request.
 - `web-native` builds the default CLI for parity tests and runs the native
   `polytool-web` wrapper tests. It disables native debug symbols to keep the
