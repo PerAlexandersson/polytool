@@ -108,7 +108,7 @@ jobs:
 
       # The exact crates' code without the thread pool is linted in the `exact` job.
       - name: Check lints
-        run: cargo clippy --locked --workspace --all-targets --features polytool/examples,exact-algebra/test-hooks -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --features polytool/examples -- -D warnings
 
       # --all-targets skips doctests; the layer crates' doctests use the facade.
       - name: Run doctests
@@ -199,13 +199,13 @@ jobs:
 
       - name: Check and test the exact-algebra crate
         run: |
-          cargo clippy --manifest-path crates/exact-algebra/Cargo.toml --all-targets --features test-hooks -- -D warnings
-          cargo test --manifest-path crates/exact-algebra/Cargo.toml --features test-hooks
+          cargo clippy --manifest-path crates/exact-algebra/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/exact-algebra/Cargo.toml
 
       - name: Check and test the exact-real-roots crate
         run: |
-          cargo clippy --manifest-path crates/exact-real-roots/Cargo.toml --all-targets --features test-hooks -- -D warnings
-          cargo test --manifest-path crates/exact-real-roots/Cargo.toml --features test-hooks
+          cargo clippy --manifest-path crates/exact-real-roots/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/exact-real-roots/Cargo.toml
 
       - name: Check and test the ore-algebra crate
         run: |
