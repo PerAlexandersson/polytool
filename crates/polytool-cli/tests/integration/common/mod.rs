@@ -50,11 +50,9 @@ pub fn run_polytool_bytes(args: &[&str], input: &[u8]) -> Output {
         .expect("wait for polytool")
 }
 
-/// [`run_polytool`] for `polytool command args...`.
-pub fn run_polytool_subcommand(command: &str, args: &[&str], input: &str) -> Output {
-    let mut all_args = vec![command];
-    all_args.extend_from_slice(args);
-    run_polytool(&all_args, input)
+/// [`run_polytool`] for `polytool <command path> args...` (`&["recurrence", "transform"]`).
+pub fn run_polytool_subcommand(command: &[&str], args: &[&str], input: &str) -> Output {
+    run_polytool(&[command, args].concat(), input)
 }
 
 /// Run `polytool args...` without standard input.

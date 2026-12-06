@@ -206,8 +206,7 @@ source rows (map and exact inverse), and every description is re-checked on
 its rows. In Rust, see `recurrence::{RepresentationSearchRequest,
 RepresentationSearchLimits, search_representations, RepresentationSearchReport,
 verify_representation_search, representation_label}`; the MCP tools are
-`search_recurrence_representations` and
-`verify_recurrence_representation_search`. Not yet covered: implicit
+`search_recurrence_representations` and `verify_report`. Not yet covered: implicit
 transport through Möbius-class maps, transport of vector systems through
 gamma and diagonal maps (their rows are mapped and fitted only), and complete
 spaces after gamma maps, derivative antecedents and inverse polynomial

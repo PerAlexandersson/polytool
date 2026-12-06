@@ -98,7 +98,14 @@ fn recurrence_generate_json_rationals_use_hex_parts() {
     let path = snapshot_inputs().join("eulerian-recurrence.json");
     let mut record: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     record["initial_polynomials"] = json!([["1/3"]]);
-    let args = ["recurrence-generate", "--count", "30", "--format", "json"];
+    let args = [
+        "recurrence",
+        "generate",
+        "--count",
+        "30",
+        "--format",
+        "json",
+    ];
     assert_hex_equals_decimal(&args, &record.to_string(), false);
     let hex = success(&with_hex(&args), &record.to_string());
     assert!(hex.contains("0x1/0x3"), "{hex}");

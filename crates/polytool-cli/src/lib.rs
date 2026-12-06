@@ -62,6 +62,7 @@ mod sequence;
 mod stability;
 mod stapledon;
 mod tnn_network;
+mod verify;
 
 use crate::bench::cmd_bench;
 use crate::bicyclic_sieving::cmd_bicyclic_sieving;

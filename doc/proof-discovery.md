@@ -557,7 +557,7 @@ MCP tools:
   maximum 100, 0 disables the catalog-lift stage) and
   `max_affine_coordinates` (default 8, maximum 64, 0 disables the
   affine-coordinate stage);
-- `verify_recurrence_proofs`: `report_json` as JSON text.
+- `verify_report`: `report` (the object or its JSON text) or `report_id`.
 
 Both tools use the same library code as the CLI and retain the MCP input
 limits. The existing `recurrence theorems` command remains the separate

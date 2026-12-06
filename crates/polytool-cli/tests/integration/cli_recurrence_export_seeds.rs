@@ -37,7 +37,7 @@ fn exported_rule_keeps_rows_before_the_search_window() {
     let file = dir.join("rule.json");
     std::fs::write(&file, serde_json::to_vec(&json).unwrap()).unwrap();
     let generated = polytool()
-        .args(["recurrence-generate", "--recurrence"])
+        .args(["recurrence", "generate", "--recurrence"])
         .arg(&file)
         .args(["--rows", "8"])
         .output()

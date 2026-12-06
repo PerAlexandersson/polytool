@@ -1473,9 +1473,7 @@ fn json_request_tools_reject_malformed_and_oversized_payloads() {
     let server = PolynomialToolsServer::new();
     let malformed = json!([1, 2, 3]);
     let oversized = json!({ "padding": "x".repeat(MCP_MAX_TEXT_BYTES + 1) });
-    use crate::requests::{
-        ImplicitRelationSearchToolRequest, VerifyImplicitRelationSearchToolRequest,
-    };
+    use crate::requests::{ImplicitRelationSearchToolRequest, VerifyReportRequest};
     let call_spaces = |value: serde_json::Value| {
         message(
             server
@@ -1490,16 +1488,21 @@ fn json_request_tools_reject_malformed_and_oversized_payloads() {
     let verify_spaces = |report: serde_json::Value, expected: Option<serde_json::Value>| {
         message(
             server
-                .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-                    report,
+                .verify_report(Parameters(VerifyReportRequest {
+                    report: Some(report),
                     expected_request: expected,
+                    ..Default::default()
                 }))
                 .err()
                 .expect("expected an error"),
         )
     };
     assert!(!verify_spaces(malformed.clone(), None).is_empty());
-    assert!(verify_spaces(oversized.clone(), None).contains("recurrence-space report is"));
+    assert!(verify_spaces(oversized.clone(), None).contains("report is"));
+    let oversized_text = json!(oversized.to_string());
+    assert!(verify_spaces(oversized_text, None).contains("the MCP limit is 1048576"));
+    assert!(verify_spaces(json!({"items": []}), None).contains("no schema field"));
+    assert!(verify_spaces(json!({"schema": "polytool.oeis-rows.v1"}), None).contains("no replay"));
     // A well-formed report object that is not a report.
     assert!(!verify_spaces(json!({"request": {}}), Some(oversized.clone())).is_empty());
 
@@ -1522,36 +1525,6 @@ fn json_request_tools_reject_malformed_and_oversized_payloads() {
                 server
                     .$method(Parameters($request {
                         request: oversized.clone(),
-                    }))
-                    .err()
-                    .expect("expected an error"),
-            );
-            assert!(
-                error.contains("the MCP limit is 1048576"),
-                "{}: {error}",
-                $label
-            );
-        }};
-    }
-    macro_rules! report_tool {
-        ($method:ident, $request:ident, $label:expr) => {{
-            assert!(
-                !message(
-                    server
-                        .$method(Parameters($request {
-                            report: malformed.clone()
-                        }))
-                        .err()
-                        .expect("expected an error")
-                )
-                .is_empty(),
-                "{}",
-                $label
-            );
-            let error = message(
-                server
-                    .$method(Parameters($request {
-                        report: oversized.clone(),
                     }))
                     .err()
                     .expect("expected an error"),
@@ -1588,27 +1561,6 @@ fn json_request_tools_reject_malformed_and_oversized_payloads() {
         ImplicitRelationSearchToolRequest,
         "implicit search"
     );
-    report_tool!(
-        verify_recurrence_transform,
-        VerifyRecurrenceTransformToolRequest,
-        "verify transform"
-    );
-    report_tool!(
-        verify_recurrence_implicit,
-        VerifyRecurrenceImplicitToolRequest,
-        "verify implicit"
-    );
-    report_tool!(
-        verify_recurrence_representation_search,
-        VerifyRecurrenceRepresentationSearchToolRequest,
-        "verify representations"
-    );
-    report_tool!(
-        verify_implicit_relation_search,
-        VerifyImplicitRelationSearchToolRequest,
-        "verify implicit search"
-    );
-
     // Generating-description assessment.
     assert!(!message(
         server
@@ -1635,7 +1587,7 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
     let server = PolynomialToolsServer::new();
     // P(n) = P(n-1) + P(n-2) on constants, seeds 1, 1 (Fibonacci, OEIS A000045).
     let Json(found) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             coefficients: Some(
                 [1, 1, 2, 3, 5, 8, 13]
@@ -1644,7 +1596,7 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
                     .collect(),
             ),
             ..Default::default()
-        }))
+        })
         .unwrap();
     let recurrence_json = found.recurrence_json.clone().expect("recurrence json");
     let generate = |count: Option<usize>, additional_count: Option<usize>| {
@@ -1702,28 +1654,28 @@ fn recurrence_row_generation_and_search_reject_invalid_requests() {
     // find_recurrence reports unparsable rows and a too-short input as invalid input
     // (not as protocol errors), and representations reject unparsable rows.
     let Json(bad) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             text: Some("1\nbad + x\n2\n3".to_string()),
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(bad.status, RecurrenceSearchStatus::InvalidInput);
     assert_eq!(bad.parse_errors.len(), 1);
     assert_eq!(bad.parse_errors[0].index, 1);
     let Json(short) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             text: Some("1\n2".to_string()),
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(short.status, RecurrenceSearchStatus::InvalidInput);
     assert_eq!(short.error.as_deref(), Some("need at least 3 polynomials"));
     assert!(message(
         server
-            .find_recurrence_representations(Parameters(FindRecurrenceRequest {
+            .find_recurrence_representations_report(FindRecurrenceRequest {
                 text: Some("1\nbad + x\n2\n3".to_string()),
                 ..Default::default()
-            }))
+            })
             .err()
             .expect("expected an error")
     )
@@ -2106,7 +2058,7 @@ fn batch_tools_report_malformed_entries_in_place() {
         );
     }
     assert!(hstar.items[1].error.is_some());
-    assert!(hstar.items[1].checks.is_empty() && hstar.items[1].dimension.is_none());
+    assert!(hstar.items[1].value.is_none());
 
     // Profile: a malformed entry is an error item, and it ends the backward walk
     // of the later entries.
@@ -2423,7 +2375,7 @@ fn find_recurrence_accepts_every_input_form_beyond_i64() {
     let rows = scaled_binomial_strings(10_000_000_000, 5);
     assert!(rows[5][2].len() > 19);
     let search = |request: FindRecurrenceRequest| {
-        let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+        let Json(response) = server.find_recurrence_response(request).unwrap();
         assert!(response.found, "{:?}", response.error);
         response.recurrence.unwrap()
     };
@@ -2505,7 +2457,7 @@ fn find_recurrence_representations_handles_big_rows_and_reports_row_errors() {
     }))
     .unwrap();
     let Json(report) = server
-        .find_recurrence_representations(Parameters(request))
+        .find_recurrence_representations_report(request)
         .unwrap();
     assert_eq!(report["schema"], "polytool.recurrence-representations.v1");
     assert_eq!(report["status"], "complete");
@@ -2522,7 +2474,7 @@ fn find_recurrence_representations_handles_big_rows_and_reports_row_errors() {
     .unwrap();
     let error = message(
         server
-            .find_recurrence_representations(Parameters(bad))
+            .find_recurrence_representations_report(bad)
             .err()
             .expect("expected an error"),
     );

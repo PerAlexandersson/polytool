@@ -155,12 +155,11 @@ find_recurrence arguments:
   max_denominator_index_degree; min_equation_margin; no_held_out_rows;
   fit_extra_rows; modular_prefilter; and max_candidates. The names used up to 0.6.0
   (min_rec_len, max_var_deg, max_idx_deg, ...) are accepted as aliases.
-  Legacy nested options remain accepted; top-level values take precedence.
-  Set include_code=true to include Mathematica, Python, Sage, and recurrence JSON.
-  Omitting include_code returns the compact response.
+  recurrence_json is always returned; include_code=true adds Mathematica, Python and
+  Sage code, and representations=true returns the representation menu.
 
 Parallelism:
-  find_recurrence, find_recurrence_representations and discover_recurrence_proofs accept
+  find_recurrence (also with representations) and discover_recurrence_proofs accept
   parallel:false to run that request on one thread; it can only lower the server's thread
   count, never raise it. Results, counters and budgets do not depend on the thread count.
 

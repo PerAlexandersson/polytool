@@ -3,13 +3,14 @@
 use crate::cli::arguments::Arguments;
 use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
+use crate::verify::{replay_command_report, SummaryFormat};
 use polytool::recurrence::{
     discover_recurrence_proofs_with_stage_options, AffineCoordinateOptions,
     AlternativeRepresentationOptions, CatalogLiftOptions, CatalogLiftSearch,
     RealRootednessTheoremOptions, RealRootednessTheoremReport, RecurrenceProofDiscoveryReport,
-    RecurrenceProofStageOptions,
+    RecurrenceProofStageOptions, RECURRENCE_PROOF_DISCOVERY_SCHEMA,
 };
-use polytool_json::{FromJson, ToJson};
+use polytool_json::ToJson;
 
 pub(crate) fn cmd_recurrence_prove(args: &[String]) {
     match run(args) {
@@ -47,25 +48,15 @@ fn run(args: &[String]) -> Result<bool, String> {
         {
             return Err("--verify cannot be combined with search flags".into());
         }
-        let report: RecurrenceProofDiscoveryReport =
-            RecurrenceProofDiscoveryReport::from_json_str(&read_stdin_or_exit())
-                .map_err(error_text)?;
-        if report.maximum_start_delay > 16 {
-            return Err("maximum_start_delay exceeds 16".into());
-        }
-        report.verify().map_err(error_text)?;
-        if json {
-            println!(
-                "{}",
-                serde_json::json!({"verified": true, "status": report.status, "lean_replay": report.lean_replay})
-            );
-        } else {
-            println!(
-                "Report verified; discovery status: {}. Lean replay: {}.",
-                report.status, report.lean_replay
-            );
-        }
-        return Ok(true);
+        replay_command_report(
+            &read_stdin_or_exit(),
+            &[RECURRENCE_PROOF_DISCOVERY_SCHEMA],
+            if json {
+                SummaryFormat::Json
+            } else {
+                SummaryFormat::Text
+            },
+        );
     }
     let maximum_start_delay = delay.unwrap_or(3);
     if maximum_start_delay > 16 {

@@ -32,6 +32,16 @@ polytool convert --format cbor --input a008292.json | cmp - a008292.cbor
 The format, its limits and a worked hex dump are in
 [binary-format.md](binary-format.md); the default output stays decimal.
 
+Replay: `polytool verify --input report.json` replays any replayable JSON
+report (transforms, implicit transports and searches, representation searches,
+recurrence spaces, root enclosures, theorem reports, proof discovery, BKW and
+effective-BKW certificates, degree certificates, interlacing refinements, matrix
+orbits, exponential rows and stability reports), dispatching on its `schema`
+key; `polytool help json-schemas` lists the schemas and which ones replay. The
+`--verify` switches of the producing commands are aliases that also require
+their own schema; the MCP tool `verify_report` and the web page use the same
+registry.
+
 `polytool interlacing-refine --input request.json` checks supplied refinements
 and searches bounded polynomial/Weyl coordinates. `--verify` replays a saved
 report. See [interlacing refinements](interlacing-refinements.md) for schemas,

@@ -11,6 +11,12 @@ Build, install and client-configuration instructions (including
 conventions are documented in [`../mcp/README.md`](../mcp/README.md) (sections
 "Build", "Install", "MCP client configuration" and "Output format").
 
+Every tool description in `tools/list` is at most 600 bytes; the request
+grammar of the tools that take a structured `request` (transforms, searches,
+Veronese lifts, networks) is served by `tool_help {"tool": NAME}`.
+`verify_report` replays any replayable report by its `schema` key, through the
+same registry as `polytool verify` and the web page.
+
 Available MCP tools:
 
 - `stability_univariate`: exact circular-region root counts over the Gaussian
@@ -59,14 +65,11 @@ Available MCP tools:
 - `recognize_pf_network`
 - `check_left_production_matrix`
 - `transform_recurrence`
-- `verify_recurrence_transform`
 - `transform_recurrence_implicit`
-- `verify_recurrence_implicit`
 - `assess_generating_description`
 - `search_recurrence_representations`
-- `verify_recurrence_representation_search`
 - `search_implicit_relations`
-- `verify_implicit_relation_search`
+- `verify_report`
 - `enumerate_real_rooted`
 - `find_veronese_section_lifts`
 - `certify_veronese_section_lift`
@@ -124,7 +127,7 @@ integers: `parse_polynomials`, `check_polynomial_family`,
 `polynomial_properties`, `coefficient_tests`, the interlacing tools,
 `real_roots`, `analyze_decomposition`, `resultant`, `discriminant`,
 `ehrhart_hstar`, `hstar_inequalities`, the cyclic-sieving tools, the network
-tools, `find_recurrence` and `find_recurrence_representations` (including
+tools, `find_recurrence` (also with `representations: true`, including
 `polynomials`, `expressions` and `text` rows), and sequence generation.  A
 coefficient may be a JSON integer (read exactly within the 64-bit range, up to
 `u64::MAX`) or a quoted decimal string, which is the form to use beyond that
@@ -197,8 +200,8 @@ one `*` segment permitted per pointer, selected data capped at 8 KiB).
 `refute: true` enables the separate exact BKW refutation stage; it is off
 by default. Attestations remain conditional, never proved.
 
-`verify_recurrence_proofs` takes exactly one of
-`report_json` and `report_id` and replays the recorded routes (every attempt, the tail and
+`verify_report` takes exactly one of
+`report` (the object or its JSON text) and `report_id` and replays the recorded routes (every attempt, the tail and
 every equality certificate; the attempts must be of exactly the criteria
 the current search records, so reports saved before a criterion was added
 are recomputed). A proved
@@ -270,7 +273,7 @@ clients keep working; the published tool schemas show the new names only.
 
 | Old field | New field | Tools |
 |-----------|-----------|-------|
-| `min_rec_len`, `max_rec_len` | `min_recurrence_length`, `max_recurrence_length` | find_recurrence, find_recurrence_representations, recurrence options |
+| `min_rec_len`, `max_rec_len` | `min_recurrence_length`, `max_recurrence_length` | find_recurrence, recurrence options |
 | `min_var_deg`, `max_var_deg` | `min_variable_degree`, `max_variable_degree` | same |
 | `min_idx_deg`, `max_idx_deg` | `min_index_degree`, `max_index_degree` | same |
 | `min_diff_deg`, `max_diff_deg` | `min_derivative_order`, `max_derivative_order` | same |
@@ -296,8 +299,8 @@ CLI. Every export that states seeds (Python, Mathematica and Sage included)
 uses exactly `recurrence_json.initial_polynomials`, after `skip_prefix` and in
 the record's numbering. Plain `recurrence` strings retain fitted scaling;
 LaTeX is normalized. `recurrence_json` adds `presentation`,
-`normalized_recurrence`. Supplying `lean_name` to `find_recurrence` or
-`find_recurrence_representations` requests checked `lean` or `lean_reason`;
+`normalized_recurrence`. Supplying `lean_name` to `find_recurrence` (also
+with `representations: true`) requests checked `lean` or `lean_reason`;
 without it neither field is present. The `latex` field contains
 the complete normalized formula, seed rows and range (or missing-seed reason);
 a left-hand zero comment appears only when the zero set is nonempty. JSON
@@ -316,7 +319,7 @@ Representation menus use `NAME_0`, `NAME_1`, ... and retain checked definitions
 alongside refusal reasons for unsupported candidates. These are finite fits;
 semantic read-back is not Lean compilation or an all-index proof.
 
-The existing `discover_recurrence_proofs` and `verify_recurrence_proofs`
+The existing `discover_recurrence_proofs` and `verify_report`
 tools also handle `parity_product` through the shared library: exact
 stationary cubic recognition, a gcd divisor lattice bounded by 4096,
 Casoratian seed compatibility and two nonrecursive factor proofs. The
@@ -340,18 +343,18 @@ and returns the library's `polytool.matrix-orbit.v1` report. A supplied system
 has a polynomial `matrix`, polynomial `start_vector`, and constant
 `projection`, all with exact rational-string coefficients. Without a system,
 the library searches bounded companion, threshold and separated-characteristic
-realizations. With `verify: true`, `request` is a saved report instead.
-The standard `discover_recurrence_proofs` and `verify_recurrence_proofs`
+realizations. `verify_report` replays a saved report.
+The standard `discover_recurrence_proofs` and `verify_report`
 tools also handle automatic `matrix_orbit` attempts and their additive
 certificate payload. Only nonzero real-rootedness is concluded; no temporal
 interlacing is asserted. See [matrix-orbit bounds and algorithms](matrix-orbits.md).
 
 ## Interlacing refinement discovery
 
-`discover_interlacing_refinements` takes `{request, verify?: false}`.
+`discover_interlacing_refinements` takes `{request}`.
 The request has exactly one of `recurrence`, `source`, or finite `states`,
-with optional `candidates` and `limits`. Set `verify: true` with a saved
-`polytool.interlacing-refinement.v1` report to replay it exactly.
+with optional `candidates` and `limits`. `verify_report` replays a saved
+`polytool.interlacing-refinement.v1` report exactly.
 See [interlacing refinements](interlacing-refinements.md) for the input
 encoding, proof obligations and finite-evidence statuses.
 
@@ -363,7 +366,7 @@ coverage checked against `tools/list`. It also documents the CLI-only
 `bkw effective` request/replay and `stability verify` exceptions.
 
 Additional registered tools include `bicyclic_sieving`, `exact_root_enclosures`,
-`find_recurrence_spaces`, `recurrence_theorems` and `verify_recurrence_spaces`;
+`find_recurrence_spaces` and `recurrence_theorems`;
 see that reference for their request shapes, limits and proof scope.
 
 ## Curated families

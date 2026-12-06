@@ -360,7 +360,8 @@ fn python_and_oeis_programs_use_the_checked_seed_prefix() {
     assert!(!python.contains("    3: ["));
     let programs = run(
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "-",
             "--format",

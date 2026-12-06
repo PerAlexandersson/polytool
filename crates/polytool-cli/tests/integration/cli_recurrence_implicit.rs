@@ -3,7 +3,7 @@
 use crate::common::run_polytool_subcommand;
 
 fn call(args: &[&str], input: &str) -> std::process::Output {
-    run_polytool_subcommand("recurrence-implicit", args, input)
+    run_polytool_subcommand(&["recurrence", "implicit"], args, input)
 }
 
 const WEIGHTED_EULERIAN: &str = r#"{"oeis_id":"A065826","row_count":8,"search":{},

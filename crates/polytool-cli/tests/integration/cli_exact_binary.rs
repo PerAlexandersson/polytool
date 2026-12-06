@@ -86,7 +86,7 @@ fn rational_recurrence() -> String {
 #[test]
 fn recurrence_generate_cbor_mirrors_the_json_document() {
     let input = rational_recurrence();
-    let args = ["recurrence-generate", "--count", "30"];
+    let args = ["recurrence", "generate", "--count", "30"];
     let json = success(run_polytool(
         &[&args[..], &["--format", "json"]].concat(),
         &input,

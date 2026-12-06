@@ -20,6 +20,11 @@ const TWINS: &[(&str, &[&str])] = &[
     ("coefficient-tests", &["coefficient-tests", "--json"]),
     ("interlacing", &["interlacing", "--json"]),
     ("interlacing-profile", &["interlacing-profile", "--json"]),
+    ("hstar-inequalities", &["hstar-inequalities", "--json"]),
+    (
+        "cyclic-sieving",
+        &["cyclic-sieving", "--order", "4", "--json"],
+    ),
 ];
 
 #[test]

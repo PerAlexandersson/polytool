@@ -34,29 +34,28 @@ fn matrix_orbit_tool_checks_and_replays() {
     let Json(report) = server
         .matrix_orbit(Parameters(crate::requests::MatrixOrbitToolRequest {
             request: json!({"recurrence":recurrence}),
-            verify: false,
         }))
         .unwrap();
     assert_eq!(report["status"], "proved");
     let Json(replayed) = server
-        .matrix_orbit(Parameters(crate::requests::MatrixOrbitToolRequest {
-            request: json!(report),
-            verify: true,
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
         }))
         .unwrap();
     assert_eq!(replayed["verified"], true);
+    assert_eq!(replayed["status"], "proved");
     let mut changed = json!(report);
     changed["certificate"]["nonzero_supports"] = json!([]);
     assert!(server
-        .matrix_orbit(Parameters(crate::requests::MatrixOrbitToolRequest {
-            request: changed,
-            verify: true
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(changed),
+            ..Default::default()
         }))
         .is_err());
     assert!(server
         .matrix_orbit(Parameters(crate::requests::MatrixOrbitToolRequest {
             request: json!({"recurrence":{},"unknown":1}),
-            verify: false
         }))
         .is_err());
 }
@@ -327,7 +326,8 @@ fn hstar_inequalities_report_named_failures() {
         .unwrap();
     let item = &response.items[0];
     assert!(item.ok);
-    assert_eq!(item.all_applicable_hold, Some(false));
+    let item = item.value.as_ref().unwrap();
+    assert!(!item.all_applicable_hold);
     assert!(item.checks.iter().any(|check| {
         check.family == "Balletti-Higashitani" && check.applicable && !check.holds
     }));
@@ -731,8 +731,8 @@ fn find_recurrence_schema_is_flat_and_documents_every_control() {
         "coefficients",
         "expressions",
         "text",
-        "options",
         "include_code",
+        "representations",
         "skip_prefix",
         "min_recurrence_length",
         "max_recurrence_length",
@@ -772,7 +772,7 @@ fn find_recurrence_schema_is_flat_and_documents_every_control() {
 }
 
 #[test]
-fn flat_and_legacy_recurrence_controls_work_with_top_level_precedence() {
+fn flat_recurrence_controls_work_and_the_nested_options_object_is_gone() {
     let server = PolynomialToolsServer::new();
     let flat: FindRecurrenceRequest = serde_json::from_value(json!({
         "coefficients": [[1], [2], [4], [8], [16]],
@@ -784,38 +784,60 @@ fn flat_and_legacy_recurrence_controls_work_with_top_level_precedence() {
         "max_candidates": 1
     }))
     .unwrap();
-    let Json(flat_result) = server.find_recurrence(Parameters(flat)).unwrap();
+    let Json(flat_result) = server.find_recurrence_response(flat).unwrap();
     assert_eq!(flat_result.status, RecurrenceSearchStatus::Found);
     assert_eq!(flat_result.candidates_considered, Some(1));
+    assert!(FindRecurrenceRequest::default()
+        .effective_options()
+        .is_none());
 
-    let legacy: FindRecurrenceRequest = serde_json::from_value(json!({
+    // The legacy nested `options` object was removed; its fields are top-level.
+    let legacy = serde_json::from_value::<FindRecurrenceRequest>(json!({
         "coefficients": [[1], [2], [4], [8], [16]],
-        "options": {
-            "min_rec_len": 1,
-            "max_rec_len": 1,
-            "max_var_deg": 0,
-            "max_idx_deg": 0,
-            "max_diff_deg": 0,
-            "max_candidates": 1
-        }
+        "options": { "max_rec_len": 1 }
     }))
-    .unwrap();
-    let Json(legacy_result) = server.find_recurrence(Parameters(legacy)).unwrap();
-    assert_eq!(legacy_result.status, RecurrenceSearchStatus::Found);
+    .unwrap_err();
+    assert!(
+        legacy.to_string().contains("unknown field `options`"),
+        "{legacy}"
+    );
+}
 
-    let conflict: FindRecurrenceRequest = serde_json::from_value(json!({
-        "coefficients": [[1], [2], [4], [8], [16]],
-        "max_candidates": 1,
-        "max_rec_len": 1,
-        "options": { "max_candidates": 0, "max_rec_len": 7 }
-    }))
-    .unwrap();
-    let effective = conflict.effective_options().unwrap();
-    assert_eq!(effective.max_candidates, Some(1));
-    assert_eq!(effective.max_rec_len, Some(1));
-    let Json(conflict_result) = server.find_recurrence(Parameters(conflict)).unwrap();
-    assert_eq!(conflict_result.status, RecurrenceSearchStatus::Found);
-    assert_eq!(conflict_result.candidates_considered, Some(1));
+#[test]
+fn find_recurrence_dispatches_on_representations() {
+    let server = PolynomialToolsServer::new();
+    let request = FindRecurrenceRequest {
+        coefficients: Some(
+            [1, 2, 4, 8, 16]
+                .iter()
+                .map(|value| vec![RationalCoefficientInput::Integer(*value)])
+                .collect(),
+        ),
+        max_rec_len: Some(1),
+        max_var_deg: Some(0),
+        max_idx_deg: Some(0),
+        max_diff_deg: Some(0),
+        ..Default::default()
+    };
+    let Json(single) = server.find_recurrence(Parameters(request.clone())).unwrap();
+    let Json(typed) = server.find_recurrence_response(request.clone()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&single).unwrap(),
+        serde_json::to_value(&typed).unwrap()
+    );
+    assert_eq!(single["recurrence"], "P(n) = 2 P(n-1)");
+    let menu_request = FindRecurrenceRequest {
+        representations: Some(true),
+        ..request
+    };
+    let Json(menu) = server
+        .find_recurrence(Parameters(menu_request.clone()))
+        .unwrap();
+    let Json(report) = server
+        .find_recurrence_representations_report(menu_request)
+        .unwrap();
+    assert_eq!(menu, report);
+    assert_eq!(menu["schema"], "polytool.recurrence-representations.v1");
 }
 
 #[test]
@@ -834,7 +856,7 @@ fn compact_recurrence_is_default_and_explicit_code_restores_exports() {
     let mut full_request = request();
     full_request["include_code"] = json!(true);
     let full: FindRecurrenceRequest = serde_json::from_value(full_request).unwrap();
-    let Json(full) = server.find_recurrence(Parameters(full)).unwrap();
+    let Json(full) = server.find_recurrence_response(full).unwrap();
     assert!(full.recurrence.is_some());
     assert!(full.latex.is_some());
     assert!(full.mathematica.is_some());
@@ -848,7 +870,7 @@ fn compact_recurrence_is_default_and_explicit_code_restores_exports() {
         .unwrap()
         .remove("include_code");
     let compact: FindRecurrenceRequest = serde_json::from_value(compact_request).unwrap();
-    let Json(compact) = server.find_recurrence(Parameters(compact)).unwrap();
+    let Json(compact) = server.find_recurrence_response(compact).unwrap();
     assert!(compact.recurrence.is_some());
     assert!(compact.latex.is_some());
     assert!(compact.unknowns.is_some());
@@ -873,7 +895,7 @@ fn recurrence_records_chain_into_every_consumer_as_object_or_text() {
             [1, 57, 302, 302, 57, 1], [1, 120, 1191, 2416, 1191, 120, 1]]
     }))
     .unwrap();
-    let Json(found) = server.find_recurrence(Parameters(find)).unwrap();
+    let Json(found) = server.find_recurrence_response(find).unwrap();
     let record = found
         .recurrence_json
         .expect("the record is returned by default");
@@ -914,18 +936,20 @@ fn recurrence_spaces_tool_certifies_and_replays() {
         .unwrap();
     assert_eq!(report["schema"], "polytool.recurrence-spaces.v1");
     let Json(checked) = server
-        .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
             expected_request: Some(request.clone()),
+            report_id: None,
         }))
         .unwrap();
     assert_eq!(checked["verified_completed_claims"], true);
     let mut wrong = request.clone();
     wrong["domain_start"] = json!(1);
     assert!(server
-        .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-            report: json!(report),
-            expected_request: Some(wrong)
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            expected_request: Some(wrong),
+            report_id: None,
         }))
         .is_err());
     let mut excessive = request;
@@ -951,9 +975,10 @@ fn recurrence_spaces_indexed_automatic_and_leader_coverage() {
     assert!(report["results"][0]["automatic_degree_bound"].is_object());
     assert!(report["results"][0]["leader_coverage"].is_object());
     let Json(checked) = server
-        .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
             expected_request: Some(request),
+            report_id: None,
         }))
         .unwrap();
     assert_eq!(checked["verified_completed_claims"], true);
@@ -978,18 +1003,20 @@ fn recurrence_spaces_factorial_rescaling_certifies_and_binds_power() {
         "(2 + n) Q[n+2] = (-1 - n) Q[n+0] + (3 + 2n + X) Q[n+1]"
     );
     let Json(checked) = server
-        .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
             expected_request: Some(request.clone()),
+            report_id: None,
         }))
         .unwrap();
     assert_eq!(checked["verified_completed_claims"], true);
     let mut other = request;
     other["coefficient_rescaling"]["power"] = json!(2);
     assert!(server
-        .verify_recurrence_spaces(Parameters(VerifyRecurrenceSpacesToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
             expected_request: Some(other),
+            report_id: None,
         }))
         .is_err());
 }
@@ -1006,7 +1033,7 @@ fn recurrence_representations_tool_uses_shared_schema_and_global_budget() {
         }))
         .unwrap();
         let Json(report) = server
-            .find_recurrence_representations(Parameters(input))
+            .find_recurrence_representations_report(input)
             .unwrap();
         assert_eq!(report["schema"], "polytool.recurrence-representations.v1");
         assert_eq!(report["configurations_considered"], limit);
@@ -1048,7 +1075,7 @@ fn recurrence_input_exclusivity_remains_runtime_validated() {
 fn recurrence_search_examples() {
     let server = PolynomialToolsServer::new();
     let Json(geometric) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: Some(vec![
                 coeffs(&[1]),
@@ -1060,9 +1087,8 @@ fn recurrence_search_examples() {
             coefficients: None,
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(geometric.recurrence.as_deref(), Some("P(n) = 2 P(n-1)"));
     assert!(geometric
@@ -1093,7 +1119,7 @@ fn recurrence_search_examples() {
     );
 
     let Json(fibonacci) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: None,
             coefficients: Some(vec![
@@ -1106,9 +1132,8 @@ fn recurrence_search_examples() {
             ]),
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(
         fibonacci.recurrence.as_deref(),
@@ -1116,7 +1141,7 @@ fn recurrence_search_examples() {
     );
 
     let Json(expression_geometric) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: None,
             coefficients: None,
@@ -1128,9 +1153,8 @@ fn recurrence_search_examples() {
                 "16".to_string(),
             ]),
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(
         expression_geometric.recurrence.as_deref(),
@@ -1138,7 +1162,7 @@ fn recurrence_search_examples() {
     );
 
     let Json(rational_geometric) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: None,
             coefficients: Some(vec![
@@ -1150,9 +1174,8 @@ fn recurrence_search_examples() {
             ]),
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(
         rational_geometric.recurrence.as_deref(),
@@ -1162,7 +1185,7 @@ fn recurrence_search_examples() {
     let large = "1267650600228229401496703205376";
     let double_large = "2535301200456458802993406410752";
     let Json(large_geometric) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: None,
             coefficients: Some(vec![
@@ -1180,9 +1203,8 @@ fn recurrence_search_examples() {
             ]),
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(
         large_geometric.recurrence.as_deref(),
@@ -1194,7 +1216,7 @@ fn recurrence_search_examples() {
         .is_some_and(|sage| sage.contains(large)));
 
     let Json(alternating) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: None,
             coefficients: Some(vec![
@@ -1209,18 +1231,13 @@ fn recurrence_search_examples() {
             ]),
             expressions: None,
             text: None,
-            options: Some(
-                serde_json::from_value(json!({
-                    "try_alternating_sign": true,
-                    "max_rec_len": 1,
-                    "max_var_deg": 0,
-                    "max_idx_deg": 0,
-                    "max_diff_deg": 0
-                }))
-                .unwrap(),
-            ),
+            try_alternating_sign: Some(true),
+            max_rec_len: Some(1),
+            max_var_deg: Some(0),
+            max_idx_deg: Some(0),
+            max_diff_deg: Some(0),
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(
         alternating.recurrence.as_deref(),
@@ -1240,15 +1257,14 @@ fn recurrence_search_examples() {
         coeffs(&[1, 26, 66, 26, 1]),
     ];
     let Json(eulerian_result) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: Some(eulerian),
             coefficients: None,
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert!(eulerian_result.found);
 
@@ -1258,7 +1274,6 @@ fn recurrence_search_examples() {
         coefficients: Some(vec![vec![1.into()], vec![2.into()], vec![4.into()]]),
         expressions: None,
         text: None,
-        options: None,
         ..Default::default()
     })
     .unwrap_err();
@@ -1279,40 +1294,32 @@ fn recurrence_candidate_budget_has_distinct_mcp_outcomes() {
         ]),
         expressions: None,
         text: None,
-        options: None,
         ..Default::default()
     };
 
     let mut zero_budget = fibonacci();
-    zero_budget.options = Some(
-        serde_json::from_value(json!({ "max_candidates": 0 })).expect("valid recurrence options"),
-    );
-    let Json(exhausted) = server.find_recurrence(Parameters(zero_budget)).unwrap();
+    zero_budget.max_candidates = Some(0);
+    let Json(exhausted) = server.find_recurrence_response(zero_budget).unwrap();
     assert_eq!(exhausted.status, RecurrenceSearchStatus::BudgetExhausted);
     assert!(!exhausted.found);
     assert_eq!(exhausted.candidates_considered, Some(0));
     assert_eq!(exhausted.candidates_tried, Some(0));
 
     let mut exact_space = fibonacci();
-    exact_space.options = Some(
-        serde_json::from_value(json!({
-            "max_candidates": 1,
-            "min_rec_len": 1,
-            "max_rec_len": 1,
-            "max_var_deg": 0,
-            "max_idx_deg": 0,
-            "max_diff_deg": 0,
-            // A one-candidate space: no left-hand variants.
-            "try_laurent": false
-        }))
-        .expect("valid recurrence options"),
-    );
-    let Json(not_found) = server.find_recurrence(Parameters(exact_space)).unwrap();
+    // A one-candidate space: no left-hand variants.
+    exact_space.max_candidates = Some(1);
+    exact_space.min_rec_len = Some(1);
+    exact_space.max_rec_len = Some(1);
+    exact_space.max_var_deg = Some(0);
+    exact_space.max_idx_deg = Some(0);
+    exact_space.max_diff_deg = Some(0);
+    exact_space.try_laurent = Some(false);
+    let Json(not_found) = server.find_recurrence_response(exact_space).unwrap();
     assert_eq!(not_found.status, RecurrenceSearchStatus::NotFound);
     assert_eq!(not_found.candidates_considered, Some(1));
 
     let Json(found) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             polynomials: None,
             coefficients: Some(vec![
                 vec![1.into()],
@@ -1323,12 +1330,9 @@ fn recurrence_candidate_budget_has_distinct_mcp_outcomes() {
             ]),
             expressions: None,
             text: None,
-            options: Some(
-                serde_json::from_value(json!({ "max_candidates": 1 }))
-                    .expect("valid recurrence options"),
-            ),
+            max_candidates: Some(1),
             ..Default::default()
-        }))
+        })
         .unwrap();
     assert_eq!(found.status, RecurrenceSearchStatus::Found);
     assert_eq!(found.candidates_considered, Some(1));
@@ -1471,7 +1475,6 @@ fn mcp_rejects_oversized_polynomial_and_recurrence_inputs() {
         ]),
         expressions: None,
         text: None,
-        options: None,
         ..Default::default()
     };
     assert!(format!(
@@ -1524,15 +1527,14 @@ fn mcp_bounds_generation_and_reports_exact_conversion_errors() {
     );
 
     let Json(found) = server
-        .find_recurrence(Parameters(FindRecurrenceRequest {
+        .find_recurrence_response(FindRecurrenceRequest {
             include_code: Some(true),
             polynomials: Some(vec![coeffs(&[1]), coeffs(&[2]), coeffs(&[4]), coeffs(&[8])]),
             coefficients: None,
             expressions: None,
             text: None,
-            options: None,
             ..Default::default()
-        }))
+        })
         .unwrap();
     let recurrence_json = found.recurrence_json.expect("small recurrence found");
     let too_many_rows =
@@ -1938,8 +1940,9 @@ fn recurrence_transform_tool_attaches_root_domain_and_enclosures() {
         .iter()
         .any(|c| c["evidence"] == "completed_recurrence_induction"));
     let Json(checked) = server
-        .verify_recurrence_transform(Parameters(VerifyRecurrenceTransformToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
         }))
         .unwrap();
     assert_eq!(checked["verified"], true);
@@ -1976,16 +1979,18 @@ fn recurrence_transform_tool_transports_and_replays() {
     assert_eq!(report["transported"]["evidence"], "transported_identity");
     assert_eq!(report["independent_search"]["evidence"], "finite_fit");
     let Json(checked) = server
-        .verify_recurrence_transform(Parameters(VerifyRecurrenceTransformToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
         }))
         .unwrap();
     assert_eq!(checked["verified"], true);
     let mut tampered = json!(report);
     tampered["row_origin"] = json!(0);
     assert!(server
-        .verify_recurrence_transform(Parameters(VerifyRecurrenceTransformToolRequest {
-            report: tampered,
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(tampered),
+            ..Default::default()
         }))
         .is_err());
     let mut excessive = request;
@@ -2015,8 +2020,9 @@ fn recurrence_implicit_tools_transport_assess_and_replay() {
         "D Q[n+1] - D Q[n] - Q[n] = 0"
     );
     let Json(checked) = server
-        .verify_recurrence_implicit(Parameters(VerifyRecurrenceImplicitToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
         }))
         .unwrap();
     assert_eq!(checked["verified"], true);
@@ -2031,8 +2037,9 @@ fn recurrence_implicit_tools_transport_assess_and_replay() {
     let mut tampered = json!(report);
     tampered["row_origin"] = json!(1);
     assert!(server
-        .verify_recurrence_implicit(Parameters(VerifyRecurrenceImplicitToolRequest {
-            report: tampered,
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(tampered),
+            ..Default::default()
         }))
         .is_err());
     let mut excessive = request;
@@ -2072,19 +2079,19 @@ fn representation_search_tools_round_trip_and_replay() {
         serde_json::from_value(json!(report)).unwrap();
     assert_eq!(json!(parsed), json!(report));
     let Json(checked) = server
-        .verify_recurrence_representation_search(Parameters(
-            VerifyRecurrenceRepresentationSearchToolRequest {
-                report: json!(report),
-            },
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
+        }))
         .unwrap();
     assert_eq!(checked["verified"], true);
     let mut tampered = json!(report);
     tampered["representations"][1]["states"][2][0][1] = json!("3");
     assert!(server
-        .verify_recurrence_representation_search(Parameters(
-            VerifyRecurrenceRepresentationSearchToolRequest { report: tampered }
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(tampered),
+            ..Default::default()
+        }))
         .is_err());
     let mut excessive = request;
     excessive["limits"] = json!({"max_depth": 100});
@@ -2321,19 +2328,19 @@ fn implicit_search_tools_find_replay_and_reject_tampering() {
         "equivalent_description"
     );
     let Json(checked) = server
-        .verify_implicit_relation_search(Parameters(
-            crate::requests::VerifyImplicitRelationSearchToolRequest {
-                report: json!(report),
-            },
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
+        }))
         .unwrap();
     assert_eq!(checked["verified"], true);
     let mut tampered = json!(report);
     tampered["rows"][3][1] = json!("5");
     assert!(server
-        .verify_implicit_relation_search(Parameters(
-            crate::requests::VerifyImplicitRelationSearchToolRequest { report: tampered }
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(tampered),
+            ..Default::default()
+        }))
         .is_err());
     let mut excessive = request;
     excessive["limits"] = json!({"max_rows": 100000});
@@ -2374,8 +2381,9 @@ fn gamma_transport_and_implicit_root_domain_tools() {
         .iter()
         .any(|c| c["evidence"] == "certified_family_invariant"));
     let Json(checked) = server
-        .verify_recurrence_implicit(Parameters(VerifyRecurrenceImplicitToolRequest {
-            report: json!(report),
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
         }))
         .unwrap();
     assert_eq!(checked["verified"], true);
@@ -2409,20 +2417,20 @@ fn vector_representations_and_gamma_systems_through_the_mcp_tools() {
         .any(|d| d.kind == "transported_vector_system"
             && d.label == "equivalent_generating_description"));
     let Json(checked) = server
-        .verify_recurrence_representation_search(Parameters(
-            VerifyRecurrenceRepresentationSearchToolRequest {
-                report: json!(report),
-            },
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
+        }))
         .unwrap();
     assert_eq!(checked["verified"], true);
     let mut tampered = json!(report);
     tampered["representations"][node.id]["steps"][0]["vector_transport"]["checked_transitions"] =
         json!(0);
     assert!(server
-        .verify_recurrence_representation_search(Parameters(
-            VerifyRecurrenceRepresentationSearchToolRequest { report: tampered }
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(tampered),
+            ..Default::default()
+        }))
         .is_err());
 
     // A rank-two gamma transport: the two-relation system.
@@ -2973,8 +2981,8 @@ fn renamed_request_fields_accept_old_and_new_names() {
         serde_json::to_value(&old).unwrap()
     );
     let server = PolynomialToolsServer::new();
-    let Json(new_result) = server.find_recurrence(Parameters(new)).unwrap();
-    let Json(old_result) = server.find_recurrence(Parameters(old)).unwrap();
+    let Json(new_result) = server.find_recurrence_response(new).unwrap();
+    let Json(old_result) = server.find_recurrence_response(old).unwrap();
     assert_eq!(
         serde_json::to_value(&new_result).unwrap(),
         serde_json::to_value(&old_result).unwrap()
@@ -3052,7 +3060,7 @@ fn successful_responses_contain_every_required_schema_property() {
         "max_derivative_order": 0
     }))
     .unwrap();
-    let Json(found) = server.find_recurrence(Parameters(request)).unwrap();
+    let Json(found) = server.find_recurrence_response(request).unwrap();
     assert!(found.parse_errors.is_empty());
     assert_required_properties_present(&found);
     let schema = serde_json::to_value(schemars::schema_for!(
@@ -3061,29 +3069,13 @@ fn successful_responses_contain_every_required_schema_property() {
     .unwrap();
     let required = schema["required"].as_array().cloned().unwrap_or_default();
     assert!(!required.contains(&json!("parse_errors")));
-    for (schema, fields) in [
-        (
-            serde_json::to_value(schemars::schema_for!(
-                crate::responses::CheckPolynomialFamilyResponse
-            ))
-            .unwrap(),
-            &["parse_errors", "consecutive_pairs"][..],
-        ),
-        (
-            serde_json::to_value(schemars::schema_for!(
-                crate::responses::HStarInequalitiesItem
-            ))
-            .unwrap(),
-            &["checks"][..],
-        ),
-        (
-            serde_json::to_value(schemars::schema_for!(
-                crate::responses::CyclicSievingReportItem
-            ))
-            .unwrap(),
-            &["checks"][..],
-        ),
-    ] {
+    for (schema, fields) in [(
+        serde_json::to_value(schemars::schema_for!(
+            crate::responses::CheckPolynomialFamilyResponse
+        ))
+        .unwrap(),
+        &["parse_errors", "consecutive_pairs"][..],
+    )] {
         let required = schema["required"].as_array().cloned().unwrap_or_default();
         for field in fields {
             assert!(
@@ -3128,7 +3120,7 @@ fn recurrence_presentations_share_seeds_normalization_and_checked_lean() {
         "max_index_degree":0, "max_derivative_order":0, "lean_name":"Rows"
     }))
     .unwrap();
-    let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+    let Json(response) = server.find_recurrence_response(request).unwrap();
     let nested: serde_json::Value = response.recurrence_json.clone().unwrap();
     assert_eq!(nested["presentation"]["start_index"], 2);
     assert_eq!(nested["initial_polynomials"].as_array().unwrap().len(), 1);
@@ -3145,7 +3137,7 @@ fn recurrence_presentations_share_seeds_normalization_and_checked_lean() {
         "include_code":true, "coefficients":[[1],[2],[4]], "lean_name":"Bad Name"
     }))
     .unwrap();
-    assert!(server.find_recurrence(Parameters(invalid)).is_err());
+    assert!(server.find_recurrence_response(invalid).is_err());
 }
 
 #[test]
@@ -3161,7 +3153,7 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
             source["lean_name"] = json!(name);
         }
         let request: FindRecurrenceRequest = serde_json::from_value(source.clone()).unwrap();
-        let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+        let Json(response) = server.find_recurrence_response(request).unwrap();
         let record: serde_json::Value = response.recurrence_json.clone().unwrap();
         assert!(record["presentation"].is_object());
         assert!(record["normalized_recurrence"].is_object());
@@ -3173,7 +3165,7 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
 
         let request: FindRecurrenceRequest = serde_json::from_value(source.clone()).unwrap();
         let Json(menu) = server
-            .find_recurrence_representations(Parameters(request))
+            .find_recurrence_representations_report(request)
             .unwrap();
         let entries = menu["representations"].as_array().unwrap();
         assert!(!entries.is_empty());
@@ -3190,7 +3182,7 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
         }
         source["include_code"] = json!(false);
         let request: FindRecurrenceRequest = serde_json::from_value(source).unwrap();
-        let Json(compact) = server.find_recurrence(Parameters(request)).unwrap();
+        let Json(compact) = server.find_recurrence_response(request).unwrap();
         let compact = serde_json::to_value(compact).unwrap();
         assert!(compact.get("lean").is_none());
         assert!(compact.get("lean_reason").is_none());
@@ -3226,7 +3218,7 @@ fn recurrence_lean_refusal_requires_an_explicit_name() {
             source["lean_name"] = json!(name);
         }
         let request: FindRecurrenceRequest = serde_json::from_value(source).unwrap();
-        let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+        let Json(response) = server.find_recurrence_response(request).unwrap();
         let record: serde_json::Value = response.recurrence_json.clone().unwrap();
         assert!(record.get("lean").is_none());
         assert_eq!(record.get("lean_reason").is_some(), name.is_some());
@@ -3246,7 +3238,7 @@ fn recurrence_code_exports_keep_extended_seeds_and_fitted_scaling() {
             [-1,-3,-2,2,3,1],[-1,-4,-5,0,5,4,1],[-1,-5,-9,-5,5,9,5,1]]
     }))
     .unwrap();
-    let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+    let Json(response) = server.find_recurrence_response(request).unwrap();
     let record: serde_json::Value = response.recurrence_json.clone().unwrap();
     assert_eq!(record["initial_polynomials"].as_array().unwrap().len(), 2);
     let python = response.python.unwrap();
@@ -3266,7 +3258,7 @@ fn recurrence_code_exports_keep_extended_seeds_and_fitted_scaling() {
         "include_code":true, "coefficients":[["1"],["1/2"],["1/4"],["1/8"],["1/16"],["1/32"]]
     }))
     .unwrap();
-    let Json(response) = server.find_recurrence(Parameters(request)).unwrap();
+    let Json(response) = server.find_recurrence_response(request).unwrap();
     assert_eq!(response.recurrence.as_deref(), Some("P(n) = 1/2 P(n-1)"));
     assert!(response.latex.unwrap().contains("$2 P_{n} = P_{n-1}"));
 }
@@ -3311,30 +3303,33 @@ fn interlacing_refinement_tool_checks_replays_and_rejects_tampering() {
         .discover_interlacing_refinements(Parameters(
             crate::requests::InterlacingRefinementToolRequest {
                 request: json!({"recurrence":recurrence,"limits":{"maximum_candidates":1}}),
-                verify: false,
             },
         ))
         .unwrap();
     assert_eq!(report["status"], "proved");
     let Json(replay) = server
-        .discover_interlacing_refinements(Parameters(
-            crate::requests::InterlacingRefinementToolRequest {
-                request: json!(report),
-                verify: true,
-            },
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(json!(report)),
+            ..Default::default()
+        }))
         .unwrap();
     assert_eq!(replay["verified"], true);
+    assert_eq!(replay["schema"], "polytool.interlacing-refinement.v1");
     let mut modified = json!(report);
     modified["candidates"][0]["initial_invariant"] = json!(false);
     assert!(server
-        .discover_interlacing_refinements(Parameters(
-            crate::requests::InterlacingRefinementToolRequest {
-                request: modified,
-                verify: true
-            }
-        ))
+        .verify_report(Parameters(VerifyReportRequest {
+            report: Some(modified),
+            ..Default::default()
+        }))
         .is_err());
+    // The former `verify` switch of the discovery tool is gone.
+    assert!(
+        serde_json::from_value::<crate::requests::InterlacingRefinementToolRequest>(
+            json!({"request": {}, "verify": true})
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -3389,6 +3384,33 @@ fn tool_help_answers_for_every_listed_tool() {
         }))
         .unwrap();
     assert_eq!(plain["input_schema"]["type"], "object");
+    // Descriptions are capped; a request grammar lives in its tool_help page.
+    for tool in &tools {
+        let description = tool.description.as_deref().unwrap_or("");
+        assert!(
+            description.len() <= 600,
+            "{}: {}",
+            tool.name,
+            description.len()
+        );
+        if let Some(page) = crate::tool_help::page(&tool.name) {
+            assert!(page.len() > description.len(), "{}", tool.name);
+            assert!(description.contains("tool_help"), "{}", tool.name);
+            let Json(help) = server
+                .tool_help(Parameters(crate::requests::ToolHelpRequest {
+                    tool: tool.name.to_string(),
+                }))
+                .unwrap();
+            assert_eq!(help["help"], page);
+        }
+    }
+    for name in [
+        "transform_recurrence",
+        "search_implicit_relations",
+        "matrix_orbit",
+    ] {
+        assert!(crate::tool_help::page(name).is_some(), "{name}");
+    }
     let unknown = server
         .tool_help(Parameters(crate::requests::ToolHelpRequest {
             tool: "no_such_tool".into(),

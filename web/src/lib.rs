@@ -3,12 +3,12 @@
 use num_bigint::BigInt;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
+use polytool::row_checks::polynomial_property_verdicts_bigint_coeffs;
 use polytool::*;
 use polytool_json::{FromJson, ToJson};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
-mod oeis_text;
 mod transforms;
 
 /// The `Display` text of an error, for the exports' `Result<_, String>` plumbing.
@@ -26,6 +26,7 @@ struct PolyProps {
     degree: usize,
     coefficients: Vec<String>,
     real_rooted: bool,
+    simple_roots: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     distinct_real_roots: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -40,6 +41,7 @@ struct PolyProps {
     gamma_positive: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     gamma_coefficients: Option<Vec<String>>,
+    unimodal: bool,
     log_concave: bool,
     ultra_log_concave: bool,
 }
@@ -264,7 +266,10 @@ fn parse_coefficient_array_json(input: &str) -> Result<Vec<BigInt>, String> {
 // WASM exports
 // ---------------------------------------------------------------------------
 
-/// Real-rootedness, root counts, gamma-positivity and log-concavity of each input polynomial, as JSON.
+/// The property verdicts of each input polynomial (the library's
+/// `polynomial_property_verdicts_bigint_coeffs`, the verdict set of `polytool
+/// properties` and the MCP tool `polynomial_properties`), with root counts for a
+/// single polynomial, as JSON.
 #[wasm_bindgen]
 pub fn check_properties(input: &str) -> String {
     let mut results: Vec<serde_json::Value> = Vec::new();
@@ -290,23 +295,26 @@ pub fn check_properties(input: &str) -> String {
                         squarefree_degree,
                     )
                 });
+                let verdicts = polynomial_property_verdicts_bigint_coeffs(c);
                 let props = PolyProps {
                     polynomial: format_poly_bigint_coeffs(c),
                     degree: deg,
                     coefficients: decimal_coefficients(c),
-                    real_rooted: root_counts.is_some_and(|counts| counts.0 == counts.4)
-                        || (!include_root_counts && is_real_rooted_bigint_coeffs(c)),
+                    real_rooted: verdicts.real_rooted,
+                    simple_roots: verdicts.simple_roots,
                     distinct_real_roots: root_counts.map(|counts| counts.0),
                     positive_real_roots: root_counts.map(|counts| counts.1),
                     negative_real_roots: root_counts.map(|counts| counts.2),
                     zero_is_root: root_counts.map(|counts| counts.3),
                     squarefree_degree: root_counts.map(|counts| counts.4),
-                    palindromic: is_palindromic_ignoring_initial_zeros_bigint_coeffs(c),
-                    gamma_positive: is_gamma_positive_ignoring_initial_zeros_bigint_coeffs(c),
-                    gamma_coefficients: gamma_coefficients_ignoring_initial_zeros_bigint_coeffs(c)
+                    palindromic: verdicts.palindromic,
+                    gamma_positive: verdicts.gamma_positive,
+                    gamma_coefficients: verdicts
+                        .gamma_coefficients
                         .map(|coefficients| decimal_coefficients(&coefficients)),
-                    log_concave: is_log_concave_bigint_coeffs(c),
-                    ultra_log_concave: is_ultra_log_concave_bigint_coeffs(c),
+                    unimodal: verdicts.unimodal,
+                    log_concave: verdicts.log_concave,
+                    ultra_log_concave: verdicts.ultra_log_concave,
                 };
                 results.push(serde_json::to_value(&props).unwrap());
             }
@@ -511,33 +519,6 @@ pub fn find_recurrence_spaces(request_json: &str) -> String {
     }
 }
 
-/// Replay the completed claims under the report's embedded assumptions.
-#[wasm_bindgen]
-pub fn verify_recurrence_spaces(report_json: &str) -> String {
-    let run = || -> Result<serde_json::Value, String> {
-        if report_json.len() > 1_048_576 {
-            return Err("recurrence-space report exceeds 1 MiB".into());
-        }
-        let report: polytool::recurrence::RecurrenceSpaces =
-            polytool::recurrence::RecurrenceSpaces::from_json_str(report_json)
-                .map_err(error_text)?;
-        report
-            .request
-            .limits
-            .check_ceiling(&Default::default())
-            .map_err(error_text)?;
-        polytool::recurrence::verify_recurrence_spaces(&report.request, &report)
-            .map_err(error_text)?;
-        Ok(
-            serde_json::json!({"verified_completed_claims":true,"incomplete_shapes":report.results.iter().filter(|r|r.certificate.is_none()).count()}),
-        )
-    };
-    match run() {
-        Ok(value) => value.to_string(),
-        Err(error) => serde_json::json!({"error":error}).to_string(),
-    }
-}
-
 /// Generate rows (at most 1000) from a recurrence given as JSON; returns them as JSON.
 #[wasm_bindgen]
 pub fn generate_recurrence_rows(recurrence_json: &str, total_rows: usize) -> String {
@@ -715,7 +696,7 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&report).unwrap();
         assert_eq!(value["results"][0]["evidence"], "conditional_on_source");
         let checked: serde_json::Value =
-            serde_json::from_str(&super::verify_recurrence_spaces(&report)).unwrap();
+            serde_json::from_str(&crate::transforms::verify_report(&report)).unwrap();
         assert_eq!(checked["verified_completed_claims"], true);
         let mut excessive: serde_json::Value = serde_json::from_str(request).unwrap();
         excessive["limits"] = serde_json::json!({"max_columns":1000000});
@@ -730,7 +711,7 @@ mod tests {
         assert!(value["results"][0]["propagation"].is_object());
         assert!(value["results"][0]["leader_coverage"].is_object());
         let checked: serde_json::Value =
-            serde_json::from_str(&super::verify_recurrence_spaces(&report)).unwrap();
+            serde_json::from_str(&crate::transforms::verify_report(&report)).unwrap();
         assert_eq!(checked["verified_completed_claims"], true);
     }
     use super::{
@@ -739,6 +720,40 @@ mod tests {
     };
     use num_bigint::BigInt;
     use serde_json::Value;
+
+    #[test]
+    fn property_verdicts_are_the_cli_and_mcp_wire_verdicts() {
+        let rows = "1, 4, 1\n1, 0, 1\n0, 0, 1, 2\n1, 3, 1, 3, 1\n2, -3, 1\n7\n\
+                    1, 9007199254740993, 1\n1, 2, 3, 2, 1";
+        let web: Value = serde_json::from_str(&check_properties(rows)).unwrap();
+        for (index, line) in rows.lines().enumerate() {
+            let coefficients: Vec<BigInt> = line
+                .split(',')
+                .map(|part| part.trim().parse().unwrap())
+                .collect();
+            let wire = serde_json::to_value(
+                polytool::wire::PolynomialProperties::check_bigint_coeffs(&coefficients),
+            )
+            .unwrap();
+            for key in [
+                "real_rooted",
+                "simple_roots",
+                "palindromic",
+                "gamma_positive",
+                "unimodal",
+                "log_concave",
+                "ultra_log_concave",
+            ] {
+                assert_eq!(web[index][key], wire[key], "row {index} {key}");
+            }
+            let gamma = web[index].get("gamma_coefficients").cloned();
+            assert_eq!(
+                gamma.unwrap_or(Value::Null),
+                wire["gamma_coefficients"],
+                "row {index}"
+            );
+        }
+    }
 
     #[test]
     fn representation_export_preserves_exact_coefficients_and_rejects_bad_rows() {

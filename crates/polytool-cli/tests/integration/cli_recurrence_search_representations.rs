@@ -5,7 +5,7 @@ use polytool::recurrence::{verify_representation_search, RepresentationSearchRep
 use crate::common::run_polytool_subcommand;
 
 fn call(args: &[&str], input: &str) -> std::process::Output {
-    run_polytool_subcommand("recurrence-search-representations", args, input)
+    run_polytool_subcommand(&["recurrence", "search-representations"], args, input)
 }
 
 const FACTORIAL_BINOMIAL: &str = r#"{"oeis_id":"A007318","row_count":10,

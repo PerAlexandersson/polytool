@@ -7,39 +7,85 @@ the version. Simple per-polynomial reports (real-rooted, interlacing,
 properties, gamma-expansion, ...) have the shape {"items": [...]} without a
 schema key.
 
-  polytool.commands.v1                     polytool help --json
-  polytool.recurrence.v1                   recurrence --json (a found recurrence)
-  polytool.recurrence-representations.v1   recurrence --representations --json
-  polytool.recurrence-spaces.v1            recurrence --space / --verify-space
-  polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,
-                                           recurrence theorems
-  polytool.recurrence-leading-coefficient.v1  recurrence degree
-  polytool.recurrence-proof-discovery.v1   recurrence prove
-  polytool.bkw-certification.v1           bkw certify (exact, replayable)
-  polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry
-  polytool.recurrence-real-rootedness-theorem.v1  recurrence prove reports
-  polytool.recurrence-veronese-lifts.v1    recurrence veronese-lifts
-  polytool.recurrence-veronese-certificate.v1  recurrence veronese-lifts
-  polytool.recurrence-transform.v1         recurrence transform
-  polytool.recurrence-implicit.v1          recurrence implicit
-  polytool.recurrence-implicit-search.v1   recurrence implicit --search
-  polytool.recurrence-representation-search.v1  recurrence search-representations
-  polytool.image_recurrence.v1             implicit image rules
-  polytool.recurrence-*-lift(s).v1         lift searches and certificates
-  polytool.root-enclosures.v1              root-enclosures
-  polytool.oeis-catalog.v1                 oeis list --json, oeis info --json
-  polytool.oeis-rows.v1                    oeis generate --json
-  polytool.recurrence-rows.v1              recurrence generate --json (named only in
-                                           exact binary containers; the JSON has
-                                           no schema key)
-  polytool.oeis-text.v1                    recurrence generate --format oeis-json
-  polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence
-  polytool.brenti-recognize.v1             brenti-recognize --json
-  polytool.pf-network.v1                   pf-network --json
-  polytool.left-production.v1              left-production --json
-  polytool.tnn-network.v1                  tnn-network --json
-  polytool.pf-pencil.v1                    pf-pencil --json
-  polytool.bench.real-rootedness.v2        bench real-rootedness --json
+`polytool verify` replays every report marked `replay` below, dispatching on its
+schema; the MCP tool verify_report and the web page replay those marked `MCP,
+web` through the same registry. The --verify switches of the producing commands
+are aliases of `polytool verify`.
+
+  polytool.commands.v1
+      help --json
+  polytool.recurrence.v1
+      recurrence find --json; MCP find_recurrence
+  polytool.recurrence-representations.v1
+      recurrence find --representations --json; MCP find_recurrence
+  polytool.recurrence-spaces.v1
+      recurrence spaces; MCP find_recurrence_spaces; replay: CLI, MCP, web
+  polytool.recurrence-theorems.v1
+      recurrence theorems; MCP recurrence_theorems; replay: CLI, MCP, web
+  polytool.recurrence-leading-coefficient.v1
+      recurrence degree; replay: CLI
+  polytool.recurrence-proof-discovery.v1
+      recurrence prove; MCP discover_recurrence_proofs; replay: CLI, MCP, web
+  polytool.recurrence-proof-summary.v1
+      MCP discover_recurrence_proofs
+  polytool.bkw-certification.v1
+      bkw certify; MCP bkw_certify; replay: CLI
+  polytool.effective-bkw.v1
+      bkw effective; replay: CLI
+  polytool.bkw-dominance.v1
+      bkw dominance; MCP bkw_dominance
+  polytool.recurrence-veronese-lifts.v1
+      recurrence veronese-lifts; MCP find_veronese_section_lifts
+  polytool.recurrence-veronese-certificate.v1
+      recurrence veronese-lifts; MCP certify_veronese_section_lift
+  polytool.recurrence-transform.v1
+      recurrence transform; MCP transform_recurrence; replay: CLI, MCP, web
+  polytool.recurrence-implicit.v1
+      recurrence implicit; MCP transform_recurrence_implicit; replay: CLI, MCP, web
+  polytool.recurrence-implicit-search.v1
+      recurrence implicit --search; MCP search_implicit_relations; replay: CLI, MCP, web
+  polytool.recurrence-representation-search.v1
+      recurrence search-representations; MCP search_recurrence_representations; replay: CLI, MCP, web
+  polytool.root-enclosures.v1
+      root-enclosures; MCP exact_root_enclosures; replay: CLI, MCP, web
+  polytool.interlacing-refinement.v1
+      interlacing-refine; MCP discover_interlacing_refinements; replay: CLI, MCP, web
+  polytool.matrix-orbit.v1
+      matrix-orbit; MCP matrix_orbit; replay: CLI, MCP, web
+  polytool.exp-rows.v1
+      exp-rows --json; MCP generate_exponential_rows; replay: CLI
+  polytool.stability.v1
+      stability --format full; MCP stability_univariate; replay: CLI
+  polytool.oeis-catalog.v1
+      oeis list --json, oeis info --json; MCP list_oeis_sequences
+  polytool.oeis-rows.v1
+      oeis generate --json; MCP generate_oeis_rows
+  polytool.oeis-text.v1
+      recurrence generate --format oeis-json
+  polytool.oeis-add.v1
+      oeis add
+  polytool.oeis-check.v1
+      oeis check
+  polytool.oeis-evidence.v1
+      oeis evidence
+  polytool.brenti-recognize.v1
+      brenti-recognize --json; MCP recognize_brenti_strip_digraph
+  polytool.pf-network.v1
+      pf-network --json; MCP recognize_pf_network
+  polytool.left-production.v1
+      left-production --json; MCP check_left_production_matrix
+  polytool.tnn-network.v1
+      tnn-network --json; MCP check_tnn_network
+  polytool.pf-pencil.v1
+      pf-pencil --json
+  polytool.bench.real-rootedness.v2
+      bench real-rootedness --json
+
+Nested certificates (polytool.recurrence-real-rootedness-theorem.v1,
+polytool.toeplitz-region-certificate.v1, polytool.image_recurrence.v1 and the
+polytool.recurrence-*-lift(s).v1 lift reports) are replayed with the report that
+contains them. polytool.recurrence-rows.v1 (recurrence generate --json) is named
+only in exact binary containers; the JSON has no schema key.
 
 Exact binary containers (--format cbor, convert) have the format name
 polytool.exact-binary with an integer format_version (1) in their header, which

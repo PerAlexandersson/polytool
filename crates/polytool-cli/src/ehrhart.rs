@@ -4,9 +4,10 @@ use crate::cli::arguments::Arguments;
 use crate::input::{
     read_polys_bigint, read_polys_rational, strip_trailing_zeros_bigint, OutputFormat,
 };
-use crate::json_out::{json_bigint_vec, json_string, json_string_vec};
-use num_bigint::BigInt;
+use crate::json_out::{json_bigint_vec, json_string_vec, print_json_result};
+use polytool::wire::{Indexed, ItemsDocument};
 use polytool::*;
+use polytool_json::combinatorics_wire::HStarInequalities;
 
 pub(crate) fn cmd_hstar_to_ehrhart(args: &[String]) {
     let format = crate::cli::arguments::Arguments::parse("hstar-to-ehrhart", args).output_format();
@@ -87,66 +88,6 @@ fn parse_hstar_inequality_args(args: &[String]) -> Result<HStarInequalityOptions
     })
 }
 
-fn json_bigint_option(value: Option<&BigInt>) -> String {
-    value
-        .map(|value| json_string(&value.to_string()))
-        .unwrap_or_else(|| "null".to_string())
-}
-
-fn hstar_check_json(check: &HStarInequalityCheck) -> String {
-    format!(
-        "{{\"family\":{},\"name\":{},\"formula\":{},\"reference\":{},\"url\":{},\
-         \"index\":{},\"applicable\":{},\"holds\":{},\"lhs\":{},\"rhs\":{},\
-         \"value\":{},\"details\":{}}}",
-        json_string(&check.family),
-        json_string(&check.name),
-        json_string(&check.formula),
-        json_string(&check.reference),
-        check
-            .url
-            .as_ref()
-            .map(|url| json_string(url))
-            .unwrap_or_else(|| "null".to_string()),
-        check
-            .index
-            .map(|index| index.to_string())
-            .unwrap_or_else(|| "null".to_string()),
-        check.applicable,
-        check.holds,
-        json_bigint_option(check.lhs.as_ref()),
-        json_bigint_option(check.rhs.as_ref()),
-        check
-            .value
-            .as_ref()
-            .map(|value| json_string(value))
-            .unwrap_or_else(|| "null".to_string()),
-        json_string(&check.details)
-    )
-}
-
-fn hstar_report_json(index: usize, report: &HStarInequalityReport) -> String {
-    let checks = report
-        .checks
-        .iter()
-        .map(hstar_check_json)
-        .collect::<Vec<_>>()
-        .join(",");
-    format!(
-        "{{\"index\":{},\"hstar\":{},\"dimension\":{},\"degree\":{},\"codegree\":{},\
-         \"all_applicable_hold\":{},\"checks\":[{}]}}",
-        index,
-        json_bigint_vec(&report.hstar),
-        report.dimension,
-        report.degree,
-        report
-            .codegree
-            .map(|codegree| codegree.to_string())
-            .unwrap_or_else(|| "null".to_string()),
-        report.all_applicable_hold,
-        checks
-    )
-}
-
 fn print_hstar_report_text(index: usize, report: &HStarInequalityReport) {
     println!(
         "row {index}: h*={}, d={}, s={}, codegree={}, {}",
@@ -209,10 +150,9 @@ pub(crate) fn cmd_hstar_inequalities(args: &[String]) {
         let items = reports
             .iter()
             .enumerate()
-            .map(|(index, report)| hstar_report_json(index, report))
-            .collect::<Vec<_>>()
-            .join(",");
-        println!("{{\"items\":[{}]}}", items);
+            .map(|(index, report)| Indexed::new(index, HStarInequalities::from(report)))
+            .collect();
+        print_json_result(Ok(ItemsDocument { items }), true);
         return;
     }
     for (index, report) in reports.iter().enumerate() {

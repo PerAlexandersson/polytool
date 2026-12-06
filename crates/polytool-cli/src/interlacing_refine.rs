@@ -1,9 +1,10 @@
 //! JSON adapter for interlacing refinement discovery and replay.
 
 use crate::input::{error_text, read_stdin_or_exit};
+use crate::verify::{replay_command_report, SummaryFormat};
 use polytool::recurrence::{
-    discover_interlacing_refinements, verify_interlacing_refinements, InterlacingRefinementReport,
-    InterlacingRefinementRequest,
+    discover_interlacing_refinements, InterlacingRefinementReport, InterlacingRefinementRequest,
+    INTERLACING_REFINEMENT_SCHEMA,
 };
 use polytool_json::{FromJson, ToJson};
 
@@ -12,12 +13,14 @@ pub(crate) fn cmd_interlacing_refine(args: &[String]) {
     let verify = arguments.switch("verify");
     let compact = arguments.switch("compact");
     let input = read_stdin_or_exit();
-    let outcome: Result<(serde_json::Value, i32), String> = if verify {
-        InterlacingRefinementReport::from_json_str(&input).map_err(error_text).and_then(|report| {
-            verify_interlacing_refinements(&report).map_err(error_text)?;
-            Ok((serde_json::json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay}),0))
-        })
-    } else {
+    if verify {
+        replay_command_report(
+            &input,
+            &[INTERLACING_REFINEMENT_SCHEMA],
+            SummaryFormat::json(compact),
+        );
+    }
+    let outcome: Result<(serde_json::Value, i32), String> =
         InterlacingRefinementRequest::from_json_str(&input)
             .map_err(error_text)
             .and_then(|request| {
@@ -26,8 +29,7 @@ pub(crate) fn cmd_interlacing_refine(args: &[String]) {
                     report.to_json_value().map_err(error_text)?,
                     exit_code(&report),
                 ))
-            })
-    };
+            });
     match outcome {
         Ok((value, code)) => {
             let text = if compact {

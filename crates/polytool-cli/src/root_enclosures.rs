@@ -4,10 +4,8 @@
 use crate::input::error_text;
 use crate::input::read_stdin_or_exit;
 use crate::json_out::{decode_integer_strings, print_json_result};
-use polytool::recurrence::{
-    root_enclosures, verify_root_enclosures, RootEnclosureReport, RootEnclosureRequest,
-    ROOT_ENCLOSURES_SCHEMA,
-};
+use crate::verify::{replay_command_report, SummaryFormat};
+use polytool::recurrence::{root_enclosures, RootEnclosureRequest, ROOT_ENCLOSURES_SCHEMA};
 use polytool_json::FromJson;
 
 pub(crate) fn cmd_root_enclosures(args: &[String]) {
@@ -15,6 +13,13 @@ pub(crate) fn cmd_root_enclosures(args: &[String]) {
     let compact = arguments.switch("compact");
     let verify = arguments.switch("verify");
     let input = read_stdin_or_exit();
+    if verify {
+        replay_command_report(
+            &input,
+            &[ROOT_ENCLOSURES_SCHEMA],
+            SummaryFormat::json(compact),
+        );
+    }
     // Under --integer-encoding hex the request or report may use hexadecimal
     // integers; they are turned into the decimal strings the library reads.
     let input = match decode_hex_input(&input) {
@@ -24,20 +29,6 @@ pub(crate) fn cmd_root_enclosures(args: &[String]) {
             std::process::exit(2);
         }
     };
-    if verify {
-        let outcome = RootEnclosureReport::from_json_str(&input)
-            .map_err(error_text)
-            .and_then(|report| {
-                verify_root_enclosures(&report).map_err(error_text)?;
-                Ok(serde_json::json!({
-                    "schema": ROOT_ENCLOSURES_SCHEMA,
-                    "verified": true,
-                    "polynomials": report.items.len(),
-                }))
-            });
-        print_json_result(outcome, compact);
-        return;
-    }
     let outcome = RootEnclosureRequest::from_json_str(&input)
         .map_err(error_text)
         .and_then(|request| root_enclosures(&request).map_err(error_text));

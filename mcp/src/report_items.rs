@@ -6,12 +6,11 @@ use crate::parsing::{
 };
 use crate::responses::RejectedOrderItem;
 use crate::responses::{
-    BigIntParsePolynomialItem, CoefficientTestsItem, CyclicSievingPowerCheckItem,
-    CyclicSievingReportItem, CyclicSievingSequenceItemResponse, DisplayedPolynomial,
-    HStarInequalitiesItem, HStarInequalityCheckItem, InterlacingPairItem, InterlacingPairResult,
-    ItemOutcome, OeisSequenceSummary, OrbitDecompositionItem, OrbitSizeEntryItem,
-    OrbitSizesCheckItem, ParsePolynomialItem, PolynomialPropertiesItem, ResidueClassItem,
-    RootOfUnityEvaluationItem,
+    BigIntParsePolynomialItem, CoefficientTestsItem, CyclicSievingReportItem,
+    CyclicSievingSequenceItemResponse, DisplayedPolynomial, HStarInequalities,
+    HStarInequalitiesItem, InterlacingPairItem, InterlacingPairResult, ItemOutcome,
+    OeisSequenceSummary, OrbitDecompositionItem, OrbitSizesCheckItem, ParsePolynomialItem,
+    PolynomialPropertiesItem,
 };
 use num_bigint::BigInt;
 use polytool::wire::{CoefficientTests, PolynomialProperties};
@@ -57,55 +56,20 @@ pub(crate) fn parse_bigint_items(batch: &BigIntParsedBatch) -> Vec<BigIntParsePo
         .collect()
 }
 
-fn hstar_check_item(check: &HStarInequalityCheck) -> HStarInequalityCheckItem {
-    HStarInequalityCheckItem {
-        family: check.family.clone(),
-        name: check.name.clone(),
-        formula: check.formula.clone(),
-        reference: check.reference.clone(),
-        url: check.url.clone(),
-        index: check.index,
-        applicable: check.applicable,
-        holds: check.holds,
-        lhs: check.lhs.as_ref().map(ToString::to_string),
-        rhs: check.rhs.as_ref().map(ToString::to_string),
-        value: check.value.clone(),
-        details: check.details.clone(),
-    }
-}
-
 pub(crate) fn hstar_inequalities_item(
     index: usize,
     item: Result<NormalizedBigIntPolynomial, String>,
     dimension: Option<usize>,
 ) -> HStarInequalitiesItem {
-    match item {
-        Ok(polynomial) => {
-            let report = hstar_inequality_report_bigint(&polynomial.coefficients, dimension);
-            HStarInequalitiesItem {
-                index,
-                ok: true,
-                error: None,
-                hstar: Some(bigint_strings(&report.hstar)),
-                dimension: Some(report.dimension),
-                degree: Some(report.degree),
-                codegree: report.codegree,
-                all_applicable_hold: Some(report.all_applicable_hold),
-                checks: report.checks.iter().map(hstar_check_item).collect(),
-            }
-        }
-        Err(error) => HStarInequalitiesItem {
-            index,
-            ok: false,
-            error: Some(error),
-            hstar: None,
-            dimension: None,
-            degree: None,
-            codegree: None,
-            all_applicable_hold: None,
-            checks: Vec::new(),
-        },
-    }
+    ItemOutcome::from_result(
+        index,
+        item.map(|polynomial| {
+            HStarInequalities::from(&hstar_inequality_report_bigint(
+                &polynomial.coefficients,
+                dimension,
+            ))
+        }),
+    )
 }
 
 pub(crate) fn coefficient_tests_item(
@@ -118,72 +82,12 @@ pub(crate) fn coefficient_tests_item(
     )
 }
 
-fn root_evaluation_item(evaluation: &RootOfUnityEvaluation) -> RootOfUnityEvaluationItem {
-    RootOfUnityEvaluationItem {
-        group_order: evaluation.group_order,
-        power: evaluation.power,
-        root_order: evaluation.root_order,
-        integer_value: evaluation.integer_value.as_ref().map(ToString::to_string),
-        remainder: bigint_strings(&evaluation.remainder),
-        remainder_polynomial: format_poly_bigint_coeffs(&evaluation.remainder),
-    }
-}
-
-fn cyclic_power_check_item(check: &CyclicSievingPowerCheck) -> CyclicSievingPowerCheckItem {
-    CyclicSievingPowerCheckItem {
-        power: check.power,
-        root_order: check.root_order,
-        expected_fixed_points: check.expected_fixed_points.to_string(),
-        evaluation: root_evaluation_item(&check.evaluation),
-        holds: check.holds,
-    }
-}
-
-fn orbit_entry_items(entries: &[OrbitSizeEntry]) -> Vec<OrbitSizeEntryItem> {
-    entries
-        .iter()
-        .map(|entry| OrbitSizeEntryItem {
-            orbit_size: entry.orbit_size,
-            basis_index: entry.basis_index,
-            orbit_count: entry.orbit_count.to_string(),
-            element_count: entry.element_count.to_string(),
-        })
-        .collect()
-}
-
 pub(crate) fn orbit_decomposition_item(dec: &OrbitDecomposition) -> OrbitDecompositionItem {
-    OrbitDecompositionItem {
-        order: dec.order,
-        reduced_residues: bigint_strings(&dec.reduced_residues),
-        classes: dec
-            .classes
-            .iter()
-            .map(|class| ResidueClassItem {
-                gcd_class: class.gcd_class,
-                indices: class.indices.clone(),
-                residues: bigint_strings(&class.residues),
-                common_value: class.common_value.as_ref().map(ToString::to_string),
-            })
-            .collect(),
-        integral: dec.integral,
-        violating_classes: dec.violating_classes.clone(),
-        orbits: dec.orbits.as_deref().map(orbit_entry_items),
-        fixed_points: dec.fixed_points.as_deref().map(bigint_strings),
-        natural_coefficients: dec.natural_coefficients,
-        cone_condition: dec.cone_condition,
-        realizable: dec.realizable,
-    }
+    OrbitDecompositionItem::from(dec)
 }
 
 pub(crate) fn orbit_sizes_check_item(check: &OrbitSizesCheck) -> OrbitSizesCheckItem {
-    OrbitSizesCheckItem {
-        orbit_sizes: check.orbit_sizes.clone(),
-        num_elements: check.num_elements.to_string(),
-        actual_orbits: orbit_entry_items(&check.actual_orbits),
-        actual_fixed_points: bigint_strings(&check.actual_fixed_points),
-        mismatched_orbit_sizes: check.mismatched_orbit_sizes.clone(),
-        holds: check.holds,
-    }
+    OrbitSizesCheckItem::from(check)
 }
 
 pub(crate) fn bigint_matrix_strings(matrix: &[Vec<BigInt>]) -> Vec<Vec<String>> {
@@ -191,21 +95,7 @@ pub(crate) fn bigint_matrix_strings(matrix: &[Vec<BigInt>]) -> Vec<Vec<String>> 
 }
 
 pub(crate) fn cyclic_sieving_report_item(report: &CyclicSievingReport) -> CyclicSievingReportItem {
-    CyclicSievingReportItem {
-        order: report.order,
-        polynomial: normalize_bigint_polynomial(report.coefficients.clone()).display,
-        fixed_counts: report
-            .fixed_counts
-            .as_ref()
-            .map(|counts| bigint_strings(counts)),
-        holds: report.holds,
-        evaluations: report
-            .evaluations
-            .iter()
-            .map(root_evaluation_item)
-            .collect(),
-        checks: report.checks.iter().map(cyclic_power_check_item).collect(),
-    }
+    CyclicSievingReportItem::from(report)
 }
 
 pub(crate) fn cyclic_sequence_item_response(

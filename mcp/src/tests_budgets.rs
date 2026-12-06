@@ -39,7 +39,7 @@ fn default_budget_table_and_catalog_proof_verify_chain() {
     })).unwrap())).unwrap();
     let proof = discover(&server, json!({"oeis_id":"A001263"}));
     let Json(verify) = server
-        .verify_recurrence_proofs(Parameters(
+        .verify_report(Parameters(
             serde_json::from_value(json!({"report_id":proof["report"]["id"]})).unwrap(),
         ))
         .unwrap();
@@ -62,7 +62,7 @@ fn default_budget_table_and_catalog_proof_verify_chain() {
         ("find_recurrence", serde_json::to_value(find).unwrap(), 8192),
         ("discover_recurrence_proofs", proof.clone(), 2048),
         (
-            "verify_recurrence_proofs",
+            "verify_report",
             serde_json::to_value(&verify).unwrap(),
             8192,
         ),
@@ -108,13 +108,13 @@ fn full_is_unchanged_store_matches_frozen_fingerprint_and_replay_agrees() {
             serde_json::to_string(&value).unwrap()
         );
         let Json(inline) = server
-            .verify_recurrence_proofs(Parameters(
-                serde_json::from_value(json!({"report_json":full.to_string()})).unwrap(),
+            .verify_report(Parameters(
+                serde_json::from_value(json!({"report":full.to_string()})).unwrap(),
             ))
             .unwrap();
         let restarted = PolynomialToolsServer::with_report_store(temp.config());
         let Json(handle) = restarted
-            .verify_recurrence_proofs(Parameters(
+            .verify_report(Parameters(
                 serde_json::from_value(json!({"report_id":summary["report"]["id"]})).unwrap(),
             ))
             .unwrap();
@@ -142,9 +142,9 @@ fn projections_source_exclusivity_disabled_store_and_invalid_bounds() {
             .discover_recurrence_proofs(Parameters(serde_json::from_value(request).unwrap()))
             .is_err());
     }
-    for request in [json!({}), json!({"report_id":"bad","report_json":"{}"})] {
+    for request in [json!({}), json!({"report_id":"bad","report":"{}"})] {
         assert!(server
-            .verify_recurrence_proofs(Parameters(serde_json::from_value(request).unwrap()))
+            .verify_report(Parameters(serde_json::from_value(request).unwrap()))
             .is_err());
     }
     let temp = TempDirectory::new();

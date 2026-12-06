@@ -32,7 +32,11 @@ mod full_tests {
         assert!(output.status.success());
         assert_eq!(
             serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
-            json!({"verified":true,"result":"inconclusive"})
+            json!({
+                "schema": "polytool.bkw-certification.v1",
+                "verified": true,
+                "result": "inconclusive"
+            })
         );
         let output = run_polytool(&arguments[..4], &input);
         assert_eq!(output.status.code(), Some(3));
@@ -83,7 +87,11 @@ fn cli_small_real_limit_certificate_replays_and_rejects_stale_claims() {
     assert!(output.status.success());
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
-        json!({"verified": true, "result": "inconclusive"})
+        json!({
+            "schema": "polytool.bkw-certification.v1",
+            "verified": true,
+            "result": "inconclusive"
+        })
     );
     let output = run_polytool(&arguments[..4], &input);
     assert_eq!(output.status.code(), Some(3));

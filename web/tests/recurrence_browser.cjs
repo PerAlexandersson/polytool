@@ -134,7 +134,7 @@ async function transformChecks(page, width, setDelay) {
   assert.match(await results.innerText(), /Replay passed/);
   await page.fill('#transformImportText', '{"schema": "polytool.not-a-report.v1"}');
   await clickAndWait(page, page.locator('#btnTransformImport'));
-  assert.match(await results.innerText(), /Replay failed: no browser replay/);
+  assert.match(await results.innerText(), /Replay failed: no replay for schema/);
 
   // Implicit relations: the fitted rule is upgraded only by the reconstruction certificate.
   await page.selectOption('#transformExample', 'weighted-eulerian');
@@ -614,7 +614,7 @@ async function touchChecks(browser, origin) {
           const exportCheck = await page.evaluate(async () => {
             const copied = await navigator.clipboard.readText();
             return {same: copied === window._recurrenceSpaces.results.find(r => r.representatives.length).representatives[0].formula,
-              replay: JSON.parse(wasm_bindgen.verify_recurrence_spaces(JSON.stringify(window._recurrenceSpaces)))};
+              replay: JSON.parse(wasm_bindgen.verify_report(JSON.stringify(window._recurrenceSpaces)))};
           });
           assert.equal(exportCheck.same, true);
           assert.equal(exportCheck.replay.verified_completed_claims, true);

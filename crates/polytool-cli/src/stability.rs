@@ -23,17 +23,13 @@ fn run(args: &[String]) -> Result<(), String> {
     };
     let arguments = Arguments::parse("stability", args);
     if arguments.subcommand().is_some() {
+        // `stability verify` is `polytool verify` for stability reports.
         let text = read_command_input("stability report")?;
-        let value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-        let verified = wire::verify_report(&value, limits).map_err(|e| e.to_string())?;
-        println!(
-            "{}",
-            json!({"schema":"polytool.stability-verification.v1","verified":verified})
+        crate::verify::replay_command_report(
+            &text,
+            &[wire::SCHEMA],
+            crate::verify::SummaryFormat::CompactJson,
         );
-        if !verified {
-            std::process::exit(1);
-        }
-        return Ok(());
     }
     let region = arguments.text("region");
     let mobius = arguments.text("mobius");

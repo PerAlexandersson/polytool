@@ -32,7 +32,8 @@ fn generate(extra: &[&str]) -> Output {
     let file = record_file();
     crate::common::polytool_command()
         .args([
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             file.to_str().unwrap(),
         ])

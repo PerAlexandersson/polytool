@@ -38,6 +38,7 @@ mod cli_reporting_index;
 mod cli_representations;
 mod cli_root_domain;
 mod cli_stability;
+mod cli_verify;
 mod cli_version_budget;
 mod cli_wire_twins;
 mod cli_workflows;

@@ -3,9 +3,11 @@
 use crate::cli::arguments::Arguments;
 use crate::input::error_text;
 use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
-use crate::json_out::{json_bigint_vec, json_bool_option, json_string, json_usize_vec};
+use crate::json_out::print_json_result;
 use num_bigint::BigInt;
+use polytool::wire::{Indexed, ItemsDocument};
 use polytool::*;
+use polytool_json::combinatorics_wire::CyclicSieving;
 
 #[derive(Clone, Debug)]
 struct CyclicSievingOptions {
@@ -48,79 +50,6 @@ fn parse_cyclic_sieving_args(args: &[String]) -> Result<CyclicSievingOptions, St
         return Err("--fixed-counts and --orbit-sizes are alternatives; give only one".to_string());
     }
     Ok(options)
-}
-
-fn json_orbit_entries(entries: &[OrbitSizeEntry]) -> String {
-    let items = entries
-        .iter()
-        .map(|entry| {
-            format!(
-                "{{\"orbit_size\":{},\"basis_index\":{},\"orbit_count\":{},\
-                 \"element_count\":{}}}",
-                entry.orbit_size,
-                entry.basis_index,
-                json_string(&entry.orbit_count.to_string()),
-                json_string(&entry.element_count.to_string())
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(",");
-    format!("[{items}]")
-}
-
-fn orbit_decomposition_json(dec: &OrbitDecomposition) -> String {
-    let classes = dec
-        .classes
-        .iter()
-        .map(|class| {
-            format!(
-                "{{\"gcd_class\":{},\"indices\":{},\"residues\":{},\"common_value\":{}}}",
-                class.gcd_class,
-                json_usize_vec(&class.indices),
-                json_bigint_vec(&class.residues),
-                class
-                    .common_value
-                    .as_ref()
-                    .map(|v| json_string(&v.to_string()))
-                    .unwrap_or_else(|| "null".to_string())
-            )
-        })
-        .collect::<Vec<_>>()
-        .join(",");
-    format!(
-        "{{\"order\":{},\"reduced_residues\":{},\"classes\":[{}],\"integral\":{},\
-         \"violating_classes\":{},\"orbits\":{},\"fixed_points\":{},\
-         \"natural_coefficients\":{},\"cone_condition\":{},\"realizable\":{}}}",
-        dec.order,
-        json_bigint_vec(&dec.reduced_residues),
-        classes,
-        dec.integral,
-        json_usize_vec(&dec.violating_classes),
-        dec.orbits
-            .as_deref()
-            .map(json_orbit_entries)
-            .unwrap_or_else(|| "null".to_string()),
-        dec.fixed_points
-            .as_deref()
-            .map(json_bigint_vec)
-            .unwrap_or_else(|| "null".to_string()),
-        dec.natural_coefficients,
-        json_bool_option(dec.cone_condition),
-        dec.realizable
-    )
-}
-
-fn orbit_sizes_check_json(check: &OrbitSizesCheck) -> String {
-    format!(
-        "{{\"orbit_sizes\":{},\"num_elements\":{},\"actual_orbits\":{},\
-         \"actual_fixed_points\":{},\"mismatched_orbit_sizes\":{},\"holds\":{}}}",
-        json_usize_vec(&check.orbit_sizes),
-        json_string(&check.num_elements.to_string()),
-        json_orbit_entries(&check.actual_orbits),
-        json_bigint_vec(&check.actual_fixed_points),
-        json_usize_vec(&check.mismatched_orbit_sizes),
-        check.holds
-    )
 }
 
 fn print_orbit_decomposition_text(dec: &OrbitDecomposition) {
@@ -183,65 +112,6 @@ fn print_orbit_sizes_check_text(check: &OrbitSizesCheck) {
             format!("differ for orbit sizes {:?}", check.mismatched_orbit_sizes)
         }
     );
-}
-
-fn root_evaluation_json(evaluation: &RootOfUnityEvaluation) -> String {
-    format!(
-        "{{\"group_order\":{},\"power\":{},\"root_order\":{},\"integer_value\":{},\
-         \"remainder\":{},\"remainder_polynomial\":{}}}",
-        evaluation.group_order,
-        evaluation.power,
-        evaluation.root_order,
-        evaluation
-            .integer_value
-            .as_ref()
-            .map(|value| json_string(&value.to_string()))
-            .unwrap_or_else(|| "null".to_string()),
-        json_bigint_vec(&evaluation.remainder),
-        json_string(&format_poly_bigint_coeffs(&evaluation.remainder))
-    )
-}
-
-fn cyclic_power_check_json(check: &CyclicSievingPowerCheck) -> String {
-    format!(
-        "{{\"power\":{},\"root_order\":{},\"expected_fixed_points\":{},\
-         \"evaluation\":{},\"holds\":{}}}",
-        check.power,
-        check.root_order,
-        json_string(&check.expected_fixed_points.to_string()),
-        root_evaluation_json(&check.evaluation),
-        check.holds
-    )
-}
-
-pub(crate) fn cyclic_sieving_report_json(report: &CyclicSievingReport) -> String {
-    let evaluations = report
-        .evaluations
-        .iter()
-        .map(root_evaluation_json)
-        .collect::<Vec<_>>()
-        .join(",");
-    let checks = report
-        .checks
-        .iter()
-        .map(cyclic_power_check_json)
-        .collect::<Vec<_>>()
-        .join(",");
-    format!(
-        "{{\"order\":{},\"coefficients\":{},\"polynomial\":{},\"fixed_counts\":{},\
-         \"holds\":{},\"evaluations\":[{}],\"checks\":[{}]}}",
-        report.order,
-        json_bigint_vec(&report.coefficients),
-        json_string(&format_poly_bigint_coeffs(&report.coefficients)),
-        report
-            .fixed_counts
-            .as_ref()
-            .map(|counts| json_bigint_vec(counts))
-            .unwrap_or_else(|| "null".to_string()),
-        json_bool_option(report.holds),
-        evaluations,
-        checks
-    )
 }
 
 pub(crate) fn print_cyclic_sieving_report_text(row: usize, report: &CyclicSievingReport) {
@@ -335,21 +205,17 @@ pub(crate) fn cmd_cyclic_sieving(args: &[String]) {
             .iter()
             .enumerate()
             .map(|(index, report)| {
-                format!(
-                    "{{\"index\":{},\"report\":{},\"orbit_decomposition\":{},\
-                     \"orbit_sizes_check\":{}}}",
+                Indexed::new(
                     index,
-                    cyclic_sieving_report_json(report),
-                    orbit_decomposition_json(&decompositions[index]),
-                    orbit_checks[index]
-                        .as_ref()
-                        .map(orbit_sizes_check_json)
-                        .unwrap_or_else(|| "null".to_string())
+                    CyclicSieving::new(
+                        report,
+                        &decompositions[index],
+                        orbit_checks[index].as_ref(),
+                    ),
                 )
             })
-            .collect::<Vec<_>>()
-            .join(",");
-        println!("{{\"items\":[{}]}}", items);
+            .collect();
+        print_json_result(Ok(ItemsDocument { items }), true);
         return;
     }
     for (row, report) in reports.iter().enumerate() {

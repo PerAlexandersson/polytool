@@ -3,9 +3,10 @@
 use crate::cli::arguments::Arguments;
 use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
+use crate::verify::{replay_command_report, SummaryFormat};
 use polytool::bkw::effective::{
-    certify_effective_bkw, certify_effective_bkw_recurrence, EffectiveBkwReport,
-    EffectiveBkwRequest,
+    certify_effective_bkw, certify_effective_bkw_recurrence, EffectiveBkwRequest,
+    EFFECTIVE_BKW_SCHEMA,
 };
 use polytool_json::{FromJson, ToJson};
 
@@ -33,18 +34,15 @@ fn run(args: &[String]) -> Result<i32, String> {
         if request_path.is_some() || recurrence_path.is_some() || candidate.is_some() {
             return Err("--verify accepts only a report on stdin".into());
         }
-        let report: EffectiveBkwReport =
-            EffectiveBkwReport::from_json_str(&read_stdin_or_exit()).map_err(error_text)?;
-        report.verify().map_err(error_text)?;
-        if json {
-            println!(
-                "{}",
-                serde_json::json!({"verified":true,"status":report.status})
-            );
-        } else {
-            println!("Effective-BKW certificate verified: {}", report.status);
-        }
-        return Ok(0);
+        replay_command_report(
+            &read_stdin_or_exit(),
+            &[EFFECTIVE_BKW_SCHEMA],
+            if json {
+                SummaryFormat::Json
+            } else {
+                SummaryFormat::Text
+            },
+        );
     }
     if request_path.is_some() && recurrence_path.is_some() {
         return Err("choose --request or --recurrence".into());

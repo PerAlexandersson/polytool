@@ -72,6 +72,13 @@ pub(crate) fn render(topic: &TopicSpec) -> String {
     match topic.name {
         "exit-codes" => text.push_str(&exit_code_table()),
         "compatibility" => text.push_str(&deprecated_spelling_table()),
+        "json-schemas" => {
+            text.push_str(&json_schema_table());
+            text.push_str(&format!(
+                "\n{}\n",
+                crate::cli::wrap_paragraphs(JSON_SCHEMAS_NOTES)
+            ));
+        }
         _ => {}
     }
     text
@@ -256,39 +263,17 @@ the version. Simple per-polynomial reports (real-rooted, interlacing, \
 properties, gamma-expansion, ...) have the shape {\"items\": [...]} without a \
 schema key.
 
-  polytool.commands.v1                     polytool help --json
-  polytool.recurrence.v1                   recurrence --json (a found recurrence)
-  polytool.recurrence-representations.v1   recurrence --representations --json
-  polytool.recurrence-spaces.v1            recurrence --space / --verify-space
-  polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,
-                                           recurrence theorems
-  polytool.recurrence-leading-coefficient.v1  recurrence degree
-  polytool.recurrence-proof-discovery.v1   recurrence prove
-  polytool.bkw-certification.v1           bkw certify (exact, replayable)
-  polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry
-  polytool.recurrence-real-rootedness-theorem.v1  recurrence prove reports
-  polytool.recurrence-veronese-lifts.v1    recurrence veronese-lifts
-  polytool.recurrence-veronese-certificate.v1  recurrence veronese-lifts
-  polytool.recurrence-transform.v1         recurrence transform
-  polytool.recurrence-implicit.v1          recurrence implicit
-  polytool.recurrence-implicit-search.v1   recurrence implicit --search
-  polytool.recurrence-representation-search.v1  recurrence search-representations
-  polytool.image_recurrence.v1             implicit image rules
-  polytool.recurrence-*-lift(s).v1         lift searches and certificates
-  polytool.root-enclosures.v1              root-enclosures
-  polytool.oeis-catalog.v1                 oeis list --json, oeis info --json
-  polytool.oeis-rows.v1                    oeis generate --json
-  polytool.recurrence-rows.v1              recurrence generate --json (named only in
-                                           exact binary containers; the JSON has
-                                           no schema key)
-  polytool.oeis-text.v1                    recurrence generate --format oeis-json
-  polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence
-  polytool.brenti-recognize.v1             brenti-recognize --json
-  polytool.pf-network.v1                   pf-network --json
-  polytool.left-production.v1              left-production --json
-  polytool.tnn-network.v1                  tnn-network --json
-  polytool.pf-pencil.v1                    pf-pencil --json
-  polytool.bench.real-rootedness.v2        bench real-rootedness --json
+`polytool verify` replays every report marked `replay` below, dispatching on its \
+schema; the MCP tool verify_report and the web page replay those marked `MCP, web` \
+through the same registry. The --verify switches of the producing commands are \
+aliases of `polytool verify`.";
+
+const JSON_SCHEMAS_NOTES: &str = "\
+Nested certificates (polytool.recurrence-real-rootedness-theorem.v1, \
+polytool.toeplitz-region-certificate.v1, polytool.image_recurrence.v1 and the \
+polytool.recurrence-*-lift(s).v1 lift reports) are replayed with the report that \
+contains them. polytool.recurrence-rows.v1 (recurrence generate --json) is named \
+only in exact binary containers; the JSON has no schema key.
 
 Exact binary containers (--format cbor, convert) have the format name \
 polytool.exact-binary with an integer format_version (1) in their header, which \
@@ -299,6 +284,31 @@ empty conditional_on. Its circle.provenance is exactly:
   circle criterion for Hessenberg Toeplitz symbols due to Per Alexandersson and sqrt-of-2, building on Shapiro–Štampach (arXiv:1702.00741)
 A real limit spectrum alone gives inconclusive: it does not imply
 real-rootedness of every row. conditional_on is reserved and always empty.";
+
+/// The schema table of `help json-schemas`, from the replay registry.
+fn json_schema_table() -> String {
+    let mut text = String::from("\n");
+    for entry in polytool_json::replay::REPORT_SCHEMAS {
+        let mut producers = Vec::new();
+        if let Some(command) = entry.command {
+            producers.push(command.to_string());
+        }
+        if let Some(tool) = entry.tool {
+            producers.push(format!("MCP {tool}"));
+        }
+        match entry.replay {
+            Some(replay) if replay.service => producers.push("replay: CLI, MCP, web".into()),
+            Some(_) => producers.push("replay: CLI".into()),
+            None => {}
+        }
+        text.push_str(&format!(
+            "  {}\n      {}\n",
+            entry.schema,
+            producers.join("; ")
+        ));
+    }
+    text
+}
 
 const EXIT_CODES: &str = "\
 General rule:

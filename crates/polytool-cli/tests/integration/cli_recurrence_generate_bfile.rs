@@ -31,7 +31,8 @@ fn recurrence_file(id: &str) -> PathBuf {
 
 fn generate(file: &Path, extra: &[&str]) -> Output {
     let mut args = vec![
-        "recurrence-generate",
+        "recurrence",
+        "generate",
         "--recurrence",
         file.to_str().unwrap(),
     ];

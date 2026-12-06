@@ -17,7 +17,9 @@ pub(crate) mod search;
 mod sieving;
 mod stability;
 
-use crate::cli::spec::{option, positional, CommandSpec, FlagSpec, OutputKind, COMMAND};
+use crate::cli::spec::{
+    option, positional, switch, CommandSpec, FlagSpec, InputKind, OutputKind, COMMAND,
+};
 
 /// Options accepted by every command, before or after the command name. They are
 /// applied before the handler runs and are not passed to it.
@@ -61,6 +63,52 @@ names, nested subcommands, every flag, flag values with a fixed set of choices, 
     ..COMMAND
 };
 
+/// `polytool verify`: the one replay entry point.
+const VERIFY: CommandSpec = CommandSpec {
+    name: "verify",
+    group: "Reports",
+    summary: "Replay any replayable JSON report exactly, by its schema",
+    description: "Read one JSON report from --input FILE or stdin and replay it with the verifier \
+of its `schema` key: the claims are recomputed exactly and must agree. The same registry \
+answers the MCP tool verify_report and the web page. `polytool help json-schemas` lists the \
+replayable schemas. The --verify switches of the producing commands are aliases that also \
+require their own schema.",
+    input: InputKind::Json,
+    output: OutputKind::JsonOnly,
+    flags: &[
+        option(
+            "expected-request",
+            "FILE",
+            "polytool.recurrence-spaces.v1 only: replay against this independently supplied \
+request instead of the report's own",
+        ),
+        switch("compact", "Print the summary on one line"),
+    ],
+    details: "The summary is {\"schema\", \"verified\", ...} with the report's status fields \
+(counts, statuses, evidence labels). A replay of an altered or malformed report fails with exit \
+status 2 and no output; a report of an unknown or non-replayable schema is an error.",
+    examples: &[
+        "polytool recurrence transform < request.json > report.json",
+        "polytool verify --input report.json",
+        "polytool verify --compact < proof.json",
+    ],
+    exit_codes: &[
+        (0, "report verified"),
+        (
+            1,
+            "report does not verify (stability reports, whose verifier gives a verdict)",
+        ),
+        (2, "invalid input, unknown schema, or a failed replay"),
+        (
+            3,
+            "completed claims verified; some claims are marked incomplete",
+        ),
+    ],
+    see_also: &["topic:json-schemas"],
+    run: Some(crate::verify::cmd_verify),
+    ..COMMAND
+};
+
 pub(crate) const COMMANDS: &[CommandSpec] = &[
     inspect::REAL_ROOTED,
     stability::STABILITY,
@@ -89,6 +137,7 @@ pub(crate) const COMMANDS: &[CommandSpec] = &[
     oeis::OEIS,
     families::FAMILIES,
     convert::CONVERT,
+    VERIFY,
     expansions::GAMMA_EXPANSION,
     expansions::BERNSTEIN_EXPANSION,
     expansions::HSTAR_TO_EHRHART,

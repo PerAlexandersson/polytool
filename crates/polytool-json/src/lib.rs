@@ -15,6 +15,9 @@
 //! implements only the conversions that a front end uses with dedicated code; the remaining
 //! methods are the generic defaults, which are correct but compiled where they are called.
 //!
+//! [`replay`] is the one replay entry point of the front ends: the registry of the report
+//! schemas and a verifier that dispatches on a report's `schema` key.
+//!
 //! ```
 //! use polytool::recurrence::RecurrenceJson;
 //! use polytool_json::{FromJson, ToJson};
@@ -33,6 +36,10 @@
 //! assert_eq!(RecurrenceJson::from_json_value(value).unwrap(), record);
 //! ```
 
+pub mod combinatorics_wire;
+pub mod replay;
+
+use combinatorics_wire::{CyclicSieving, CyclicSievingProfile, HStarInequalities};
 use polytool_proofs::bkw::certified::CertificationReport;
 use polytool_proofs::bkw::effective::{EffectiveBkwReport, EffectiveBkwRequest};
 use polytool_proofs::exponential_rows::{
@@ -217,20 +224,20 @@ macro_rules! from_json_conversions {
 // The conversions each front end uses (`text` covers compact and pretty text).
 json_conversions! {
     RecurrenceJson: to(value, text), from(str, value);
-    ExponentialRowsReport: to(value, text), from(str);
+    ExponentialRowsReport: to(value, text), from(str, value);
     ImplicitRelationSearchReport: to(value), from(str, value);
     ImplicitTransformReport: to(value), from(str, value);
     InterlacingRefinementReport: to(value), from(str, value);
-    LeadingCoefficientCertificate: to(text), from(str);
+    LeadingCoefficientCertificate: to(text), from(str, value);
     RecurrenceSpaces: to(value), from(str, value);
     RecurrenceTransformReport: to(value), from(str, value);
     RepresentationSearchReport: to(value), from(str, value);
-    RootEnclosureReport: to(value, text), from(str);
-    CertificationReport: to(value, text), from(str);
-    EffectiveBkwReport: to(text), from(str);
+    RootEnclosureReport: to(value, text), from(str, value);
+    CertificationReport: to(value, text), from(str, value);
+    EffectiveBkwReport: to(text), from(str, value);
     MatrixOrbitReport: to(value), from(str, value);
-    RecurrenceProofDiscoveryReport: to(value, text), from(str);
-    RecurrenceTheoremReport: to(value, text), from(str);
+    RecurrenceProofDiscoveryReport: to(value, text), from(str, value);
+    RecurrenceTheoremReport: to(value, text), from(str, value);
 }
 
 to_json_conversions! {
@@ -249,6 +256,9 @@ to_json_conversions! {
     InterlacingDocument: to(value, text);
     Indexed<PolynomialProperties>: to(value, text);
     InterlacingPair: to(value, text);
+    ItemsDocument<Indexed<HStarInequalities>>: to(value, text);
+    ItemsDocument<Indexed<CyclicSieving>>: to(value, text);
+    CyclicSievingProfile: to(value, text);
 }
 
 from_json_conversions! {

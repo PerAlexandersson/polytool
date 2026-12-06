@@ -18,12 +18,22 @@ unsafe_code = "forbid"
 [lints.clippy]
 needless_range_loop = "allow"
 
+[features]
+# `schemars::JsonSchema` for the wire structs of `combinatorics_wire` (the MCP output schemas).
+schemars = ["dep:schemars", "polytool-oeis/schemars"]
+
 [dependencies]
 polytool-proofs = { version = "0.9.0", path = "../polytool-proofs", default-features = false }
+# The certificates of `combinatorics_wire`.
+polytool-combinatorics = { version = "0.9.0", path = "../polytool-combinatorics", default-features = false }
+# `polytool::wire` (in the graph through `polytool-proofs`), named for its `schemars` feature.
+polytool-oeis = { version = "0.9.0", path = "../polytool-oeis", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+schemars = { version = "1", optional = true }
 
 [dev-dependencies]
+num-bigint = "0.4"
 # The doctests show the public paths of the `polytool` facade.
 polytool = { path = "../..", default-features = false }
 # One `exact-algebra` feature set (with the test hooks) in every test build of the layers.

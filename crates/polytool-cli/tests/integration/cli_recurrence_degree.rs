@@ -18,7 +18,7 @@ fn input() -> serde_json::Value {
 #[test]
 fn periodic_law_replays_and_tampering_is_refused() {
     let result = run(
-        &["recurrence-degree", "--recurrence", "-", "--json"],
+        &["recurrence", "degree", "--recurrence", "-", "--json"],
         &input().to_string(),
     );
     assert!(
@@ -35,17 +35,20 @@ fn periodic_law_replays_and_tampering_is_refused() {
     assert_eq!(certificate["route"], "cone");
     assert_eq!(certificate["degree_law"]["period"], 3);
     let verified = run(
-        &["recurrence-degree", "--verify", "--json"],
+        &["recurrence", "degree", "--verify", "--json"],
         &certificate.to_string(),
     );
     assert!(verified.status.success());
     certificate["degree_law"]["growth_per_period"] = serde_json::json!(2);
-    let bad = run(&["recurrence-degree", "--verify"], &certificate.to_string());
+    let bad = run(
+        &["recurrence", "degree", "--verify"],
+        &certificate.to_string(),
+    );
     assert_eq!(bad.status.code(), Some(2));
     assert!(bad.stdout.is_empty());
 
     let text = run(
-        &["recurrence-degree", "--recurrence", "-"],
+        &["recurrence", "degree", "--recurrence", "-"],
         &input().to_string(),
     );
     assert!(text.status.success());
@@ -64,7 +67,7 @@ fn a_vanishing_leader_exits_one_and_bad_flags_exit_two() {
             "coeff": {"coeffs": [["1", "-50"], ["0", "1"]]}}]}
     });
     let result = run(
-        &["recurrence-degree", "--recurrence", "-", "--json"],
+        &["recurrence", "degree", "--recurrence", "-", "--json"],
         &input.to_string(),
     );
     assert_eq!(result.status.code(), Some(1));
@@ -72,27 +75,28 @@ fn a_vanishing_leader_exits_one_and_bad_flags_exit_two() {
     assert_eq!(certificate["status"], "not_proved");
     for args in [
         &[
-            "recurrence-degree",
+            "recurrence",
+            "degree",
             "--recurrence",
             "-",
             "--max-period",
             "0",
         ][..],
-        &["recurrence-degree", "--verify", "--rows", "3"][..],
-        &["recurrence-degree", "--frobnicate"][..],
+        &["recurrence", "degree", "--verify", "--rows", "3"][..],
+        &["recurrence", "degree", "--frobnicate"][..],
     ] {
         let result = run(args, &input.to_string());
         assert_eq!(result.status.code(), Some(2), "{args:?}");
         assert!(result.stdout.is_empty());
     }
     // Without --recurrence the record is read from stdin (or --input FILE).
-    let bare = run(&["recurrence-degree"], "invalid JSON");
+    let bare = run(&["recurrence", "degree"], "invalid JSON");
     assert_eq!(bare.status.code(), Some(2));
     assert!(bare.stdout.is_empty());
-    let bare = run(&["recurrence-degree", "--json"], &input.to_string());
+    let bare = run(&["recurrence", "degree", "--json"], &input.to_string());
     assert_eq!(bare.status.code(), Some(1));
     assert_eq!(bare.stdout, result.stdout);
-    let help = run(&["recurrence-degree", "--help"], "");
+    let help = run(&["recurrence", "degree", "--help"], "");
     assert!(help.status.success());
     assert!(String::from_utf8(help.stdout)
         .unwrap()

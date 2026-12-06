@@ -11,7 +11,7 @@ pub const MCP_THREADS_ENVIRONMENT_VARIABLE: &str = "POLYTOOL_MCP_THREADS";
 /// Text of `tool_help {"tool":"parallelism"}`.
 pub const HELP: &str = "Thread-level parallelism. The server chooses one thread count at start: \
 `--threads N|auto`, else POLYTOOL_MCP_THREADS, else POLYTOOL_THREADS, else one thread. \
-find_recurrence, find_recurrence_representations and discover_recurrence_proofs accept \
+find_recurrence (also with `representations:true`) and discover_recurrence_proofs accept \
 `parallel:false`, which runs that request sequentially; a request can only lower the setting \
 (there is one pool of one size), never raise it. Results, counters, candidate counts, budget \
 outcomes and reports are byte-identical for every thread count and with or without \
@@ -108,7 +108,10 @@ mod tests {
                 ..Default::default()
             };
             let representations = server
-                .find_recurrence_representations(Parameters(request.clone()))
+                .find_recurrence(Parameters(FindRecurrenceRequest {
+                    representations: Some(true),
+                    ..request.clone()
+                }))
                 .map(|response| serde_json::to_value(response.0).unwrap())
                 .map_err(|error| error.message.to_string());
             let proofs = server

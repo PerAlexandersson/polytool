@@ -13,7 +13,7 @@ use num_bigint::BigInt;
 use polytool::recurrence::BigRational as RecurrenceBigRational;
 use polytool::recurrence::*;
 use polytool_json::{FromJson, ToJson};
-use serde_json::{json, Value};
+use serde_json::json;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RecurrenceOutputFormat {
@@ -173,7 +173,7 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
         );
     }
     if representations && theorem_matches {
-        usage_error("--representations cannot be combined with --theorem-matches; save the menu with --json, then run `polytool recurrence-theorems --recurrence menu.json --candidate N` (0-based)");
+        usage_error("--representations cannot be combined with --theorem-matches; save the menu with --json, then run `polytool recurrence theorems --recurrence menu.json --candidate N` (0-based)");
     }
     if representations && matches!(format, RecurrenceOutputFormat::Python) {
         usage_error("--representations supports text, JSON or LaTeX; use a candidate's recurrence_json for row generation");
@@ -425,37 +425,26 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     }
 }
 
-/// `recurrence spaces` and `recurrence verify-spaces`: the bounds are in the
-/// JSON request on standard input; the only option is `--json` (the output is
-/// always JSON).
+/// `recurrence spaces` and `recurrence verify-spaces` (an alias of `polytool
+/// verify` for recurrence-space reports): the bounds are in the JSON request on
+/// standard input; the only option is `--json` (the output is always JSON).
 fn cmd_recurrence_spaces(path: &str, args: &[String]) {
     let _ = Arguments::parse(path, args);
-    let verify = path.ends_with("verify-spaces");
     let input = read_stdin_or_exit();
-    let outcome: Result<(Value, bool), String> = if verify {
-        RecurrenceSpaces::from_json_str(&input)
-            .map_err(error_text)
-            .and_then(|report| {
-                verify_recurrence_spaces(&report.request, &report).map_err(error_text)?;
-                let incomplete = report
-                    .results
-                    .iter()
-                    .filter(|r| r.certificate.is_none())
-                    .count();
-                Ok((
-                    json!({"verified_completed_claims":true,"incomplete_shapes":incomplete}),
-                    incomplete > 0,
-                ))
-            })
-    } else {
-        RecurrenceSpaceRequest::from_json_str(&input)
-            .map_err(error_text)
-            .and_then(|request| {
-                let report = find_recurrence_spaces(&request).map_err(error_text)?;
-                let incomplete = report.results.iter().any(|r| r.certificate.is_none());
-                Ok((report.to_json_value().map_err(error_text)?, incomplete))
-            })
-    };
+    if path.ends_with("verify-spaces") {
+        crate::verify::replay_command_report(
+            &input,
+            &["polytool.recurrence-spaces.v1"],
+            crate::verify::SummaryFormat::Json,
+        );
+    }
+    let outcome = RecurrenceSpaceRequest::from_json_str(&input)
+        .map_err(error_text)
+        .and_then(|request| {
+            let report = find_recurrence_spaces(&request).map_err(error_text)?;
+            let incomplete = report.results.iter().any(|r| r.certificate.is_none());
+            Ok((report.to_json_value().map_err(error_text)?, incomplete))
+        });
     match outcome {
         Ok((value, incomplete)) => {
             println!("{}", serde_json::to_string_pretty(&value).unwrap());

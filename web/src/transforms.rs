@@ -20,11 +20,11 @@
 use crate::error_text;
 use num_bigint::BigInt;
 use polytool::recurrence::{
-    ImplicitTransformReport, RecurrenceJson, RecurrenceTransformReport, RecurrenceTransformRequest,
-    RepresentationSearchLimits, RepresentationSearchReport, RepresentationSearchRequest,
-    RootEnclosureReport, RootEnclosureRequest, TransformLimits,
+    RecurrenceJson, RecurrenceTransformRequest, RepresentationSearchLimits,
+    RepresentationSearchRequest, RootEnclosureRequest, TransformLimits, ROOT_ENCLOSURES_SCHEMA,
 };
 use polytool::renewal::RecurrenceTheoremReport;
+use polytool_json::replay::ReplayOptions;
 use polytool_json::{FromJson, ToJson};
 use wasm_bindgen::prelude::*;
 
@@ -33,13 +33,6 @@ const MAX_JSON_BYTES: usize = 1_048_576;
 
 /// Root enclosures are refined to widths of at least `2^-MAX_WIDTH_BITS`.
 const MAX_WIDTH_BITS: u64 = 256;
-
-const TRANSFORM_SCHEMA: &str = "polytool.recurrence-transform.v1";
-const IMPLICIT_SCHEMA: &str = "polytool.recurrence-implicit.v1";
-const ROOT_ENCLOSURES_SCHEMA: &str = "polytool.root-enclosures.v1";
-const THEOREMS_SCHEMA: &str = "polytool.recurrence-theorems.v1";
-const SPACES_SCHEMA: &str = "polytool.recurrence-spaces.v1";
-const REPRESENTATION_SEARCH_SCHEMA: &str = "polytool.recurrence-representation-search.v1";
 
 fn respond(run: impl FnOnce() -> Result<serde_json::Value, String>) -> String {
     match run() {
@@ -57,13 +50,6 @@ fn bounded(json: &str, what: &str) -> Result<(), String> {
 
 fn to_value(value: impl ToJson) -> Result<serde_json::Value, String> {
     value.to_json_value().map_err(error_text)
-}
-
-fn check_schema(found: &str, expected: &str) -> Result<(), String> {
-    if found != expected {
-        return Err(format!("expected schema {expected}, found {found}"));
-    }
-    Ok(())
 }
 
 fn check_search_limits(limits: &RepresentationSearchLimits) -> Result<(), String> {
@@ -123,28 +109,6 @@ pub fn transform_recurrence(request_json: &str) -> String {
     })
 }
 
-fn verify_transform_value(report_json: &str) -> Result<serde_json::Value, String> {
-    bounded(report_json, "recurrence-transform report")?;
-    let report: RecurrenceTransformReport =
-        RecurrenceTransformReport::from_json_str(report_json).map_err(error_text)?;
-    check_schema(&report.schema, TRANSFORM_SCHEMA)?;
-    check_limits(&report.request.limits)?;
-    polytool::recurrence::verify_recurrence_transform(&report).map_err(error_text)?;
-    Ok(serde_json::json!({
-        "schema": TRANSFORM_SCHEMA,
-        "verified": true,
-        "transported": report.transported.is_some(),
-        "independent_search": report.independent_search.is_some(),
-        "root_domain": report.root_domain.is_some(),
-    }))
-}
-
-/// Replay a transform report exactly from its embedded request.
-#[wasm_bindgen]
-pub fn verify_recurrence_transform(report_json: &str) -> String {
-    respond(|| verify_transform_value(report_json))
-}
-
 /// Same `polytool.recurrence-implicit.v1` contract as the CLI
 /// `recurrence implicit` and the MCP tool `transform_recurrence_implicit`.
 ///
@@ -169,29 +133,6 @@ pub fn transform_recurrence_implicit(request_json: &str) -> String {
     })
 }
 
-fn verify_implicit_value(report_json: &str) -> Result<serde_json::Value, String> {
-    bounded(report_json, "recurrence-implicit report")?;
-    let report: ImplicitTransformReport =
-        ImplicitTransformReport::from_json_str(report_json).map_err(error_text)?;
-    check_schema(&report.schema, IMPLICIT_SCHEMA)?;
-    check_limits(&report.request.limits)?;
-    polytool::recurrence::verify_recurrence_implicit(&report).map_err(error_text)?;
-    Ok(serde_json::json!({
-        "schema": IMPLICIT_SCHEMA,
-        "verified": true,
-        "assessment": report.assessment.status,
-        "independent_search": report.independent_search.map(|search| search.evidence),
-        "root_domain": report.root_domain.is_some(),
-    }))
-}
-
-/// Replay an implicit-transport report exactly, re-checking every
-/// reconstruction certificate.
-#[wasm_bindgen]
-pub fn verify_recurrence_implicit(report_json: &str) -> String {
-    respond(|| verify_implicit_value(report_json))
-}
-
 /// Same `polytool.root-enclosures.v1` contract as the CLI `root-enclosures`
 /// and the MCP tool `exact_root_enclosures`.
 #[wasm_bindgen]
@@ -203,27 +144,6 @@ pub fn root_enclosures(request_json: &str) -> String {
         check_enclosure_request(&request)?;
         to_value(polytool::recurrence::root_enclosures(&request).map_err(error_text)?)
     })
-}
-
-fn verify_enclosures_value(report_json: &str) -> Result<serde_json::Value, String> {
-    bounded(report_json, "root-enclosures report")?;
-    let report: RootEnclosureReport =
-        RootEnclosureReport::from_json_str(report_json).map_err(error_text)?;
-    check_schema(&report.schema, ROOT_ENCLOSURES_SCHEMA)?;
-    check_enclosure_request(&report.request)?;
-    polytool::recurrence::verify_root_enclosures(&report).map_err(error_text)?;
-    Ok(serde_json::json!({
-        "schema": ROOT_ENCLOSURES_SCHEMA,
-        "verified": true,
-        "polynomials": report.items.len(),
-    }))
-}
-
-/// Recompute every enclosure and interval verdict from the embedded request
-/// and require equality.
-#[wasm_bindgen]
-pub fn verify_root_enclosures(report_json: &str) -> String {
-    respond(|| verify_enclosures_value(report_json))
 }
 
 fn parse_record(recurrence_json: &str) -> Result<RecurrenceJson, String> {
@@ -244,36 +164,6 @@ pub fn recurrence_theorems(recurrence_json: &str) -> String {
                 .map_err(|e| format!("invalid recurrence JSON: {e}"))?,
         )
     })
-}
-
-fn verify_theorems_value(report_json: &str) -> Result<serde_json::Value, String> {
-    bounded(report_json, "recurrence-theorems report")?;
-    let report: RecurrenceTheoremReport =
-        RecurrenceTheoremReport::from_json_str(report_json).map_err(error_text)?;
-    check_schema(&report.schema, THEOREMS_SCHEMA)?;
-    if report.finite_evidence.source != "supplied_recurrence" {
-        return Err(format!(
-            "only supplied_recurrence reports can be replayed; a {} report needs the fitted rows",
-            report.finite_evidence.source
-        ));
-    }
-    let recomputed =
-        RecurrenceTheoremReport::for_supplied(&report.recurrence_json).map_err(error_text)?;
-    if recomputed != report {
-        return Err("theorem report differs from the exact recomputation".into());
-    }
-    Ok(serde_json::json!({
-        "schema": THEOREMS_SCHEMA,
-        "verified": true,
-        "theorem_matches": report.theorem_matches.len(),
-    }))
-}
-
-/// Recompute the matches of a supplied-recurrence theorem report from its
-/// embedded record and require equality.
-#[wasm_bindgen]
-pub fn verify_recurrence_theorems(report_json: &str) -> String {
-    respond(|| verify_theorems_value(report_json))
 }
 
 /// Plain text and LaTeX of a `polytool.recurrence.v1` record:
@@ -316,30 +206,9 @@ pub fn search_recurrence_representations(request_json: &str) -> String {
     })
 }
 
-fn verify_representation_search_value(report_json: &str) -> Result<serde_json::Value, String> {
-    bounded(report_json, "representation-search report")?;
-    let report: RepresentationSearchReport =
-        RepresentationSearchReport::from_json_str(report_json).map_err(error_text)?;
-    check_schema(&report.schema, REPRESENTATION_SEARCH_SCHEMA)?;
-    check_search_limits(&report.request.limits)?;
-    polytool::recurrence::verify_representation_search(&report).map_err(error_text)?;
-    Ok(serde_json::json!({
-        "schema": REPRESENTATION_SEARCH_SCHEMA,
-        "verified": true,
-        "status": report.status,
-        "representations": report.representations.len(),
-        "descriptions": report.ranked.len(),
-    }))
-}
-
-/// Rerun a representation search from its embedded request, require equality,
-/// and replay every embedded step and certificate with its own verifier.
-#[wasm_bindgen]
-pub fn verify_recurrence_representation_search(report_json: &str) -> String {
-    respond(|| verify_representation_search_value(report_json))
-}
-
-/// Replay any supported report, dispatching on its `schema` field.
+/// Replay any replayable report, dispatching on its `schema` field through the
+/// shared registry (`polytool_json::replay`, as `polytool verify` and the MCP tool
+/// `verify_report`), with the service ceilings of the MCP server.
 ///
 /// Returns `{"schema", "verified": true, ...}` or `{"error"}`; an unknown
 /// schema is an error, never a silent success.
@@ -348,31 +217,14 @@ pub fn verify_report(report_json: &str) -> String {
     respond(|| {
         bounded(report_json, "report")?;
         let value: serde_json::Value = serde_json::from_str(report_json).map_err(error_text)?;
-        let schema = value
-            .get("schema")
-            .and_then(serde_json::Value::as_str)
-            .ok_or("the report has no schema field")?;
-        match schema {
-            TRANSFORM_SCHEMA => verify_transform_value(report_json),
-            IMPLICIT_SCHEMA => verify_implicit_value(report_json),
-            ROOT_ENCLOSURES_SCHEMA => verify_enclosures_value(report_json),
-            THEOREMS_SCHEMA => verify_theorems_value(report_json),
-            REPRESENTATION_SEARCH_SCHEMA => verify_representation_search_value(report_json),
-            SPACES_SCHEMA => {
-                let checked: serde_json::Value =
-                    serde_json::from_str(&crate::verify_recurrence_spaces(report_json))
-                        .map_err(error_text)?;
-                if let Some(error) = checked.get("error").and_then(serde_json::Value::as_str) {
-                    return Err(error.to_string());
-                }
-                Ok(serde_json::json!({
-                    "schema": SPACES_SCHEMA,
-                    "verified": true,
-                    "incomplete_shapes": checked["incomplete_shapes"],
-                }))
-            }
-            other => Err(format!("no browser replay for schema {other}")),
+        if value.get("schema").and_then(serde_json::Value::as_str) == Some(ROOT_ENCLOSURES_SCHEMA) {
+            let request = RootEnclosureRequest::from_json_value(value["request"].clone())
+                .map_err(error_text)?;
+            check_enclosure_request(&request)?;
         }
+        let summary = polytool_json::replay::verify_report(value, &ReplayOptions::service())
+            .map_err(error_text)?;
+        Ok(serde_json::Value::Object(summary.fields))
     })
 }
 
@@ -380,6 +232,11 @@ pub fn verify_report(report_json: &str) -> String {
 mod tests {
     use super::*;
     use serde_json::{json, Value};
+
+    const TRANSFORM_SCHEMA: &str = "polytool.recurrence-transform.v1";
+    const IMPLICIT_SCHEMA: &str = "polytool.recurrence-implicit.v1";
+    const THEOREMS_SCHEMA: &str = "polytool.recurrence-theorems.v1";
+    const REPRESENTATION_SEARCH_SCHEMA: &str = "polytool.recurrence-representation-search.v1";
 
     fn parse(text: &str) -> Value {
         serde_json::from_str(text).expect("export returns JSON")
@@ -404,7 +261,7 @@ mod tests {
         assert!(claims
             .iter()
             .any(|c| c["evidence"] == "certified_family_invariant"));
-        let checked = parse(&verify_recurrence_transform(&report));
+        let checked = parse(&verify_report(&report));
         assert_eq!(checked["verified"], true, "{checked}");
         assert_eq!(parse(&verify_report(&report))["verified"], true);
 
@@ -413,7 +270,7 @@ mod tests {
         assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
         let mut relabelled = value;
         relabelled["root_domain"]["claims"][0]["evidence"] = json!("certified_family_invariant");
-        assert!(parse(&verify_recurrence_transform(&relabelled.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&relabelled.to_string()))["error"].is_string());
     }
 
     #[test]
@@ -443,7 +300,7 @@ mod tests {
         assert_eq!(parse(&verify_report(&report))["verified"], true);
         let mut tampered = value;
         tampered["assessment"]["status"] = json!("certified_consequence");
-        assert!(parse(&verify_recurrence_implicit(&tampered.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
     }
 
     fn binomial_root_domain_request() -> Value {
@@ -478,7 +335,7 @@ mod tests {
         // The Jensen test is labelled as the weaker, fixed-cap evidence.
         assert_eq!(root["jensen_fixed_cap"]["evidence"], "fixed_cap");
         assert_eq!(root["jensen_fixed_cap"]["status"], "preserves_up_to_cap");
-        let checked = parse(&verify_recurrence_implicit(&report));
+        let checked = parse(&verify_report(&report));
         assert_eq!(checked["verified"], true, "{checked}");
         assert_eq!(checked["root_domain"], true);
         assert_eq!(parse(&verify_report(&report))["verified"], true);
@@ -501,7 +358,7 @@ mod tests {
             .unwrap();
         promoted["root_domain"]["claims"][position]["evidence"] =
             json!("certified_family_invariant");
-        assert!(parse(&verify_recurrence_implicit(&promoted.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&promoted.to_string()))["error"].is_string());
         let mut verdict = value.clone();
         verdict["root_domain"]["jensen_fixed_cap"]["status"] = json!("fails_at_cap");
         assert!(parse(&verify_report(&verdict.to_string()))["error"].is_string());
@@ -560,7 +417,7 @@ mod tests {
         assert_eq!(parse(&verify_report(&report))["verified"], true);
         let mut tampered = value.clone();
         tampered["transported"]["evidence"] = json!("certified_all_indices");
-        assert!(parse(&verify_recurrence_transform(&tampered.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
         let mut rows = value;
         rows["transformed_states"][4][0][1] = json!("12345");
         assert!(parse(&verify_report(&rows.to_string()))["error"].is_string());
@@ -623,7 +480,7 @@ mod tests {
         assert_eq!(parse(&verify_report(&report))["verified"], true);
         let mut tampered = value;
         tampered["items"][1]["roots"][0]["lower"] = json!("-3");
-        assert!(parse(&verify_root_enclosures(&tampered.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
 
         let mut tiny = request;
         tiny["max_width"] = json!(format!("1/{}", BigInt::from(2).pow(300)));
@@ -649,15 +506,13 @@ mod tests {
         assert_eq!(parse(&verify_report(&report))["verified"], true);
         let mut tampered = value.clone();
         tampered["finite_evidence"]["rows_compared"] = json!(99);
-        assert!(parse(&verify_recurrence_theorems(&tampered.to_string()))["error"].is_string());
+        assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
         let mut searched = value;
         searched["finite_evidence"]["source"] = json!("adaptive_search_fit");
-        assert!(
-            parse(&verify_recurrence_theorems(&searched.to_string()))["error"]
-                .as_str()
-                .unwrap()
-                .contains("fitted rows")
-        );
+        assert!(parse(&verify_report(&searched.to_string()))["error"]
+            .as_str()
+            .unwrap()
+            .contains("fitted rows"));
         assert!(parse(&recurrence_theorems("{}"))["error"].is_string());
 
         let latex = parse(&recurrence_latex(&record.to_string()));
@@ -685,7 +540,7 @@ mod tests {
             .iter()
             .any(|d| d["label"] == "equivalent_generating_description"
                 && d["evidence"] == "certified_complete_space"));
-        let checked = parse(&verify_recurrence_representation_search(&report));
+        let checked = parse(&verify_report(&report));
         assert_eq!(checked["verified"], true, "{checked}");
         assert_eq!(checked["representations"], 2);
         assert_eq!(parse(&verify_report(&report))["verified"], true);
@@ -695,18 +550,11 @@ mod tests {
         assert!(parse(&verify_report(&tampered.to_string()))["error"].is_string());
         let mut relabelled = value.clone();
         relabelled["ranked"][0]["label"] = json!("finite_fit");
-        assert!(parse(&verify_recurrence_representation_search(
-            &relabelled.to_string()
-        ))["error"]
-            .is_string());
+        assert!(parse(&verify_report(&relabelled.to_string()))["error"].is_string());
+        // A relabelled schema dispatches to that schema's verifier, which rejects the report.
         let mut other_schema = value;
         other_schema["schema"] = json!(TRANSFORM_SCHEMA);
-        assert!(parse(&verify_recurrence_representation_search(
-            &other_schema.to_string()
-        ))["error"]
-            .as_str()
-            .unwrap()
-            .contains("expected schema"));
+        assert!(parse(&verify_report(&other_schema.to_string()))["error"].is_string());
     }
 
     #[test]
@@ -730,12 +578,10 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("1 MiB"));
-        assert!(
-            parse(&verify_recurrence_representation_search(&huge))["error"]
-                .as_str()
-                .unwrap()
-                .contains("1 MiB")
-        );
+        assert!(parse(&verify_report(&huge))["error"]
+            .as_str()
+            .unwrap()
+            .contains("1 MiB"));
         // Unknown fields and malformed requests are rejected, not ignored.
         assert!(
             parse(&search_recurrence_representations(r#"{"unknown": 1}"#))["error"].is_string()
@@ -758,7 +604,7 @@ mod tests {
             parse(&verify_report(r#"{"schema":"polytool.unknown.v1"}"#))["error"]
                 .as_str()
                 .unwrap()
-                .contains("no browser replay")
+                .contains("no replay for schema")
         );
         assert!(parse(&verify_report("{}"))["error"].is_string());
         let catalog = parse(&oeis_catalog_index());

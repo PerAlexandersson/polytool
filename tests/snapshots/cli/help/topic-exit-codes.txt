@@ -163,6 +163,11 @@ Per command:
   convert
       0 converted
       2 unreadable or invalid input, unsupported JSON (floats), a truncated or corrupt container, or binary output to a terminal
+  verify
+      0 report verified
+      1 report does not verify (stability reports, whose verifier gives a verdict)
+      2 invalid input, unknown schema, or a failed replay
+      3 completed claims verified; some claims are marked incomplete
   gamma-expansion
       0 every row has a gamma expansion
       1 some row is not palindromic

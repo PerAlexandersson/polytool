@@ -158,6 +158,11 @@ fn lists_tools_and_calls_properties() {
         .iter()
         .map(|t| serde_json::to_vec(&t["inputSchema"]).unwrap().len())
         .sum();
+    let output_bytes: usize = tools_array
+        .iter()
+        .filter_map(|t| t.get("outputSchema"))
+        .map(|schema| serde_json::to_vec(schema).unwrap().len())
+        .sum();
     let largest = tools_array
         .iter()
         .map(|t| t["description"].as_str().unwrap_or("").len())
@@ -167,6 +172,7 @@ fn lists_tools_and_calls_properties() {
         ("description_bytes", description_bytes),
         ("input_schema_bytes", input_bytes),
         ("largest_description_bytes", largest),
+        ("output_schema_bytes", output_bytes),
     ] {
         let limit: usize = include_str!("fixtures/tool-list-budget.tsv")
             .lines()
@@ -195,11 +201,13 @@ fn lists_tools_and_calls_properties() {
             .as_str()
             .is_some_and(|description| description.contains("NOT")));
     }
-    let menu_tool = tools_array
+    // `representations: true` folded the representation tool into find_recurrence.
+    assert!(!tool_names.contains(&"find_recurrence_representations"));
+    let find_tool = tools_array
         .iter()
-        .find(|tool| tool["name"] == "find_recurrence_representations")
-        .expect("representation tool");
-    assert_eq!(menu_tool["outputSchema"]["type"], "object");
+        .find(|tool| tool["name"] == "find_recurrence")
+        .expect("find_recurrence tool");
+    assert_eq!(find_tool["outputSchema"]["type"], "object");
     let recurrence_schema = &tools_array
         .iter()
         .find(|tool| tool["name"] == "find_recurrence")
@@ -214,8 +222,8 @@ fn lists_tools_and_calls_properties() {
         "polynomials",
         "expressions",
         "text",
-        "options",
         "include_code",
+        "representations",
         "skip_prefix",
         "min_recurrence_length",
         "max_recurrence_length",
@@ -342,23 +350,21 @@ fn lists_tools_and_calls_properties() {
                 "arguments": {
                     "coefficients": [[1], [2], [4], [8], [16]],
                     "include_code": true,
-                    "options": {
-                        "min_rec_len": 1,
-                        "max_rec_len": 1,
-                        "max_var_deg": 0,
-                        "max_idx_deg": 0,
-                        "max_diff_deg": 0
-                    }
+                    "min_rec_len": 1,
+                    "max_rec_len": 1,
+                    "max_var_deg": 0,
+                    "max_idx_deg": 0,
+                    "max_diff_deg": 0
                 }
             }
         }),
     );
-    let legacy = read_response(&mut stdout, 6);
+    let with_code = read_response(&mut stdout, 6);
     assert_eq!(
-        legacy["result"]["structuredContent"]["recurrence"],
+        with_code["result"]["structuredContent"]["recurrence"],
         "P(n) = 2 P(n-1)"
     );
-    assert!(legacy["result"]["structuredContent"]["python"].is_string());
+    assert!(with_code["result"]["structuredContent"]["python"].is_string());
 
     send(
         &mut stdin,
@@ -385,8 +391,9 @@ fn lists_tools_and_calls_properties() {
         json!({
             "jsonrpc": "2.0", "id": 8, "method": "tools/call",
             "params": {
-                "name": "find_recurrence_representations",
+                "name": "find_recurrence",
                 "arguments": {
+                    "representations": true,
                     "coefficients": [[1], [2], [4], [8], [16]],
                     "max_rec_len": 1, "max_diff_deg": 0,
                     "max_var_deg": 0, "max_idx_deg": 0, "max_candidates": 1
@@ -424,7 +431,7 @@ fn lists_tools_and_calls_properties() {
     );
     send(
         &mut stdin,
-        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"verify_recurrence_proofs","arguments":{"report_id":id}}}),
+        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"verify_report","arguments":{"report_id":id}}}),
     );
     let verified = read_response(&mut stdout, 11);
     assert_eq!(verified["result"]["structuredContent"]["verified"], true);

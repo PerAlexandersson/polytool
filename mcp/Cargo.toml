@@ -28,7 +28,8 @@ needless_range_loop = "allow"
 
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
-polytool-json = { path = "../crates/polytool-json" }
+# With `JsonSchema` for the shared wire structs of `polytool_json::combinatorics_wire`.
+polytool-json = { path = "../crates/polytool-json", features = ["schemars"] }
 # The wire structs shared with the CLI, with `JsonSchema` for the output schemas.
 polytool-oeis = { path = "../crates/polytool-oeis", default-features = false, features = ["schemars"] }
 # The Git commit in the server version; a new commit rebuilds only it and this package.

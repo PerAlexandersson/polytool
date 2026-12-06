@@ -7,7 +7,11 @@ const EULERIAN_ROOT_DOMAIN: &str = r#"{"oeis_id":"A008292","row_count":6,"root_d
 
 #[test]
 fn cli_root_domain_closes_the_eulerian_induction_and_replays() {
-    let output = call("recurrence-transform", &["--compact"], EULERIAN_ROOT_DOMAIN);
+    let output = call(
+        &["recurrence", "transform"],
+        &["--compact"],
+        EULERIAN_ROOT_DOMAIN,
+    );
     assert!(output.status.success(), "{output:?}");
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     let root = &report["root_domain"];
@@ -27,21 +31,29 @@ fn cli_root_domain_closes_the_eulerian_induction_and_replays() {
     assert!(evidence.contains(&"proposed_interval"));
     assert!(evidence.contains(&"finite_exact_observation"));
 
-    let verified = call("recurrence-transform", &["--verify"], &report.to_string());
+    let verified = call(
+        &["recurrence", "transform"],
+        &["--verify"],
+        &report.to_string(),
+    );
     assert!(verified.status.success(), "{verified:?}");
     let mut tampered = report.clone();
     tampered["root_domain"]["claims"][0]["evidence"] =
         serde_json::json!("certified_family_invariant");
     assert_eq!(
-        call("recurrence-transform", &["--verify"], &tampered.to_string())
-            .status
-            .code(),
+        call(
+            &["recurrence", "transform"],
+            &["--verify"],
+            &tampered.to_string()
+        )
+        .status
+        .code(),
         Some(2)
     );
 
     // Without the field the report has no root-domain section.
     let plain = EULERIAN_ROOT_DOMAIN.replace(r#""root_domain":{},"#, "");
-    let output = call("recurrence-transform", &["--compact"], &plain);
+    let output = call(&["recurrence", "transform"], &["--compact"], &plain);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(report.get("root_domain").is_none());
 }
@@ -50,7 +62,7 @@ fn cli_root_domain_closes_the_eulerian_induction_and_replays() {
 fn cli_root_enclosures_reports_multiplicities_and_interval_tests() {
     let request = r#"{"polynomials":[["0","0","1","3","3","1"],["1","1","1"],[]],
       "interval":{"lower":{"value":"-1"},"upper":{"value":"0","closed":false}}}"#;
-    let output = call("root-enclosures", &["--compact"], request);
+    let output = call(&["root-enclosures"], &["--compact"], request);
     assert!(output.status.success(), "{output:?}");
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["schema"], "polytool.root-enclosures.v1");
@@ -65,15 +77,15 @@ fn cli_root_enclosures_reports_multiplicities_and_interval_tests() {
     assert!(items[2].get("degree").is_none());
 
     let bad = call(
-        "root-enclosures",
+        &["root-enclosures"],
         &[],
         r#"{"polynomials":[["1"]],"max_width":"-1"}"#,
     );
     assert_eq!(bad.status.code(), Some(2));
     assert_eq!(
-        call("root-enclosures", &["--rows"], "{}").status.code(),
+        call(&["root-enclosures"], &["--rows"], "{}").status.code(),
         Some(2)
     );
-    let help = call("root-enclosures", &["--help"], "");
+    let help = call(&["root-enclosures"], &["--help"], "");
     assert!(String::from_utf8_lossy(&help.stdout).contains("multiplicity"));
 }

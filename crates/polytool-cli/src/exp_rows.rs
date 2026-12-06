@@ -80,26 +80,17 @@ pub(crate) fn cmd_exp_rows(args: &[String]) {
     let json = arguments.switch("json");
     let verify = arguments.switch("verify");
     if verify {
-        let saved = ExponentialRowsReport::from_json_str(
+        crate::verify::replay_command_report(
             request
                 .as_deref()
                 .unwrap_or_else(|| fail("--verify requires --input")),
-        )
-        .unwrap_or_else(|e| fail(&e.to_string()));
-        let replay =
-            check_exponential_rows(&saved.request).unwrap_or_else(|e| fail(&e.to_string()));
-        if replay != saved {
-            fail("report does not replay");
-        }
-        println!(
-            "{}",
+            &["polytool.exp-rows.v1"],
             if json {
-                "{\"verified\":true}"
+                crate::verify::SummaryFormat::Json
             } else {
-                "Exact report replay verified"
-            }
+                crate::verify::SummaryFormat::Text
+            },
         );
-        return;
     }
     let request = if let Some(text) = request {
         if unmarked.is_some()

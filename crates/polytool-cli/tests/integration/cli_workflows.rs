@@ -32,8 +32,8 @@ fn invalid_options_and_missing_values_fail() {
     }
     for args in [
         vec!["recurrence", "--max-candidates", "bogus"],
-        vec!["recurrence-generate", "--rows", "bogus"],
-        vec!["recurrence-generate", "--additional"],
+        vec!["recurrence", "generate", "--rows", "bogus"],
+        vec!["recurrence", "generate", "--additional"],
         vec!["sequence", "eulerian", "5", "--format"],
     ] {
         let output = run(&args, "");
@@ -140,7 +140,8 @@ fn row_generation_search_wrapper_and_replay_compose() {
     assert_eq!(value["schema"], "polytool.recurrence-theorems.v1");
     let replay = success(run(
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "-",
             "--rows",
@@ -167,7 +168,7 @@ fn menu_selection_is_explicit_and_preserves_the_selected_rule() {
         {"recurrence_json":rule("2")}, {"recurrence_json":rule("3")}
     ]})
     .to_string();
-    let args = ["recurrence-generate", "--recurrence", "-", "--rows", "4"];
+    let args = ["recurrence", "generate", "--recurrence", "-", "--rows", "4"];
     let ambiguous = run(&args, &menu);
     assert_eq!(ambiguous.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&ambiguous.stderr).contains("--candidate"));
@@ -226,24 +227,30 @@ fn registry_help_and_completion_cover_every_command() {
 #[test]
 fn json_only_commands_accept_explicit_json_without_changing_reports() {
     let jobs = [
-        ("root-enclosures", r#"{"polynomials":[["-1","0","1"]]}"#),
         (
-            "recurrence-transform",
+            &["root-enclosures"][..],
+            r#"{"polynomials":[["-1","0","1"]]}"#,
+        ),
+        (
+            &["recurrence", "transform"][..],
             r#"{"oeis_id":"A008292","row_count":4,"transformation":{"kind":"f_polynomial","schedule":{"first_index":1,"first_degree":0,"step":1}}}"#,
         ),
         (
-            "recurrence-implicit",
+            &["recurrence", "implicit"][..],
             r#"{"oeis_id":"A007318","row_count":4,"transformation":{"kind":"diagonal","weight":{"kind":"factorial_power","power":1}}}"#,
         ),
         (
-            "recurrence-search-representations",
+            &["recurrence", "search-representations"][..],
             r#"{"oeis_id":"A007318","row_count":4,"limits":{"max_depth":1},"transformations":[{"kind":"diagonal","weight":{"kind":"factorial_power","power":1}}]}"#,
         ),
     ];
     for (command, request) in jobs {
-        let default = success(run(&[command], request));
-        assert_eq!(success(run(&[command, "--json"], request)), default);
-        let compact = success(run(&[command, "--json", "--compact"], request));
+        let default = success(run(command, request));
+        assert_eq!(
+            success(run(&[command, &["--json"]].concat(), request)),
+            default
+        );
+        let compact = success(run(&[command, &["--json", "--compact"]].concat(), request));
         assert_eq!(compact.lines().count(), 1);
         assert_eq!(
             serde_json::from_str::<Value>(&default).unwrap(),
@@ -292,7 +299,13 @@ fn veronese_search_reuses_report_wrappers_and_explicit_menu_selection() {
         {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["2"]]}},
         {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1","1"]]}}
     ]}});
-    let args = ["recurrence-veronese-lifts", "--json", "--parent-rows", "4"];
+    let args = [
+        "recurrence",
+        "veronese-lifts",
+        "--json",
+        "--parent-rows",
+        "4",
+    ];
     let expected = success(run(&args, &record.to_string()));
     let wrapper = json!({"schema":"polytool.recurrence-theorems.v1", "recurrence_json":record});
     assert_eq!(success(run(&args, &wrapper.to_string())), expected);

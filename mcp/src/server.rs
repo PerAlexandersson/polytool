@@ -29,10 +29,9 @@ use crate::report_items::{
     interlacing_pair_item, interlacing_result, oeis_sequence_summary, orbit_decomposition_item,
     orbit_sizes_check_item, parse_bigint_items, parse_items, polynomial_properties_item_bigint,
 };
-use crate::requests::{
-    AssessGeneratingDescriptionToolRequest, RecurrenceImplicitToolRequest,
-    VerifyRecurrenceImplicitToolRequest,
-};
+use crate::requests::ImplicitRelationSearchToolRequest;
+use crate::requests::RecurrenceRepresentationSearchToolRequest;
+use crate::requests::{AssessGeneratingDescriptionToolRequest, RecurrenceImplicitToolRequest};
 use crate::requests::{
     BicyclicSievingRequest, BigIntPolynomialBatchInput, BigIntPolynomialPairRequest,
     BrentiRecognitionRequest, CheckPolynomialFamilyRequest, CyclicSievingRequest,
@@ -40,15 +39,8 @@ use crate::requests::{
     GenerateOeisRowsRequest, GenerateRecurrenceRowsRequest, GenerateSequenceRequest,
     GetOeisSequenceRequest, HStarInequalitiesRequest, ListOeisSequencesRequest,
     RecurrenceSpacesToolRequest, TotallyNonnegativeNetworkRequest,
-    VerifyRecurrenceSpacesToolRequest,
 };
-use crate::requests::{ImplicitRelationSearchToolRequest, VerifyImplicitRelationSearchToolRequest};
-use crate::requests::{
-    RecurrenceRepresentationSearchToolRequest, VerifyRecurrenceRepresentationSearchToolRequest,
-};
-use crate::requests::{
-    RecurrenceTransformToolRequest, RootEnclosuresToolRequest, VerifyRecurrenceTransformToolRequest,
-};
+use crate::requests::{RecurrenceTransformToolRequest, RootEnclosuresToolRequest};
 use crate::responses::{
     BicyclicSievingResponse, BrentiRecognitionResponse, CheckPolynomialFamilyResponse,
     CoefficientTestsResponse, CyclicSievingResponse, CyclicSievingSequenceResponse,
@@ -187,7 +179,7 @@ impl PolynomialToolsServer {
         crate::stability::response(input, &self.report_store).map(Json)
     }
 
-    #[tool(description = "Read a tool's syntax and limits.")]
+    #[tool(description = "Read a tool's request grammar, limits and input schema.")]
     pub fn tool_help(
         &self,
         Parameters(input): Parameters<crate::requests::ToolHelpRequest>,
@@ -199,6 +191,10 @@ impl PolynomialToolsServer {
             "stability_univariate" => Ok(Json(
                 json!({"tool":input.tool,"help":crate::stability::HELP}),
             )),
+            "verify_report" => Ok(Json(json!({
+                "tool": input.tool,
+                "help": crate::tool_help::verify_report_page(),
+            }))),
             "parallelism" => Ok(Json(
                 json!({"tool":input.tool,"help":crate::parallel_setting::HELP}),
             )),
@@ -214,7 +210,9 @@ impl PolynomialToolsServer {
                 })?;
                 Ok(Json(json!({
                     "tool": name,
-                    "help": tool.description,
+                    "help": crate::tool_help::page(name)
+                        .map(std::borrow::Cow::Borrowed)
+                        .or_else(|| tool.description.clone()),
                     "input_schema": tool.input_schema,
                 })))
             }
@@ -516,176 +514,26 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search adaptively for a polynomial recurrence. Provide exactly one of `polynomials`, `coefficients`, `expressions`, or `text`. Pass search controls such as `min_recurrence_length`, `max_recurrence_length`, degree bounds (`max_variable_degree`, `max_index_degree`, ...; the older abbreviated names such as `max_rec_len` are accepted as aliases), `try_denominator`, `fit_extra_rows`, `modular_prefilter`, and `max_candidates` as top-level arguments. Legacy nested `options` is accepted; a top-level control wins when both are supplied. `recurrence_json` is always returned; `include_code: true` adds Mathematica, Python and Sage code. When the found recurrence matches a supported interlacing theorem (weighted renewal, fixed-delay predecessor), the additive field theorem_matches lists conditional matches: exact hypotheses, conclusion, window and a finite boundary-row check. They are separate from the finite-fit evidence and never prove the recurrence for all n."
+        description = "Search adaptively for a polynomial recurrence. Provide exactly one of `polynomials`, `coefficients`, `expressions` or `text`; search controls (`max_recurrence_length`, degree bounds, `try_denominator`, `max_candidates`, ...) are top-level fields. A found recurrence comes with `recurrence_json` (polytool.recurrence.v1); `include_code: true` adds Mathematica, Python and Sage code. `representations: true` returns polytool.recurrence-representations.v1 instead: one exact fit per lag/derivative-order bound pair. Finite fits never prove a recurrence for all n. tool_help has the details."
     )]
     pub fn find_recurrence(
         &self,
         Parameters(input): Parameters<FindRecurrenceRequest>,
-    ) -> Result<Json<FindRecurrenceResponse>, McpError> {
-        crate::parallel_setting::run(input.parallel, || {
-            let recurrence_options = input.effective_options();
-            let include_code = input.include_code.unwrap_or(false);
-            let lean_name = input.lean_name.as_deref();
-            if let Some(name) = lean_name {
-                polytool::recurrence::validate_lean_recurrence_name(name)
-                    .map_err(|error| invalid_params(error.to_string()))?;
-            }
-            let batch = parse_recurrence_batch_rational(&input)?;
-            let polynomials = match collect_rational_polynomials_or_errors(batch) {
-                Ok(polynomials) => polynomials,
-                Err(parse_errors) => {
-                    return Ok(Json(recurrence_failure_response(
-                        RecurrenceSearchStatus::InvalidInput,
-                        "one or more polynomials failed to parse",
-                        None,
-                        parse_errors,
-                    )));
-                }
-            };
-            if polynomials.len() < 3 {
-                return Ok(Json(recurrence_failure_response(
-                    RecurrenceSearchStatus::InvalidInput,
-                    "need at least 3 polynomials",
-                    None,
-                    Vec::new(),
-                )));
-            }
-            let (search, budget) = apply_recurrence_options(recurrence_options)?;
-            match find_recurrence_adaptive_rational_with_budget(&polynomials, &search, budget) {
-                AdaptiveSearchOutcome::Found(result) => {
-                    let mut record = crate::recurrence_options::recurrence_json_record(
-                        &result,
-                        &polynomials,
-                        &search,
-                        polynomials.len(),
-                    );
-                    if let Some(name) = lean_name {
-                        record = record.with_lean(name, &polynomials[search.skip_prefix..]);
-                    }
-                    let (_, first, seeds) = record.to_recurrence_parts().map_err(invalid_params)?;
-                    let first = i64::try_from(first)
-                        .map_err(|_| invalid_params("export index exceeds i64"))?;
-                    Ok(Json(FindRecurrenceResponse {
-                        status: RecurrenceSearchStatus::Found,
-                        found: true,
-                        recurrence: Some(result.recurrence.to_string()),
-                        latex: record.latex.clone(),
-                        mathematica: include_code.then(|| {
-                            result
-                                .recurrence
-                                .to_mathematica_definition_rational_indexed(&seeds, first)
-                        }),
-                        sage: include_code.then(|| {
-                            result
-                                .recurrence
-                                .to_sage_definition_rational_indexed(&seeds, first)
-                        }),
-                        python: include_code.then(|| {
-                            result
-                                .recurrence
-                                .to_python_definition_rational_indexed(&seeds, first)
-                        }),
-                        recurrence_json: Some(
-                            record.to_json_value().expect("serialize recurrence JSON"),
-                        ),
-                        unknowns: Some(result.num_unknowns),
-                        weighted_unknowns: Some(result.weighted_unknowns),
-                        equations: Some(result.num_equations),
-                        fit_polynomials: Some(result.fit_polynomials),
-                        verification_polynomials: Some(result.verification_polynomials),
-                        candidates_tried: Some(result.candidates_tried),
-                        candidates_considered: Some(result.diagnostics.considered_candidates),
-                        error: None,
-                        parse_errors: Vec::new(),
-                        theorem_matches: crate::theorems::search_theorem_matches(
-                            &result,
-                            &polynomials,
-                            &search,
-                        ),
-                        lean: include_code.then(|| record.lean.clone()).flatten(),
-                        lean_reason: include_code.then(|| record.lean_reason.clone()).flatten(),
-                    }))
-                }
-                AdaptiveSearchOutcome::NoRecurrence(summary) => {
-                    Ok(Json(recurrence_failure_response(
-                        RecurrenceSearchStatus::NotFound,
-                        "no recurrence found within the search bounds",
-                        Some(summary),
-                        Vec::new(),
-                    )))
-                }
-                AdaptiveSearchOutcome::BudgetExhausted(summary) => {
-                    let error = format!(
-                    "recurrence candidate budget exhausted after {} candidates; unsearched candidates remain",
-                    summary.diagnostics.considered_candidates
-                );
-                    Ok(Json(recurrence_failure_response(
-                        RecurrenceSearchStatus::BudgetExhausted,
-                        error,
-                        Some(summary),
-                        Vec::new(),
-                    )))
-                }
-            }
-        })
-    }
-
-    #[tool(
-        description = "Find several recurrence representations trading lag length against derivative order. Uses the same inputs and bounds as find_recurrence, but keeps one preferred exact fit per length/order bound pair. Returns polytool.recurrence-representations.v1: candidates with reusable recurrence_json objects, actual complexity, checked starting indices, finite-fit evidence, a nondominated frontier, and per-pair coverage. The candidate budget is global; incomplete coverage is explicit. No automatic denominator escalation. These are finite-data candidates, not all-rank certificates, a complete annihilator basis, or nonexistence proofs. include_code is accepted for request compatibility; recurrence_json is always included with exact seed/singularity metadata. Supplying lean_name requests checked Lean output or a refusal reason; without it neither Lean field is present."
-    )]
-    pub fn find_recurrence_representations(
-        &self,
-        Parameters(input): Parameters<FindRecurrenceRequest>,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        crate::parallel_setting::run(input.parallel, || {
-            let (search, budget) = apply_recurrence_options(input.effective_options())?;
-            let batch = parse_recurrence_batch_rational(&input)?;
-            let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
-                invalid_params(format!(
-                    "one or more polynomials failed to parse: {}",
-                    parse_error_summary(&errors)
-                ))
-            })?;
-            let mut report =
-                find_recurrence_representations_rational(&polynomials, &search, budget)
-                    .map_err(invalid_params)?;
-            let lean_name = input.lean_name.as_deref();
-            if let Some(name) = lean_name {
-                polytool::recurrence::validate_lean_recurrence_name(name)
-                    .map_err(|error| invalid_params(error.to_string()))?;
-            }
-            for (index, item) in report.representations.iter_mut().enumerate() {
-                item.recurrence_json = item
-                    .recurrence_json
-                    .clone()
-                    .with_checked_presentation(&polynomials[search.skip_prefix..])
-                    .and_then(polytool::recurrence::RecurrenceJson::with_latex)
-                    .map_err(|error| invalid_params(error.to_string()))?;
-                if let Some(name) = lean_name {
-                    item.recurrence_json = item.recurrence_json.clone().with_lean(
-                        &format!("{name}_{index}"),
-                        &polynomials[search.skip_prefix..],
-                    );
-                }
-                let (rule, _, _) = item
-                    .recurrence_json
-                    .to_recurrence_parts()
-                    .map_err(invalid_params)?;
-                let normalized = rule.normalized_presentation().map_err(invalid_params)?;
-                item.recurrence = rule.to_string();
-                item.latex = normalized.to_latex();
-            }
-            let serde_json::Value::Object(fields) =
-                report.to_json_value().expect("serialize recurrence menu")
-            else {
-                unreachable!("recurrence report is an object")
-            };
-            Ok(Json(fields.into_iter().collect()))
-        })
+        if input.representations == Some(true) {
+            return self.find_recurrence_representations_report(input);
+        }
+        let Json(response) = self.find_recurrence_response(input)?;
+        let serde_json::Value::Object(fields) =
+            serde_json::to_value(response).expect("serialize recurrence search")
+        else {
+            unreachable!("the recurrence search response is an object")
+        };
+        Ok(Json(fields.into_iter().collect()))
     }
 
     #[tool(
-        description = "Compute complete bounded recurrence spaces with exact kernel/rank certificates. request is a JSON object with shapes (kind: box with length, derivative_order, index_degree, variable_degree, leading_index_degree; or kind: explicit with target_lag and monomials), domain_start (original zero-based index by default), and source {coefficients: ascending rational-string polynomial rows, seeds: exactly k rows, origin}, source_recurrence (existing recurrence.v1), or rows plus row_origin. Alternatively indexed_source uses coefficients[i][n_power][X_power] for monic pure-lag sources polynomial in n, with a replayable jet-state propagator. Shape kind automatic_variable_degree removes the RHS X-degree cap while retaining index/leader bounds. include_leader_coverage returns a sum-of-squares leader combination. Optional coefficient_rescaling {kind: factorial_power, power: m >= 1} (constant-index source only, no automatic shapes) searches Q[n] = T(P[n]) with T(X^k) = X^k/(k!)^m; each result then carries rescaling_bound, certifying the complete space from r(U+m(A+J)+1) residuals. Positive identities are conditional_on_source; rows-only positives are exact_fit. Dual negatives prove absent_in_shape from rows alone. Returns polytool.recurrence-spaces.v1, including full kernels, successors, bounded frontier, singular-rank diagnostics and explicit incomplete results. No spectral or unrestricted-order claim."
+        description = "Compute complete bounded recurrence spaces with exact kernel/rank certificates. request: {shapes, source | source_recurrence | rows + row_origin | indexed_source, domain_start?, include_leader_coverage?, coefficient_rescaling?, limits?}. Positive identities are conditional_on_source (rows only: exact_fit); dual negatives prove absent_in_shape. Returns polytool.recurrence-spaces.v1; replay with verify_report. No spectral or unrestricted-order claim. tool_help has the shape and source grammar."
     )]
     pub fn find_recurrence_spaces(
         &self,
@@ -711,47 +559,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Replay exact recurrence-space kernel, rank and dual certificates without rerunning the full search. Supply report from find_recurrence_spaces and optionally expected_request to bind independently supplied assumptions. Without expected_request this verifies the report's internal source-conditional claims, not the truth of a guessed source. Incomplete shapes remain explicitly incomplete."
-    )]
-    pub fn verify_recurrence_spaces(
-        &self,
-        Parameters(input): Parameters<VerifyRecurrenceSpacesToolRequest>,
-    ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        validate_mcp_text(&input.report.to_string(), "recurrence-space report")
-            .map_err(invalid_params)?;
-        let report: polytool::recurrence::RecurrenceSpaces =
-            polytool::recurrence::RecurrenceSpaces::from_json_value(input.report)
-                .map_err(|e| invalid_params(e.to_string()))?;
-        let request = match input.expected_request {
-            Some(value) => {
-                validate_mcp_text(&value.to_string(), "expected request")
-                    .map_err(invalid_params)?;
-                polytool::recurrence::RecurrenceSpaceRequest::from_json_value(value)
-                    .map_err(|e| invalid_params(e.to_string()))?
-            }
-            None => report.request.clone(),
-        };
-        request
-            .limits
-            .check_ceiling(&Default::default())
-            .map_err(invalid_params)?;
-        polytool::recurrence::verify_recurrence_spaces(&request, &report)
-            .map_err(invalid_params)?;
-        Ok(Json(BTreeMap::from([
-            ("verified_completed_claims".into(), json!(true)),
-            (
-                "incomplete_shapes".into(),
-                json!(report
-                    .results
-                    .iter()
-                    .filter(|r| r.certificate.is_none())
-                    .count()),
-            ),
-        ])))
-    }
-
-    #[tool(
-        description = "Apply an exact change of polynomial coordinates and transport a defining recurrence. request: {transformation: {kind: multiply_power {power} | divide_power {power} (needs x^r | P_n) | reversal {schedule} (x^(d_n) P_n(1/x)) | affine {a, b} (P_n(a x + b)) | mobius {a, b, c, e, schedule} ((c x + e)^(d_n) P_n((a x + b)/(c x + e)), ae - bc != 0) | f_polynomial {schedule} | gamma {schedule} (symmetry index d_n) | symmetric_decomposition {schedule} (P_n = a_n + x b_n)}, rationals as strings; schedule {first_index, first_degree, step, last_index?} gives d_n = first_degree + step*(n - first_index) on an explicit index domain. Source: source_recurrence (polytool.recurrence.v1 with seeds), oeis_id (bundled family) or rows with row_origin; row_count rows are generated from a source. Optional search ({} for defaults) fits independently in the new coordinates. Returns polytool.recurrence-transform.v1: exact row map, inverse and image conditions, transformed states, exact reconstruction, condition statuses (certified_all_indices from the source rule, or checked_supplied_rows), the transported rule (evidence transported_identity, with transformed seeds) and the independent fit (evidence finite_fit), kept separately. Gamma coordinates P_n = (1+x)^(d_n) G_n(x/(1+x)^2) transport a rule when the symmetric (even) and antisymmetric (odd) parts of the cleared identity are proportional, otherwise the transport error names both parts. When the independent (rank-two) parts can be stated exactly (homogeneous rule without (-1)^n factors), transported.system holds the two-relation system instead: the even part and its odd companion as implicit relations of the gamma rows (evidence transported_identity, conditional on the symmetry condition). Optional root_domain ({} for defaults, or {candidate_intervals, assumptions, default_window, max_candidate_intervals, max_observed_rows, max_observed_degree}; interval {lower?, upper?} with endpoints {value, per_index?, closed?}, an omitted end is infinite; assumption {subject: source|transformed, component?, property: real_rooted|real_rooted_in|real_roots_in, interval?, first_index?, last_index?, note?}) attaches root implications (direction, hypotheses with status, converse), claims labelled finite_exact_observation, supplied_assumption, proposed_interval, completed_recurrence_induction or certified_family_invariant, the Rolle recurrence match Q_m = s(m) D^j(g Q_(m-1)) (also g(x)(c(m) + l(m) x) and index-dependent intervals, checked symbolically; gamma transfers only inside (-inf, 1/4]) with its interval attempts, and exact root enclosures; the algebraic results never depend on it."
+        description = "Apply an exact change of polynomial coordinates (multiply_power, divide_power, reversal, affine, mobius, f_polynomial, gamma, symmetric_decomposition) and transport a defining recurrence. request: {transformation, source_recurrence | oeis_id | rows + row_origin, row_count?, search?, root_domain?}. Returns polytool.recurrence-transform.v1: exact row map and inverse, condition statuses, the transported rule (transported_identity) and an independent fit (finite_fit), kept separately; replay with verify_report. tool_help has the full grammar."
     )]
     pub fn transform_recurrence(
         &self,
@@ -778,35 +586,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Replay a polytool.recurrence-transform.v1 report from transform_recurrence exactly: recompute the map, reconstruction, transported rule and independent search from the embedded request and require equality. The transported rule remains conditional on the supplied source rule."
-    )]
-    pub fn verify_recurrence_transform(
-        &self,
-        Parameters(input): Parameters<VerifyRecurrenceTransformToolRequest>,
-    ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        validate_mcp_text(&input.report.to_string(), "recurrence-transform report")
-            .map_err(invalid_params)?;
-        let report: polytool::recurrence::RecurrenceTransformReport =
-            polytool::recurrence::RecurrenceTransformReport::from_json_value(input.report)
-                .map_err(|e| invalid_params(e.to_string()))?;
-        report
-            .request
-            .limits
-            .check_ceiling(&Default::default())
-            .map_err(invalid_params)?;
-        polytool::recurrence::verify_recurrence_transform(&report).map_err(invalid_params)?;
-        Ok(Json(BTreeMap::from([
-            ("verified".into(), json!(true)),
-            ("transported".into(), json!(report.transported.is_some())),
-            (
-                "independent_search".into(),
-                json!(report.independent_search.is_some()),
-            ),
-        ])))
-    }
-
-    #[tool(
-        description = "Exact real-root enclosures with multiplicities. request: {polynomials: [[ascending rational strings]], max_width?: rational (default refinement width 1/1024), interval?: {lower?, upper?} with endpoints {value, per_index?, closed?} (omitted end infinite; value + per_index * n with n = first_index + position), first_index?}. Returns polytool.root-enclosures.v1 items with degree, valuation, real_rooted, real_root_count (with multiplicity), enclosures {lower, upper, multiplicity} (lower == upper is an exact rational root; otherwise exactly one root lies strictly inside and neither endpoint is a root) and exact interval verdicts real_roots_in_interval and real_rooted_in_interval. Each verdict is exact for the given polynomial only."
+        description = "Exact real-root enclosures with multiplicities. request: {polynomials: [[ascending rational strings]], max_width?, interval?, first_index?}. Returns polytool.root-enclosures.v1 items with real_root_count, enclosures {lower, upper, multiplicity} (lower == upper is an exact rational root, otherwise exactly one root lies strictly inside) and exact interval verdicts. Each verdict is exact for the given polynomial only; replay with verify_report. tool_help has the interval grammar."
     )]
     pub fn exact_root_enclosures(
         &self,
@@ -827,7 +607,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Discover/check interlacing refinements or replay a report. request has exactly one of recurrence (recurrence.v1), source (vector Weyl system), or finite states; optional candidates and limits. Checks exact Ore intertwining, target recovery, ordered PF seed, and all quantified affine pencils separately. Index-dependent proofs use sufficient symbolic copositivity; the Euler-lag Weyl template is separate. Row fits remain finite evidence. Returns polytool.interlacing-refinement.v1. verify=true replays the saved report in request. Rust replay is not Lean replay."
+        description = "Discover and check interlacing refinements. request has exactly one of recurrence (recurrence.v1), source (vector Weyl system), or finite states; optional candidates and limits. Checks exact Ore intertwining, target recovery, ordered PF seed, and all quantified affine pencils separately. Index-dependent proofs use sufficient symbolic copositivity; the Euler-lag Weyl template is separate. Row fits remain finite evidence. Returns polytool.interlacing-refinement.v1. Replay a report with verify_report. Rust replay is not Lean replay."
     )]
     pub fn discover_interlacing_refinements(
         &self,
@@ -835,30 +615,22 @@ impl PolynomialToolsServer {
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
         validate_mcp_text(&input.request.to_string(), "interlacing refinement request")
             .map_err(invalid_params)?;
-        let value = if input.verify {
-            let report: polytool::recurrence::InterlacingRefinementReport =
-                polytool::recurrence::InterlacingRefinementReport::from_json_value(input.request)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            polytool::recurrence::verify_interlacing_refinements(&report)
-                .map_err(invalid_params)?;
-            json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay})
-        } else {
-            let request: polytool::recurrence::InterlacingRefinementRequest =
-                polytool::recurrence::InterlacingRefinementRequest::from_json_value(input.request)
-                    .map_err(|e| invalid_params(e.to_string()))?;
+        let request: polytool::recurrence::InterlacingRefinementRequest =
+            polytool::recurrence::InterlacingRefinementRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
+        let serde_json::Value::Object(fields) =
             polytool::recurrence::discover_interlacing_refinements(&request)
                 .map_err(invalid_params)?
                 .to_json_value()
                 .map_err(|e| invalid_params(e.to_string()))?
-        };
-        let serde_json::Value::Object(fields) = value else {
+        else {
             unreachable!()
         };
         Ok(Json(fields.into_iter().collect()))
     }
 
     #[tool(
-        description = "Certify stationary affine interlacing-matrix orbits, or replay a saved certificate. request: {recurrence: recurrence.v1 with seeds, state_system?: {matrix: square ascending rational-string polynomials, start_vector: ascending rational-string polynomials, projection: constant rational strings}}. Automatic recognition searches companion forms of orders 1..4 and threshold/separated-characteristic shapes of orders 1..3. Supplied dimensions 1..5; <=4096 ordering/positive triangular basis candidates. Checks a matrix annihilating identity, every scalar seed, nonnegative transformed seed and projection, ordered seed interlacing, every quantified Branden Theorem 8.5 pencil by exact affine copositivity, and all-index nonvanishing by finite support cycles. Returns polytool.matrix-orbit.v1 with proved or not_proved; only nonzero real-rootedness of projected rows is concluded, without consecutive interlacing. verify=true takes a saved report in request; Rust replay is not Lean replay."
+        description = "Certify stationary affine interlacing-matrix orbits. request: {recurrence: recurrence.v1 with seeds, state_system?: {matrix, start_vector, projection}}. Checks an annihilating identity, the seeds, ordered seed interlacing, every quantified pencil by exact copositivity and nonvanishing. Returns polytool.matrix-orbit.v1 with proved or not_proved; only real-rootedness of the nonzero projected rows is concluded. Replay with verify_report; Rust replay is not Lean replay. tool_help has the search shapes and limits."
     )]
     pub fn matrix_orbit(
         &self,
@@ -866,29 +638,21 @@ impl PolynomialToolsServer {
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
         validate_mcp_text(&input.request.to_string(), "matrix-orbit request")
             .map_err(invalid_params)?;
-        let value = if input.verify {
-            let report: polytool::recurrence::MatrixOrbitReport =
-                polytool::recurrence::MatrixOrbitReport::from_json_value(input.request)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            polytool::recurrence::verify_matrix_orbit(&report).map_err(invalid_params)?;
-            json!({"verified":true,"status":report.status,"lean_replay":report.lean_replay})
-        } else {
-            let request: polytool::recurrence::MatrixOrbitRequest =
-                polytool::recurrence::MatrixOrbitRequest::from_json_value(input.request)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-            polytool::recurrence::check_matrix_orbit(&request)
-                .map_err(invalid_params)?
-                .to_json_value()
-                .map_err(|e| invalid_params(e.to_string()))?
-        };
-        let serde_json::Value::Object(fields) = value else {
+        let request: polytool::recurrence::MatrixOrbitRequest =
+            polytool::recurrence::MatrixOrbitRequest::from_json_value(input.request)
+                .map_err(|e| invalid_params(e.to_string()))?;
+        let serde_json::Value::Object(fields) = polytool::recurrence::check_matrix_orbit(&request)
+            .map_err(invalid_params)?
+            .to_json_value()
+            .map_err(|e| invalid_params(e.to_string()))?
+        else {
             unreachable!()
         };
         Ok(Json(fields.into_iter().collect()))
     }
 
     #[tool(
-        description = "Map a sequence with a defining rule by a diagonal coefficient map or a derivative antecedent and transport the rule into an implicit differential relation (derivatives on any row). request: {transformation: {kind: diagonal, weight: {kind: factorial_power {power} (lambda = 1/(k!)^m) | binomial {m} (lambda = binom(k+m,m), Q = W_m P) | inverse_binomial {m} (P = W_m Q) | product {scale, factorial_exponent, factors: [{coeffs: {coeffs}, exponent}]}} | {kind: derivative_antecedent, g: [..]} (P_n = D^m(g Q_n)/m!, m = deg g)}, source_recurrence (polytool.recurrence.v1 with seeds) or oeis_id, row_count, optional source_relations / target_relations [{relation: {terms: [{shift, deriv_order, coeff: {coeffs}}]}, first_base}], boundary_conditions [{condition: {terms: [{shift, coefficient_index, coeff}]}, first_base}], search ({} fits a successor rule and tries a reconstruction certificate). Returns polytool.recurrence-implicit.v1: map conditions (certified_all_indices or checked_supplied_rows), transported relations with clearing certificates (one common multiplier H, certified exceptional indices and their coefficient conditions; uncertified sets stay visible), reconstruction certificates L o T = sum H_nu S^nu M, a generating description with an assessment (equivalent_description, certified_consequence, finite_evidence, inconsistent_seeds) whose uniqueness argument is separate from annihilation, additional row relations, and the search (finite_fit or certified_by_reconstruction). Optional root_domain (as in transform_recurrence) adds root_domain: multiplier-sequence (diagonal; Laguerre f(k) with real roots <= 0, 1/k!, products) or Rolle (derivative antecedent, Q => P only) adapters with direction and exact hypotheses, Rolle inductions on the defining rule and on a certified fit, transfers only in the certified direction, assumptions, a jensen_fixed_cap test (fixed_cap evidence only) and exact root enclosures."
+        description = "Map a sequence with a defining rule by a diagonal coefficient map (factorial_power, binomial, inverse_binomial, product) or a derivative antecedent and transport the rule into an implicit differential relation. request: {transformation, source_recurrence | oeis_id, row_count, source_relations?, target_relations?, boundary_conditions?, search?, root_domain?}. Returns polytool.recurrence-implicit.v1: map conditions, transported relations with clearing and reconstruction certificates and an assessed generating description; replay with verify_report. tool_help has the full grammar."
     )]
     pub fn transform_recurrence_implicit(
         &self,
@@ -918,34 +682,6 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Replay a polytool.recurrence-implicit.v1 report from transform_recurrence_implicit exactly from its embedded request, re-check every reconstruction certificate symbolically and by deriving its identities on the transformed rows, and re-assess the description."
-    )]
-    pub fn verify_recurrence_implicit(
-        &self,
-        Parameters(input): Parameters<VerifyRecurrenceImplicitToolRequest>,
-    ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        validate_mcp_text(&input.report.to_string(), "recurrence-implicit report")
-            .map_err(invalid_params)?;
-        let report: polytool::recurrence::ImplicitTransformReport =
-            polytool::recurrence::ImplicitTransformReport::from_json_value(input.report)
-                .map_err(|e| invalid_params(e.to_string()))?;
-        report
-            .request
-            .limits
-            .check_ceiling(&Default::default())
-            .map_err(invalid_params)?;
-        polytool::recurrence::verify_recurrence_implicit(&report).map_err(invalid_params)?;
-        Ok(Json(BTreeMap::from([
-            ("verified".into(), json!(true)),
-            ("assessment".into(), json!(report.assessment.status)),
-            (
-                "independent_search".into(),
-                json!(report.independent_search.map(|s| s.evidence)),
-            ),
-        ])))
-    }
-
-    #[tool(
         description = "Assess a generating description {first_index, seeds, relations: [{relation, first_base, role, evidence, text}], exceptional_index_conditions, boundary_conditions} (for example one from transform_recurrence_implicit with a condition removed): seed consistency, annihilation evidence and a uniqueness argument, reported separately."
     )]
     pub fn assess_generating_description(
@@ -971,7 +707,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Generate or extend coefficient rows from recurrence JSON returned by find_recurrence or one recurrence_json object from find_recurrence_representations."
+        description = "Generate or extend coefficient rows from a recurrence_json record (object or JSON text) returned by find_recurrence, get_oeis_sequence or a representation menu."
     )]
     pub fn generate_recurrence_rows(
         &self,
@@ -1018,7 +754,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Check a supplied recurrence JSON record (polytool.recurrence.v1, e.g. recurrence_json from find_recurrence) against the supported interlacing theorems: weighted_renewal_window (P_n = sum_j r_j t^j P_(n-1-ell*j), real-rooted nonnegative seed, window d*s <= d*ell+1) and fixed_delay_predecessor_window (P_n = P_(n-1) + w(n) t P_(n-L), polynomial weight certified nonnegative on all integers n >= 1, window B - A <= L). Returns polytool.recurrence-theorems.v1 with finite_evidence, theorem_matches (exact hypotheses, conclusion, window, boundary check of the record's initial rows, remaining obligations, proof_status paper_proof_not_lean_checked) and rejected_theorems with reasons. Matches are conditional: the caller must still establish the recurrence for the intended sequence for all n."
+        description = "Check a polytool.recurrence.v1 record (e.g. recurrence_json from find_recurrence) against the supported interlacing theorems weighted_renewal_window and fixed_delay_predecessor_window. Returns polytool.recurrence-theorems.v1 with finite_evidence, theorem_matches (hypotheses, conclusion, window, boundary check, remaining obligations) and rejected_theorems. Matches are conditional: the recurrence must still be established for the intended sequence for all n. tool_help states the theorems."
     )]
     pub fn recurrence_theorems(
         &self,
@@ -1127,7 +863,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Prove real-rootedness from exactly one of recurrence_json or oeis_id. Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_recurrence_proofs using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
+        description = "Prove real-rootedness from exactly one of recurrence_json or oeis_id. Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_report using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
     )]
     pub fn discover_recurrence_proofs(
         &self,
@@ -1139,34 +875,63 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Replay a polytool.recurrence-proof-discovery.v1 report by its recorded routes: recompute every recorded theorem attempt and independently replay its exact sign certificates, re-derive the tail record, replay every equality certificate of an alternative representation, the catalog-lift certificates and every affine coordinate (its transformed record recomputed, its attempts replayed). The recorded attempts must be of exactly the criteria the current search records (recompute reports saved before a criterion was added). Rejects altered conclusions, missing attempts or substituted evidence. A valid not_proved report is not a real-rootedness proof; Rust replay is not Lean replay."
+        description = "Replay any replayable report exactly, dispatching on its `schema`: recurrence spaces, transforms, implicit transports and searches, representation searches, root enclosures, supplied-recurrence theorem reports, proof discovery, interlacing refinements and matrix orbits. Give exactly one of report (object or JSON text) or report_id; expected_request binds a recurrence-spaces report to an independently supplied request. Returns {schema, verified, ...} with the report's status fields; altered reports and limits above the service ceilings are rejected. Rust replay is not Lean replay."
     )]
-    pub fn verify_recurrence_proofs(
+    pub fn verify_report(
         &self,
-        Parameters(input): Parameters<crate::requests::VerifyRecurrenceProofsRequest>,
+        Parameters(input): Parameters<crate::requests::VerifyReportRequest>,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        match (input.report_json, input.report_id) {
-            (Some(text), None) => crate::theorems::verify_proofs(&text).map(Json),
+        use polytool_json::replay::{verify_proof_discovery, verify_report, ReplayOptions};
+        let options = ReplayOptions {
+            expected_request: input.expected_request,
+            ..ReplayOptions::service()
+        };
+        if let Some(request) = &options.expected_request {
+            validate_mcp_text(&request.to_string(), "expected request").map_err(invalid_params)?;
+        }
+        let report = match (input.report, input.report_id) {
+            (Some(serde_json::Value::String(text)), None) => {
+                validate_mcp_text(&text, "report JSON").map_err(invalid_params)?;
+                serde_json::from_str(&text).map_err(|e| invalid_params(e.to_string()))?
+            }
+            (Some(value), None) => {
+                validate_mcp_text(&value.to_string(), "report").map_err(invalid_params)?;
+                value
+            }
             (None, Some(id)) => {
+                // A cached proof-discovery report replays without parsing it again.
                 if let Some(crate::report_cache::CacheHit {
                     report: crate::report_cache::CachedReport::RecurrenceProofDiscovery(report),
                     ..
                 }) = self.report_store.cached(&id)
                 {
-                    return crate::theorems::verify_proof_report(&report).map(Json);
+                    crate::theorems::check_proof_report_limits(&report)?;
+                    let summary = verify_proof_discovery(&report).map_err(invalid_params)?;
+                    return Ok(Json(summary.fields.into_iter().collect()));
                 }
-                let bytes = self
-                    .report_store
-                    .read(&id)
-                    .map_err(|e| invalid_params(e.to_string()))?;
-                let text = std::str::from_utf8(&bytes)
-                    .map_err(|_| invalid_params("stored report is not UTF-8"))?;
-                crate::theorems::verify_stored_proofs(text).map(Json)
+                // Stored reports have their own bounded read limit, not the inline one.
+                let (value, _) = self.report_store.json_value(&id).map_err(invalid_params)?;
+                serde_json::Value::clone(&value)
             }
-            _ => Err(invalid_params(
-                "expected exactly one of report_json or report_id",
-            )),
+            _ => {
+                return Err(invalid_params(
+                    "expected exactly one of report and report_id",
+                ))
+            }
+        };
+        let is_proof_report = report.get("schema").and_then(serde_json::Value::as_str)
+            == Some(polytool::recurrence::RECURRENCE_PROOF_DISCOVERY_SCHEMA);
+        if is_proof_report {
+            // The server's recurrence bounds apply before the library replay.
+            let parsed =
+                polytool::recurrence::RecurrenceProofDiscoveryReport::from_json_value(report)
+                    .map_err(|e| invalid_params(e.to_string()))?;
+            crate::theorems::check_proof_report_limits(&parsed)?;
+            let summary = verify_proof_discovery(&parsed).map_err(invalid_params)?;
+            return Ok(Json(summary.fields.into_iter().collect()));
         }
+        let summary = verify_report(report, &options).map_err(invalid_params)?;
+        Ok(Json(summary.fields.into_iter().collect()))
     }
 
     #[tool(
@@ -1212,7 +977,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search for Veronese-section lifts of a sequence Q_n(y) given as a polytool.recurrence.v1 record: parents P_n(x) with a constant-coefficient recurrence and polynomial seeds such that Q_n = V_(r,j)(P_n) for all n >= n0, where V_(r,j)(P)(y) = sum_k [x^(r k + j)] P(x) y^k. A real-rooted parent with coefficients of one sign has zero or real-rooted sections (Polya frequency sequences), so a lift transfers real-rootedness. Supported input: derivative-free terms with coefficients independent of n, no (-1)^n factors, a constant or no denominator, no inhomogeneous term, order at most 12. For each modulus r = 2..max_modulus, chi(L, x^r) is factored over Q and each monic divisor G with r deg_L G <= d is kept when its norm prod_(w^r=1) G(L, w x) divides chi; seeds are solved exactly and the first d rows compared, which proves the identity for all n. Returns polytool.recurrence-veronese-lifts.v1: input_characteristic_polynomial ([i][j] = coefficient of L^i y^j, exact strings, with _text), lifts (modulus, residue, status proved_product_parent | proved_parent_route | parent_real_rootedness_open | parent_row_zero | parent_row_mixed_signs | parent_row_not_real_rooted, failing_row_index, statement, parent/section characteristic polynomials and cofactor with _text forms, parent_recurrence as a polytool.recurrence.v1 record with seeds for generate_recurrence_rows, parent_row_check), rejected_candidates (reason norm_does_not_divide | seeds_not_determined | seeds_not_polynomial | row_mismatch), skipped_moduli, exhausted_budget and tail_first_index (present when supplied rows before that index do not follow the recurrence and were dropped). proved_product_parent and proved_parent_route (an open parent proved by the shared parent provers) are proofs; the search is bounded and finding nothing proves nothing."
+        description = "Search for Veronese-section lifts of a sequence Q_n(y) given as a polytool.recurrence.v1 record: parents P_n(x) with a constant-coefficient recurrence and Q_n = V_(r,j)(P_n) for all n >= n0, where V_(r,j)(P)(y) = sum_k [x^(r k + j)] P(x) y^k. Input: a derivative-free, n-independent rule of order <= 12. Returns polytool.recurrence-veronese-lifts.v1; statuses proved_product_parent and proved_parent_route are proofs. The search is bounded; finding nothing proves nothing. tool_help has the algorithm and fields."
     )]
     pub fn find_veronese_section_lifts(
         &self,
@@ -1281,7 +1046,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Certify one candidate Veronese-section lift Q_n = lambda(n) V_(r,j)(P_(n+s)) of a sequence Q_n(y) given as a polytool.recurrence.v1 record (index-dependent coefficients, derivatives on earlier rows and a denominator f(n,y) allowed; order at most 12), where V_(r,j)(P)(y) = sum_k [x^(r k + j)] P(x) y^k. The candidate gives modulus r (2..4), residue j, the parent P as a polytool.recurrence.v1 record whose denominator is free of x, an index shift s (|s| <= 4) and a gauge lambda (none, ratio lambda(n)/lambda(n-1) = a(n)/b(n) with lambda(n0), or closed a(n)/b(n)). Rows are compared exactly (a difference refutes the candidate); then e_j^T M (M the input rule) is pseudo-divided by the transported parent system phi(L~) (x -> X, D -> section derivative matrix): remainder zero gives a forward certificate w(n) e_j^T M = sum H_nu S^nu phi(L~), which with the exceptional bases (roots of w) and the identifying rows checked exactly proves the identity for all n >= n0; a nonzero remainder leaves supported_by_rows (evidence only). The parent is then proved by a periodic product P_(n+k) = c(x) P_n, a paper theorem (match_recurrence_theorems, canonical boundary), or a root-domain claim of transform_recurrence (identity, f_polynomial, reversal, inverse f-map; source real-rooted in (-inf, 0], unconditional, all indices), or matched to a caller attestation (conditional verdict). Returns polytool.recurrence-veronese-certificate.v1: candidate, identity (status certified with the replayable forward_division certificate | supported_by_rows | refuted with index), parent_proof (status proved | conditional_on_attestation | not_proved | refuted, route, attempts), verdict (proved | conditional_on_attestation | identity_certified_parent_open | identity_certified_parent_refuted | identity_supported_by_rows | identity_refuted), statement, lean_replay not_attempted, notes. Only verdict proved is a proof that every Q_n is zero or real-rooted with nonpositive roots."
+        description = "Certify one candidate Veronese-section lift Q_n = lambda(n) V_(r,j)(P_(n+s)) of a polytool.recurrence.v1 record (order <= 12): exact row comparison, a forward-division certificate for all n >= n0, then a proof of the parent (periodic product, paper theorem, root-domain claim, or a caller attestation). Returns polytool.recurrence-veronese-certificate.v1 with identity, parent_proof and verdict; only verdict proved shows that every Q_n is zero or real-rooted with nonpositive roots. tool_help has the candidate grammar."
     )]
     pub fn certify_veronese_section_lift(
         &self,
@@ -2007,7 +1772,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Decide exactly whether the coefficient triangle r_{n,k} = [t^k] P_n of monic rows P_0 (or P_1), P_1, ... with deg P_n = n (or given `matrix` rows, square lower-triangular or triangular) is lower-unitriangular and totally nonnegative (TNN). On success returns the canonical planar network weights lambda[n][k] (vertical edge (n+1,k) -> (n,k)) and whether the network's path matrix re-evaluates to the input; on failure the reason (shape, negative entry, or an explicit negative minor with zero-based rows/cols and exact value). With chain=true also returns the chain polynomials p_0 = 1, p_n = t sum_{k<n} r_{n,k} p_k with checks of real-rootedness in [-1,0] and consecutive interlacing (Branden--Saud Maia Leite, arXiv:2412.06595, Thm 3.7: these hold when the matrix is TNN). Guardrail: TNN of the matrix does NOT make the row polynomials real-rooted ([[1,0,0],[1,1,0],[1,1,1]] is TNN with row 1+t+t^2)."
+        description = "Decide exactly whether the coefficient triangle r_{n,k} = [t^k] P_n of monic rows with deg P_n = n (or given `matrix` rows) is lower-unitriangular and totally nonnegative (TNN). Success returns the canonical planar network weights; failure gives the reason or an explicit negative minor. chain=true adds the chain polynomials with real-rootedness and interlacing checks (Branden--Saud Maia Leite, arXiv:2412.06595, Thm 3.7). Guardrail: TNN of the matrix does NOT make the rows real-rooted. tool_help has the conventions."
     )]
     pub fn check_tnn_network(
         &self,
@@ -2017,7 +1782,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search exactly for a planar strip digraph (edges from column x to x+1 depending only on the height, monotone targets) whose path counts from (0,0) to (n,k) are the coefficients [t^k] P_n of the input rows (P_1, P_2, ... with P_0 = 1 implicit, or first_index=0; the old name first_row_index is accepted). Bounds: max_target_span, weights (rational|integer), max_search_nodes, max_integer_search_nodes. Verdict: certified (digraph re-verified against every row), impossible_within_bounds (exact), or inconclusive (budget exhausted). Guardrail: a certificate proves that the coefficient matrix of P_0..P_N is TNN (Lindstrom--Gessel--Viennot), NOT that the rows are real-rooted or PF ([1+t, 1+t+t^2] is certified); it covers only the supplied prefix."
+        description = "Search exactly for a planar strip digraph whose path counts from (0,0) to (n,k) are the coefficients [t^k] P_n of the input rows (P_0 = 1 implicit, or first_index=0). Bounds: max_target_span, weights, max_search_nodes, max_integer_search_nodes. Verdict: certified, impossible_within_bounds or inconclusive. Guardrail: a certificate proves the coefficient matrix TNN, NOT that the rows are real-rooted or PF; it covers only the supplied prefix. tool_help has the digraph conventions."
     )]
     pub fn recognize_brenti_strip_digraph(
         &self,
@@ -2027,7 +1792,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search exactly for a planar network on {0..N} x Z that is invariant under height shifts (steps (length, rise, weight) into each column n stand for the edges (n-length, y) -> (n, y+rise) at every height y, so P_n = sum weight * t^rise * P_(n-length), P_0 = 1) whose rows are the input polynomials (P_1, P_2, ... or first_index=0; the old name first_row_index is accepted). Valid networks have primitive steps and no crossing edges; then the Toeplitz matrix of every row is a path matrix of fully compatible sources and sinks, hence TNN (Lindstrom--Gessel--Viennot, Brenti 1995), so every supplied row is a Polya frequency sequence: real-rooted with nonpositive zeros. Bounds: max_step_length, max_rise, weights (rational|integer), max_search_nodes, max_integer_search_nodes. Verdict: certified (re-verified: planarity, rows, rebuilt Toeplitz windows), impossible_within_bounds (exact; a non-real-rooted row rules out every network), or inconclusive. Guardrail: certifies PF rows, NOT TNN of the coefficient matrix (that is check_tnn_network / recognize_brenti_strip_digraph); covers only the supplied rows."
+        description = "Search exactly for a height-shift-invariant planar network whose rows are the input polynomials (P_n = sum weight * t^rise * P_(n-length), P_0 = 1); a valid network makes every supplied row a Polya frequency sequence (real-rooted, nonpositive zeros). Bounds: max_step_length, max_rise, weights, max_search_nodes, max_integer_search_nodes. Verdict: certified, impossible_within_bounds or inconclusive. Guardrail: certifies PF rows, NOT TNN of the coefficient matrix; covers only the supplied rows. tool_help has the network conventions."
     )]
     pub fn recognize_pf_network(
         &self,
@@ -2037,7 +1802,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Chen--Fu--Ruan (arXiv:2512.08369) certificate for a triangle: rows P_0 (or P_1), P_1, ... with deg P_n = n form a lower-triangular A with nonzero diagonal; compute exactly the leading block Q_N of its left production matrix Q = A (1 + A^{-1}) (a_{n,0} = q_{n,0}, a_{n,k} = sum_{i=k..n} q_{n,i} a_{i-1,k-1}) and decide whether Q_N is TNN. If so (certificate re-verified: regeneration, TNN, unified-network Toeplitz windows), rows P_0..P_N are Polya frequency sequences (real-rooted, nonpositive zeros) and A_N and its reversal are TNN; an explicit planar network Q_N = L D is returned. Otherwise returns the failure and a negative minor when found. Guardrail: sufficient, not necessary (Eulerian rows are real-rooted, yet q_{4,2} = -5); covers only the supplied rows."
+        description = "Chen--Fu--Ruan (arXiv:2512.08369) certificate for a triangle with deg P_n = n: compute exactly the leading block Q_N of the left production matrix and decide whether it is TNN. If so (re-verified), rows P_0..P_N are Polya frequency sequences and A_N and its reversal are TNN; a planar network Q_N = L D is returned. Otherwise the failure and a negative minor when found. Guardrail: sufficient, not necessary (Eulerian rows are real-rooted, yet q_{4,2} = -5); covers only the supplied rows. tool_help has the recurrence."
     )]
     pub fn check_left_production_matrix(
         &self,
@@ -2047,7 +1812,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Bounded queue search over equivalent representations of one polynomial sequence. request: {source_recurrence (polytool.recurrence.v1 with seeds and first_index) | oeis_id | rows (exploratory fits only), row_origin, row_count (default 12), transformations: [registry maps as in transform_recurrence / transform_recurrence_implicit: multiply_power, divide_power, reversal, affine, mobius, f_polynomial, gamma, symmetric_decomposition, diagonal, derivative_antecedent, and the lossy derivative {order} whose lost coefficients are recorded as lost_data], search (fit bounds, default max_rec_len 2, max_var_deg 2, max_idx_deg 1, max_diff_deg 1, try_denominator true, max_candidates 2000), fits (default true), certified_spaces (default true: complete spaces after factorial diagonal maps), space_shapes, root_domain (optional, attached to coordinate-change steps), limits {max_depth 2, max_representations 16, max_steps 160, max_sources_per_edge 2, max_space_shapes 16, ...}}. Each representation applies every allowed map, deduplicates maps by certified equality of normal forms (never by matching rows), reconstructs the source exactly, transports its certified relations (replayable polytool.recurrence-transform.v1 / polytool.recurrence-implicit.v1 steps), certifies complete spaces, fits the new coordinates, and feeds certified relations to later steps (implicit-only relations through diagonal, derivative_antecedent and derivative maps as implicit_relation steps; for the lossy map the parent's description is assessed with and without the lost data). Returns polytool.recurrence-representation-search.v1: representations with ranked descriptions labelled finite_fit, certified_annihilating_relation or equivalent_generating_description (with seeds, conditions and a uniqueness assessment), edges (new_representation, duplicate_map, rejected, skipped_budget), a global ranking (shift length, derivative order, coefficient degree, index degree, components, reconstruction cost), budget events and status complete | budget_exhausted. Vector representations (after symmetric_decomposition) are expanded as well: scalar bijective maps act componentwise (a degree schedule acts on b at d_n - 1), certified vector systems are transported exactly through Möbius-class maps (steps[k].vector_transport), states are fitted by first-order vector systems (kind vector_fit), and vector descriptions carry vector_assessment (uniqueness). certified_spaces also covers Möbius-class maps, polynomial diagonal weights and derivative maps (implicit_spaces, polytool.recurrence-implicit-search.v1). A rank-two gamma transport is a transported_gamma_system description (even part and odd companion), certified only where the symmetry of the rows is certified."
+        description = "Bounded queue search over equivalent representations of one polynomial sequence. request: {source_recurrence | oeis_id | rows, row_origin?, row_count?, transformations, search?, fits?, certified_spaces?, space_shapes?, root_domain?, limits?}. Maps are deduplicated by certified equality of normal forms, each step is a replayable transform or implicit report, and descriptions are labelled finite_fit, certified_annihilating_relation or equivalent_generating_description. Returns polytool.recurrence-representation-search.v1; replay with verify_report. tool_help has the grammar and defaults."
     )]
     pub fn search_recurrence_representations(
         &self,
@@ -2074,35 +1839,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Replay a polytool.recurrence-representation-search.v1 report from search_recurrence_representations: rerun the search from its embedded request and require equality, replay every embedded transform/implicit step and complete-space certificate with its own verifier, check that each step's defining rule is a certified description of its parent, re-derive every representation from the original source rows (map and exact inverse), and re-check every description on its rows."
-    )]
-    pub fn verify_recurrence_representation_search(
-        &self,
-        Parameters(input): Parameters<VerifyRecurrenceRepresentationSearchToolRequest>,
-    ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        validate_mcp_text(&input.report.to_string(), "representation-search report")
-            .map_err(invalid_params)?;
-        let report: polytool::recurrence::RepresentationSearchReport =
-            polytool::recurrence::RepresentationSearchReport::from_json_value(input.report)
-                .map_err(|e| invalid_params(e.to_string()))?;
-        report
-            .request
-            .limits
-            .check_ceiling(&polytool::recurrence::RepresentationSearchLimits::service_ceiling())
-            .map_err(invalid_params)?;
-        polytool::recurrence::verify_representation_search(&report).map_err(invalid_params)?;
-        Ok(Json(BTreeMap::from([
-            ("verified".into(), json!(true)),
-            ("status".into(), json!(report.status)),
-            (
-                "representations".into(),
-                json!(report.representations.len()),
-            ),
-        ])))
-    }
-
-    #[tool(
-        description = "List EVERY real-rooted integer polynomial p(x) = a_0 x^n + a_1 x^(n-1) + ... + a_n of degree n whose first t leading coefficients are prescribed (3 <= t <= n + 1, a_0 != 0 of either sign); reducible polynomials and repeated roots are included. Exact Greaves--Syatriadi derivative-tower search (arXiv:2504.09241) with certified endpoints; no floating point. Arguments: degree (2..=32), leading_coefficients_descending (a_0, a_1, ..., a_(t-1) in DESCENDING order; integers or exact decimal strings of at most 256 bits; alias leading_desc), and optional budgets max_results (default 500, maximum 2000), max_search_nodes (default 5000, maximum 25000), max_coefficient_bits (default 1024, maximum 2048); a larger value is rejected. Returns the fields of `polytool enumerate-real-rooted --json`: polynomials as ASCENDING exact integer strings c_0..c_n (c_k = a_(n-k)) sorted lexicographically by (a_t, ..., a_n), count, status complete (the full set, possibly empty) or resource_limit (an initial segment of the full sorted set; limit_reached names max_nodes, max_results or max_coefficient_bits), the applied limits, and deterministic search stats. A complete enumeration is a certified finite computation for that one prefix, not a statement about a family; with only two prescribed coefficients the set can be infinite, which is why t >= 3 is required."
+        description = "List every real-rooted integer polynomial of degree n (2..=32) whose first t >= 3 leading coefficients are prescribed (leading_coefficients_descending, a_0 first); exact Greaves--Syatriadi derivative-tower search (arXiv:2504.09241). Budgets: max_results, max_search_nodes, max_coefficient_bits. Returns ASCENDING integer coefficient strings, count and status complete or resource_limit (a sorted initial segment). A complete enumeration is a certified finite computation for that one prefix, not a statement about a family. tool_help has the limits."
     )]
     pub fn enumerate_real_rooted(
         &self,
@@ -2114,7 +1851,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Search implicit differential relations sum c(n,x) D^j Q[n+i] = 0 (derivatives on any row, the newest included) directly from exact rows. request: {source_recurrence (polytool.recurrence.v1 with seeds) | oeis_id | rows + row_origin (finite fits only), row_count (default 12), transformation (optional scalar registry map Q = T(P), e.g. diagonal factorial_power, derivative_antecedent, or the lossy {kind: derivative, order: m}), domain_start, supports: [{role: successor | implicit_successor | row_equation, max_shift, derivative_order, index_degree, variable_degree}] (default implicit_successor (1,1,1,1) and row_equation (0,2,1,1)), conditions (default true), condition_index_degree (default 1), limits (complete-space limits)}. Each support is one exact kernel with a rank certificate. With a constant-index monic pure-lag source and the identity, factorial_power or derivative map a finite theorem makes the kernel the complete space of all-index relations (certified_complete_space); otherwise representatives are finite_fit, or certified_by_division when M o T = sum H_nu S^nu L for the defining rule L. Empty leader projections are absent_in_support (rows_only_obstruction). Exceptional indices of a leader trigger a coefficient-condition search (complete under the same source by a truncation theorem). Returns polytool.recurrence-implicit-search.v1 with representatives (role, evidence, generating description and assessment: equivalent_description, certified_consequence, finite_evidence). Further finite theorems: Möbius-class maps (multiply_power, divide_power, affine; reversal, mobius, f_polynomial with an unbounded schedule) need k(max(u+s)+1) residuals (the transported source is monic and index free over Q(x)); diagonal weights c (k!)^(-m) prod f_j(n,k)^(e_j) with all e_j > 0 (binomial, product) need k(max(u+s)+w+1) for m = 0 or k(U+m(A+J)+w+1), w the total (n,k) degree; source.completeness_basis names the theorem."
+        description = "Search implicit differential relations sum c(n,x) D^j Q[n+i] = 0 directly from exact rows. request: {source_recurrence | oeis_id | rows + row_origin, row_count?, transformation?, domain_start?, supports?, conditions?, condition_index_degree?, limits?}. Each support is one exact kernel with a rank certificate; representatives are certified_complete_space, certified_by_division or finite_fit, and empty leader projections are absent_in_support. Returns polytool.recurrence-implicit-search.v1; replay with verify_report. tool_help has the grammar and completeness theorems."
     )]
     pub fn search_implicit_relations(
         &self,
@@ -2138,36 +1875,174 @@ impl PolynomialToolsServer {
         };
         Ok(Json(fields.into_iter().collect()))
     }
+}
 
-    #[tool(
-        description = "Replay a polytool.recurrence-implicit-search.v1 report from search_implicit_relations: rerun the search from its embedded request and require equality, re-check every kernel and condition certificate against matrices rebuilt from the reported rows, every relation and condition on the rows, every division certificate and every assessment."
-    )]
-    pub fn verify_implicit_relation_search(
+/// The two answers of `find_recurrence`, typed, for the tool and for tests.
+impl PolynomialToolsServer {
+    /// `find_recurrence` without `representations`: the typed single-recurrence result.
+    pub fn find_recurrence_response(
         &self,
-        Parameters(input): Parameters<VerifyImplicitRelationSearchToolRequest>,
+        input: FindRecurrenceRequest,
+    ) -> Result<Json<FindRecurrenceResponse>, McpError> {
+        crate::parallel_setting::run(input.parallel, || {
+            let recurrence_options = input.effective_options();
+            let include_code = input.include_code.unwrap_or(false);
+            let lean_name = input.lean_name.as_deref();
+            if let Some(name) = lean_name {
+                polytool::recurrence::validate_lean_recurrence_name(name)
+                    .map_err(|error| invalid_params(error.to_string()))?;
+            }
+            let batch = parse_recurrence_batch_rational(&input)?;
+            let polynomials = match collect_rational_polynomials_or_errors(batch) {
+                Ok(polynomials) => polynomials,
+                Err(parse_errors) => {
+                    return Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::InvalidInput,
+                        "one or more polynomials failed to parse",
+                        None,
+                        parse_errors,
+                    )));
+                }
+            };
+            if polynomials.len() < 3 {
+                return Ok(Json(recurrence_failure_response(
+                    RecurrenceSearchStatus::InvalidInput,
+                    "need at least 3 polynomials",
+                    None,
+                    Vec::new(),
+                )));
+            }
+            let (search, budget) = apply_recurrence_options(recurrence_options)?;
+            match find_recurrence_adaptive_rational_with_budget(&polynomials, &search, budget) {
+                AdaptiveSearchOutcome::Found(result) => {
+                    let mut record = crate::recurrence_options::recurrence_json_record(
+                        &result,
+                        &polynomials,
+                        &search,
+                        polynomials.len(),
+                    );
+                    if let Some(name) = lean_name {
+                        record = record.with_lean(name, &polynomials[search.skip_prefix..]);
+                    }
+                    let (_, first, seeds) = record.to_recurrence_parts().map_err(invalid_params)?;
+                    let first = i64::try_from(first)
+                        .map_err(|_| invalid_params("export index exceeds i64"))?;
+                    Ok(Json(FindRecurrenceResponse {
+                        status: RecurrenceSearchStatus::Found,
+                        found: true,
+                        recurrence: Some(result.recurrence.to_string()),
+                        latex: record.latex.clone(),
+                        mathematica: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_mathematica_definition_rational_indexed(&seeds, first)
+                        }),
+                        sage: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_sage_definition_rational_indexed(&seeds, first)
+                        }),
+                        python: include_code.then(|| {
+                            result
+                                .recurrence
+                                .to_python_definition_rational_indexed(&seeds, first)
+                        }),
+                        recurrence_json: Some(
+                            record.to_json_value().expect("serialize recurrence JSON"),
+                        ),
+                        unknowns: Some(result.num_unknowns),
+                        weighted_unknowns: Some(result.weighted_unknowns),
+                        equations: Some(result.num_equations),
+                        fit_polynomials: Some(result.fit_polynomials),
+                        verification_polynomials: Some(result.verification_polynomials),
+                        candidates_tried: Some(result.candidates_tried),
+                        candidates_considered: Some(result.diagnostics.considered_candidates),
+                        error: None,
+                        parse_errors: Vec::new(),
+                        theorem_matches: crate::theorems::search_theorem_matches(
+                            &result,
+                            &polynomials,
+                            &search,
+                        ),
+                        lean: include_code.then(|| record.lean.clone()).flatten(),
+                        lean_reason: include_code.then(|| record.lean_reason.clone()).flatten(),
+                    }))
+                }
+                AdaptiveSearchOutcome::NoRecurrence(summary) => {
+                    Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::NotFound,
+                        "no recurrence found within the search bounds",
+                        Some(summary),
+                        Vec::new(),
+                    )))
+                }
+                AdaptiveSearchOutcome::BudgetExhausted(summary) => {
+                    let error = format!(
+                    "recurrence candidate budget exhausted after {} candidates; unsearched candidates remain",
+                    summary.diagnostics.considered_candidates
+                );
+                    Ok(Json(recurrence_failure_response(
+                        RecurrenceSearchStatus::BudgetExhausted,
+                        error,
+                        Some(summary),
+                        Vec::new(),
+                    )))
+                }
+            }
+        })
+    }
+
+    /// `find_recurrence` with `representations: true`: the
+    /// `polytool.recurrence-representations.v1` menu.
+    pub fn find_recurrence_representations_report(
+        &self,
+        input: FindRecurrenceRequest,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
-        validate_mcp_text(&input.report.to_string(), "implicit-search report")
-            .map_err(invalid_params)?;
-        let report: polytool::recurrence::ImplicitRelationSearchReport =
-            polytool::recurrence::ImplicitRelationSearchReport::from_json_value(input.report)
-                .map_err(|e| invalid_params(e.to_string()))?;
-        report
-            .request
-            .limits
-            .check_ceiling(&Default::default())
-            .map_err(invalid_params)?;
-        polytool::recurrence::verify_implicit_relation_search(&report).map_err(invalid_params)?;
-        Ok(Json(BTreeMap::from([
-            ("verified".into(), json!(true)),
-            (
-                "results".into(),
-                json!(report
-                    .results
-                    .iter()
-                    .map(|r| json!({"status": r.status, "evidence": r.evidence}))
-                    .collect::<Vec<_>>()),
-            ),
-        ])))
+        crate::parallel_setting::run(input.parallel, || {
+            let (search, budget) = apply_recurrence_options(input.effective_options())?;
+            let batch = parse_recurrence_batch_rational(&input)?;
+            let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
+                invalid_params(format!(
+                    "one or more polynomials failed to parse: {}",
+                    parse_error_summary(&errors)
+                ))
+            })?;
+            let mut report =
+                find_recurrence_representations_rational(&polynomials, &search, budget)
+                    .map_err(invalid_params)?;
+            let lean_name = input.lean_name.as_deref();
+            if let Some(name) = lean_name {
+                polytool::recurrence::validate_lean_recurrence_name(name)
+                    .map_err(|error| invalid_params(error.to_string()))?;
+            }
+            for (index, item) in report.representations.iter_mut().enumerate() {
+                item.recurrence_json = item
+                    .recurrence_json
+                    .clone()
+                    .with_checked_presentation(&polynomials[search.skip_prefix..])
+                    .and_then(polytool::recurrence::RecurrenceJson::with_latex)
+                    .map_err(|error| invalid_params(error.to_string()))?;
+                if let Some(name) = lean_name {
+                    item.recurrence_json = item.recurrence_json.clone().with_lean(
+                        &format!("{name}_{index}"),
+                        &polynomials[search.skip_prefix..],
+                    );
+                }
+                let (rule, _, _) = item
+                    .recurrence_json
+                    .to_recurrence_parts()
+                    .map_err(invalid_params)?;
+                let normalized = rule.normalized_presentation().map_err(invalid_params)?;
+                item.recurrence = rule.to_string();
+                item.latex = normalized.to_latex();
+            }
+            let serde_json::Value::Object(fields) =
+                report.to_json_value().expect("serialize recurrence menu")
+            else {
+                unreachable!("recurrence report is an object")
+            };
+            Ok(Json(fields.into_iter().collect()))
+        })
     }
 }
 
@@ -2209,12 +2084,11 @@ Real roots & polynomial properties:
 Interlacing (pairs, sequences, profiles, refinement discovery):
   check_interlacing_pair, check_interlacing_sequence, check_interlacing_profile, discover_interlacing_refinements
 Recurrences (find, representations, spaces, transforms, implicit relations):
-  find_recurrence, find_recurrence_representations, find_recurrence_spaces, verify_recurrence_spaces,
-  transform_recurrence, verify_recurrence_transform, transform_recurrence_implicit, verify_recurrence_implicit,
-  search_recurrence_representations, verify_recurrence_representation_search, assess_generating_description,
-  search_implicit_relations, verify_implicit_relation_search, generate_recurrence_rows
-Proof discovery & verification (theorems, BKW/effective BKW, Veronese lifts, matrix orbits):
-  discover_recurrence_proofs, verify_recurrence_proofs, recurrence_theorems, bkw_certify, bkw_dominance,
+  find_recurrence, find_recurrence_spaces, transform_recurrence, transform_recurrence_implicit,
+  search_recurrence_representations, assess_generating_description,
+  search_implicit_relations, generate_recurrence_rows
+Proof discovery (theorems, BKW/effective BKW, Veronese lifts, matrix orbits):
+  discover_recurrence_proofs, recurrence_theorems, bkw_certify, bkw_dominance,
   find_veronese_section_lifts, certify_veronese_section_lift, matrix_orbit
 PF networks, total nonnegativity (TNN) & production matrices:
   recognize_pf_network, check_tnn_network, recognize_brenti_strip_digraph, check_left_production_matrix
@@ -2227,12 +2101,13 @@ Sieving:
 OEIS catalog & standard sequences:
   list_oeis_sequences, get_oeis_sequence, generate_oeis_rows, generate_sequence, generate_exponential_rows
   list_families, get_family, generate_family_rows, export_family_oeis
-Reports & help:
-  read_report, tool_help
+Reports, replay & help:
+  verify_report, read_report, tool_help
 
 Use tool_help {"tool": "NAME"} for syntax and limits; mcp/README.md documents all tools.
 The server may use several threads (--threads); results never depend on that, and `parallel:false` on a heavy tool lowers one request to one thread (tool_help {"tool":"parallelism"}).
-Proof discovery defaults to compact summaries: pass oeis_id directly, then verify_recurrence_proofs with report_id.
+Proof discovery defaults to compact summaries: pass oeis_id directly, then verify_report with report_id.
+verify_report replays any replayable report (schema key); tool_help lists the schemas.
 Effective BKW is a discover_recurrence_proofs route; bkw_certify provides the exact BKW layer.
 With report storage configured, use report_id handles and read_report with select JSON pointers for evidence.
 Set detail:"full" for complete reports (stored handles when configured); catalog pages use next_offset.

@@ -120,8 +120,7 @@ In Rust, `RecurrenceTransformation::{map_row, inverse_row, transport,
 record}` act on single rows and rules, and
 `recurrence::{transform_recurrence, verify_recurrence_transform}` build and
 replay reports. The MCP tools `transform_recurrence` and
-`verify_recurrence_transform` take `{"request": {...}}` and
-`{"report": {...}}`. Root-location information is opt-in (next section).
+`verify_report` take `{"request": {...}}` and `{"report": {...}}`. Root-location information is opt-in (next section).
 
 ### Root-domain information for transformed results
 
@@ -338,7 +337,7 @@ assess_generating_description, DiagonalWeight,
 RecurrenceTransformation::transport_implicit, find_reconstruction_certificate,
 ReconstructionCertificate, implicit_transform_recurrence,
 verify_recurrence_implicit}`. The MCP tools are `transform_recurrence_implicit`,
-`verify_recurrence_implicit` and `assess_generating_description`.
+`verify_report` and `assess_generating_description`.
 
 ### Searching implicit relations directly
 
@@ -429,7 +428,7 @@ and every assessment. The report is `polytool.recurrence-implicit-search.v1`
 In Rust, see `recurrence::{search_implicit_relations,
 verify_implicit_relation_search, ImplicitRelationSearchRequest,
 ImplicitSearchSupport}`; the MCP tools are `search_implicit_relations` and
-`verify_implicit_relation_search`.
+`verify_report`.
 
 ### The lossy derivative map
 

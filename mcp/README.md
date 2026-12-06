@@ -12,7 +12,7 @@ or see [the stability guide](../doc/stability.md).
 clients over stdio.
 
 Recurrence records follow one rule: every tool returns `recurrence_json` as
-a JSON object (`find_recurrence`, `find_recurrence_representations`,
+a JSON object (`find_recurrence`, also with `representations: true`,
 `get_oeis_sequence`), and every tool that takes `recurrence_json`
 (`generate_recurrence_rows`, `recurrence_theorems`,
 `discover_recurrence_proofs`, `find_veronese_section_lifts`,
@@ -101,8 +101,8 @@ checks the capability map against the complete tool list.
 returns `polytool.interlacing-refinement.v1`. Supply a defining scalar or
 vector recurrence, or finite refined vectors, plus optional candidate maps
 and search limits. Exact intertwining, target recovery, initial ordering
-and preservation are separate checks. Set `verify: true` with a saved report
-to replay it. See [interlacing refinements](../doc/interlacing-refinements.md)
+and preservation are separate checks. Replay a saved report with
+`verify_report`. See [interlacing refinements](../doc/interlacing-refinements.md)
 for the coefficient encoding, exact scale intervals and supported preservers.
 
 `check_polynomial_family` always emits `parse_errors`, including `[]` for
@@ -110,8 +110,8 @@ coefficient-list input without parse failures.
 
 ## Comparing recurrence representations
 
-`find_recurrence_representations` accepts the same polynomial input forms and
-top-level search controls as `find_recurrence`. For example, pass
+`find_recurrence` with `representations: true` accepts the same polynomial
+input forms and top-level search controls as without it. For example, pass
 `max_recurrence_length: 3`, `max_derivative_order: 2`, `max_variable_degree: 3`, `max_index_degree: 1`,
 `try_denominator: true`, `max_denominator_variable_degree: 0`, `max_denominator_index_degree: 1`, and
 `max_candidates: 2000` alongside the rows.
@@ -155,10 +155,11 @@ Source-certified positives are conditional on the supplied defining recurrence;
 without a source, positives remain finite fits. Negative certificates apply only
 to the requested support, and resource exhaustion never proves nonexistence.
 
-`verify_recurrence_spaces` takes `{"report": {...}, "expected_request": {...}}`.
-The optional expected request binds verification to independent assumptions;
-omitting it checks consistency against the embedded request. It reports
-`verified_completed_claims` and `incomplete_shapes`. Both tools enforce the
+`verify_report` takes `{"report": {...}, "expected_request": {...}}` for a
+recurrence-space report. The optional expected request binds verification to
+independent assumptions; omitting it checks consistency against the embedded
+request. It reports `verified_completed_claims` and `incomplete_shapes`. Both
+tools enforce the
 shared default ceilings (requests may lower them), and a 1 MiB JSON input cap.
 The legacy tools and their schemas are unchanged.
 
@@ -191,8 +192,8 @@ It returns `polytool.recurrence-transform.v1` with the exact row map, inverse
 and image conditions, transformed states, exact reconstruction, condition
 statuses, the transported rule (`transported_identity`, conditional on the
 supplied source rule) and the optional independent fit (`finite_fit`), kept
-separately. `verify_recurrence_transform` takes `{"report": {...}}` and replays
-it exactly. Both enforce the default resource ceilings and the 1 MiB input cap.
+separately. `verify_report` takes `{"report": {...}}` and replays it exactly.
+Both enforce the default resource ceilings and the 1 MiB input cap.
 
 An optional `"root_domain": {}` in the request attaches root-domain
 information (root implications with direction and hypothesis statuses, claims
@@ -200,7 +201,7 @@ labelled by evidence, the Rolle recurrence match and exact root enclosures);
 see the
 [root-domain documentation](../doc/cli-recurrence-transforms.md#root-domain-information-for-transformed-results).
 Supplied assumptions and the whole section are replayed
-by `verify_recurrence_transform`.
+by `verify_report`.
 
 `exact_root_enclosures` takes `{"request": {"polynomials": [["0", "-2", "0", "1"]],
 "max_width": "1/100", "interval": {"lower": {"value": "-2"}, "upper":
@@ -359,7 +360,7 @@ JSON in a text content block for compatibility with clients that do not read
 In 0.7.0, `discover_recurrence_proofs` defaults to a compact library summary.
 Pass exactly one of `oeis_id` and `recurrence_json`. `detail: "full"` restores
 the complete report unchanged. With a store configured, summaries include
-`report: {id, uri, path, bytes}`. Use `verify_recurrence_proofs {report_id}`
+`report: {id, uri, path, bytes}`. Use `verify_report {report_id}`
 for exact replay and `read_report {report_id, select?, max_bytes?}` for
 evidence. Without selection it returns an outline of at most 2 KiB; selection
 uses RFC 6901 pointers with one optional `*` segment (expanded to concrete
@@ -381,7 +382,7 @@ handles can be restored by rerunning discovery. Read tools accept report ids
 only and never arbitrary filesystem paths.
 
 The server also keeps the typed values behind the reports it stored itself in a
-bounded in-memory cache, so a chained `verify_recurrence_proofs {report_id}` or
+bounded in-memory cache, so a chained `verify_report {report_id}` or
 `read_report` skips re-reading, re-hashing and re-parsing the file (and
 `read_report` reuses one parsed view across calls). The bound counts report JSON
 bytes, default 64 MiB, least recently used first; set it with
@@ -391,17 +392,17 @@ still exist with the recorded length (and refreshes its modification time like
 a read); otherwise, after a restart, and for reports written by another process,
 the file is read with the hash check as before. Measured on a 400 KB report
 (A184366), `read_report` drops from 2.8 ms to 0.25 ms, while
-`verify_recurrence_proofs` is dominated by the exact replay (2.2 s; parsing is
+`verify_report` is dominated by the exact replay (2.2 s; parsing is
 about 0.1% of it). The URI is an identifier;
 resource links and resource reads are reserved for a later release.
 
 ## Threads
 
 The server can use several threads for one heavy request (the candidate search of
-`find_recurrence`, `find_recurrence_representations` and `discover_recurrence_proofs`).
+`find_recurrence`, also with `representations: true`, and `discover_recurrence_proofs`).
 Choose the count at start with `--threads N|auto` or `POLYTOOL_MCP_THREADS=N|auto` (the
 flag wins; without either, `POLYTOOL_THREADS` applies, else one thread, as before). The
-count is fixed for the process: there is one pool of one size. Those three tools accept
+count is fixed for the process: there is one pool of one size. Those tools accept
 `parallel: false`, which runs that request sequentially; a request can only lower the
 setting, never raise it. Results, counters, candidate counts, budget outcomes and
 reports do not depend on the thread count or on `parallel`, only the running time does
@@ -424,7 +425,7 @@ call it requests an interruption (`polytool::parallel::InterruptionFlag`, which 
 regions pass on to their tasks): the computation stops at the next budget point of its
 search, frees its slot and sends no response. The budget points are the candidates and
 work units of the recurrence searches (`find_recurrence`,
-`find_recurrence_representations`, `check_polynomial_family` with a recurrence search,
+`check_polynomial_family` with a recurrence search,
 and the fits inside `search_recurrence_representations` and
 `discover_recurrence_proofs`), the steps of `search_recurrence_representations`, the
 stages of `discover_recurrence_proofs`, the nodes of `enumerate_real_rooted`,
@@ -434,8 +435,7 @@ supports, representatives and condition searches of `search_implicit_relations`,
 stages of `transform_recurrence_implicit`, the candidates of
 `discover_interlacing_refinements`, the stages and checked rows of `bkw_certify`, the
 moduli and candidates of `find_veronese_section_lifts` and the steps of
-`certify_veronese_section_lift` (also in the replays `verify_implicit_relation_search`,
-`verify_recurrence_implicit` and `discover_interlacing_refinements` with `verify`).
+`certify_veronese_section_lift` (also in the replays of `verify_report`).
 Other tools are short or bounded by their input limits; a cancelled call of such a tool
 runs to its end and keeps its slot until then. Closing the session interrupts every running call the same way. Interruption never
 changes the result of a call that is not cancelled.
@@ -493,11 +493,9 @@ structural nonnegativity from finite negative witnesses or unknown signs.
 | --- | --- |
 | `assess_generating_description` | Structured `description` with seeds and defining relations; assesses all-index uniqueness and remaining obligations. A finite fit alone is not a generating description. |
 | `transform_recurrence_implicit` | Structured `request` for an exact diagonal coefficient map or derivative antecedent; returns `polytool.recurrence-implicit.v1` with transported relations and reconstruction evidence. |
-| `verify_recurrence_implicit` | Saved `report` from the implicit transform; rechecks the recorded algebra and reconstruction. |
 | `search_implicit_relations` | Structured `request` with source rows/rule and bounded operator shapes; returns `polytool.recurrence-implicit-search.v1`, including exact relation and completeness evidence where available. |
-| `verify_implicit_relation_search` | Saved implicit-search `report`; replays the search and embedded certificates. |
 | `search_recurrence_representations` | Structured `request` with `source_recurrence`, `oeis_id`, or finite `rows`, transformation list and `limits`; bounded queue search returns ranked scalar/vector descriptions, edges and explicit budget events in `polytool.recurrence-representation-search.v1`. |
-| `verify_recurrence_representation_search` | Saved representation-search `report`; regenerates the search, replays each transform and complete-space certificate, and reconstructs source rows. |
+| `verify_report` | A saved `report` (object or JSON text) or a stored `report_id`; replays any replayable schema (transforms, implicit transports and searches, representation searches, spaces, root enclosures, theorem reports, proof discovery, interlacing refinements, matrix orbits) by its `schema` key. |
 
 The structured requests follow the library schemas, documented in the
 [implicit transform guide](../doc/cli-recurrence-transforms.md) and
@@ -531,7 +529,7 @@ not a policy. Direct `bkw effective` GF/factorization requests and
 supplier searches do not yet have a dedicated MCP request budget contract.
 `discover_recurrence_proofs` can still use the effective-BKW route on a
 recurrence, and its recorded route can be replayed through
-`verify_recurrence_proofs`.
+`verify_report`.
 
 `stability verify` also remains CLI/library only. `stability_univariate`
 computes new certificates under MCP limits (degree 32, 256-bit rational parts,
@@ -788,8 +786,8 @@ Provide exactly one input source:
 
 Integer coefficients of any size are accepted in every form (as JSON integers or
 decimal strings); `coefficients` rows may also contain exact rational strings.
-`find_recurrence_representations` takes the same inputs and names each row that
-fails to parse in its error.
+`find_recurrence` with `representations: true` takes the same inputs and names
+each row that fails to parse in its error.
 
 Flat compact-result example (all search controls are top-level):
 
@@ -1129,6 +1127,9 @@ conditions, Stanley, Hibi and Stapledon inequalities, the Balletti-Higashitani u
 Scott inequality when applicable, and Stapledon-derived nonnegativity checks.
 Failures include the named inequality and reference text.  `dimension` is at
 most 4096 (larger values are rejected as invalid parameters).
+Each item is the CLI's `hstar-inequalities --json` item
+(`polytool_json::combinatorics_wire`) in the `ok`/`error` envelope; absent
+values are `null`.
 
 Example arguments:
 
@@ -1151,7 +1152,9 @@ it is converted to fixed-point counts and also compared orbit by orbit
 `integral` (Desarmenien: `c_j = c_gcd(j,n)`) with `violating_classes`, the
 predicted `orbits` (`orbit_count` `a_r` and `element_count` `S_k`), the
 `fixed_points`, `natural_coefficients`, `cone_condition` (all orbit counts
-nonnegative) and `realizable`.  All integers are strings.
+nonnegative) and `realizable`.  All integers are strings.  The response is one
+item of `polytool cyclic-sieving --json` without its `index` (the shared wire
+structs of `polytool_json::combinatorics_wire`); absent values are `null`.
 
 ```json
 {
@@ -1367,8 +1370,8 @@ Report issues in the Git repository, or contact Per Alexandersson
 `state_system` (`matrix`, `start_vector`, `projection`). It uses bounded
 automatic realization or a supplied stationary polynomial state system,
 checks the exact universal affine interlacing pencils and scalar identity,
-and returns `polytool.matrix-orbit.v1`. Set `verify: true` and pass a saved
-report as `request` to replay it. The conclusion is nonzero real-rootedness,
+and returns `polytool.matrix-orbit.v1`. Replay a saved report with
+`verify_report`. The conclusion is nonzero real-rootedness,
 without consecutive interlacing. See
 [matrix-orbit algorithms and bounds](../doc/matrix-orbits.md).
 
@@ -1390,8 +1393,8 @@ a parent that is only flagged `lean_proved` gives the status
 `conditional_on_attestation`, never `proved`), then the affine coordinates:
 the criteria on the record in exact coordinates `x = a u + b` derived from
 the rule, a proof mapped back to `x` (`affine_coordinates`).
-`verify_recurrence_proofs` takes
-`report_json` and replays the recorded routes (every attempt, the tail and
+`verify_report` takes
+the report (or `report_id`) and replays the recorded routes (every attempt, the tail and
 every equality certificate; the attempts must be of exactly the criteria
 the current search records, so reports saved before a criterion was added
 are recomputed). A proved

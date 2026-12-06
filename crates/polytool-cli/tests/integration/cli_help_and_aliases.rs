@@ -836,6 +836,114 @@ const RENAMES: &[(&[&str], &[&str], &str)] = &[
     ),
 ];
 
+/// The deprecated command spellings that `RENAMES` does not reach (it covers
+/// `recurrence-generate` and `recurrence-degree`), with their standard input.
+/// With `RENAMES` and the frozen invocations of `cli_compatibility`, these are
+/// the only tests that call old spellings; every other test uses the canonical
+/// paths.
+const DEPRECATED_COMMANDS: &[(&[&str], &[&str], &str)] = &[
+    (
+        &["recurrence-transform", "--compact"],
+        &["recurrence", "transform", "--compact"],
+        r#"{"oeis_id":"A008292","row_count":5,
+            "transformation":{"kind":"f_polynomial",
+            "schedule":{"first_index":1,"first_degree":0,"step":1}}}"#,
+    ),
+    (
+        &["recurrence-implicit", "--compact"],
+        &["recurrence", "implicit", "--compact"],
+        r#"{"oeis_id":"A065826","row_count":6,
+            "transformation":{"kind":"diagonal","weight":{"kind":"inverse_binomial","m":1}}}"#,
+    ),
+    (
+        &["recurrence-search-representations", "--compact"],
+        &["recurrence", "search-representations", "--compact"],
+        r#"{"oeis_id":"A007318","row_count":8,"limits":{"max_depth":1},
+            "transformations":[{"kind":"diagonal",
+            "weight":{"kind":"factorial_power","power":1}}]}"#,
+    ),
+    (
+        &["recurrence-veronese-lifts", "--json"],
+        &["recurrence", "veronese-lifts", "--json"],
+        r#"{"schema":"polytool.recurrence.v1","first_index":0,
+            "initial_polynomials":[["1"],["1"]],"recurrence":{"terms":[
+            {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["2"]]}},
+            {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1","1"]]}}]}}"#,
+    ),
+    (
+        &["recurrence-theorems", "--json"],
+        &["recurrence", "theorems", "--json"],
+        "eulerian-recurrence.json",
+    ),
+    (
+        &["recurrence-prove", "--json"],
+        &["recurrence", "prove", "--json"],
+        "eulerian-recurrence.json",
+    ),
+];
+
+/// Old and new spellings: the same exit status and standard output, and a
+/// deprecation warning for the old spelling only.
+fn assert_same_output(old: &[&str], new: &[&str], stdin: &str) {
+    let old_output = run(old, stdin);
+    let new_output = run(new, stdin);
+    assert_eq!(
+        old_output.status.code(),
+        new_output.status.code(),
+        "{new:?}"
+    );
+    assert!(
+        new_output.status.code().is_some_and(|code| code != 2),
+        "{new:?}: {}",
+        stderr(&new_output)
+    );
+    assert_eq!(
+        stdout(&old_output),
+        stdout(&new_output),
+        "{old:?} vs {new:?}"
+    );
+    assert!(
+        stderr(&old_output).contains("is deprecated"),
+        "{old:?} did not warn: {}",
+        stderr(&old_output)
+    );
+    assert!(
+        !stderr(&new_output).contains("is deprecated"),
+        "{new:?} warned: {}",
+        stderr(&new_output)
+    );
+}
+
+#[test]
+fn every_deprecated_command_spelling_still_works() {
+    for (old, new, stdin) in DEPRECATED_COMMANDS {
+        let stdin = if stdin.ends_with(".json") {
+            input(stdin)
+        } else {
+            stdin.to_string()
+        };
+        assert_same_output(old, new, &stdin);
+    }
+}
+
+/// The shorthands `recurrence --space` and `recurrence --verify-space` (no
+/// deprecation warning) are `recurrence spaces` and `recurrence verify-spaces`.
+#[test]
+fn recurrence_space_shorthands_are_the_spaces_subcommands() {
+    let request = input("spaces-request.json");
+    let report = run(&["recurrence", "spaces"], &request);
+    for (shorthand, path, stdin) in [
+        ("--space", "spaces", request.clone()),
+        ("--verify-space", "verify-spaces", stdout(&report)),
+    ] {
+        let old = run(&["recurrence", shorthand], &stdin);
+        let new = run(&["recurrence", path], &stdin);
+        assert_eq!(old.status.code(), new.status.code(), "{shorthand}");
+        assert!(new.status.success(), "{path}: {}", stderr(&new));
+        assert_eq!(stdout(&old), stdout(&new), "{shorthand}");
+    }
+}
+
 #[test]
 fn old_and_new_spellings_give_identical_output() {
     for (old, new, file) in RENAMES {
@@ -844,33 +952,7 @@ fn old_and_new_spellings_give_identical_output() {
         } else {
             input(file)
         };
-        let old_output = run(old, &stdin);
-        let new_output = run(new, &stdin);
-        assert_eq!(
-            old_output.status.code(),
-            new_output.status.code(),
-            "{new:?}"
-        );
-        assert!(
-            new_output.status.code().is_some_and(|code| code != 2),
-            "{new:?}: {}",
-            stderr(&new_output)
-        );
-        assert_eq!(
-            stdout(&old_output),
-            stdout(&new_output),
-            "{old:?} vs {new:?}"
-        );
-        assert!(
-            stderr(&old_output).contains("is deprecated"),
-            "{old:?} did not warn: {}",
-            stderr(&old_output)
-        );
-        assert!(
-            !stderr(&new_output).contains("is deprecated"),
-            "{new:?} warned: {}",
-            stderr(&new_output)
-        );
+        assert_same_output(old, new, &stdin);
     }
 }
 

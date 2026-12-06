@@ -14,7 +14,7 @@ fn input() -> serde_json::Value {
 #[test]
 fn discover_and_replay_then_reject_tampering() {
     let result = run(
-        &["recurrence-prove", "--recurrence", "-", "--json"],
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
         &input().to_string(),
     );
     assert!(
@@ -32,7 +32,7 @@ fn discover_and_replay_then_reject_tampering() {
         .unwrap()
         .remove("trivially_real_rooted_if_rule_holds");
     assert!(run(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &old_report.to_string()
     )
     .status
@@ -40,18 +40,18 @@ fn discover_and_replay_then_reject_tampering() {
     let mut altered = report.clone();
     altered["trivially_real_rooted_if_rule_holds"] = serde_json::json!(false);
     assert_eq!(
-        run(&["recurrence-prove", "--verify"], &altered.to_string())
+        run(&["recurrence", "prove", "--verify"], &altered.to_string())
             .status
             .code(),
         Some(2)
     );
     let verified = run(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &report.to_string(),
     );
     assert!(verified.status.success());
     report["attempts"][0]["conclusion"]["simple_roots"] = serde_json::json!(true);
-    let bad = run(&["recurrence-prove", "--verify"], &report.to_string());
+    let bad = run(&["recurrence", "prove", "--verify"], &report.to_string());
     assert_eq!(bad.status.code(), Some(2));
     assert!(bad.stdout.is_empty());
 }
@@ -63,19 +63,27 @@ fn explicit_menu_selection_and_refutation_status() {
     let menu = serde_json::json!({"schema": "polytool.recurrence-representations.v1",
         "representations": [{"recurrence_json": input()}, {"recurrence_json": bad}]});
     let ambiguous = run(
-        &["recurrence-prove", "--recurrence", "-"],
+        &["recurrence", "prove", "--recurrence", "-"],
         &menu.to_string(),
     );
     assert_eq!(ambiguous.status.code(), Some(2));
     let yes = run(
-        &["recurrence-prove", "--recurrence", "-", "--candidate", "0"],
+        &[
+            "recurrence",
+            "prove",
+            "--recurrence",
+            "-",
+            "--candidate",
+            "0",
+        ],
         &menu.to_string(),
     );
     assert!(yes.status.success());
     assert!(String::from_utf8_lossy(&yes.stdout).contains("ProductRecurrence: Proved"));
     let no = run(
         &[
-            "recurrence-prove",
+            "recurrence",
+            "prove",
             "--recurrence",
             "-",
             "--candidate",
@@ -93,19 +101,22 @@ fn explicit_menu_selection_and_refutation_status() {
         report["bkw_refutation"]["first_failing_row"]["coefficients"],
         serde_json::json!(["1", "0", "1"])
     );
-    assert!(run(&["recurrence-prove", "--verify"], &report.to_string())
-        .status
-        .success());
+    assert!(
+        run(&["recurrence", "prove", "--verify"], &report.to_string())
+            .status
+            .success()
+    );
 }
 
 #[test]
 fn help_and_invalid_flags_do_not_consume_input() {
-    assert!(run(&["help", "recurrence-prove"], "").status.success());
+    assert!(run(&["help", "recurrence", "prove"], "").status.success());
     for args in [
-        vec!["recurrence-prove", "--unknown"],
-        vec!["recurrence-prove", "--verify", "--recurrence", "-"],
+        vec!["recurrence", "prove", "--unknown"],
+        vec!["recurrence", "prove", "--verify", "--recurrence", "-"],
         vec![
-            "recurrence-prove",
+            "recurrence",
+            "prove",
             "--max-start-delay",
             "17",
             "--recurrence",
@@ -132,14 +143,20 @@ fn the_record_defaults_to_the_command_input() {
     std::fs::write(&path, &record).unwrap();
     let file = path.to_str().unwrap();
     for (command, extra) in [
-        ("recurrence-prove", vec!["--json"]),
-        ("recurrence-degree", vec!["--json"]),
-        ("recurrence-theorems", vec!["--json"]),
-        ("recurrence-generate", vec!["--count", "3"]),
+        ("prove", vec!["--json"]),
+        ("degree", vec!["--json"]),
+        ("theorems", vec!["--json"]),
+        ("generate", vec!["--count", "3"]),
     ] {
-        let from_stdin = run(&[&[command][..], &extra].concat(), &record);
-        let from_file = run(&[&[command, "--input", file][..], &extra].concat(), "");
-        let explicit = run(&[&[command, "--recurrence", file][..], &extra].concat(), "");
+        let from_stdin = run(&[&["recurrence", command][..], &extra].concat(), &record);
+        let from_file = run(
+            &[&["recurrence", command, "--input", file][..], &extra].concat(),
+            "",
+        );
+        let explicit = run(
+            &[&["recurrence", command, "--recurrence", file][..], &extra].concat(),
+            "",
+        );
         assert!(!from_stdin.stdout.is_empty(), "{command}");
         assert_eq!(from_stdin.stdout, from_file.stdout, "{command}");
         assert_eq!(from_stdin.stdout, explicit.stdout, "{command}");
@@ -161,7 +178,7 @@ fn zero_residue_classes_are_reported_by_the_cli() {
         "recurrence": {"terms": [{"offset": 2, "deriv_order": 0, "sign": "none",
             "coeff": {"coeffs": [["0", "0", "1"]]}}]}
     });
-    let result = run(&["recurrence-prove", "--json"], &record.to_string());
+    let result = run(&["recurrence", "prove", "--json"], &record.to_string());
     assert!(result.status.success());
     let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["status"], "proved");
@@ -171,7 +188,7 @@ fn zero_residue_classes_are_reported_by_the_cli() {
         serde_json::json!({"from_index": 0,
             "zero_residue_classes": {"period": 2, "residues": [1]}})
     );
-    let text = run(&["recurrence-prove"], &record.to_string());
+    let text = run(&["recurrence", "prove"], &record.to_string());
     let text = String::from_utf8_lossy(&text.stdout);
     assert!(
         !text.contains("Every row P_n with n >= 0 is nonzero"),
@@ -185,7 +202,7 @@ fn zero_residue_classes_are_reported_by_the_cli() {
 #[test]
 fn conditional_product_classification_is_visible_in_json() {
     let supplied = run(
-        &["recurrence-prove", "--recurrence", "-", "--json"],
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
         &input().to_string(),
     );
     let supplied: serde_json::Value = serde_json::from_slice(&supplied.stdout).unwrap();
@@ -194,7 +211,7 @@ fn conditional_product_classification_is_visible_in_json() {
     let mut nonreal = input();
     nonreal["recurrence"]["terms"][0]["coeff"]["coeffs"] = serde_json::json!([["1", "0", "1"]]);
     let result = run(
-        &["recurrence-prove", "--recurrence", "-", "--json"],
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
         &nonreal.to_string(),
     );
     let result: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
@@ -206,20 +223,23 @@ fn conditional_product_classification_is_visible_in_json() {
     );
     assert!(fit.status.success());
     let result = run(
-        &["recurrence-prove", "--recurrence", "-", "--json"],
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
         std::str::from_utf8(&fit.stdout).unwrap(),
     );
     let result: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(result["trivially_real_rooted"], false);
     assert_eq!(result["trivially_real_rooted_if_rule_holds"], true);
-    for command in ["recurrence-prove", "recurrence-theorems"] {
+    for command in ["prove", "theorems"] {
         let output = run(
-            &[command, "--recurrence", "-"],
+            &["recurrence", command, "--recurrence", "-"],
             std::str::from_utf8(&fit.stdout).unwrap(),
         );
         assert!(String::from_utf8_lossy(&output.stdout)
             .contains("Trivially real-rooted if the rule holds: yes."));
-        let plain = run(&[command, "--recurrence", "-"], &input().to_string());
+        let plain = run(
+            &["recurrence", command, "--recurrence", "-"],
+            &input().to_string(),
+        );
         assert!(!String::from_utf8_lossy(&plain.stdout)
             .contains("Trivially real-rooted if the rule holds:"));
     }
@@ -243,7 +263,10 @@ fn structural_gamma_chain_text_json_and_replay() {
         None,
     );
     let input = serde_json::to_string(&record).unwrap();
-    let output = run(&["recurrence-prove", "--recurrence", "-", "--json"], &input);
+    let output = run(
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
+        &input,
+    );
     assert!(
         output.status.success(),
         "{}",
@@ -252,12 +275,12 @@ fn structural_gamma_chain_text_json_and_replay() {
     let mut report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["closure_lifts"]["attempts"][0]["stage"], "gamma");
     assert!(run(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &report.to_string()
     )
     .status
     .success());
-    let text = run(&["recurrence-prove", "--recurrence", "-"], &input);
+    let text = run(&["recurrence", "prove", "--recurrence", "-"], &input);
     let text = String::from_utf8(text.stdout).unwrap();
     for step in [
         "All-index identity",
@@ -269,7 +292,7 @@ fn structural_gamma_chain_text_json_and_replay() {
     }
     report["closure_lifts"]["attempts"][0]["steps"][0]["statement"] = "finite rows only".into();
     assert_eq!(
-        run(&["recurrence-prove", "--verify"], &report.to_string())
+        run(&["recurrence", "prove", "--verify"], &report.to_string())
             .status
             .code(),
         Some(2)
@@ -285,7 +308,7 @@ fn parity_product_json_text_replay_and_negative_seeds() {
         {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1","1"]]}},
         {"offset":3,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1"]]}}
     ]}});
-    let output = run(&["recurrence-prove", "--json"], &record.to_string());
+    let output = run(&["recurrence", "prove", "--json"], &record.to_string());
     assert!(
         output.status.success(),
         "{}",
@@ -309,9 +332,11 @@ fn parity_product_json_text_replay_and_negative_seeds() {
             .len(),
         2
     );
-    assert!(run(&["recurrence-prove", "--verify"], &report.to_string())
-        .status
-        .success());
+    assert!(
+        run(&["recurrence", "prove", "--verify"], &report.to_string())
+            .status
+            .success()
+    );
     let mut altered = report;
     let a = altered["attempts"]
         .as_array_mut()
@@ -321,18 +346,19 @@ fn parity_product_json_text_replay_and_negative_seeds() {
         .unwrap();
     a["certificate"]["parity_product"]["proof_depth"] = serde_json::json!(2);
     assert_eq!(
-        run(&["recurrence-prove", "--verify"], &altered.to_string())
+        run(&["recurrence", "prove", "--verify"], &altered.to_string())
             .status
             .code(),
         Some(2)
     );
-    let text = run(&["recurrence-prove"], &record.to_string());
+    let text = run(&["recurrence", "prove"], &record.to_string());
     assert!(String::from_utf8_lossy(&text.stdout).contains("Closure: parity product"));
     let mut bad = record;
     bad["initial_polynomials"][2] = serde_json::json!(["3", "3", "1"]);
     let output = run(
         &[
-            "recurrence-prove",
+            "recurrence",
+            "prove",
             "--json",
             "--max-lift-candidates",
             "0",
@@ -360,7 +386,7 @@ fn independent_parity_products_export_four_factors_and_reject_wrong_allocations(
         {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["-1","-2"]]}},
         {"offset":3,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["1"]]}}
     ]}});
-    let output = run(&["recurrence-prove", "--json"], &record.to_string());
+    let output = run(&["recurrence", "prove", "--json"], &record.to_string());
     assert!(
         output.status.success(),
         "{}",
@@ -385,9 +411,11 @@ fn independent_parity_products_export_four_factors_and_reject_wrong_allocations(
         2
     );
     assert_eq!(certificate["factor_proofs"].as_array().unwrap().len(), 4);
-    assert!(run(&["recurrence-prove", "--verify"], &report.to_string())
-        .status
-        .success());
+    assert!(
+        run(&["recurrence", "prove", "--verify"], &report.to_string())
+            .status
+            .success()
+    );
     for changed_field in ["initial_scalar_ratio", "seed_products"] {
         let mut changed = report.clone();
         let attempt = changed["attempts"]
@@ -403,20 +431,21 @@ fn independent_parity_products_export_four_factors_and_reject_wrong_allocations(
             serde_json::json!([["1"], ["2"], ["3"]])
         };
         assert_eq!(
-            run(&["recurrence-prove", "--verify"], &changed.to_string())
+            run(&["recurrence", "prove", "--verify"], &changed.to_string())
                 .status
                 .code(),
             Some(2)
         );
     }
-    let text = run(&["recurrence-prove"], &record.to_string());
+    let text = run(&["recurrence", "prove"], &record.to_string());
     assert!(String::from_utf8_lossy(&text.stdout)
         .contains("Closure: independent parity-section products"));
     let mut bad = record;
     bad["initial_polynomials"][2] = serde_json::json!(["1", "0", "1"]);
     let output = run(
         &[
-            "recurrence-prove",
+            "recurrence",
+            "prove",
             "--json",
             "--max-representation-candidates",
             "0",
@@ -446,7 +475,7 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
         None,
     );
     let output = run(
-        &["recurrence-prove", "--recurrence", "-", "--json"],
+        &["recurrence", "prove", "--recurrence", "-", "--json"],
         &serde_json::to_string(&record).unwrap(),
     );
     assert!(
@@ -463,7 +492,7 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
         .iter()
         .any(|v| v == "RealRooted.Interl.reverseHermiteTransform"));
     let replay = run(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &report.to_string(),
     );
     assert!(
@@ -475,7 +504,7 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
         ["lean_declarations"][0] = serde_json::json!("forged");
     assert_eq!(
         run(
-            &["recurrence-prove", "--verify", "--json"],
+            &["recurrence", "prove", "--verify", "--json"],
             &report.to_string()
         )
         .status

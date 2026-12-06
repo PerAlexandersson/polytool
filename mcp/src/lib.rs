@@ -36,14 +36,13 @@ mod tests_report_cache;
 mod tests_validation;
 mod theorems;
 pub mod tool_execution;
+mod tool_help;
 
 pub use report_store::ReportStoreConfig;
 pub use requests::EnumerateRealRootedRequest;
+pub use requests::RecurrenceRepresentationSearchToolRequest;
 pub use requests::RecurrenceTheoremsRequest;
-pub use requests::{
-    AssessGeneratingDescriptionToolRequest, RecurrenceImplicitToolRequest,
-    VerifyRecurrenceImplicitToolRequest,
-};
+pub use requests::{AssessGeneratingDescriptionToolRequest, RecurrenceImplicitToolRequest};
 pub use requests::{
     BicyclicSievingRequest, BigIntCoefficientInput, BigIntPolynomialBatchInput,
     BigIntPolynomialInput, BigIntPolynomialPairRequest, BrentiRecognitionRequest,
@@ -53,18 +52,13 @@ pub use requests::{
     GenerateRecurrenceRowsRequest, GenerateSequenceRequest, GetOeisSequenceRequest,
     HStarInequalitiesRequest, LaceCheckRequest, ListOeisSequencesRequest, RationalCoefficientInput,
     RecurrenceSearchOptionsInput, RecurrenceSpacesToolRequest, SequenceKind,
-    TotallyNonnegativeNetworkRequest, VerifyRecurrenceSpacesToolRequest,
+    TotallyNonnegativeNetworkRequest,
 };
 pub use requests::{
-    Detail, DiscoverRecurrenceProofsRequest, ReadReportRequest, VerifyRecurrenceProofsRequest,
+    Detail, DiscoverRecurrenceProofsRequest, ReadReportRequest, VerifyReportRequest,
 };
 pub use requests::{LeftProductionRequest, PfNetworkRequest};
-pub use requests::{
-    RecurrenceRepresentationSearchToolRequest, VerifyRecurrenceRepresentationSearchToolRequest,
-};
-pub use requests::{
-    RecurrenceTransformToolRequest, RootEnclosuresToolRequest, VerifyRecurrenceTransformToolRequest,
-};
+pub use requests::{RecurrenceTransformToolRequest, RootEnclosuresToolRequest};
 pub use responses::{
     BicyclicSievingResponse, BigIntNormalizedPolynomial, BigIntParsePolynomialItem,
     BrentiRecognitionOptionsItem, BrentiRecognitionResponse, ChainInterlacingItem,

@@ -24,7 +24,7 @@ mod full_tests {
             let first = entry.recurrence_first_index;
             let record = RecurrenceJson::from_recurrence_rational(&rule, first, &seeds, None);
             let output = crate::common::run_polytool(
-                &["recurrence-prove", "--json"],
+                &["recurrence", "prove", "--json"],
                 &serde_json::to_string(&record).unwrap(),
             );
             assert!(
@@ -40,7 +40,7 @@ mod full_tests {
                 && r.is_proved()));
             discovery.verify().unwrap();
             let replay = crate::common::run_polytool(
-                &["recurrence-prove", "--verify", "--json"],
+                &["recurrence", "prove", "--verify", "--json"],
                 &crate::common::stdout(&output),
             );
             assert!(

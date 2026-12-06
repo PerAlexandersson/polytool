@@ -400,8 +400,8 @@ async function loadWasm() {
   return wasm;
 }
 
-function cliVerify(subcommand, report) {
-  const result = spawnSync(process.env.POLYTOOL_CLI, [subcommand, '--verify'], {input: JSON.stringify(report), encoding: 'utf8'});
+function cliVerify(report) {
+  const result = spawnSync(process.env.POLYTOOL_CLI, ['verify'], {input: JSON.stringify(report), encoding: 'utf8'});
   assert.equal(result.status, 0, result.stderr || result.stdout);
 }
 
@@ -462,13 +462,12 @@ test('actual WASM: every example transforms, renders, replays and rejects tamper
     for (const text of [raw, JSON.stringify(report, null, 2), JSON.stringify(JSON.parse(JSON.stringify(report)))]) {
       assert.equal(JSON.parse(wasm.verify_report(text)).verified, true, name);
     }
-    assert.equal(JSON.parse((job.endpoint === 'implicit' ? wasm.verify_recurrence_implicit
-      : wasm.verify_recurrence_transform)(raw)).verified, true);
+    assert.equal(JSON.parse(wasm.verify_report(raw)).schema, report.schema);
     if (process.env.POLYTOOL_CLI) {
-      const subcommand = job.endpoint === 'implicit' ? 'recurrence-implicit' : 'recurrence-transform';
-      cliVerify(subcommand, report);
+      cliVerify(report);
       // The CLI computes the same report from the same request, and the browser replays it.
-      const cli = spawnSync(process.env.POLYTOOL_CLI, [subcommand], {input: job.text, encoding: 'utf8'});
+      const command = ['recurrence', job.endpoint === 'implicit' ? 'implicit' : 'transform'];
+      const cli = spawnSync(process.env.POLYTOOL_CLI, command, {input: job.text, encoding: 'utf8'});
       assert.equal(cli.status, 0, cli.stderr);
       assert.deepEqual(JSON.parse(cli.stdout), report, name + ': CLI and browser reports agree');
       assert.equal(JSON.parse(wasm.verify_report(cli.stdout)).verified, true);
@@ -525,15 +524,14 @@ test('actual WASM: implicit root-domain export, rendering, replay and tampering'
   assert.equal(card.includes('Certified for the family'), true);
   assert.ok(card.indexOf('Certified for the family') < card.indexOf('Exact on listed rows'));
 
-  // Replay: compact, pretty and reparsed text, through both exports; the section is recognised.
+  // Replay: compact and pretty text; the section is recognised.
   for (const text of [raw, JSON.stringify(report, null, 2)]) {
     const checked = JSON.parse(wasm.verify_report(text));
     assert.equal(checked.verified, true);
     assert.equal(checked.root_domain, true);
-    assert.equal(JSON.parse(wasm.verify_recurrence_implicit(text)).root_domain, true);
   }
   if (process.env.POLYTOOL_CLI) {
-    cliVerify('recurrence-implicit', report);
+    cliVerify(report);
     const cli = spawnSync(process.env.POLYTOOL_CLI, ['recurrence-implicit'], {input: job.text, encoding: 'utf8'});
     assert.equal(cli.status, 0, cli.stderr);
     assert.deepEqual(JSON.parse(cli.stdout), report, 'CLI and browser reports agree');
@@ -624,7 +622,7 @@ test('actual WASM: theorem matches, enclosures, spaces and browser limits', {
   assert.match(JSON.parse(wasm.transform_recurrence(JSON.stringify({oeis_id: 'A008292',
     transformation: {kind: 'f_polynomial', schedule: {first_index: 1, first_degree: 0, step: 1}},
     limits: {max_rows: 100000}}))).error, /service ceiling/);
-  assert.match(JSON.parse(wasm.verify_report('{"schema": "polytool.something-else.v1"}')).error, /no browser replay/);
+  assert.match(JSON.parse(wasm.verify_report('{"schema": "polytool.something-else.v1"}')).error, /no replay for schema/);
 
   // Factorial rescaling in the full recurrence search (Q rows, uniform bound).
   const spaceContext = vm.createContext({});
@@ -811,8 +809,12 @@ test('actual WASM: representation search runs, renders, replays and rejects tamp
 }, async () => {
   const wasm = await loadWasm();
   const {context, document} = pageContext({wasm_bindgen: wasm});
-  for (const name of ['search_recurrence_representations', 'verify_recurrence_representation_search']) {
-    assert.equal(typeof wasm[name], 'function', name);
+  assert.equal(typeof wasm.search_recurrence_representations, 'function');
+  // One replay export: the per-schema verifiers were folded into verify_report.
+  for (const name of ['verify_recurrence_representation_search', 'verify_recurrence_transform',
+    'verify_recurrence_implicit', 'verify_root_enclosures', 'verify_recurrence_theorems',
+    'verify_recurrence_spaces', 'oeis_text_for_recurrence', 'generate_oeis_rows']) {
+    assert.equal(typeof wasm[name], 'undefined', name);
   }
   context.populateTransformCatalog();
   const best = report => report.ranked[0];
@@ -850,15 +852,15 @@ test('actual WASM: representation search runs, renders, replays and rejects tamp
     if (report.status === 'budget_exhausted') assert.match(card, /Budget exhausted: this search is incomplete/);
     for (const rep of report.representations) assert.ok(card.includes('id="rep-0-' + rep.id + '"'), name + ' rep ' + rep.id);
     assert.match(context.transformReportSummary(report), /representation\(s\)/);
-    // Compact, pretty-printed and reparsed forms replay, through both exports.
+    // Compact and pretty-printed forms replay.
     for (const text of [raw, JSON.stringify(report, null, 2)]) {
       const checked = JSON.parse(wasm.verify_report(text));
       assert.equal(checked.verified, true, name);
       assert.equal(checked.representations, report.representations.length);
-      assert.equal(JSON.parse(wasm.verify_recurrence_representation_search(text)).status, report.status);
+      assert.equal(checked.status, report.status);
     }
     if (process.env.POLYTOOL_CLI) {
-      cliVerify('recurrence-search-representations', report);
+      cliVerify(report);
       const cli = spawnSync(process.env.POLYTOOL_CLI, ['recurrence-search-representations'], {input: job.text, encoding: 'utf8'});
       assert.equal(cli.status, 0, cli.stderr);
       assert.deepEqual(JSON.parse(cli.stdout), report, name + ': CLI and browser reports agree');
@@ -871,7 +873,7 @@ test('actual WASM: representation search runs, renders, replays and rejects tamp
     const target = relabelled.representations.flatMap(r => r.descriptions).find(d => d.label === 'finite_fit' || d.label === 'certified_annihilating_relation');
     if (target) {
       target.label = 'equivalent_generating_description';
-      assert.ok(JSON.parse(wasm.verify_recurrence_representation_search(JSON.stringify(relabelled))).error, name + ' label');
+      assert.ok(JSON.parse(wasm.verify_report(JSON.stringify(relabelled))).error, name + ' label');
     }
     const hidden = JSON.parse(raw);
     if (hidden.budget) {
@@ -922,7 +924,7 @@ test('actual WASM: representation search runs, renders, replays and rejects tamp
   const wrongSchema = JSON.parse(JSON.stringify(oversized));
   wrongSchema.request.limits.max_depth = 1;
   wrongSchema.schema = 'polytool.recurrence-transform.v1';
-  assert.ok(JSON.parse(wasm.verify_recurrence_representation_search(JSON.stringify(wrongSchema))).error);
+  assert.ok(JSON.parse(wasm.verify_report(JSON.stringify(wrongSchema))).error);
 });
 
 test('evidence badges are focusable and named by label and help', () => {

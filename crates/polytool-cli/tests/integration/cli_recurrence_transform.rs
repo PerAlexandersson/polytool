@@ -3,7 +3,7 @@
 use crate::common::run_polytool_subcommand;
 
 fn call(args: &[&str], input: &str) -> std::process::Output {
-    run_polytool_subcommand("recurrence-transform", args, input)
+    run_polytool_subcommand(&["recurrence", "transform"], args, input)
 }
 
 const EULERIAN_F_POLYNOMIAL: &str = r#"{"oeis_id":"A008292","row_count":7,"search":{},

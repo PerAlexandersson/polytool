@@ -48,7 +48,8 @@ fn cli_discovery_refutation_is_late_and_replayable() {
     let input = serde_json::to_string(&bad).unwrap();
     let output = crate::common::run_polytool(
         &[
-            "recurrence-prove",
+            "recurrence",
+            "prove",
             "--max-start-delay",
             "0",
             "--max-representation-candidates",
@@ -66,7 +67,7 @@ fn cli_discovery_refutation_is_late_and_replayable() {
     assert_eq!(report["status"], "refuted");
     assert_eq!(report["bkw_refutation"]["first_failing_row"]["index"], 11);
     let output = crate::common::run_polytool(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &String::from_utf8(output.stdout).unwrap(),
     );
     assert!(

@@ -4,11 +4,12 @@
 use crate::cli::arguments::Arguments;
 use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
+use crate::verify::{replay_command_report, SummaryFormat};
 use polytool::recurrence::{
     certify_leading_coefficient, LeadingCoefficientCertificate, LeadingCoefficientOptions,
-    LiftHypothesisStatus,
+    LiftHypothesisStatus, LEADING_COEFFICIENT_SCHEMA,
 };
-use polytool_json::{FromJson, ToJson};
+use polytool_json::ToJson;
 
 pub(crate) fn cmd_recurrence_degree(args: &[String]) {
     match run(args) {
@@ -33,20 +34,15 @@ fn run(args: &[String]) -> Result<bool, String> {
         if path.is_some() || candidate.is_some() || rows.is_some() || period.is_some() {
             return Err("--verify cannot be combined with search flags".into());
         }
-        let certificate: LeadingCoefficientCertificate =
-            LeadingCoefficientCertificate::from_json_str(&read_stdin_or_exit())
-                .map_err(error_text)?;
-        check_limits(&certificate.options)?;
-        certificate.verify().map_err(error_text)?;
-        if json {
-            println!(
-                "{}",
-                serde_json::json!({"verified": true, "status": certificate.status})
-            );
-        } else {
-            println!("Certificate verified; status: {:?}.", certificate.status);
-        }
-        return Ok(true);
+        replay_command_report(
+            &read_stdin_or_exit(),
+            &[LEADING_COEFFICIENT_SCHEMA],
+            if json {
+                SummaryFormat::Json
+            } else {
+                SummaryFormat::Text
+            },
+        );
     }
     let options = LeadingCoefficientOptions {
         sample_rows: rows.unwrap_or(LeadingCoefficientOptions::default().sample_rows),
@@ -70,8 +66,8 @@ fn run(args: &[String]) -> Result<bool, String> {
     Ok(certificate.is_proved())
 }
 
-/// Bounds on the search options (also for a certificate read with
-/// `--verify`, whose replay may rerun the search).
+/// Bounds on the search options (the replay registry applies the same bounds
+/// to a certificate read with `--verify`, whose replay may rerun the search).
 fn check_limits(options: &LeadingCoefficientOptions) -> Result<(), String> {
     if options.sample_rows > 400 {
         return Err("--count must be at most 400".into());

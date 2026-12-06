@@ -22,7 +22,7 @@ fn discover(server: &PolynomialToolsServer, request: Value) -> Value {
 
 fn verify(server: &PolynomialToolsServer, id: &Value) -> Result<Value, String> {
     server
-        .verify_recurrence_proofs(Parameters(
+        .verify_report(Parameters(
             serde_json::from_value(json!({ "report_id": id })).unwrap(),
         ))
         .map(|Json(v)| serde_json::to_value(v).unwrap())
@@ -188,7 +188,7 @@ fn report_cache_timings() {
         serde_json::to_value(&report).unwrap();
     });
     let replay = time(&mut || {
-        crate::theorems::verify_proof_report(&report).unwrap();
+        polytool_json::replay::verify_proof_discovery(&report).unwrap();
     });
     let disabled = server(&temp, 0);
     let verify_disabled = time(&mut || {
@@ -208,7 +208,7 @@ fn report_cache_timings() {
         "{id}: report {} bytes, discovery {:.1} ms\n\
          read+hash {read_hash:.2} ms, parse typed {parse_typed:.2} ms, parse Value \
          {parse_value:.2} ms, typed->Value {to_value:.2} ms, replay {replay:.2} ms\n\
-         verify_recurrence_proofs: cache off {verify_disabled:.2} ms, on {verify_enabled:.2} ms\n\
+         verify_report: cache off {verify_disabled:.2} ms, on {verify_enabled:.2} ms\n\
          read_report outline: cache off {read_disabled:.2} ms, on {read_enabled:.2} ms",
         bytes.len(),
         discovery.as_secs_f64() * 1e3

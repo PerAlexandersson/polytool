@@ -21,18 +21,18 @@ fn cli_help_and_input_errors() {
         .contains("veronese-lifts"));
 
     let alternating = WORKED_JSON.replacen("\"none\"", "\"alternating_n\"", 1);
-    let output = run(&["recurrence-veronese-lifts"], alternating.as_bytes());
+    let output = run(&["recurrence", "veronese-lifts"], alternating.as_bytes());
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8(output.stderr)
         .unwrap()
         .contains("alternating"));
     let output = run(
-        &["recurrence-veronese-lifts", "--max-modulus", "7"],
+        &["recurrence", "veronese-lifts", "--max-modulus", "7"],
         WORKED_JSON.as_bytes(),
     );
     assert_eq!(output.status.code(), Some(2));
     let output = run(
-        &["recurrence-veronese-lifts", "--bogus"],
+        &["recurrence", "veronese-lifts", "--bogus"],
         WORKED_JSON.as_bytes(),
     );
     assert_eq!(output.status.code(), Some(2));
@@ -41,7 +41,13 @@ fn cli_help_and_input_errors() {
 #[test]
 fn cli_finds_the_worked_example() {
     let output = run(
-        &["recurrence-veronese-lifts", "--recurrence", "-", "--json"],
+        &[
+            "recurrence",
+            "veronese-lifts",
+            "--recurrence",
+            "-",
+            "--json",
+        ],
         WORKED_JSON.as_bytes(),
     );
     assert!(output.status.success());
@@ -57,7 +63,7 @@ fn cli_finds_the_worked_example() {
         serde_json::json!([["1"]])
     );
     let text = run(
-        &["recurrence-veronese-lifts", "--max-modulus", "2"],
+        &["recurrence", "veronese-lifts", "--max-modulus", "2"],
         WORKED_JSON.as_bytes(),
     );
     assert!(text.status.success());

@@ -2,7 +2,7 @@
 //! produced their bytes.
 //!
 //! A computation that stores a report keeps the value it serialized, so a
-//! chained call (`verify_recurrence_proofs` or `read_report` with the returned
+//! chained call (`verify_report` or `read_report` with the returned
 //! `report_id`) reuses it instead of re-reading, re-hashing and re-parsing the
 //! stored JSON.  Only values serialized by this process are inserted: each
 //! entry satisfies `serde_json::to_vec(value) == stored bytes`, and the report

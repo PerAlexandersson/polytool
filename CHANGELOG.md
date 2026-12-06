@@ -2,6 +2,78 @@
 
 ## Unreleased
 
+- CLI: the usage error of `recurrence find --representations --theorem-matches`
+  names `polytool recurrence theorems` instead of the deprecated
+  `recurrence-theorems`. The integration tests call only the canonical command
+  spellings; one test per deprecated command spelling (`recurrence-X`,
+  `recurrence --space`, `recurrence --verify-space`) checks that it still works.
+- Web: `check_properties` takes its verdicts from the library function the CLI
+  and MCP use (`row_checks::polynomial_property_verdicts_bigint_coeffs`) and
+  gains `simple_roots` and `unimodal`; `ASSET_VERSION` is `20261206a`.
+- Breaking (JSON, CLI and MCP): `hstar-inequalities` / `hstar_inequalities`
+  and `cyclic-sieving` / `cyclic_sieving` (and the candidate orders of
+  `cyclic-sieving-sequence`) share wire structs, in the new module
+  `polytool_json::combinatorics_wire` (their library reports are in the
+  serde-free `polytool-combinatorics`); the CLI/MCP twin parity test covers
+  both commands. Old -> new: MCP items write every key, with `null` for an
+  absent value (`codegree`, a check's `url`, `index`, `lhs`, `rhs`, `value`;
+  a profile's `fixed_counts`, `holds`, `integer_value`; a decomposition's
+  `orbits`, `fixed_points`, `cone_condition`, `common_value`;
+  `orbit_sizes_check`), and `checks` is `[]` instead of omitted; the cyclic
+  sieving profile's `polynomial: {polynomial, coefficients, degree}` object ->
+  those keys flattened, as the CLI writes them; the CLI's profile gains
+  `degree`. `hstar-inequalities --json` is unchanged.
+- Breaking (MCP): a smaller tool list. Old -> new:
+  - `find_recurrence` `options` (the legacy nested search controls) -> the
+    same fields at top level, where they already were accepted (a request
+    with `options` is now rejected as an unknown field);
+  - `find_recurrence_representations` -> `find_recurrence` with
+    `representations: true` (same inputs, same
+    `polytool.recurrence-representations.v1` result); the output schema of
+    `find_recurrence` is now an open object, since it returns one of the two
+    documents;
+  - the request grammars of 15 tools (`transform_recurrence`,
+    `search_recurrence_representations`, `find_recurrence_spaces`, ...) moved
+    from their descriptions in `tools/list` to `tool_help {"tool": NAME}`;
+    every description is at most 600 bytes. With the replay merge below,
+    `tools/list` shrinks from 57 to 51 tools and from 158.4 KB to 129.2 KB:
+    descriptions 32.8 KB -> 15.8 KB, input schemas 61.5 KB -> 47.3 KB; the
+    budget file now also bounds output schemas (`output_schema_bytes`, 62.0
+    KB) and caps `largest_description_bytes` at 600.
+- Breaking (CLI, MCP, web): one replay entry point. The registry
+  `polytool_json::replay` maps every report schema to its producer and its
+  verifier and replays a report by its `schema` key; `polytool help
+  json-schemas` is generated from it. Old -> new:
+  - CLI: new command `polytool verify [--input FILE] [--expected-request
+    FILE] [--compact]`. The `--verify` switches of `recurrence transform`,
+    `recurrence implicit` (also `--verify-search`), `recurrence
+    search-representations`, `recurrence prove`, `recurrence degree`,
+    `root-enclosures`, `interlacing-refine`, `matrix-orbit`, `bkw certify`,
+    `bkw effective` and `exp-rows`, and the subcommands `recurrence
+    verify-spaces` and `stability verify`, are aliases of it that also
+    require their own schema. Their output is the registry summary
+    `{"schema", "verified", ...status fields}` (one line of text,
+    `Verified <schema>: ...`, where the command prints text without
+    `--json`); `stability verify` writes `"schema": "polytool.stability.v1"`
+    instead of `polytool.stability-verification.v1`, and `exp-rows --verify
+    --json` prints the summary pretty instead of `{"verified":true}`;
+  - MCP: `verify_recurrence_spaces`, `verify_recurrence_transform`,
+    `verify_recurrence_implicit`, `verify_recurrence_representation_search`,
+    `verify_implicit_relation_search` and `verify_recurrence_proofs`, and
+    the `verify: true` switch of `matrix_orbit` and
+    `discover_interlacing_refinements` -> `verify_report {report | report_id,
+    expected_request?}`, where `report` is the report object or its JSON text
+    (`report_json` of `verify_recurrence_proofs` -> `report`). Root-enclosure
+    and supplied-recurrence theorem reports now replay through MCP too;
+    `tool_help {"tool": "verify_report"}` lists the schemas;
+  - web: the exports `verify_recurrence_transform`,
+    `verify_recurrence_implicit`, `verify_root_enclosures`,
+    `verify_recurrence_theorems`, `verify_recurrence_representation_search`
+    and `verify_recurrence_spaces` -> `verify_report`, which now uses the
+    registry (an unknown schema says "no replay for schema" instead of "no
+    browser replay"); the unused `oeis_text_for_recurrence` and
+    `generate_oeis_rows` exports are removed (`polytool recurrence generate
+    --format oeis-json|bfile` remains).
 - Proof discovery reports “not refuted within budget” when its automatic row scan
   exhausts its work limit. Use `recurrence prove --max-refutation-row-index N`
   for an explicit scan. BKW and exponential first-failure scans now check rows

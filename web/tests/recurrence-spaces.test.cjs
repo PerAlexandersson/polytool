@@ -58,7 +58,7 @@ test('actual WASM finds and replays a complete space', {skip: !process.env.POLYT
   const report = JSON.parse(wasm.find_recurrence_spaces(JSON.stringify(request)));
   assert.equal(report.schema, 'polytool.recurrence-spaces.v1');
   assert.equal(report.results[0].evidence, 'conditional_on_source');
-  assert.equal(JSON.parse(wasm.verify_recurrence_spaces(JSON.stringify(report))).verified_completed_claims, true);
+  assert.equal(JSON.parse(wasm.verify_report(JSON.stringify(report))).verified_completed_claims, true);
   const exampleStart = pageJs.indexOf('function recurrenceSpaceExample(');
   const exampleContext = vm.createContext({});
   vm.runInContext(pageJs.slice(exampleStart, pageJs.indexOf('function renderRecurrenceSpaces(', exampleStart)), exampleContext);
@@ -66,14 +66,14 @@ test('actual WASM finds and replays a complete space', {skip: !process.env.POLYT
   assert.equal(menu.results.length, 3);
   assert.equal(menu.frontier.length, 3);
   assert.ok(menu.results.every(r => r.evidence === 'conditional_on_source'));
-  assert.equal(JSON.parse(wasm.verify_recurrence_spaces(JSON.stringify(menu))).verified_completed_claims, true);
+  assert.equal(JSON.parse(wasm.verify_report(JSON.stringify(menu))).verified_completed_claims, true);
   for (const kind of ['hermite', 'automatic']) {
     const extended = JSON.parse(wasm.find_recurrence_spaces(JSON.stringify(exampleContext.recurrenceSpaceExample(kind))));
     assert.equal(extended.results[0].evidence, 'conditional_on_source');
     assert.ok(extended.results[0].propagation);
     if (kind === 'automatic') assert.ok(extended.results[0].automatic_degree_bound);
-    assert.equal(JSON.parse(wasm.verify_recurrence_spaces(JSON.stringify(extended))).verified_completed_claims, true);
+    assert.equal(JSON.parse(wasm.verify_report(JSON.stringify(extended))).verified_completed_claims, true);
   }
   report.results[0].certificate.basis[0][0] = '100';
-  assert.ok(JSON.parse(wasm.verify_recurrence_spaces(JSON.stringify(report))).error);
+  assert.ok(JSON.parse(wasm.verify_report(JSON.stringify(report))).error);
 });

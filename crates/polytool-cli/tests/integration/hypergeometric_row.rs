@@ -15,7 +15,7 @@ fn terminating_three_f_two_cli_proof_and_tampered_replay() {
         None,
     );
     let result = run_polytool(
-        &["recurrence-prove", "--json"],
+        &["recurrence", "prove", "--json"],
         &serde_json::to_string(&record).unwrap(),
     );
     assert!(
@@ -26,7 +26,7 @@ fn terminating_three_f_two_cli_proof_and_tampered_replay() {
     let mut report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["status"], "proved");
     let replay = run_polytool(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &report.to_string(),
     );
     assert!(
@@ -41,6 +41,6 @@ fn terminating_three_f_two_cli_proof_and_tampered_replay() {
         .find(|a| a["theorem"] == "hypergeometric_row")
         .unwrap();
     attempt["certificate"]["hypergeometric_row"]["upper_parameters"][0] = "0".into();
-    let replay = run_polytool(&["recurrence-prove", "--verify"], &report.to_string());
+    let replay = run_polytool(&["recurrence", "prove", "--verify"], &report.to_string());
     assert_eq!(replay.status.code(), Some(2));
 }

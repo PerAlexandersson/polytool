@@ -9,6 +9,11 @@ pub use polytool::wire::{
     CoefficientCriterion, CoefficientInequality, CoefficientTests, Indexed, InterlacingProfile,
     InterlacingVerdict, PolynomialProperties, PolynomialSummary,
 };
+pub use polytool_json::combinatorics_wire::{
+    CyclicOrbitDecomposition, CyclicSieving, CyclicSievingPowerTest, CyclicSievingProfile,
+    HStarCheck, HStarInequalities, OrbitSizeCount, OrbitSizesTest, ResidueClassResidues,
+    RootOfUnityValue,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -280,50 +285,39 @@ pub struct EhrhartHstarResponse {
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct HStarInequalityCheckItem {
-    pub family: String,
-    pub name: String,
-    pub formula: String,
-    pub reference: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub index: Option<usize>,
-    pub applicable: bool,
-    pub holds: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub lhs: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rhs: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
-    pub details: String,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct HStarInequalitiesItem {
-    pub index: usize,
-    pub ok: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub hstar: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub dimension: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub degree: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub codegree: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub all_applicable_hold: Option<bool>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub checks: Vec<HStarInequalityCheckItem>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct HStarInequalitiesResponse {
     pub items: Vec<HStarInequalitiesItem>,
 }
+
+/// One h*-vector condition (the CLI's wire struct).
+pub type HStarInequalityCheckItem = HStarCheck;
+
+/// The h*-vector inequalities of one polynomial of a batch.
+pub type HStarInequalitiesItem = ItemOutcome<HStarInequalities>;
+
+/// A value at a root of unity (the CLI's wire struct).
+pub type RootOfUnityEvaluationItem = RootOfUnityValue;
+
+/// One fixed-point check (the CLI's wire struct).
+pub type CyclicSievingPowerCheckItem = CyclicSievingPowerTest;
+
+/// The root-of-unity profile for one group order (the CLI's wire struct).
+pub type CyclicSievingReportItem = CyclicSievingProfile;
+
+/// The residues of one gcd class (the CLI's wire struct).
+pub type ResidueClassItem = ResidueClassResidues;
+
+/// The orbits of one size (the CLI's wire struct).
+pub type OrbitSizeEntryItem = OrbitSizeCount;
+
+/// The orbit decomposition (the CLI's wire struct).
+pub type OrbitDecompositionItem = CyclicOrbitDecomposition;
+
+/// The comparison with supplied orbit sizes (the CLI's wire struct).
+pub type OrbitSizesCheckItem = OrbitSizesTest;
+
+/// One `cyclic-sieving` answer, as one item of the CLI's document.
+pub type CyclicSievingResponse = CyclicSieving;
 
 /// One coefficient inequality (the CLI's wire struct).
 pub type CoefficientInequalityCheckItem = CoefficientInequality;
@@ -337,100 +331,6 @@ pub type CoefficientTestsItem = ItemOutcome<CoefficientTests>;
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
 pub struct CoefficientTestsResponse {
     pub items: Vec<CoefficientTestsItem>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct RootOfUnityEvaluationItem {
-    pub group_order: usize,
-    pub power: usize,
-    pub root_order: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub integer_value: Option<String>,
-    pub remainder: Vec<String>,
-    pub remainder_polynomial: String,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CyclicSievingPowerCheckItem {
-    pub power: usize,
-    pub root_order: usize,
-    pub expected_fixed_points: String,
-    pub evaluation: RootOfUnityEvaluationItem,
-    pub holds: bool,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CyclicSievingReportItem {
-    pub order: usize,
-    pub polynomial: BigIntNormalizedPolynomial,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fixed_counts: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub holds: Option<bool>,
-    pub evaluations: Vec<RootOfUnityEvaluationItem>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub checks: Vec<CyclicSievingPowerCheckItem>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct ResidueClassItem {
-    pub gcd_class: usize,
-    pub indices: Vec<usize>,
-    pub residues: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub common_value: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct OrbitSizeEntryItem {
-    pub orbit_size: usize,
-    /// `r = n / orbit_size`, the index of the orbit-basis polynomial `h_r`.
-    pub basis_index: usize,
-    /// Number of orbits of this size (negative: not realizable).
-    pub orbit_count: String,
-    /// Number of elements in orbits of this size, `orbit_size * orbit_count`.
-    pub element_count: String,
-}
-
-/// Orbit decomposition (Alexandersson-Amini, arXiv:1804.01447).
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct OrbitDecompositionItem {
-    pub order: usize,
-    /// Coefficients of `f mod q^n - 1`.
-    pub reduced_residues: Vec<String>,
-    pub classes: Vec<ResidueClassItem>,
-    /// `f(zeta^d)` is an integer for every `d` (iff `c_j = c_gcd(j,n)`).
-    pub integral: bool,
-    pub violating_classes: Vec<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub orbits: Option<Vec<OrbitSizeEntryItem>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fixed_points: Option<Vec<String>>,
-    /// Hypothesis of the theorem: all input coefficients are nonnegative.
-    pub natural_coefficients: bool,
-    /// All orbit counts are nonnegative (all `S_k >= 0`); present iff integral.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cone_condition: Option<bool>,
-    /// Some cyclic action has the fixed-point counts `f(zeta^d)`.
-    pub realizable: bool,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct OrbitSizesCheckItem {
-    pub orbit_sizes: Vec<usize>,
-    pub num_elements: String,
-    pub actual_orbits: Vec<OrbitSizeEntryItem>,
-    pub actual_fixed_points: Vec<String>,
-    pub mismatched_orbit_sizes: Vec<usize>,
-    pub holds: bool,
-}
-
-#[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]
-pub struct CyclicSievingResponse {
-    pub report: CyclicSievingReportItem,
-    pub orbit_decomposition: OrbitDecompositionItem,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub orbit_sizes_check: Option<OrbitSizesCheckItem>,
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema, PartialEq, Eq)]

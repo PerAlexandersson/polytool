@@ -47,7 +47,7 @@ fn cli_automatically_recognizes_and_replays() {
 #[test]
 fn discovery_records_real_rootedness_without_temporal_claims() {
     let input = request("A245963")["recurrence"].to_string();
-    let output = run_polytool(&["recurrence-prove", "--json"], &input);
+    let output = run_polytool(&["recurrence", "prove", "--json"], &input);
     assert!(
         output.status.success(),
         "{}",
@@ -63,7 +63,7 @@ fn discovery_records_real_rootedness_without_temporal_claims() {
     assert_eq!(attempt["status"], "proved");
     assert!(attempt["conclusion"].get("interlacing").is_none());
     assert!(run_polytool(
-        &["recurrence-prove", "--verify", "--json"],
+        &["recurrence", "prove", "--verify", "--json"],
         &report.to_string()
     )
     .status

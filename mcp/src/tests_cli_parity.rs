@@ -37,22 +37,14 @@ const TWINS: &[(&str, &str)] = &[
     ("check_interlacing_profile", "interlacing-profile"),
     ("discover_interlacing_refinements", "interlacing-refine"),
     ("find_recurrence", "recurrence find"),
-    ("find_recurrence_representations", "recurrence find"),
     ("find_recurrence_spaces", "recurrence spaces"),
-    ("verify_recurrence_spaces", "recurrence verify-spaces"),
     ("generate_recurrence_rows", "recurrence generate"),
     ("discover_recurrence_proofs", "recurrence prove"),
     ("recurrence_theorems", "recurrence theorems"),
     ("transform_recurrence", "recurrence transform"),
-    ("verify_recurrence_transform", "recurrence transform"),
     ("transform_recurrence_implicit", "recurrence implicit"),
-    ("verify_recurrence_implicit", "recurrence implicit"),
     (
         "search_recurrence_representations",
-        "recurrence search-representations",
-    ),
-    (
-        "verify_recurrence_representation_search",
         "recurrence search-representations",
     ),
     ("find_veronese_section_lifts", "recurrence veronese-lifts"),
@@ -78,6 +70,7 @@ const TWINS: &[(&str, &str)] = &[
     ("generate_family_rows", "families generate"),
     ("export_family_oeis", "families export-oeis"),
     ("generate_exponential_rows", "exp-rows"),
+    ("verify_report", "verify"),
 ];
 
 /// Nested option objects that carry the flags of another command:
@@ -101,7 +94,6 @@ const BODY_FIELDS: &[&str] = &[
     "q",
     "request",
     "report",
-    "report_json",
     "recurrence_json",
     "id",
     "sequence",
@@ -246,9 +238,9 @@ const MCP_ONLY: &[(&str, &str, &str)] = &[
     ("list_oeis_sequences", "query", "MCP catalog search"),
     ("list_oeis_sequences", "status", "MCP catalog filter"),
     (
-        "verify_recurrence_spaces",
-        "expected_request",
-        "optional request to compare the report against",
+        "verify_report",
+        "report_id",
+        "stored MCP report handle; the CLI reads the report file",
     ),
 ];
 
@@ -434,6 +426,8 @@ const OUTPUT_TWINS: &[(&str, &str)] = &[
     ("coefficient-tests", "coefficient_tests"),
     ("interlacing", "check_interlacing_sequence"),
     ("interlacing-profile", "check_interlacing_profile"),
+    ("hstar-inequalities", "hstar_inequalities"),
+    ("cyclic-sieving", "cyclic_sieving"),
 ];
 
 /// `value` without the `ok: true` keys of the MCP item envelopes; an `ok:
@@ -507,6 +501,41 @@ fn mcp_outputs_match_the_cli_twin_snapshots() {
                     .check_interlacing_profile(Parameters(batch()))
                     .unwrap();
                 serde_json::to_value(response)
+            }
+            "hstar_inequalities" => {
+                let batch = batch();
+                let Json(response) = server
+                    .hstar_inequalities(Parameters(crate::requests::HStarInequalitiesRequest {
+                        polynomials: batch.polynomials,
+                        text: batch.text,
+                        dimension: None,
+                    }))
+                    .unwrap();
+                serde_json::to_value(response)
+            }
+            // One call per row with the snapshot's `--order`; the CLI's items carry `index`.
+            "cyclic_sieving" => {
+                let order: usize = snapshot["command"][2].as_str().unwrap().parse().unwrap();
+                let items = batch()
+                    .polynomials
+                    .unwrap()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, polynomial)| {
+                        let Json(response) = server
+                            .cyclic_sieving(Parameters(crate::requests::CyclicSievingRequest {
+                                polynomial,
+                                order,
+                                fixed_counts: None,
+                                orbit_sizes: None,
+                            }))
+                            .unwrap();
+                        let mut item = serde_json::to_value(response).unwrap();
+                        item["index"] = serde_json::json!(index);
+                        item
+                    })
+                    .collect::<Vec<_>>();
+                Ok(serde_json::json!({ "items": items }))
             }
             other => panic!("no call for {other}"),
         }

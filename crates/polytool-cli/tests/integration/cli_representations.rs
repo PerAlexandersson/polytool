@@ -18,7 +18,7 @@ fn unsupported_menu_flags_fail_before_reading_rows() {
         assert!(message.contains("--representations"));
         assert!(!message.contains("Invalid polynomial"));
         if flag == "--theorem-matches" {
-            assert!(message.contains("recurrence-theorems --recurrence menu.json --candidate N"));
+            assert!(message.contains("recurrence theorems --recurrence menu.json --candidate N"));
         }
     }
 }
@@ -70,7 +70,8 @@ fn text_menu_indices_reuse_the_same_json_candidates() {
         )));
         let checked = run(
             &[
-                "recurrence-theorems",
+                "recurrence",
+                "theorems",
                 "--recurrence",
                 "-",
                 "--candidate",

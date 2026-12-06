@@ -5784,6 +5784,117 @@
       ]
     },
     {
+      "aliases": [],
+      "deprecated_aliases": [],
+      "description": "Read one JSON report from --input FILE or stdin and replay it with the verifier of its `schema` key: the claims are recomputed exactly and must agree. The same registry answers the MCP tool verify_report and the web page. `polytool help json-schemas` lists the replayable schemas. The --verify switches of the producing commands are aliases that also require their own schema.",
+      "details": "The summary is {\"schema\", \"verified\", ...} with the report's status fields (counts, statuses, evidence labels). A replay of an altered or malformed report fails with exit status 2 and no output; a report of an unknown or non-replayable schema is an error.",
+      "examples": [
+        "polytool recurrence transform < request.json > report.json",
+        "polytool verify --input report.json",
+        "polytool verify --compact < proof.json"
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "report verified"
+        },
+        {
+          "code": 1,
+          "meaning": "report does not verify (stability reports, whose verifier gives a verdict)"
+        },
+        {
+          "code": 2,
+          "meaning": "invalid input, unknown schema, or a failed replay"
+        },
+        {
+          "code": 3,
+          "meaning": "completed claims verified; some claims are marked incomplete"
+        }
+      ],
+      "flags": [
+        {
+          "arity": 1,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Options",
+          "help": "polytool.recurrence-spaces.v1 only: replay against this independently supplied request instead of the report's own",
+          "hidden": false,
+          "long": "--expected-request",
+          "name": "expected-request",
+          "value": "FILE",
+          "value_kind": "text"
+        },
+        {
+          "arity": 0,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Options",
+          "help": "Print the summary on one line",
+          "hidden": false,
+          "long": "--compact",
+          "name": "compact",
+          "value": null,
+          "value_kind": null
+        },
+        {
+          "arity": 1,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Read the input from FILE instead of stdin (`-` is stdin)",
+          "hidden": false,
+          "long": "--input",
+          "name": "input",
+          "value": "FILE"
+        },
+        {
+          "arity": 1,
+          "choices": [
+            "json"
+          ],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Output format [default: json]",
+          "hidden": false,
+          "long": "--format",
+          "name": "format",
+          "value": "FORMAT"
+        },
+        {
+          "arity": 0,
+          "choices": [],
+          "default": null,
+          "deprecated_aliases": [],
+          "heading": "Input and output",
+          "help": "Emit JSON (the default; accepted for uniformity)",
+          "hidden": false,
+          "long": "--json",
+          "name": "json",
+          "value": null
+        }
+      ],
+      "group": "Reports",
+      "input": "json",
+      "name": "verify",
+      "output": {
+        "default": "json",
+        "formats": [
+          "json"
+        ]
+      },
+      "positionals": [],
+      "see_also": [
+        "topic:json-schemas"
+      ],
+      "subcommands": [],
+      "summary": "Replay any replayable JSON report exactly, by its schema",
+      "usage": []
+    },
+    {
       "aliases": [
         "gamma"
       ],
@@ -8970,7 +9081,7 @@
       "title": "Output: --format, --json, --compact, stdout and stderr"
     },
     {
-      "body": "Machine-readable reports carry a `schema` key `polytool.<name>.v<N>`. Within a version, keys are only added, never removed or renamed; a renamed key keeps being emitted under its old name next to the new one. A breaking change bumps the version. Simple per-polynomial reports (real-rooted, interlacing, properties, gamma-expansion, ...) have the shape {\"items\": [...]} without a schema key.\n\n  polytool.commands.v1                     polytool help --json\n  polytool.recurrence.v1                   recurrence --json (a found recurrence)\n  polytool.recurrence-representations.v1   recurrence --representations --json\n  polytool.recurrence-spaces.v1            recurrence --space / --verify-space\n  polytool.recurrence-theorems.v1          recurrence --theorem-matches --json,\n                                           recurrence theorems\n  polytool.recurrence-leading-coefficient.v1  recurrence degree\n  polytool.recurrence-proof-discovery.v1   recurrence prove\n  polytool.bkw-certification.v1           bkw certify (exact, replayable)\n  polytool.toeplitz-region-certificate.v1 bkw certify: exact limit geometry\n  polytool.recurrence-real-rootedness-theorem.v1  recurrence prove reports\n  polytool.recurrence-veronese-lifts.v1    recurrence veronese-lifts\n  polytool.recurrence-veronese-certificate.v1  recurrence veronese-lifts\n  polytool.recurrence-transform.v1         recurrence transform\n  polytool.recurrence-implicit.v1          recurrence implicit\n  polytool.recurrence-implicit-search.v1   recurrence implicit --search\n  polytool.recurrence-representation-search.v1  recurrence search-representations\n  polytool.image_recurrence.v1             implicit image rules\n  polytool.recurrence-*-lift(s).v1         lift searches and certificates\n  polytool.root-enclosures.v1              root-enclosures\n  polytool.oeis-catalog.v1                 oeis list --json, oeis info --json\n  polytool.oeis-rows.v1                    oeis generate --json\n  polytool.recurrence-rows.v1              recurrence generate --json (named only in\n                                           exact binary containers; the JSON has\n                                           no schema key)\n  polytool.oeis-text.v1                    recurrence generate --format oeis-json\n  polytool.oeis-add.v1, oeis-check.v1, oeis-evidence.v1  oeis add/check/evidence\n  polytool.brenti-recognize.v1             brenti-recognize --json\n  polytool.pf-network.v1                   pf-network --json\n  polytool.left-production.v1              left-production --json\n  polytool.tnn-network.v1                  tnn-network --json\n  polytool.pf-pencil.v1                    pf-pencil --json\n  polytool.bench.real-rootedness.v2        bench real-rootedness --json\n\nExact binary containers (--format cbor, convert) have the format name polytool.exact-binary with an integer format_version (1) in their header, which also names the schema of the JSON document they mirror.\n\nIn polytool.bkw-certification.v1, the circle criterion gives result proved with\nempty conditional_on. Its circle.provenance is exactly:\n  circle criterion for Hessenberg Toeplitz symbols due to Per Alexandersson and sqrt-of-2, building on Shapiro–Štampach (arXiv:1702.00741)\nA real limit spectrum alone gives inconclusive: it does not imply\nreal-rootedness of every row. conditional_on is reserved and always empty.",
+      "body": "Machine-readable reports carry a `schema` key `polytool.<name>.v<N>`. Within a version, keys are only added, never removed or renamed; a renamed key keeps being emitted under its old name next to the new one. A breaking change bumps the version. Simple per-polynomial reports (real-rooted, interlacing, properties, gamma-expansion, ...) have the shape {\"items\": [...]} without a schema key.\n\n`polytool verify` replays every report marked `replay` below, dispatching on its schema; the MCP tool verify_report and the web page replay those marked `MCP, web` through the same registry. The --verify switches of the producing commands are aliases of `polytool verify`.",
       "name": "json-schemas",
       "title": "JSON schema identifiers and their versioning policy"
     },

@@ -161,7 +161,7 @@ impl JsonSchema for BigIntPolynomialInput {
 }
 
 /// A `polytool.recurrence.v1` record given to a tool: the JSON object (as
-/// `find_recurrence`, `find_recurrence_representations` and
+/// `find_recurrence`, also with `representations: true`, and
 /// `get_oeis_sequence` return it) or its JSON text.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
@@ -463,11 +463,12 @@ pub struct FindRecurrenceRequest {
     pub expressions: Option<Vec<String>>,
     /// Newline-separated polynomial expressions or coefficient rows.
     pub text: Option<String>,
-    /// Legacy nested search controls. Top-level controls take precedence.
-    pub options: Option<RecurrenceSearchOptionsInput>,
-    /// Omit generated Mathematica, Python, Sage, and recurrence JSON when false.
-    /// Defaults to false; set true to restore generated exports.
+    /// Add generated Mathematica, Python and Sage code (default false);
+    /// `recurrence_json` is always returned.
     pub include_code: Option<bool>,
+    /// Return several representations (polytool.recurrence-representations.v1):
+    /// one exact fit per lag/derivative-order bound pair (default false).
+    pub representations: Option<bool>,
     /// Ignore this many leading polynomial rows before searching.
     pub skip_prefix: Option<usize>,
     /// Minimum recurrence length (largest lag).
@@ -554,10 +555,12 @@ pub struct FindRecurrenceRequest {
 }
 
 impl FindRecurrenceRequest {
+    /// The search controls of this request, or `None` when none is given
+    /// (the defaults apply).
     pub(crate) fn effective_options(&self) -> Option<RecurrenceSearchOptionsInput> {
-        let mut options = self.options.clone().unwrap_or_default();
-        let mut present = self.options.is_some();
-        macro_rules! prefer_top_level {
+        let mut options = RecurrenceSearchOptionsInput::default();
+        let mut present = false;
+        macro_rules! copy_control {
             ($field:ident) => {
                 if let Some(value) = self.$field {
                     options.$field = Some(value);
@@ -565,31 +568,31 @@ impl FindRecurrenceRequest {
                 }
             };
         }
-        prefer_top_level!(skip_prefix);
-        prefer_top_level!(min_rec_len);
-        prefer_top_level!(max_rec_len);
-        prefer_top_level!(min_var_deg);
-        prefer_top_level!(max_var_deg);
-        prefer_top_level!(min_idx_deg);
-        prefer_top_level!(max_idx_deg);
-        prefer_top_level!(min_diff_deg);
-        prefer_top_level!(max_diff_deg);
-        prefer_top_level!(try_inhomogeneous);
-        prefer_top_level!(min_inhomo_var_deg);
-        prefer_top_level!(max_inhomo_var_deg);
-        prefer_top_level!(min_inhomo_idx_deg);
-        prefer_top_level!(max_inhomo_idx_deg);
-        prefer_top_level!(try_denominator);
-        prefer_top_level!(try_alternating_sign);
-        prefer_top_level!(try_laurent);
-        prefer_top_level!(max_laurent_x_power);
-        prefer_top_level!(max_denom_var_deg);
-        prefer_top_level!(max_denom_idx_deg);
-        prefer_top_level!(min_margin);
-        prefer_top_level!(no_verify);
-        prefer_top_level!(fit_extra_rows);
-        prefer_top_level!(modular_prefilter);
-        prefer_top_level!(max_candidates);
+        copy_control!(skip_prefix);
+        copy_control!(min_rec_len);
+        copy_control!(max_rec_len);
+        copy_control!(min_var_deg);
+        copy_control!(max_var_deg);
+        copy_control!(min_idx_deg);
+        copy_control!(max_idx_deg);
+        copy_control!(min_diff_deg);
+        copy_control!(max_diff_deg);
+        copy_control!(try_inhomogeneous);
+        copy_control!(min_inhomo_var_deg);
+        copy_control!(max_inhomo_var_deg);
+        copy_control!(min_inhomo_idx_deg);
+        copy_control!(max_inhomo_idx_deg);
+        copy_control!(try_denominator);
+        copy_control!(try_alternating_sign);
+        copy_control!(try_laurent);
+        copy_control!(max_laurent_x_power);
+        copy_control!(max_denom_var_deg);
+        copy_control!(max_denom_idx_deg);
+        copy_control!(min_margin);
+        copy_control!(no_verify);
+        copy_control!(fit_extra_rows);
+        copy_control!(modular_prefilter);
+        copy_control!(max_candidates);
         present.then_some(options)
     }
 }
@@ -775,14 +778,17 @@ pub struct DiscoverRecurrenceProofsRequest {
     pub max_affine_coordinates: Option<usize>,
 }
 
-/// Replay a complete general recurrence proof-discovery report.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+/// A report to replay (`verify_report`): exactly one of `report` and `report_id`.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct VerifyRecurrenceProofsRequest {
-    /// A polytool.recurrence-proof-discovery.v1 report as JSON text.
-    pub report_json: Option<String>,
-    /// Stored report id; exactly one of report_json and report_id is required.
+pub struct VerifyReportRequest {
+    /// The report: a JSON object or its JSON text, with its `schema` key.
+    pub report: Option<serde_json::Value>,
+    /// A stored report id (`report_id` of a compact result).
     pub report_id: Option<String>,
+    /// Only for polytool.recurrence-spaces.v1: an independently supplied request the
+    /// report must answer; without it the report's own request is replayed.
+    pub expected_request: Option<serde_json::Value>,
 }
 
 /// Report detail level; the full report's serialized fields remain unchanged.
@@ -856,15 +862,6 @@ pub struct RecurrenceSpacesToolRequest {
     pub request: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VerifyRecurrenceSpacesToolRequest {
-    pub report: serde_json::Value,
-    /// Optional independently supplied assumptions. Otherwise replay checks
-    /// consistency with the assumptions embedded in the report.
-    pub expected_request: Option<serde_json::Value>,
-}
-
 /// Structured coordinate-transformation request
 /// (`polytool::recurrence::RecurrenceTransformRequest`); the library validates
 /// the strict schema.
@@ -872,13 +869,6 @@ pub struct VerifyRecurrenceSpacesToolRequest {
 #[serde(deny_unknown_fields)]
 pub struct RecurrenceTransformToolRequest {
     pub request: serde_json::Value,
-}
-
-/// A `polytool.recurrence-transform.v1` report to replay exactly.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VerifyRecurrenceTransformToolRequest {
-    pub report: serde_json::Value,
 }
 
 /// Exact root-enclosure request
@@ -890,13 +880,11 @@ pub struct RootEnclosuresToolRequest {
     pub request: serde_json::Value,
 }
 
-/// A matrix-orbit request or, with verify=true, a saved matrix-orbit report.
+/// A matrix-orbit request (`polytool::recurrence::MatrixOrbitRequest`).
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MatrixOrbitToolRequest {
     pub request: serde_json::Value,
-    #[serde(default)]
-    pub verify: bool,
 }
 
 /// Structured implicit-transport request
@@ -906,13 +894,6 @@ pub struct MatrixOrbitToolRequest {
 #[serde(deny_unknown_fields)]
 pub struct RecurrenceImplicitToolRequest {
     pub request: serde_json::Value,
-}
-
-/// A `polytool.recurrence-implicit.v1` report to replay exactly.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VerifyRecurrenceImplicitToolRequest {
-    pub report: serde_json::Value,
 }
 
 /// A generating description (`polytool::recurrence::GeneratingDescription`)
@@ -1031,13 +1012,6 @@ pub struct RecurrenceRepresentationSearchToolRequest {
     pub request: serde_json::Value,
 }
 
-/// A `polytool.recurrence-representation-search.v1` report to replay exactly.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VerifyRecurrenceRepresentationSearchToolRequest {
-    pub report: serde_json::Value,
-}
-
 /// Input of `enumerate_real_rooted`: all real-rooted integer polynomials of
 /// one degree with prescribed leading coefficients.  The fields mirror the
 /// options of `polytool enumerate-real-rooted`.
@@ -1070,18 +1044,10 @@ pub struct ImplicitRelationSearchToolRequest {
     pub request: serde_json::Value,
 }
 
-/// A `polytool.recurrence-implicit-search.v1` report to replay exactly.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VerifyImplicitRelationSearchToolRequest {
-    pub report: serde_json::Value,
-}
-
-/// Discovery request, or a saved report when verify=true.
+/// An interlacing-refinement discovery request
+/// (`polytool::recurrence::InterlacingRefinementRequest`).
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InterlacingRefinementToolRequest {
     pub request: serde_json::Value,
-    #[serde(default)]
-    pub verify: bool,
 }

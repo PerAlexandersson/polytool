@@ -68,6 +68,9 @@ OEIS families:
 Data exchange:
   convert                              Convert rows documents and reports between JSON and exact binary (CBOR)
 
+Reports:
+  verify                               Replay any replayable JSON report exactly, by its schema
+
 Expansions and conversions:
   gamma-expansion                      Expand palindromic polynomials in the gamma basis
   bernstein-expansion                  Expand polynomials in a fixed-degree Bernstein basis

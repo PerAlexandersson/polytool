@@ -1,11 +1,11 @@
 //! Conditional theorem matches (`polytool::renewal`) for MCP recurrence tools.
 
-use crate::parsing::{invalid_params, validate_mcp_text};
+use crate::parsing::invalid_params;
 use polytool::recurrence::{
     AdaptiveSearchOptions, AdaptiveSearchResult, BigRational, RecurrenceJson,
 };
 use polytool::renewal::{match_recurrence_theorems, RecurrenceTheoremReport};
-use polytool_json::{FromJson, ToJson};
+use polytool_json::ToJson;
 use rmcp::ErrorData as McpError;
 use std::collections::BTreeMap;
 
@@ -154,44 +154,16 @@ pub(crate) fn catalog_record(id: &str) -> Result<RecurrenceJson, McpError> {
         .map_err(|e| invalid_params(e.to_string()))
 }
 
-pub(crate) fn verify_proofs(text: &str) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
-    validate_mcp_text(text, "proof report JSON").map_err(invalid_params)?;
-    verify_stored_proofs(text)
-}
-
-// Stored reports have a separate bounded read limit; do not apply the inline
-// one-MiB request cap to content loaded and hash-checked by the server.
-pub(crate) fn verify_stored_proofs(
-    text: &str,
-) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
-    use polytool::recurrence::RecurrenceProofDiscoveryReport;
-    let report = RecurrenceProofDiscoveryReport::from_json_str(text)
-        .map_err(|e| invalid_params(e.to_string()))?;
-    verify_proof_report(&report)
-}
-
-/// Replay a parsed (or cached) proof-discovery report.
-pub(crate) fn verify_proof_report(
+/// The MCP bounds of a proof-discovery report before it is replayed
+/// (`verify_report`): the recurrence must be one the server would generate rows for.
+pub(crate) fn check_proof_report_limits(
     report: &polytool::recurrence::RecurrenceProofDiscoveryReport,
-) -> Result<BTreeMap<String, serde_json::Value>, McpError> {
+) -> Result<(), McpError> {
     let (rule, _, seeds) = report
         .recurrence
         .to_recurrence_parts()
         .map_err(|e| invalid_params(e.to_string()))?;
-    crate::recurrence_options::validate_recurrence_for_generation(&rule, &seeds)?;
-    if report.maximum_start_delay > 16 {
-        return Err(invalid_params("maximum_start_delay must be at most 16"));
-    }
-    report.verify().map_err(|e| {
-        invalid_params(format!(
-            "report replay failed (older reports may need to be recomputed): {e}"
-        ))
-    })?;
-    Ok(BTreeMap::from([
-        ("verified".into(), serde_json::json!(true)),
-        ("status".into(), serde_json::json!(report.status)),
-        ("lean_replay".into(), serde_json::json!(report.lean_replay)),
-    ]))
+    crate::recurrence_options::validate_recurrence_for_generation(&rule, &seeds)
 }
 
 #[cfg(test)]
@@ -202,7 +174,7 @@ mod tests {
 
     #[test]
     fn general_proof_discovery_and_replay_share_the_library_certificate() {
-        use crate::{DiscoverRecurrenceProofsRequest, VerifyRecurrenceProofsRequest};
+        use crate::{DiscoverRecurrenceProofsRequest, VerifyReportRequest};
         let server = PolynomialToolsServer::new();
         let record = serde_json::json!({
             "schema":"polytool.recurrence.v1", "first_index":0,
@@ -226,18 +198,18 @@ mod tests {
         assert_eq!(report["trivially_real_rooted_if_rule_holds"], true);
         assert_eq!(report["lean_replay"], "not_attempted");
         let Json(verified) = server
-            .verify_recurrence_proofs(Parameters(VerifyRecurrenceProofsRequest {
-                report_json: Some(serde_json::to_string(&report).unwrap()),
-                report_id: None,
+            .verify_report(Parameters(VerifyReportRequest {
+                report: Some(serde_json::to_string(&report).unwrap().into()),
+                ..Default::default()
             }))
             .unwrap();
         assert_eq!(verified["verified"], true);
         let mut tampered = report;
         tampered.insert("status".into(), serde_json::json!("not_proved"));
         assert!(server
-            .verify_recurrence_proofs(Parameters(VerifyRecurrenceProofsRequest {
-                report_json: Some(serde_json::to_string(&tampered).unwrap()),
-                report_id: None,
+            .verify_report(Parameters(VerifyReportRequest {
+                report: Some(serde_json::to_string(&tampered).unwrap().into()),
+                ..Default::default()
             }))
             .is_err());
         assert!(server
@@ -286,7 +258,7 @@ mod tests {
         let server = PolynomialToolsServer::new();
         // 1/(1 - x(1 + 3tx + 2t^2x^2)): R = (1+z)(1+2z), ell = 1.
         let Json(found) = server
-            .find_recurrence(Parameters(FindRecurrenceRequest {
+            .find_recurrence_response(FindRecurrenceRequest {
                 include_code: Some(true),
                 coefficients: Some(rows(&[
                     &[1],
@@ -304,7 +276,7 @@ mod tests {
                 max_idx_deg: Some(0),
                 max_rec_len: Some(3),
                 ..Default::default()
-            }))
+            })
             .unwrap();
         let matches = found.theorem_matches.expect("theorem match");
         assert_eq!(matches.len(), 1);
@@ -334,11 +306,11 @@ mod tests {
     fn non_matching_and_invalid_records() {
         let server = PolynomialToolsServer::new();
         let Json(fibonacci) = server
-            .find_recurrence(Parameters(FindRecurrenceRequest {
+            .find_recurrence_response(FindRecurrenceRequest {
                 include_code: Some(true),
                 coefficients: Some(rows(&[&[1], &[1], &[2], &[3], &[5], &[8], &[13]])),
                 ..Default::default()
-            }))
+            })
             .unwrap();
         assert!(fibonacci.found);
         assert!(fibonacci.theorem_matches.is_none());

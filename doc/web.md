@@ -65,8 +65,8 @@ WASM export `parse_and_format(input)` supplies exact decimal-string coefficient
 rows without computing root properties. The form rejects the entire input if
 any row is invalid. Rational rows remain
 available through the custom JSON request.
-The WASM exports `find_recurrence_spaces(request_json)` and
-`verify_recurrence_spaces(report_json)` share the Rust backend.
+The WASM export `find_recurrence_spaces(request_json)` shares the Rust
+backend; `verify_report(report_json)` replays its reports.
 For the sources `A171608` and the binomial example, the guided form can
 rescale coefficients first (`coefficient_rescaling`, divide the coefficient of
 `x^k` by `k!` or `(k!)^2`). Formulas then name the rescaled rows `Q`.
@@ -127,34 +127,25 @@ replay is marked as failed, and its content is shown only on request. Replay
 does not strengthen any label.
 
 WASM exports (JSON text in, JSON text out, `{"error": ...}` on failure):
-`transform_recurrence(request)` and `verify_recurrence_transform(report)`;
-`transform_recurrence_implicit(request)` and
-`verify_recurrence_implicit(report)` (the implicit request may carry
-`root_domain`, and a report with that section is replayed with it);
-`root_enclosures(request)` and
-`verify_root_enclosures(report)` (recompute and compare);
-`recurrence_theorems(recurrence_json)` and `verify_recurrence_theorems(report)`
-(supplied-recurrence reports only); `verify_report(report)`, which dispatches
-on `schema`; `recurrence_latex(recurrence_json)`; and `oeis_catalog_index()`.
-`oeis_text_for_recurrence(request)` and `generate_oeis_rows(request)` take
-`{"recurrence": <polytool.recurrence.v1>, "first_row", "offset", "reversed",
-"trim_zeros", "regular_triangle", "rows", "max_terms", "nearest_row"}` and
-return the OEIS text fields (`polytool.oeis-text.v1`, at most 100 rows) or the
-OEIS-aligned rows with their b-file text (`polytool.oeis-rows.v1`, at most 1000
-rows or 200000 terms), as `polytool recurrence generate --format oeis-json` and
-`--format bfile` with the same reading options.
+`transform_recurrence(request)`; `transform_recurrence_implicit(request)` (the
+implicit request may carry `root_domain`, and a report with that section is
+replayed with it); `root_enclosures(request)`;
+`recurrence_theorems(recurrence_json)`; `verify_report(report)`, the one replay
+export, which dispatches on `schema` through the registry that `polytool verify`
+and the MCP tool `verify_report` use (supplied-recurrence theorem reports only;
+an unknown schema is an error); `recurrence_latex(recurrence_json)`; and
+`oeis_catalog_index()`.
 The reports are the library schemas unchanged, so browser reports replay with
-`polytool recurrence transform --verify` and the MCP verifiers, and CLI
-reports replay in the browser. Requests are limited to 1 MiB. Transformation
+`polytool verify` and the MCP tool `verify_report`, and CLI reports replay in
+the browser. Requests are limited to 1 MiB. Transformation
 limits above the default `TransformLimits` service ceilings are rejected, as
 in the MCP server. The guided form generates at most 64 rows, and enclosure
 widths must be at least `2^-256`. Computations run in a Web Worker that
 **Cancel** terminates.
 
-`search_recurrence_representations(request)` and
-`verify_recurrence_representation_search(report)` run and replay the bounded
-representation search (`polytool.recurrence-representation-search.v1`);
-`verify_report` dispatches that schema as well. Limits above
+`search_recurrence_representations(request)` runs the bounded
+representation search (`polytool.recurrence-representation-search.v1`), and
+`verify_report` replays it. Limits above
 `RepresentationSearchLimits::service_ceiling()` are rejected, as in the MCP
 server, and a report larger than 1 MiB is refused at the source because its
 replay would be. In the Transform tab, the mode **Search representations**

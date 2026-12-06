@@ -100,7 +100,8 @@ fn search_index_and_skip_replay_the_same_rows() {
         assert_eq!(value["first_index"], first);
         let generated = output_json(run(
             &[
-                "recurrence-generate",
+                "recurrence",
+                "generate",
                 "--recurrence",
                 "-",
                 "--json",
@@ -111,7 +112,8 @@ fn search_index_and_skip_replay_the_same_rows() {
         ));
         let expected = output_json(run(
             &[
-                "recurrence-generate",
+                "recurrence",
+                "generate",
                 "--recurrence",
                 "-",
                 "--json",
@@ -187,7 +189,8 @@ fn generation_reindex_transports_all_terms_and_parity() {
     let input = serde_json::to_string(&record).unwrap();
     let baseline = output_json(run(
         &[
-            "recurrence-generate",
+            "recurrence",
+            "generate",
             "--recurrence",
             "-",
             "--json",
@@ -199,7 +202,8 @@ fn generation_reindex_transports_all_terms_and_parity() {
     for first in ["0", "9"] {
         let generated = output_json(run(
             &[
-                "recurrence-generate",
+                "recurrence",
+                "generate",
                 "--recurrence",
                 "-",
                 "--json",

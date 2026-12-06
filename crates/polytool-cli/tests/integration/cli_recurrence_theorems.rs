@@ -32,7 +32,7 @@ fn default_json_is_unchanged_and_match_is_noted_on_stderr() {
 
     // The supplied record is checked by recurrence-theorems.
     let checked = run(
-        &["recurrence-theorems", "--recurrence", "-", "--json"],
+        &["recurrence", "theorems", "--recurrence", "-", "--json"],
         &output.stdout,
     );
     assert!(checked.status.success());
@@ -76,14 +76,14 @@ fn theorem_matches_flag_emits_separate_report() {
 fn recurrence_theorems_exit_status() {
     let fibonacci = run(&["recurrence", "--json"], b"1\n1\n2\n3\n5\n8\n13\n");
     let none = run(
-        &["recurrence-theorems", "--recurrence", "-"],
+        &["recurrence", "theorems", "--recurrence", "-"],
         &fibonacci.stdout,
     );
     assert_eq!(none.status.code(), Some(1));
     assert!(String::from_utf8(none.stdout)
         .unwrap()
         .contains("No conditional theorem match."));
-    let invalid = run(&["recurrence-theorems", "--recurrence", "-"], b"{}");
+    let invalid = run(&["recurrence", "theorems", "--recurrence", "-"], b"{}");
     assert_eq!(invalid.status.code(), Some(2));
 }
 
@@ -106,7 +106,7 @@ fn product_zero_seeds_use_the_shared_tail_and_residue_proofs() {
         let proof =
             discover_recurrence_proofs(&record, &RealRootednessTheoremOptions::default()).unwrap();
         let input = serde_json::to_vec(&record).unwrap();
-        let output = run(&["recurrence-theorems", "--json"], &input);
+        let output = run(&["recurrence", "theorems", "--json"], &input);
         assert_eq!(output.status.code(), Some(1)); // Existing match-based exit convention.
         let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(report["trivially_real_rooted_if_rule_holds"], true);
@@ -126,7 +126,7 @@ fn product_zero_seeds_use_the_shared_tail_and_residue_proofs() {
                 .real_rooted_outside_zero_residue_classes
                 .map(|r| serde_json::to_value(r).unwrap())
         );
-        let text = run(&["recurrence-theorems"], &input);
+        let text = run(&["recurrence", "theorems"], &input);
         assert!(String::from_utf8(text.stdout)
             .unwrap()
             .contains("Product proof if the rule holds:"));
@@ -137,7 +137,7 @@ fn product_zero_seeds_use_the_shared_tail_and_residue_proofs() {
         let search: serde_json::Value = serde_json::from_slice(&fitted_record.stdout).unwrap();
         fitted["search"] = search["search"].clone();
         let fitted = run(
-            &["recurrence-theorems", "--json"],
+            &["recurrence", "theorems", "--json"],
             &serde_json::to_vec(&fitted).unwrap(),
         );
         let fitted: serde_json::Value = serde_json::from_slice(&fitted.stdout).unwrap();
@@ -153,7 +153,7 @@ fn product_zero_seeds_do_not_make_invalid_live_rows_trivial() {
             "initial_polynomials":[live,["0"]],"recurrence":{"terms":[
                 {"offset":2,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"]]}}]}});
         let output = run(
-            &["recurrence-theorems", "--json"],
+            &["recurrence", "theorems", "--json"],
             &serde_json::to_vec(&record).unwrap(),
         );
         assert_eq!(output.status.code(), Some(1));

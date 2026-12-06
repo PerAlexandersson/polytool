@@ -2,13 +2,12 @@
 //! polynomial sequence.
 
 use crate::cli::arguments::Arguments;
-use crate::cyclic_sieving::{
-    cyclic_sieving_report_json, parse_bigint_values, print_cyclic_sieving_report_text,
-};
+use crate::cyclic_sieving::{parse_bigint_values, print_cyclic_sieving_report_text};
 use crate::input::{read_polys_bigint, strip_trailing_zeros_bigint, OutputFormat};
-use crate::json_out::{json_bigint_vec, json_string, json_string_vec};
+use crate::json_out::{json_bigint_vec, json_string, json_string_vec, json_text};
 use num_bigint::BigInt;
 use polytool::*;
+use polytool_json::combinatorics_wire::CyclicSievingProfile;
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -97,7 +96,7 @@ fn cyclic_sieving_sequence_item_json(item: &CyclicSievingSequenceItem) -> String
     let reports = item
         .candidate_orders
         .iter()
-        .map(cyclic_sieving_report_json)
+        .map(|report| json_text(&CyclicSievingProfile::from(report)))
         .collect::<Vec<_>>()
         .join(",");
     // Orders whose report failed are listed with the reason (only when any).

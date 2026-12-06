@@ -3,8 +3,12 @@
 use crate::cli::arguments::Arguments;
 use crate::input::{error_text, read_stdin_or_exit};
 use crate::recurrence_input::read_recurrence_json;
-use polytool::bkw::certified::{certify_recurrence, CertificationOptions, CertificationReport};
-use polytool_json::{FromJson, ToJson};
+use crate::verify::{replay_command_report, SummaryFormat};
+use polytool::bkw::certified::{certify_recurrence, CertificationOptions};
+use polytool_json::ToJson;
+
+/// The schema of `bkw certify` reports.
+const BKW_CERTIFICATION_SCHEMA: &str = "polytool.bkw-certification.v1";
 
 pub(crate) fn cmd_bkw(args: &[String]) {
     if args.first().map(String::as_str) == Some("effective") {
@@ -47,18 +51,15 @@ fn run(args: &[String]) -> Result<i32, String> {
         if path.is_some() || candidate.is_some() || supplied_options {
             return Err("--verify takes only a certificate on stdin".into());
         }
-        let report: CertificationReport =
-            CertificationReport::from_json_str(&read_stdin_or_exit()).map_err(error_text)?;
-        report.verify().map_err(error_text)?;
-        if json {
-            println!(
-                "{}",
-                serde_json::json!({"verified":true,"result":report.result})
-            );
-        } else {
-            println!("BKW certificate verified: {}", report.result);
-        }
-        return Ok(0);
+        replay_command_report(
+            &read_stdin_or_exit(),
+            &[BKW_CERTIFICATION_SCHEMA],
+            if json {
+                SummaryFormat::Json
+            } else {
+                SummaryFormat::Text
+            },
+        );
     }
     let record = read_recurrence_json(path.unwrap_or("-"), candidate)?;
     let report = certify_recurrence(&record, &options).map_err(error_text)?;

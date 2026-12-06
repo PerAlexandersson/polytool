@@ -57,7 +57,8 @@ fn rows_documents_equal_the_cli_output() {
             .unwrap();
             let cli = stdout(
                 &[
-                    "recurrence-generate",
+                    "recurrence",
+                    "generate",
                     "--count",
                     &count_text,
                     "--format",

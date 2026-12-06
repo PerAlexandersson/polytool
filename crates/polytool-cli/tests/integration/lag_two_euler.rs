@@ -21,7 +21,7 @@ fn cli_discovers_and_replays_the_catalog_rule() {
     let (rule, seeds) = entry.recurrence_parts().unwrap();
     let record = RecurrenceJson::from_recurrence_rational(&rule, 0, &seeds, None);
     let result = run(
-        &["recurrence-prove", "--json"],
+        &["recurrence", "prove", "--json"],
         &serde_json::to_vec(&record).unwrap(),
     );
     assert!(
@@ -35,7 +35,7 @@ fn cli_discovers_and_replays_the_catalog_rule() {
         .attempts
         .iter()
         .any(|a| a.theorem == RealRootednessTheorem::LagTwoEuler && a.is_proved()));
-    let replay = run(&["recurrence-prove", "--verify"], &result.stdout);
+    let replay = run(&["recurrence", "prove", "--verify"], &result.stdout);
     assert!(
         replay.status.success(),
         "{}",

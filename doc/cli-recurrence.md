@@ -151,8 +151,8 @@ The additive Rust APIs are
 wrapper `find_recurrence_representations`. Both take rows, existing
 `AdaptiveSearchOptions`, and an `AdaptiveSearchBudget`, and return
 `Result<RecurrenceRepresentations, RecurrenceError>`. The MCP tool
-`find_recurrence_representations` accepts the same inputs and controls as
-`find_recurrence`. Existing single-result APIs and schemas are unchanged.
+`find_recurrence` with `representations: true` returns it, with the same inputs
+and controls. Existing single-result APIs and schemas are unchanged.
 
 The `polytool.recurrence-representations.v1` report contains:
 

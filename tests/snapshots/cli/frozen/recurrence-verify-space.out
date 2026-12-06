@@ -1,4 +1,6 @@
 {
   "incomplete_shapes": 0,
+  "schema": "polytool.recurrence-spaces.v1",
+  "verified": true,
   "verified_completed_claims": true
 }
