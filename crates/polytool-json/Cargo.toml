@@ -24,6 +24,8 @@ schemars = ["dep:schemars", "polytool-oeis/schemars"]
 
 [dependencies]
 polytool-proofs = { version = "0.9.0", path = "../polytool-proofs", default-features = false }
+# `polytool::stability`, which lives in the facade (only the front ends need it).
+polytool = { version = "0.9.0", path = "../..", default-features = false }
 # The certificates of `combinatorics_wire`.
 polytool-combinatorics = { version = "0.9.0", path = "../polytool-combinatorics", default-features = false }
 # `polytool::wire` (in the graph through `polytool-proofs`), named for its `schemars` feature.

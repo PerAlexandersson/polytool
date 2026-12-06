@@ -668,7 +668,7 @@ fn replay_stability(
     report: Value,
     _: &ReplayOptions,
 ) -> Result<(Map<String, Value>, ReplayOutcome), ReplayError> {
-    use polytool_proofs::stability::parse::ParseLimits;
+    use polytool::stability::parse::ParseLimits;
     // The caps of the `stability` command.
     let limits = ParseLimits {
         max_degree: 2000,
@@ -676,7 +676,7 @@ fn replay_stability(
         max_literal_bytes: 16 * 1024 * 1024,
     };
     let verified =
-        polytool_proofs::stability::wire::verify_report(&report, limits).map_err(error_text)?;
+        polytool::stability::wire::verify_report(&report, limits).map_err(error_text)?;
     let outcome = if verified {
         ReplayOutcome::Verified
     } else {
