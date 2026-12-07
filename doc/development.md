@@ -92,6 +92,9 @@ operating system and the sdist) are built only for a release tag (`v*` for
   native web crate and checks every fuzz binary (the fuzz root has its own
   lockfile). Each job caches its target directories. The `Companion packages`
   status check requires both jobs to pass.
+- `deny`: `cargo deny --workspace check` with the policy in `deny.toml`:
+  RustSec advisories (an ignored advisory needs a stated reason), the license
+  allowlist, duplicate versions (warnings) and crates.io as the only source.
 - `msrv`: matrix over `polytool`, `polytool-cli`, `ore-algebra`, `exact-real-roots`,
   `exact-algebra`, `exact-stability`, `mcp` and
   `web`; each job reads the package's declared `rust-version` (currently 1.82,

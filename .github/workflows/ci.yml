@@ -51,6 +51,22 @@ jobs:
       - name: Lint the workflows
         run: actionlint -color
 
+  # Advisories, licenses, duplicate versions and sources (policy in deny.toml).
+  deny:
+    name: Dependency policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: Check the dependency policy
+        run: cargo deny --workspace check
+
   lint:
     name: Formatting, lints and doctests
     runs-on: ubuntu-latest
