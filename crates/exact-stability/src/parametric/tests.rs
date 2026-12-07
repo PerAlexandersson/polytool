@@ -156,6 +156,31 @@ fn closed_disk_and_simple_boundary_chains_match_exact_counts() {
 }
 
 #[test]
+fn schur_minors_report_the_order_of_an_invalid_pivot() {
+    for (first, second, error) in [
+        (
+            gaussian_constant(0, 0),
+            gaussian_constant(1, 0),
+            ConstructionError::SingularLeadingMinor { size: 1 },
+        ),
+        (
+            gaussian_constant(1, 0),
+            gaussian_constant(0, 1),
+            ConstructionError::NonHermitianPivot { size: 2 },
+        ),
+    ] {
+        let matrix = vec![
+            vec![first, gaussian_constant(0, 0)],
+            vec![gaussian_constant(0, 0), second],
+        ];
+        assert_eq!(
+            schur::hermitian_leading_minors(matrix, &ConstructionLimits::default(), &never),
+            Err(error)
+        );
+    }
+}
+
+#[test]
 fn reciprocal_pair_and_semidefinite_traps_are_rejected() {
     let limits = ConstructionLimits::default();
     // t^2 - 3t + 1: H(1) = 0, D_1 = R^2 - 1, D_2 = (R-1)^2 (R^2 - 7R + 1).
