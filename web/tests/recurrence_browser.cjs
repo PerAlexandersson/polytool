@@ -485,7 +485,15 @@ async function shellChecks(context, origin, width) {
   await page.click('#inputUseNotice button');
   assert.equal(await page.locator('#transformSource').inputValue(), 'rows');
   assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
+  await page.fill('#firstIndex', '7');
+  assert.equal(await page.evaluate(() => JSON.parse(document.getElementById('transformRequest').value).row_origin), 7);
+  await page.selectOption('#transformKind', 'affine');
+  await page.check('#transformRootDomain');
+  assert.match(await transform(page), /for n = 7…14/);
+  assert.equal(await page.evaluate(() => transformEntries[0].report.row_origin), 7);
+  assert.equal(await page.getByRole('region', {name: 'Rows table'}).locator('tbody td').first().textContent(), '7');
   await page.selectOption('#transformSource', 'oeis');
+  assert.equal(await page.locator('#firstIndexField').isVisible(), false);
   assert.equal(await page.locator('#inputUseNotice').isVisible(), true);
   await page.click('.tab[data-tab="recurrence"]');
   assert.equal(await page.locator('#inputUseNotice').isVisible(), false);
@@ -584,7 +592,14 @@ async function touchChecks(browser, origin) {
         await page.fill('#input', '1\nx\nx^2\nx^3\nx^4\nx^5\nx^6\nx^7');
         await page.selectOption('#spaceLength', '1');
         await page.selectOption('#spaceDerivative', '0');
-        await page.fill('#spaceOrigin', '0');
+        await page.fill('#firstIndex', '0');
+        const permalink = await page.evaluate(() => location.href);
+        assert.equal(new URL(permalink).searchParams.get('firstIndex'), '0');
+        const shared = await context.newPage();
+        await shared.goto(permalink);
+        assert.equal(await shared.locator('#firstIndex').inputValue(), '0');
+        assert.equal(await shared.locator('#tab-recurrence').getAttribute('aria-selected'), 'true');
+        await shared.close();
         let text = await run(page);
         assert.match(text, /fit the supplied rows exactly/);
         assert.match(text, /Recurrence found/);
@@ -597,14 +612,15 @@ async function touchChecks(browser, origin) {
         await page.fill('#input', '9007199254740993\n18014398509481986\n36028797018963972\n72057594037927944\n144115188075855888');
         await run(page);
         assert.equal(await page.evaluate(() => window._recurrenceSpaces.request.rows[0][0]), '9007199254740993');
-        await page.fill('#spaceOrigin', '-1');
+        await page.fill('#firstIndex', '-1');
         assert.match(await run(page), /whole number/);
-        await page.fill('#spaceOrigin', '1');
+        await page.fill('#firstIndex', '1');
+        assert.equal(await page.evaluate(() => new URL(location.href).searchParams.has('firstIndex')), false);
 
         for (const example of ['default', 'hermite', 'automatic', 'binomial']) {
           await page.selectOption('#spaceSource', example);
           assert.equal(await page.locator('button[onclick^="copySpaceFormula"]').count(), 0);
-          assert.equal(await page.locator('#spaceOriginField').isVisible(), false);
+          assert.equal(await page.locator('#firstIndexField').isVisible(), false);
           const text = await run(page);
           assert.match(text, /Recurrence search results/);
           assert.match(text, /follow from the defining recurrence/);
@@ -681,11 +697,21 @@ async function touchChecks(browser, origin) {
         await page.fill('#input', '1\n2\n4\n8\n16\n32\n64\n128');
         for (const mode of ['representations', 'adaptive', 'manual']) {
           await page.check(`input[name="searchMode"][value="${mode}"]`);
+          await page.fill('#firstIndex', '5');
           const text = await run(page);
+          assert.equal(await page.evaluate(() => JSON.parse(window._lastRecJson).first_index), 5);
           assert.ok(text.length > 0);
           assert.doesNotMatch(text, /Could not display|Worker error|Searching for recurrence/);
           assert.match(await page.locator('#status').innerText(), mode === 'representations' ? /Comparison completed/ : /Found in/);
         }
+        await page.getByRole('button', {name: 'Extend this sequence'}).click();
+        await page.fill('#extensionCount', '2');
+        await page.getByRole('button', {name: 'Generate preview'}).click();
+        assert.match(await page.locator('#extensionResult').innerText(), /for n = 13…14/);
+        await page.fill('#firstIndex', '1');
+        await page.getByRole('button', {name: 'Use extended sequence'}).click();
+        assert.equal(await page.locator('#firstIndex').inputValue(), '5');
+        assert.equal((await page.locator('#input').inputValue()).split('\n').at(-1), '512');
         assert.equal(await page.locator('#tryDenominator').isDisabled(), false);
         await transformChecks(page, width, ms => { workerDelay = ms; });
         await representationChecks(page, width);

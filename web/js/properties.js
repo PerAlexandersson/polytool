@@ -94,6 +94,7 @@ function symmetryLabel(item) {
 
 let lastPropsData = null;  // stored for interlacing check
 let lastDecompData = null;
+let lastDecompFirstIndex = 1;
 let activeDecompView = 'core';
 
 function gammaBasisLatex(item) {
@@ -221,7 +222,7 @@ function renderProperties(text) {
     renderSinglePolynomial(data);
   } else {
     counts = computeInterlacingCounts(data);
-    renderPropsTable(data, counts);
+    renderPropsTable(data, counts, readFirstInputIndex());
   }
   if (failed) {
     const rows = data.length === 1 ? 'The polynomial' : failed + ' of ' + data.length + ' rows';
@@ -291,7 +292,7 @@ function computeInterlacingCounts(data) {
 }
 
 // One count line: "All 14 ...", "12 of 14 ...; first exception at row 9.", or "None ...".
-// `rows` are the row numbers (1-based) of the polynomials examined; `holds` their outcomes.
+// `rows` are the indices of the polynomials examined; `holds` their outcomes.
 function countLine(rows, holds, all, some, none) {
   const total = rows.length;
   const good = holds.filter(Boolean).length;
@@ -301,9 +302,9 @@ function countLine(rows, holds, all, some, none) {
 }
 
 // Verdict lines over the exact per-row results: counts and the first exception only.
-function sequenceVerdict(data, interlacingCounts) {
+function sequenceVerdict(data, interlacingCounts, firstIndex) {
   const rows = [];
-  data.forEach((item, index) => { if (!item.error) rows.push(index + 1); });
+  data.forEach((item, index) => { if (!item.error) rows.push(firstIndex + index); });
   const valid = data.filter(item => !item.error);
   const failedRows = data.length - valid.length;
   const lines = [];
@@ -324,7 +325,7 @@ function sequenceVerdict(data, interlacingCounts) {
       const pairHolds = [];
       data.forEach((item, index) => {
         if (index === 0 || item.error || interlacingCounts[index] === null) return;
-        pairRows.push(index + 1);
+        pairRows.push(firstIndex + index);
         pairHolds.push(interlacingCounts[index] > 0);
       });
       if (pairRows.length) {
@@ -337,26 +338,25 @@ function sequenceVerdict(data, interlacingCounts) {
   }
   if (failedRows) {
     tone = 'error';
-    const first = data.findIndex(item => item.error) + 1;
+    const first = firstIndex + data.findIndex(item => item.error);
     lines.unshift(failedRows + ' of ' + data.length + ' rows could not be parsed (first at row ' + first + ').');
   }
   if (!lines.length) lines.push('No polynomials to check.');
   return { tone, lines };
 }
 
-function renderPropsTable(data, interlacingCounts) {
-  const verdict = sequenceVerdict(data, interlacingCounts);
+function renderPropsTable(data, interlacingCounts, firstIndex) {
+  const verdict = sequenceVerdict(data, interlacingCounts, firstIndex);
   const rows = [];
-  let idx = 1;
-  for (const item of data) {
+  for (const [position, item] of data.entries()) {
+    const idx = firstIndex + position;
     if (item.error) {
       rows.push('<tr><td class="idx">' + idx + '</td><td colspan="4" class="err">' + esc(item.error) + '</td></tr>');
-      idx++;
       continue;
     }
     let intCell;
-    const count = interlacingCounts === null ? undefined : interlacingCounts[idx - 1];
-    if (idx === 1) {
+    const count = interlacingCounts === null ? undefined : interlacingCounts[position];
+    if (position === 0) {
       intCell = propertyBadge('interlacing', null, 'no predecessor', 'The first polynomial has nothing before it to interlace.', 'interlaces the previous polynomial');
     } else if (count === undefined || count === null) {
       intCell = propertyBadge('interlacing', null, 'unavailable', 'Interlacing data is unavailable for this row.', 'interlaces the previous polynomial');
@@ -376,9 +376,8 @@ function renderPropsTable(data, interlacingCounts) {
       '<td class="icons">' + intCell + '</td>' +
       '</tr>'
     );
-    idx++;
   }
-  const header = '<tr class="hdr"><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' +
+  const header = '<tr class="hdr"><th scope="col">n<span class="visually-hidden"> (index)</span></th>' +
     '<th scope="col">Polynomial</th>' +
     '<th scope="col">' + headerLabel('Zeros and shape', 'Real-rooted implies ultra-log-concave, which implies log-concave.') + '</th>' +
     '<th scope="col">' + headerLabel('Symmetry', 'Gamma-positive implies palindromic.') + '</th>' +
@@ -554,6 +553,7 @@ function mergeDecompositionData(decompRows, inputText) {
 
 function renderDecompositions(text) {
   const t0 = performance.now();
+  lastDecompFirstIndex = readFirstInputIndex();
   lastDecompData = mergeDecompositionData(JSON.parse(analyze_decompositions(text)), text);
   const ms = (performance.now() - t0).toFixed(1);
   renderDecompositionView();
@@ -713,9 +713,9 @@ function decompositionRows(view, columns, row) {
   const uniform = decompositionUniformKinds(view, lastDecompData.filter(item => !item.error));
   return lastDecompData.map((item, idx) => {
     if (item.error) {
-      return '<tr><td class="idx">' + (idx + 1) + '</td><td colspan="' + columns + '" class="err">' + esc(item.error) + '</td></tr>';
+      return '<tr><td class="idx">' + (lastDecompFirstIndex + idx) + '</td><td colspan="' + columns + '" class="err">' + esc(item.error) + '</td></tr>';
     }
-    return '<tr><td class="idx">' + (idx + 1) + '</td><td class="compact">' + item.degree + '</td>' + row(item) +
+    return '<tr><td class="idx">' + (lastDecompFirstIndex + idx) + '</td><td class="compact">' + item.degree + '</td>' + row(item) +
       '<td>' + decompositionBadges(view, item, uniform) + '</td></tr>';
   });
 }
@@ -743,7 +743,7 @@ function renderDecompositionView() {
     const compactGammaB = clean.every(item => allZeroSeq(item.gamma_b_coefficients));
     const compactAStack = compactA && compactGammaA;
     const compactBStack = compactB && compactGammaB;
-    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (index)</span></th>' + degreeHeader +
       '<th>' + mathHeader('p(t)', 'Coefficient vector of the input polynomial ' + katexInline('p(t)') + '.') + '</th>' +
       '<th>' + mathHeader('a(t),\\ \\gamma_a(z)', 'The first line gives the coefficient vector of the unique ' + katexInline('I_d') + '-symmetric part ' + katexInline('a(t)') + ', and the second line gives the gamma-coefficient vector of ' + katexInline('\\gamma_a(z)=\\sum_i \\gamma_i z^i') + '.') + '</th>' +
       '<th>' + mathHeader('b(t),\\ \\gamma_b(z)', 'The first line gives the coefficient vector of the unique ' + katexInline('I_{d-1}') + '-symmetric companion ' + katexInline('b(t)') + ', and the second line gives the gamma-coefficient vector of ' + katexInline('\\gamma_b(z)=\\sum_i \\gamma_i z^i') + '.') + '</th>' +
@@ -757,7 +757,7 @@ function renderDecompositionView() {
     const compactR = clean.every(item => allZeroSeq(item.r_transform_of_f.coefficients));
     const compactRA = clean.every(item => allZeroSeq(item.r_a.coefficients));
     const compactRB = clean.every(item => allZeroSeq(item.r_b.coefficients));
-    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (index)</span></th>' + degreeHeader +
       '<th>' + mathHeader('f(t)', 'The auxiliary polynomial attached to the input ' + katexInline('p(t)') + ', namely ' + katexInline('f(t)=(1+t)^d p\\!\\left(\\frac{t}{1+t}\\right)=\\sum_{k=0}^d p_k t^k(1+t)^{d-k}') + '.') + '</th>' +
       '<th>' + mathHeader('R_d(f)', 'Coefficient vector of ' + katexInline('R_d(f)(t)=(-1)^d f(-1-t)') + '.') + '</th>' +
       '<th>' + mathHeader('\\widetilde{a}(t)', 'Coefficient vector of the unique ' + katexInline('R_d') + '-symmetric part in ' + katexInline('f(t)=\\widetilde{a}(t)+t\\widetilde{b}(t)') + ', so ' + katexInline('R_d(\\widetilde{a})=\\widetilde{a}') + '.') + '</th>' +
@@ -771,7 +771,7 @@ function renderDecompositionView() {
   } else {
     const compactP = clean.every(item => allZeroSeq(item.coefficients));
     const compactCoords = clean.every(item => allZeroSeq(item.magic.coordinates));
-    header = '<tr><th scope="col">n<span class="visually-hidden"> (row number)</span></th>' + degreeHeader +
+    header = '<tr><th scope="col">n<span class="visually-hidden"> (index)</span></th>' + degreeHeader +
       '<th>' + mathHeader('p(t)', 'Coefficient vector of the input polynomial ' + katexInline('p(t)') + '.') + '</th>' +
       '<th>' + mathHeader('c_j', 'Coordinates ' + katexInline('c_j') + ' in the basis ' + katexInline('t^j(1+t)^{d-j}') + '.') + '</th>' +
       propertiesHeader + '</tr>';
