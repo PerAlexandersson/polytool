@@ -8,7 +8,6 @@ all-features = false
 # The RustSec database; vulnerabilities and unsound crates fail, yanked versions too.
 yanked = "deny"
 ignore = [
-    { id = "RUSTSEC-2026-0462", reason = "affects rmcp's Streamable HTTP clients; the MCP servers enable only `server` and `transport-io` (stdio)" },
 ]
 
 [licenses]

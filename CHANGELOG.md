@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The MCP server now uses rmcp 3.11.0, which fixes RUSTSEC-2026-0462 and
+generates tool output schemas from the serialized responses.
+
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 

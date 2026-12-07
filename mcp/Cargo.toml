@@ -33,7 +33,7 @@ polytool-json = { path = "../crates/polytool-json", features = ["schemars"] }
 # The Git commit in the server version; a new commit rebuilds only it and this package.
 polytool-version = { path = "../crates/polytool-version" }
 num-bigint.workspace = true
-rmcp = { version = "3.8.0", features = ["server", "transport-io"] }
+rmcp = { version = "3.11.0", features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
