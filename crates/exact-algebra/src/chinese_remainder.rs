@@ -329,6 +329,17 @@ mod tests {
         assert!(symmetric_residue(&0.into(), &0.into()).is_err());
     }
     #[test]
+    fn symmetric_residue_reduces_before_centering() {
+        // Modulo seven, -11 is 3 and 11 is 4, whose centered value is -3.
+        for (residue, expected) in [(-11, 3), (11, -3)] {
+            assert_eq!(
+                symmetric_residue(&residue.into(), &7.into()),
+                Ok(expected.into())
+            );
+        }
+    }
+
+    #[test]
     fn prime_product_exceeds_i128_without_false_overflow() {
         let mut reconstruction = ChineseRemainderAccumulator::new(1);
         for modulus in [18_446_744_073_709_551_557, 18_446_744_073_709_551_533] {
