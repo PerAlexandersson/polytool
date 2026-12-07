@@ -64,6 +64,7 @@ fn root_json_is_minimal_exact_and_handles_zero() {
         "0,0\n7\n1,2,1,0\n1,0,1\n1000000000000000000000000000000,2000000000000000000000000000000,1000000000000000000000000000000\n"));
     let items = result["items"].as_array().unwrap();
     assert_eq!(items.len(), 5);
+    assert_eq!(result["real_rooted_from_index"], 4);
     assert_eq!(items[0]["degree"], Value::Null);
     for (i, (degree, real)) in [(0, true), (2, true), (2, false), (2, true)]
         .iter()
@@ -76,8 +77,14 @@ fn root_json_is_minimal_exact_and_handles_zero() {
     }
     assert_eq!(
         output_json(run(&["real-rooted", "--json"], "")),
-        json!({"items":[]})
+        json!({"items":[], "real_rooted_from_index":0})
     );
+    for (rows, from) in [("0\n7\n1,2,1", 0), ("1,0,1\n0\n1,0,1", 3)] {
+        assert_eq!(
+            output_json(run(&["real-rooted", "--json"], rows))["real_rooted_from_index"],
+            from
+        );
+    }
     assert_eq!(run(&["real-rooted", "--bad"], "1").status.code(), Some(2));
     assert_eq!(
         run(&["real-rooted", "--json"], "not a polynomial!")

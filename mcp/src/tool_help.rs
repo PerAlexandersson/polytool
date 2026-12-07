@@ -46,7 +46,8 @@ coverage is explicit. No automatic denominator escalation. These are finite-data
 candidates, not all-rank certificates, a complete annihilator basis, or nonexistence \
 proofs. recurrence_json is always included with exact seed/singularity metadata; \
 include_code has no effect there. Supplying lean_name requests checked Lean output or a \
-refusal reason; without it neither Lean field is present.";
+refusal reason; without it neither Lean field is present. lean_theorems adds splits and \
+applicable nonzero theorem stubs and real_rooted_from_index to the record.";
 
 const FIND_RECURRENCE_SPACES: &str = "\
 Compute complete bounded recurrence spaces with exact kernel/rank certificates. request \

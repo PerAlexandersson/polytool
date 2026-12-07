@@ -72,6 +72,7 @@ Options:
 --format latex       Emit normalized LaTeX with initial conditions and starting index
 --format python      Emit exact standalone Python code using Fraction arithmetic
 --lean-name NAME     Request Lean metadata in JSON; name the definition (Lean format default P)
+--lean-theorems      Append theorem stubs and report the observed real-rooted suffix in JSON
 --verbose            Print each candidate tried
 ```
 
@@ -622,13 +623,14 @@ The library entry points are `Recurrence::presentation_for_rows`,
 
 ```sh
 polytool recurrence --first-index 0 --format lean --lean-name Rows < polys.txt
-polytool recurrence --json --lean-name Rows < polys.txt
+polytool recurrence --json --lean-name Rows --lean-theorems < polys.txt
 ```
 
-Lean output defines `Rows : ℕ → ℝ[X]`. It numbers the retained input rows from
-zero regardless of `--first-index`; discarded prefix rows are not restored.
-The report's B initial rows become B numeric base cases, followed by one
-`| n + B => ...` case. Coefficients are shifted in every occurrence of the
+Lean output defines `Rows : ℕ → ℝ[X]`. The first input row has the label
+given by `--first-index` (Lean default 0). Every row skipped by
+`--skip-prefix` appears as a numeric case before the fitted seeds. The
+first recursive index B follows the last seed. For a positive first index,
+a final `| _ => 1` defines the polynomial at earlier naturals. Coefficients are shifted in every occurrence of the
 index, division by the left-hand factor happens on reals inside `C (...)`,
 and all subtractions in coefficients occur after casting the index to ℝ.
 Integers appear as polynomial numerals; rational and index-dependent scalars
@@ -639,7 +641,7 @@ as `C (4 + 2 * (n : ℝ))`. References are `Rows n` for offset zero, or
 or `(Rows (n + j)).derivative`. Alternating signs use
 `C ((-1 : ℝ) ^ (n + B))`. Forcing terms are additional summands.
 
-There are B + 2 expanded examples. Base proofs are `rfl`; the two recursive
+Each explicit base case and the next two rows have expanded examples. Base proofs are `rfl`; the two recursive
 examples use `sorry`. The definition needs Mathlib in the importing file;
 the output encloses `def` in a `noncomputable section` and includes
 `open Polynomial`. Names must be simple ASCII identifiers of at most 60
@@ -677,8 +679,23 @@ menus use names `NAME_0`, `NAME_1`, ... . Each renderable candidate is printed;
 an unsupported candidate gets a Lean comment giving its reason instead. The
 Lean menu exits 2 only when no candidate can be rendered. A renderable menu
 that exhausted its search budget exits 0 with an incomplete-menu comment;
-other menu formats retain the existing budget-exhaustion exit 3. `RecurrenceJson::to_lean`, `with_lean`, and
-`verify_lean_recurrence_output` expose the same library implementation.
+other menu formats retain the existing budget-exhaustion exit 3. In Rust, pass
+a `LeanRecurrenceExport` to `RecurrenceJson::with_indexed_lean` for the
+original rows, labels and optional theorem statements. `to_lean` and
+`with_lean` render retained rows from zero. `verify_lean_recurrence_output`
+checks either format.
+
+With `--lean-theorems`, the exporter checks the entire input and appends
+Lean theorem statements with `sorry` proofs. The switch selects Lean output
+by default. Use `--json --lean-name NAME --lean-theorems` to attach the
+statements to the JSON record. The JSON field
+`real_rooted_from_index` is the index N following the last nonsplit row,
+or the first input index if every row splits. Zero and constant polynomials
+split. The `NAME_splits` statement includes `(h : N ≤ n)` when N exceeds
+the first index. If every input row is nonzero, `NAME_ne_zero` is
+unconditional. If zeros occur only before N, it has the same lower bound.
+A zero at or after N suppresses that statement. These thresholds describe
+the supplied rows. The theorems about the infinite sequence still need proofs.
 
 ### LaTeX presentation
 

@@ -15,6 +15,18 @@ use polytool::recurrence::{
 };
 use rmcp::ErrorData as McpError;
 
+impl crate::requests::FindRecurrenceRequest {
+    pub(crate) fn checked_lean_name(&self) -> Result<Option<&str>, McpError> {
+        let name = self.lean_name.as_deref();
+        if let Some(name) = name {
+            polytool::recurrence::validate_lean_recurrence_name(name).map_err(invalid_params)?;
+        } else if self.lean_theorems == Some(true) {
+            return Err(invalid_params("lean_theorems requires lean_name"));
+        }
+        Ok(name)
+    }
+}
+
 pub(crate) fn recurrence_json_record(
     result: &AdaptiveSearchResult,
     polynomials: &[Vec<BigRational>],

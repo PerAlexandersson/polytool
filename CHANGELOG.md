@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Lean recurrence exports restore skipped prefix rows and honor an explicit
+  `--first-index`.
+- `real-rooted --json` reports `real_rooted_from_index`. Recurrence exports
+  with `--lean-theorems` (MCP `lean_theorems`) report the same input-row
+  statistic and append splits and applicable nonzero theorem stubs.
+
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 

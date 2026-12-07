@@ -11,10 +11,12 @@ pub(crate) const REAL_ROOTED: CommandSpec = CommandSpec {
     name: "real-rooted",
     group: GROUP_CHECK,
     summary: "Check real-rootedness of each polynomial",
-    description: "Decide exactly whether each input polynomial has only real roots. \
+    description:
+        "Decide exactly whether each input polynomial has only real roots. \
 Coefficients are arbitrary-size integers.\n\n\
 With --json, each item has a zero-based `index` (position in the input), `degree` \
-and `real_rooted`. The zero polynomial has degree null; constants have degree 0.",
+and `real_rooted`. The zero polynomial has degree null; constants have degree 0. \
+Both are real-rooted. real_rooted_from_index is one past the last failing row, or zero if all pass.",
     input: InputKind::Polynomials,
     output: OutputKind::JsonSwitch,
     examples: &[

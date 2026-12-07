@@ -303,6 +303,8 @@ macro_rules! recurrence_search_requests {
             /// Request checked Lean metadata with this simple ASCII definition name.
             /// Without a name, both `lean` and `lean_reason` are omitted.
             pub lean_name: Option<String>,
+            /// Append theorem stubs based on input rows (requires lean_name).
+            pub lean_theorems: Option<bool>,
             /// Polynomial objects (integer coefficients, as numbers or exact decimal
             /// strings, or an expression); provide exactly one polynomial input form.
             pub polynomials: Option<Vec<BigIntPolynomialInput>>,
