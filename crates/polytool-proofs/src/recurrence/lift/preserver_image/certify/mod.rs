@@ -439,10 +439,14 @@ pub struct PreserverImageCertification {
 /// `n0 + s`, which must be at least `p0`.
 fn parent_start(n0: usize, shift: i64, p0: usize) -> Result<usize, RecurrenceError> {
     if shift.unsigned_abs() > MAX_PRESERVER_IMAGE_INDEX_SHIFT as u64 {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "|index_shift| = {} exceeds {MAX_PRESERVER_IMAGE_INDEX_SHIFT}",
-            shift.unsigned_abs()
-        )));
+        return Err(RecurrenceError::request_limit(
+            "absolute_index_shift",
+            MAX_PRESERVER_IMAGE_INDEX_SHIFT as u64,
+            format!(
+                "|index_shift| = {} exceeds {MAX_PRESERVER_IMAGE_INDEX_SHIFT}",
+                shift.unsigned_abs()
+            ),
+        ));
     }
     let start = i64::try_from(n0)
         .ok()
@@ -456,10 +460,14 @@ fn parent_start(n0: usize, shift: i64, p0: usize) -> Result<usize, RecurrenceErr
             ))
         })?;
     if start - p0 > MAX_PARENT_OFFSET {
-        return Err(RecurrenceError::LimitExceeded(format!(
+        return Err(RecurrenceError::request_limit(
+            "parent_offset",
+            MAX_PARENT_OFFSET as u64,
+            format!(
             "the first used parent row {start} is more than {MAX_PARENT_OFFSET} rows after the \
              parent's first index {p0}"
-        )));
+        ),
+        ));
     }
     Ok(start)
 }
@@ -684,13 +692,24 @@ pub fn certify_preserver_image_lift(
     candidate: &PreserverImageCandidate,
     options: &PreserverImageOptions,
 ) -> Result<PreserverImageCertification, RecurrenceError> {
-    if options.checked_rows > MAX_PRESERVER_IMAGE_CHECKED_ROWS
-        || options.max_operator_terms > MAX_PRESERVER_IMAGE_OPERATOR_TERMS
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "checked_rows <= {MAX_PRESERVER_IMAGE_CHECKED_ROWS} and max_operator_terms <= \
+    for (name, value, range) in [
+        (
+            "checked_rows",
+            options.checked_rows,
+            0..=MAX_PRESERVER_IMAGE_CHECKED_ROWS,
+        ),
+        (
+            "max_operator_terms",
+            options.max_operator_terms,
+            0..=MAX_PRESERVER_IMAGE_OPERATOR_TERMS,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "checked_rows <= {MAX_PRESERVER_IMAGE_CHECKED_ROWS} and max_operator_terms <= \
              {MAX_PRESERVER_IMAGE_OPERATOR_TERMS} are required"
-        )));
+            )
+        })?;
     }
     let n0 = first_index;
     let input = prepare_lift_rule(input, input_rows, n0, "input")?;

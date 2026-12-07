@@ -675,15 +675,30 @@ pub fn find_preserver_image_lifts(
     first_index: usize,
     options: &PreserverImageSearchOptions,
 ) -> Result<PreserverImageReport, RecurrenceError> {
-    if !(4..=MAX_PRESERVER_IMAGE_CHECKED_ROWS).contains(&options.detection_rows)
-        || options.max_operator_degree > super::operator::MAX_PRESERVER_OPERATOR_DEGREE
-        || options.max_coefficient_degree > 4
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "detection_rows must be between 4 and {MAX_PRESERVER_IMAGE_CHECKED_ROWS}, \
+    for (name, value, range) in [
+        (
+            "detection_rows",
+            options.detection_rows,
+            4..=MAX_PRESERVER_IMAGE_CHECKED_ROWS,
+        ),
+        (
+            "max_operator_degree",
+            options.max_operator_degree,
+            0..=super::operator::MAX_PRESERVER_OPERATOR_DEGREE,
+        ),
+        (
+            "max_coefficient_degree",
+            options.max_coefficient_degree,
+            0..=4,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "detection_rows must be between 4 and {MAX_PRESERVER_IMAGE_CHECKED_ROWS}, \
              max_operator_degree at most {} and max_coefficient_degree at most 4",
-            super::operator::MAX_PRESERVER_OPERATOR_DEGREE
-        )));
+                super::operator::MAX_PRESERVER_OPERATOR_DEGREE
+            )
+        })?;
     }
     let n0 = first_index;
     let input = prepare_lift_rule(recurrence, rows, n0, "input")?;

@@ -48,7 +48,7 @@
 //! last.  Shapes are tried by increasing order plus derivative order plus
 //! `E`-order, and for each by increasing coefficient degrees
 //! (`0, 1, 2, 4, ...`), skipping shapes dominated by one that already
-//! failed, within a [`DifferenceImageAnnihilatorBudget`].  When nothing is
+//! failed, within a [`DifferenceImageAnnihilatorLimits`].  When nothing is
 //! found the search reports exactly that; every returned annihilator
 //! carries a certificate that has been verified.
 //!
@@ -125,9 +125,9 @@ impl DifferenceAnsatzShape {
     }
 }
 
-/// The budget of [`find_difference_image_annihilator`].
+/// Request ceilings for [`find_difference_image_annihilator`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DifferenceImageAnnihilatorBudget {
+pub struct DifferenceImageAnnihilatorLimits {
     /// Largest order above the parent's order `k`.  Default 2.
     pub max_order_increase: usize,
     /// Largest derivative order of the ansatz.  Default 2.
@@ -144,7 +144,7 @@ pub struct DifferenceImageAnnihilatorBudget {
     pub max_shapes: usize,
 }
 
-impl Default for DifferenceImageAnnihilatorBudget {
+impl Default for DifferenceImageAnnihilatorLimits {
     fn default() -> Self {
         Self {
             max_order_increase: 2,
@@ -365,7 +365,7 @@ fn certify_normalized(
 /// The shapes within the budget, by increasing order plus derivative order
 /// plus `E`-order (then order), and for each the coefficient degrees
 /// `0, 1, 2, 4, ...`.
-fn shapes(order: usize, budget: &DifferenceImageAnnihilatorBudget) -> Vec<DifferenceAnsatzShape> {
+fn shapes(order: usize, budget: &DifferenceImageAnnihilatorLimits) -> Vec<DifferenceAnsatzShape> {
     let max_degree = budget.max_index_degree.max(budget.max_variable_degree);
     let degrees = ansatz_degrees(max_degree);
     let mut triples = Vec::new();
@@ -553,7 +553,7 @@ fn solve_shape(
 pub fn find_difference_image_annihilator(
     parent: &DifferentialDifferenceOperator,
     steps: &[DifferenceRowMapStep],
-    budget: &DifferenceImageAnnihilatorBudget,
+    budget: &DifferenceImageAnnihilatorLimits,
 ) -> Result<DifferenceImageAnnihilatorSearch, DifferenceImageAnnihilatorError> {
     let (order, _) = difference_index_only_leader(parent)
         .ok_or(DifferenceImageAnnihilatorError::ParentLeaderNotIndexOnly)?;

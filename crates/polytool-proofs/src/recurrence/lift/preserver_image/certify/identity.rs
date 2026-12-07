@@ -156,7 +156,7 @@ pub(super) fn certify_identity(
         })?;
     let division = match pseudo_divide_scalar(&e, &shifted.relation, options.max_operator_terms) {
         Ok(division) => division,
-        Err(RecurrenceError::BudgetExhausted(reason) | RecurrenceError::LimitExceeded(reason)) => {
+        Err(reason @ (RecurrenceError::BudgetExhausted(_) | RecurrenceError::LimitExceeded(_))) => {
             return Ok(IdentityOutcome {
                 identity: supported(count, format!("the division ran out of budget: {reason}")),
                 rows_compared: count,

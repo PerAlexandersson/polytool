@@ -71,8 +71,10 @@ pub(super) fn checked_transform_source(
         .iter()
         .any(|t| t.deriv_order > max_derivative_order)
     {
-        return Err(RecurrenceError::LimitExceeded(
-            "source rule derivative order exceeds max_rule_derivative_order".into(),
+        return Err(RecurrenceError::request_limit(
+            "derivative_order",
+            max_derivative_order as u64,
+            "source rule derivative order exceeds max_rule_derivative_order",
         ));
     }
     let json = RecurrenceJson::from_recurrence_rational(&rule, first_index, &seeds, None);

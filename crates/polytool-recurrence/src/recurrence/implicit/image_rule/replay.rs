@@ -357,9 +357,13 @@ pub(super) fn exceptional_bases(
 
 fn require_row_budget(count: usize) -> Result<(), RecurrenceError> {
     if count > MAX_IMAGE_RECURRENCE_ROWS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "the image certificate needs {count} rows, more than {MAX_IMAGE_RECURRENCE_ROWS}"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "rows",
+            MAX_IMAGE_RECURRENCE_ROWS as u64,
+            format!(
+                "the image certificate needs {count} rows, more than {MAX_IMAGE_RECURRENCE_ROWS}"
+            ),
+        ));
     }
     Ok(())
 }

@@ -45,10 +45,20 @@ needless_range_loop = "allow"
 # Keep local build artifacts small, with source locations for backtraces.
 [profile.dev]
 debug = "line-tables-only"
+# Fewer object files to link when rebuilding the CLI, MCP and web after a layer edit.
+codegen-units = 16
 
 # Speed up exact-arithmetic dependencies in the everyday test loop.
 [profile.dev.package."*"]
 opt-level = 1
+
+# These crates run on the build host. In a clean build, optimizing them
+# costs more time than it saves during macro expansion.
+[profile.dev.package.syn]
+opt-level = 0
+
+[profile.dev.package.wasm-bindgen-macro-support]
+opt-level = 0
 
 # The exact-arithmetic kernels dominate the test time and change rarely: optimizing
 # them cuts the Polytool test time by about a third for some seconds of extra

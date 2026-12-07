@@ -10,7 +10,7 @@ use ore_algebra::{
     find_difference_image_annihilator, from_falling_factorial_euler_form,
     power_to_falling_factorial_basis, pull_back_difference, push_forward_difference,
     to_falling_factorial_euler_form, variable_shift_pseudo_division, BivariatePolynomial,
-    DifferenceImageAnnihilatorBudget, DifferenceImageAnnihilatorCertificate,
+    DifferenceImageAnnihilatorCertificate, DifferenceImageAnnihilatorLimits,
     DifferenceImageAnnihilatorMethod, DifferenceImageAnnihilatorSearch, DifferencePullbackBounds,
     DifferenceRowMapStep, DifferentialDifferenceOperator as Op, OreOperator, Rational, RowMapStep,
 };
@@ -474,7 +474,7 @@ fn found(
 
 #[test]
 fn basis_changes_on_touchard_and_eulerian_rows() {
-    let budget = DifferenceImageAnnihilatorBudget::default();
+    let budget = DifferenceImageAnnihilatorLimits::default();
     // x^n -> Touchard polynomials under (x)_k -> x^k.
     let powers_parent = first_order_parent(&x_operator());
     let powers = first_order_rows(&x_operator(), vec![r(1)], 40);
@@ -523,7 +523,7 @@ fn basis_changes_on_touchard_and_eulerian_rows() {
 
 #[test]
 fn image_annihilators_of_shifted_touchard_rows() {
-    let budget = DifferenceImageAnnihilatorBudget::default();
+    let budget = DifferenceImageAnnihilatorLimits::default();
     let parent = first_order_parent(&touchard_step());
     let touchard = first_order_rows(&touchard_step(), vec![r(1)], 40);
     // f(x) -> f(x + 1) as the operator E: pushed forward by conjugation.
@@ -583,7 +583,7 @@ fn image_annihilators_of_shifted_touchard_rows() {
 #[test]
 fn budget_exhaustion_is_reported() {
     let parent = first_order_parent(&eulerian_step());
-    let budget = DifferenceImageAnnihilatorBudget {
+    let budget = DifferenceImageAnnihilatorLimits {
         max_order_increase: 0,
         max_derivative_order: 0,
         max_variable_shift_order: 0,

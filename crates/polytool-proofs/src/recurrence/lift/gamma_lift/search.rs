@@ -313,13 +313,24 @@ pub fn find_gamma_lifts(
     first_index: usize,
     options: &GammaLiftSearchOptions,
 ) -> Result<GammaLiftReport, RecurrenceError> {
-    if options.max_index_shift > MAX_GAMMA_LIFT_INDEX_SHIFT
-        || !(2..=MAX_GAMMA_LIFT_CHECKED_ROWS).contains(&options.detection_rows)
-    {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "max_index_shift <= {MAX_GAMMA_LIFT_INDEX_SHIFT} and 2 <= detection_rows <= \
+    for (name, value, range) in [
+        (
+            "max_index_shift",
+            options.max_index_shift,
+            0..=MAX_GAMMA_LIFT_INDEX_SHIFT,
+        ),
+        (
+            "detection_rows",
+            options.detection_rows,
+            2..=MAX_GAMMA_LIFT_CHECKED_ROWS,
+        ),
+    ] {
+        RecurrenceError::check_request_range(name, value, range, || {
+            format!(
+                "max_index_shift <= {MAX_GAMMA_LIFT_INDEX_SHIFT} and 2 <= detection_rows <= \
              {MAX_GAMMA_LIFT_CHECKED_ROWS} are required"
-        )));
+            )
+        })?;
     }
     let n0 = first_index;
     let prepared = prepare_lift_rule(input, input_rows, n0, "input")?;

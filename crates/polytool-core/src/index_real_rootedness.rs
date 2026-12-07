@@ -73,8 +73,8 @@
 //! (the failure check at one index).
 
 use crate::integer_range_sign::{
-    decide_index_rational_function_sign_with_budget, IndexSignBudget, IndexSignCondition,
-    IndexSignDecision, IntegerRange,
+    decide_index_rational_function_sign_with_budget, IndexSignCondition, IndexSignDecision,
+    IndexSignLimits, IntegerRange,
 };
 use crate::linalg::bareiss_leading_principal_minors_polynomial_bigint;
 use crate::polynomial::Polynomial;
@@ -615,9 +615,9 @@ pub fn decide_index_polynomial_real_rootedness(
             return report;
         }
     };
-    let budget = IndexSignBudget {
+    let budget = IndexSignLimits {
         maximum_degree: MAX_INDEX_REAL_ROOTEDNESS_CONDITION_DEGREE,
-        ..IndexSignBudget::default()
+        ..IndexSignLimits::default()
     };
     for spec in specs {
         let decision = decide_index_rational_function_sign_with_budget(

@@ -8,7 +8,7 @@ use super::certify::{
 };
 use super::library::BasisMapLibrary;
 use crate::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, Recurrence, RecurrenceError, RecurrenceJson,
 };
 use crate::vec_poly;
@@ -172,7 +172,7 @@ fn fit_coefficient_rule(
     let outcome = find_recurrence_adaptive_rational_with_budget(
         rows,
         &search,
-        AdaptiveSearchBudget::limited(options.coefficient_search_candidates),
+        AdaptiveSearchLimits::limited(options.coefficient_search_candidates),
     );
     let found = match outcome {
         AdaptiveSearchOutcome::Found(found) => found,
@@ -219,11 +219,12 @@ pub fn find_basis_map_lifts(
     first_index: usize,
     options: &BasisMapLiftSearchOptions,
 ) -> Result<BasisMapLiftReport, RecurrenceError> {
-    if !(6..=MAX_BASIS_MAP_LIFT_CHECKED_ROWS).contains(&options.detection_rows) {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "detection_rows must be between 6 and {MAX_BASIS_MAP_LIFT_CHECKED_ROWS}"
-        )));
-    }
+    RecurrenceError::check_request_range(
+        "detection_rows",
+        options.detection_rows,
+        6..=MAX_BASIS_MAP_LIFT_CHECKED_ROWS,
+        || format!("detection_rows must be between 6 and {MAX_BASIS_MAP_LIFT_CHECKED_ROWS}"),
+    )?;
     let input = prepare_lift_rule(recurrence, rows, first_index, "input")?;
     let library = match &options.library {
         Some(library) => library.clone(),

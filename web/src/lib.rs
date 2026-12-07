@@ -412,7 +412,7 @@ pub fn find_recurrence_representations(
     match polytool::recurrence::find_recurrence_representations_rational(
         &integer_polys_to_rational(&polys),
         &search,
-        AdaptiveSearchBudget::limited(max_candidates as usize),
+        AdaptiveSearchLimits::limited(max_candidates as usize),
     ) {
         Ok(report) => report.to_json_string().expect("serialize recurrence menu"),
         Err(message) => fail(&message.to_string()),

@@ -2,8 +2,8 @@
 //! certificates, checked against directly computed image rows.
 
 use ore_algebra::{
-    find_annihilator_system, find_image_annihilator, AnnihilatorSystemBudget, BivariatePolynomial,
-    ImageAnnihilatorBudget, ImageAnnihilatorMethod, ImageAnnihilatorSearch, OreOperator, Rational,
+    find_annihilator_system, find_image_annihilator, AnnihilatorSystemLimits, BivariatePolynomial,
+    ImageAnnihilatorLimits, ImageAnnihilatorMethod, ImageAnnihilatorSearch, OreOperator, Rational,
     RowMapStep,
 };
 
@@ -85,7 +85,7 @@ fn eulerian_plus_derivative_needs_order_two() {
     t.add_term((0, 1), BivariatePolynomial::one());
     let steps = vec![RowMapStep::WeylOperator(t)];
     let search =
-        find_image_annihilator(&parent, None, &steps, &ImageAnnihilatorBudget::default()).unwrap();
+        find_image_annihilator(&parent, None, &steps, &ImageAnnihilatorLimits::default()).unwrap();
     let (certificate, method) = found(search);
     assert!(matches!(method, ImageAnnihilatorMethod::LeftMultiple(_)));
     certificate.verify().unwrap();
@@ -119,7 +119,7 @@ fn affine_and_reversal_push_forward() {
         }],
     ] {
         let (certificate, method) = found(
-            find_image_annihilator(&parent, None, &steps, &ImageAnnihilatorBudget::default())
+            find_image_annihilator(&parent, None, &steps, &ImageAnnihilatorLimits::default())
                 .unwrap(),
         );
         assert_eq!(method, ImageAnnihilatorMethod::PushForward);
@@ -140,7 +140,7 @@ fn inverse_factorial_multiplier_on_binomial_rows() {
     }];
     // The recurrence alone does not determine a runnable image rule: the
     // binomial rows also satisfy (1 + x) F_n' = n F_n.
-    let budget = ImageAnnihilatorBudget::default();
+    let budget = ImageAnnihilatorLimits::default();
     let search = find_image_annihilator(&parent, None, &steps, &budget).unwrap();
     assert!(matches!(
         search,
@@ -148,7 +148,7 @@ fn inverse_factorial_multiplier_on_binomial_rows() {
     ));
     let rows = first_order_rows(&step, vec![r(1)], 25);
     let system =
-        find_annihilator_system(&parent, &rows[..12], 0, &AnnihilatorSystemBudget::default())
+        find_annihilator_system(&parent, &rows[..12], 0, &AnnihilatorSystemLimits::default())
             .unwrap();
     system.verify().unwrap();
     let a = system.row_annihilator().unwrap();
@@ -170,7 +170,7 @@ fn budget_exhaustion_is_reported() {
     let parent = first_order_parent(&step);
     let mut t = OreOperator::identity();
     t.add_term((0, 1), BivariatePolynomial::one());
-    let budget = ImageAnnihilatorBudget {
+    let budget = ImageAnnihilatorLimits {
         max_order_increase: 0,
         max_derivative_order: 1,
         max_index_degree: 1,

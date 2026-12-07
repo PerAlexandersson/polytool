@@ -80,8 +80,10 @@ pub(super) struct Input {
 pub(super) fn prepare(request: &RecurrenceSpaceRequest) -> Result<Input, RecurrenceError> {
     let lim = &request.limits;
     if request.shapes.len() > lim.max_shapes {
-        return Err(RecurrenceError::LimitExceeded(
-            "too many requested shapes".into(),
+        return Err(RecurrenceError::request_limit(
+            "shapes",
+            lim.max_shapes as u64,
+            "too many requested shapes",
         ));
     }
     if let Some(rescaling) = &request.coefficient_rescaling {
@@ -143,15 +145,23 @@ pub(super) fn prepare(request: &RecurrenceSpaceRequest) -> Result<Input, Recurre
     }
     if let Some(json) = &request.source_recurrence {
         parse_polys(&json.initial_polynomials, lim)?;
-        if json.recurrence.terms.len() > lim.max_matrix_entries
-            || json
-                .recurrence
-                .terms
-                .iter()
-                .any(|t| t.offset > lim.max_rows)
+        if json.recurrence.terms.len() > lim.max_matrix_entries {
+            return Err(RecurrenceError::request_limit(
+                "source_terms",
+                lim.max_matrix_entries as u64,
+                "source recurrence exceeds limits",
+            ));
+        }
+        if json
+            .recurrence
+            .terms
+            .iter()
+            .any(|term| term.offset > lim.max_rows)
         {
-            return Err(RecurrenceError::LimitExceeded(
-                "source recurrence exceeds limits".into(),
+            return Err(RecurrenceError::request_limit(
+                "source_offset",
+                lim.max_rows as u64,
+                "source recurrence exceeds limits",
             ));
         }
         for p in json

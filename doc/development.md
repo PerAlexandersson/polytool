@@ -149,6 +149,11 @@ and CLI can be built individually on Rust 1.82. Use
 `cargo check --locked -p polytool-python` to include the extension explicitly.
 The cargo-fuzz workspace retains its own `fuzz/Cargo.lock`.
 
+The dev profile keeps line tables for backtraces and uses 16 codegen units to
+reduce relinking time after a library edit. It builds the macro dependencies
+`syn` and `wasm-bindgen-macro-support` without optimization. The four exact
+arithmetic crates still build at optimization level 2.
+
 After a manifest edit, resolve each affected graph and check both committed locks:
 
 ```sh

@@ -8,6 +8,7 @@
 //! coefficient parser they share.
 
 use super::RecurrenceEvaluationError;
+use crate::LimitExceededError;
 use std::fmt;
 
 /// Why an exact rational coefficient string could not be parsed
@@ -69,6 +70,42 @@ impl fmt::Display for ParseRationalError {
 
 impl std::error::Error for ParseRationalError {}
 
+/// A request exceeded a numeric ceiling or fell outside a representable range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecurrenceLimitError {
+    /// The exceeded ceiling, when the failure identifies an upper bound.
+    pub ceiling: Option<LimitExceededError>,
+    /// Diagnostic shown by the CLI and MCP, including the offending value when available.
+    pub message: String,
+}
+
+impl fmt::Display for RecurrenceLimitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for RecurrenceLimitError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.ceiling.as_ref().map(|limit| limit as _)
+    }
+}
+
+impl From<String> for RecurrenceLimitError {
+    fn from(message: String) -> Self {
+        Self {
+            ceiling: None,
+            message,
+        }
+    }
+}
+
+impl From<&str> for RecurrenceLimitError {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
 /// Why a recurrence report, search, transport or replay failed.
 ///
 /// Each message variant carries the human-readable explanation (it names the
@@ -96,7 +133,7 @@ pub enum RecurrenceError {
     /// The construction does not apply to the supplied recurrence or data.
     Unsupported(String),
     /// A documented limit or service ceiling on the request was exceeded.
-    LimitExceeded(String),
+    LimitExceeded(RecurrenceLimitError),
     /// A resource budget of the exact computation (entries, degrees, coefficient
     /// bits, rows) ran out, so the result is incomplete rather than invalid.
     BudgetExhausted(String),
@@ -121,6 +158,33 @@ pub enum RecurrenceError {
 }
 
 impl RecurrenceError {
+    /// Report a numeric request ceiling with its domain-specific diagnostic.
+    pub fn request_limit(what: impl Into<String>, limit: u64, message: impl Into<String>) -> Self {
+        Self::LimitExceeded(RecurrenceLimitError {
+            ceiling: Some(LimitExceededError {
+                what: what.into(),
+                limit,
+            }),
+            message: message.into(),
+        })
+    }
+
+    /// Validate a size option, exposing its numeric ceiling only for values above the range.
+    pub fn check_request_range(
+        what: &str,
+        value: usize,
+        range: std::ops::RangeInclusive<usize>,
+        message: impl FnOnce() -> String,
+    ) -> Result<(), Self> {
+        if value > *range.end() {
+            Err(Self::request_limit(what, *range.end() as u64, message()))
+        } else if value < *range.start() {
+            Err(Self::LimitExceeded(message().into()))
+        } else {
+            Ok(())
+        }
+    }
+
     /// Prefix the message with `context` (`"{context}: {message}"`), keeping the
     /// variant, so a caller that distinguishes an exhausted budget from invalid
     /// input still can.  The wrapping variants ([`Transform`](Self::Transform),
@@ -132,7 +196,10 @@ impl RecurrenceError {
         match self {
             Self::InvalidInput(message) => Self::InvalidInput(format!("{context}: {message}")),
             Self::Unsupported(message) => Self::Unsupported(format!("{context}: {message}")),
-            Self::LimitExceeded(message) => Self::LimitExceeded(format!("{context}: {message}")),
+            Self::LimitExceeded(mut error) => {
+                error.message = format!("{context}: {}", error.message);
+                Self::LimitExceeded(error)
+            }
             Self::BudgetExhausted(message) => {
                 Self::BudgetExhausted(format!("{context}: {message}"))
             }
@@ -159,9 +226,9 @@ impl fmt::Display for RecurrenceError {
         match self {
             Self::InvalidInput(message)
             | Self::Unsupported(message)
-            | Self::LimitExceeded(message)
             | Self::BudgetExhausted(message)
             | Self::VerificationFailed(message) => f.write_str(message),
+            Self::LimitExceeded(error) => error.fmt(f),
             Self::Rational(error) => error.fmt(f),
             Self::Transform(error) => error.fmt(f),
             Self::Oeis(error) => error.fmt(f),
@@ -173,6 +240,7 @@ impl fmt::Display for RecurrenceError {
 impl std::error::Error for RecurrenceError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::LimitExceeded(error) => error.source(),
             Self::Rational(error) => Some(error),
             Self::Transform(error) => Some(error),
             Self::Oeis(error) => Some(error),
@@ -419,6 +487,28 @@ mod tests {
             TransformError::SingularMobius.to_string()
         );
         assert!(transform.source().is_some());
+    }
+
+    #[test]
+    fn request_range_identifies_only_an_exceeded_ceiling() {
+        let check = |value| {
+            RecurrenceError::check_request_range("rows", value, 2..=4, || {
+                "expected 2 to 4 rows".into()
+            })
+        };
+        assert!(check(2).is_ok());
+        assert!(check(4).is_ok());
+        let below = check(1).unwrap_err();
+        let above = check(5).unwrap_err();
+        assert_eq!(below.to_string(), above.to_string());
+        assert!(matches!(below, RecurrenceError::LimitExceeded(_)));
+        assert!(below.source().is_none());
+        assert_eq!(
+            above
+                .source()
+                .and_then(|e| e.downcast_ref::<LimitExceededError>()),
+            Some(&LimitExceededError::new("rows", 4))
+        );
     }
 
     #[test]

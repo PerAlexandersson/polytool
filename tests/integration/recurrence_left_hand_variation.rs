@@ -7,7 +7,7 @@
 use crate::common::{q, rational_rows};
 use polytool::recurrence::{
     find_polynomial_recurrence_rational, find_recurrence_adaptive_rational_with_budget,
-    AdaptiveSearchBudget, AdaptiveSearchOptions, AdaptiveSearchOutcome, AdaptiveSearchResult,
+    AdaptiveSearchLimits, AdaptiveSearchOptions, AdaptiveSearchOutcome, AdaptiveSearchResult,
     BigRational, BivarPoly, Recurrence, RecurrenceEvaluationError, RecurrenceJson,
     RecurrenceOptions, RecurrenceTerm,
 };
@@ -19,7 +19,7 @@ fn search(rows: &[Vec<Q>], options: &AdaptiveSearchOptions) -> Option<AdaptiveSe
     match find_recurrence_adaptive_rational_with_budget(
         rows,
         options,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     ) {
         AdaptiveSearchOutcome::Found(result) => Some(result),
         AdaptiveSearchOutcome::NoRecurrence(_) => None,

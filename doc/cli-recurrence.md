@@ -149,7 +149,7 @@ singular indices, when present, are listed next to its formula.
 The additive Rust APIs are
 `recurrence::find_recurrence_representations_rational` and the `i64` convenience
 wrapper `find_recurrence_representations`. Both take rows, existing
-`AdaptiveSearchOptions`, and an `AdaptiveSearchBudget`, and return
+`AdaptiveSearchOptions`, and an `AdaptiveSearchLimits`, and return
 `Result<RecurrenceRepresentations, RecurrenceError>`. The MCP tool
 `find_recurrence` with `representations: true` returns it, with the same inputs
 and controls. Existing single-result APIs and schemas are unchanged.

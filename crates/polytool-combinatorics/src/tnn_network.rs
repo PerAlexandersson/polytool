@@ -73,7 +73,7 @@ pub struct CanonicalPlanarNetwork<T> {
 
 impl<T> CanonicalPlanarNetwork<T> {
     /// Number of source rows in the associated triangular network.
-    pub fn num_rows(&self) -> usize {
+    pub fn row_count(&self) -> usize {
         self.lambda.len() + 1
     }
 
@@ -659,7 +659,7 @@ pub fn build_totally_nonnegative_certificate_from_monic_polynomials(
 pub fn evaluate_path_matrix(
     network: &CanonicalPlanarNetwork<BigRational>,
 ) -> Vec<Vec<BigRational>> {
-    let num_rows = network.num_rows();
+    let num_rows = network.row_count();
     let mut matrix = Vec::with_capacity(num_rows);
 
     for source in 0..num_rows {
@@ -1131,7 +1131,7 @@ mod tests {
             bi_poly(&[1, 4, 6, 4, 1]),
         ];
         let proof = build_totally_nonnegative_certificate_from_monic_polynomials(&polys).unwrap();
-        assert_eq!(proof.network.num_rows(), 5);
+        assert_eq!(proof.network.row_count(), 5);
         // `lambda[n][k]` is defined exactly for 0 <= k <= n < num_rows - 1.
         for n in 0..6 {
             for k in 0..6 {

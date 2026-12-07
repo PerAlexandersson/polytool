@@ -81,8 +81,8 @@ pub use difference_division::{
 pub use difference_image_annihilator::{
     certify_difference_image_annihilator, find_difference_image_annihilator,
     is_difference_runnable, normalize_difference_annihilator, DifferenceAnsatzShape,
-    DifferenceImageAnnihilatorBudget, DifferenceImageAnnihilatorCertificate,
-    DifferenceImageAnnihilatorError, DifferenceImageAnnihilatorMethod,
+    DifferenceImageAnnihilatorCertificate, DifferenceImageAnnihilatorError,
+    DifferenceImageAnnihilatorLimits, DifferenceImageAnnihilatorMethod,
     DifferenceImageAnnihilatorSearch,
 };
 pub use difference_row_map::{
@@ -103,7 +103,7 @@ pub use falling_factorial::{
 };
 pub use image_annihilator::{
     certify_image_annihilator, find_image_annihilator, is_runnable, normalize_annihilator,
-    AnsatzShape, ImageAnnihilatorBudget, ImageAnnihilatorCertificate, ImageAnnihilatorError,
+    AnsatzShape, ImageAnnihilatorCertificate, ImageAnnihilatorError, ImageAnnihilatorLimits,
     ImageAnnihilatorMethod, ImageAnnihilatorSearch,
 };
 pub use kernel::exact_kernel_vectors_by_group;
@@ -111,8 +111,8 @@ pub use laurent::{LaurentBivariatePolynomial, LaurentError, LaurentOreOperator};
 pub use operator::OreOperator;
 pub use row_annihilator::{
     certify_annihilator_system, find_annihilator_system, fit_rows_annihilator,
-    reduce_by_row_annihilator, AnnihilatorSystemBudget, AnnihilatorSystemCertificate,
-    AnnihilatorSystemEntry, AnnihilatorSystemError, RowAnnihilatorReduction,
+    reduce_by_row_annihilator, AnnihilatorSystemCertificate, AnnihilatorSystemEntry,
+    AnnihilatorSystemError, AnnihilatorSystemLimits, RowAnnihilatorReduction,
 };
 pub use row_map::{pull_back, push_forward, PullbackBounds, RowMapError, RowMapStep};
 pub use substitution::{

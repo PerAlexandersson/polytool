@@ -280,9 +280,11 @@ fn parse_screen_rational(value: &str) -> Result<Q, RecurrenceError> {
     const MAX_DECIMAL_SCALE: i64 = 4096;
     let decimal_places = i64::try_from(fraction.len()).unwrap_or(i64::MAX) - i64::from(exponent);
     if decimal_places.abs() > MAX_DECIMAL_SCALE {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "decimal scale of {value:?} exceeds 10^{MAX_DECIMAL_SCALE}"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "decimal_scale_exponent",
+            MAX_DECIMAL_SCALE as u64,
+            format!("decimal scale of {value:?} exceeds 10^{MAX_DECIMAL_SCALE}"),
+        ));
     }
     let power = BigInt::from(10).pow(decimal_places.unsigned_abs() as u32);
     if decimal_places >= 0 {

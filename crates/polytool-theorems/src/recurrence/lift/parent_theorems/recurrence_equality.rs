@@ -119,8 +119,8 @@ use crate::recurrence::lift::hadamard_factor::annihilator::{
     find_invariant_annihilator, step_operator, vanishing_bases,
 };
 use crate::recurrence::lift::hadamard_factor::certify::right_pseudo_divide;
-use invariant_module::{invariant_module, InvariantModule, ModuleBudget};
-use ore_algebra::{fit_rows_annihilator, AnnihilatorSystemBudget};
+use invariant_module::{invariant_module, InvariantModule, ModuleLimits};
+use ore_algebra::{fit_rows_annihilator, AnnihilatorSystemLimits};
 
 mod invariant_module;
 
@@ -147,7 +147,7 @@ const MAX_CHECKED_ROWS: usize = 256;
 
 /// Budget of the invariant-module method seeded with fitted relations
 /// (module documentation, "Invariant module").
-const MODULE_BUDGET: ModuleBudget = ModuleBudget {
+const MODULE_BUDGET: ModuleLimits = ModuleLimits {
     max_rounds: 12,
     max_insertions: 48,
     max_reduction_steps: 4_000,
@@ -159,7 +159,7 @@ const MODULE_BUDGET: ModuleBudget = ModuleBudget {
 
 /// Budget of the invariant-module method without fitted relations (its
 /// Euclidean steps grow faster, so it stops earlier).
-const UNSEEDED_MODULE_BUDGET: ModuleBudget = ModuleBudget {
+const UNSEEDED_MODULE_BUDGET: ModuleLimits = ModuleLimits {
     max_entries: 20_000,
     max_bits: 500_000,
     max_work: 1_000_000_000,
@@ -483,7 +483,7 @@ fn rows_satisfy_rule(
 const HINT_ROWS: usize = 40;
 
 /// The bounds of the fitted relations of [`fitted_hints`].
-const HINT_BUDGET: AnnihilatorSystemBudget = AnnihilatorSystemBudget {
+const HINT_BUDGET: AnnihilatorSystemLimits = AnnihilatorSystemLimits {
     max_derivative_order: 4,
     max_degree: 6,
 };

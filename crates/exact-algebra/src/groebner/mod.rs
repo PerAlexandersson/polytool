@@ -41,7 +41,7 @@ pub trait SparsePolynomial: Clone + Debug + Eq + Add<Output = Self> + Sub<Output
     /// Coefficient type; field algorithms additionally require [`ExactField`].
     type Field: CoefficientRing;
     /// Number of variables, including for zero polynomials.
-    fn num_vars(&self) -> usize;
+    fn variable_count(&self) -> usize;
     /// Borrow the nonzero terms, indexed by exponent vectors.
     fn terms(&self) -> &BTreeMap<Vec<u32>, Coefficient<Self>>;
     /// Construct zero in a specified ambient ring.
@@ -67,7 +67,7 @@ pub trait SparsePolynomial: Clone + Debug + Eq + Add<Output = Self> + Sub<Output
     /// Multiply every coefficient by a scalar.
     fn scale(&self, coefficient: &Coefficient<Self>) -> Self {
         Self::from_terms(
-            self.num_vars(),
+            self.variable_count(),
             self.terms()
                 .iter()
                 .map(|(m, c)| (m.clone(), c.clone() * coefficient.clone()))
@@ -116,7 +116,7 @@ impl<F: CoefficientRing> Polynomial<F> {
 }
 impl<F: CoefficientRing> SparsePolynomial for Polynomial<F> {
     type Field = F;
-    fn num_vars(&self) -> usize {
+    fn variable_count(&self) -> usize {
         self.num_vars
     }
     fn terms(&self) -> &BTreeMap<Vec<u32>, F> {

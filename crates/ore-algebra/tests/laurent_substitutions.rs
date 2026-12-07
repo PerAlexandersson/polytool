@@ -5,7 +5,7 @@
 
 use ore_algebra::{
     find_difference_image_annihilator, pull_back, pull_back_substitution, push_forward,
-    push_forward_substitution, BivariatePolynomial, DifferenceImageAnnihilatorBudget,
+    push_forward_substitution, BivariatePolynomial, DifferenceImageAnnihilatorLimits,
     DifferenceImageAnnihilatorMethod, DifferenceImageAnnihilatorSearch, DifferenceRowMapStep,
     DifferentialDifferenceOperator, LaurentBivariatePolynomial, LaurentOreOperator, MobiusMap,
     OreOperator, PullbackBounds, Rational, RowMapStep, Substitution,
@@ -409,7 +409,7 @@ fn found(
 
 #[test]
 fn forward_rules_with_certificates() {
-    let budget = DifferenceImageAnnihilatorBudget::default();
+    let budget = DifferenceImageAnnihilatorLimits::default();
     let parent = first_order_parent(&eulerian_step());
     let embedded_parent = DifferentialDifferenceOperator::from_ore_operator(&parent);
     // A_n for n >= 1 has degree n - 1: start at index 1.
@@ -456,7 +456,7 @@ fn forward_rules_with_certificates() {
 
 #[test]
 fn power_gauges_divide_rows_by_powers_of_x() {
-    let budget = DifferenceImageAnnihilatorBudget::default();
+    let budget = DifferenceImageAnnihilatorLimits::default();
     // F_n = x^(n+1) (1 + x)^n: F_(n+1) = x (1 + x) F_n.
     let step = OreOperator::single(0, 0, biv(&[&[0, 1, 1]]));
     let parent = first_order_parent(&step);

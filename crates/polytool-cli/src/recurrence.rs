@@ -134,7 +134,7 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     let arguments = Arguments::parse("recurrence find", args);
     // The command varies the left-hand side by default (`--no-laurent`).
     let mut search = AdaptiveSearchOptions::default().with_laurent(true);
-    let mut budget = AdaptiveSearchBudget::unbounded();
+    let mut budget = AdaptiveSearchLimits::unbounded();
     apply_search_arguments(&arguments, &mut search, &mut budget);
     for (switch, value) in [("latex", "latex"), ("python", "python")] {
         if arguments.switch(switch) {

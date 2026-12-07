@@ -3,7 +3,7 @@
 //! JSON Lines include exact outcome keys for comparisons between builds.
 
 use polytool::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, parse_rational_coeff, AdaptiveSearchBudget,
+    find_recurrence_adaptive_rational_with_budget, parse_rational_coeff, AdaptiveSearchLimits,
     AdaptiveSearchOptions, AdaptiveSearchOutcome,
 };
 use std::hint::black_box;
@@ -131,7 +131,7 @@ fn main() {
             let outcome = find_recurrence_adaptive_rational_with_budget(
                 black_box(&rows),
                 &search,
-                AdaptiveSearchBudget::limited(candidate_limit),
+                AdaptiveSearchLimits::limited(candidate_limit),
             );
             let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
             let key = outcome_key(&outcome);

@@ -6,7 +6,7 @@ use polytool::real_rootedness::RealInterval;
 use polytool::recurrence::{
     certify_leading_coefficient as library_certify_leading_coefficient,
     discover_recurrence_proofs_with_stage_options, find_recurrence_adaptive_rational_with_budget,
-    validate_lean_recurrence_name, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    validate_lean_recurrence_name, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, AdaptiveSearchResult, AffineCoordinateOptions,
     AlternativeRepresentationOptions, BigRational, CatalogLiftOptions, CatalogParentProofKind,
     LeadingCoefficientCertificate as LibraryLeadingCoefficientCertificate,
@@ -592,7 +592,7 @@ pub(crate) fn find_recurrence(
     if let Some(prefilter) = modular_prefilter {
         search.modular_prefilter = prefilter;
     }
-    let budget = AdaptiveSearchBudget {
+    let budget = AdaptiveSearchLimits {
         max_candidates,
         max_work,
     };

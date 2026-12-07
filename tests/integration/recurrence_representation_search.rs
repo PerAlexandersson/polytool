@@ -1025,9 +1025,17 @@ fn too_many_space_shapes_exceed_a_limit() {
     value["space_shapes"] = json!([{"kind": "box", "length": 1, "derivative_order": 0,
         "index_degree": 0, "variable_degree": 0, "leading_index_degree": 0}]);
     let error = search_representations(&request(value)).unwrap_err();
+    assert_eq!(error.to_string(), "more space_shapes than max_space_shapes");
+    let error = error.with_context("request");
     assert_eq!(
-        error,
-        RecurrenceError::LimitExceeded("more space_shapes than max_space_shapes".into())
+        error.to_string(),
+        "request: more space_shapes than max_space_shapes"
+    );
+    assert!(matches!(error, RecurrenceError::LimitExceeded(_)));
+    assert_eq!(
+        std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<polytool::LimitExceededError>()),
+        Some(&polytool::LimitExceededError::new("space_shapes", 0))
     );
 }
 

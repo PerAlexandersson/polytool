@@ -82,7 +82,7 @@
 use super::*;
 use crate::recurrence::lift::catalog_lift::catalog_lift_search;
 use crate::recurrence::{
-    find_discovery_closure_lifts, AdaptiveSearchBudget, AdaptiveSearchOptions, CatalogLiftOptions,
+    find_discovery_closure_lifts, AdaptiveSearchLimits, AdaptiveSearchOptions, CatalogLiftOptions,
     CatalogLiftSearch, CatalogParentProofKind, DiscoveryClosureSearch,
 };
 use crate::vec_poly;
@@ -1109,7 +1109,7 @@ fn alternative_search(
         let menu = match find_recurrence_representations_rational(
             &rows,
             &pass,
-            AdaptiveSearchBudget {
+            AdaptiveSearchLimits {
                 max_candidates: Some(alternative_options.max_candidates),
                 max_work: None,
             },

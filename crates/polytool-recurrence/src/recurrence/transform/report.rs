@@ -308,9 +308,11 @@ impl TransformLimits {
         ];
         for (name, value, limit) in pairs {
             if value > limit {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "{name} = {value} exceeds the service ceiling {limit}"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    name,
+                    limit as u64,
+                    format!("{name} = {value} exceeds the service ceiling {limit}"),
+                ));
             }
         }
         Ok(())
@@ -545,9 +547,11 @@ fn resolve_rows(
                 .as_ref()
                 .map_or(request.row_count.unwrap_or(10), Vec::len);
             if count > limit {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "{count} rows exceed max_rows = {limit}"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "rows",
+                    limit as u64,
+                    format!("{count} rows exceed max_rows = {limit}"),
+                ));
             }
             let count = count.max(s.seeds.len());
             let generated = s
@@ -575,16 +579,19 @@ fn resolve_rows(
         ));
     }
     if rows.len() > limit {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "{} rows exceed max_rows = {limit}",
-            rows.len()
-        )));
+        return Err(RecurrenceError::request_limit(
+            "rows",
+            limit as u64,
+            format!("{} rows exceed max_rows = {limit}", rows.len()),
+        ));
     }
     if let Some(degree) = rows.iter().filter_map(|r| vec_poly::degree(r)).max() {
         if degree > request.limits.max_degree {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "row degree {degree} exceeds max_degree"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "row_degree",
+                request.limits.max_degree as u64,
+                format!("row degree {degree} exceeds max_degree"),
+            ));
         }
     }
     Ok((origin, rows))
@@ -737,16 +744,24 @@ impl TransformSearchBounds {
             degree
         };
         if degree > max_search_degree {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "search bound {degree} exceeds max_search_degree = {}",
-                max_search_degree
-            )));
+            return Err(RecurrenceError::request_limit(
+                "search_degree",
+                max_search_degree as u64,
+                format!(
+                    "search bound {degree} exceeds max_search_degree = {}",
+                    max_search_degree
+                ),
+            ));
         }
         if self.max_candidates > max_search_candidates {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "max_candidates {} exceeds max_search_candidates = {}",
-                self.max_candidates, max_search_candidates
-            )));
+            return Err(RecurrenceError::request_limit(
+                "search_candidates",
+                max_search_candidates as u64,
+                format!(
+                    "max_candidates {} exceeds max_search_candidates = {}",
+                    self.max_candidates, max_search_candidates
+                ),
+            ));
         }
         Ok(())
     }
@@ -780,7 +795,7 @@ fn independent_search(
         let outcome = find_recurrence_adaptive_rational_with_budget(
             &rows,
             &options,
-            AdaptiveSearchBudget::limited(bounds.max_candidates),
+            AdaptiveSearchLimits::limited(bounds.max_candidates),
         );
         match outcome {
             AdaptiveSearchOutcome::Found(found) => {
@@ -900,9 +915,11 @@ pub fn transform_recurrence(
         if let Some(schedule) = transformation.schedule() {
             let bound = schedule.degree_at(index)?;
             if bound > request.limits.max_degree {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "degree bound {bound} at index {index} exceeds max_degree"
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "degree_bound",
+                    request.limits.max_degree as u64,
+                    format!("degree bound {bound} at index {index} exceeds max_degree"),
+                ));
             }
         }
         let state = transformation.map_row(index, row)?;

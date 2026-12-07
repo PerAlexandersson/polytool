@@ -81,13 +81,13 @@ pub struct BrentiStripDigraph {
 
 impl BrentiStripDigraph {
     /// Number of tracked heights.
-    pub fn num_heights(&self) -> usize {
+    pub fn height_count(&self) -> usize {
         self.outgoing.len()
     }
 
     /// Largest tracked height, if any.
     pub fn max_height(&self) -> Option<usize> {
-        self.num_heights().checked_sub(1)
+        self.height_count().checked_sub(1)
     }
 
     /// Build a strip digraph from a square weight matrix, where
@@ -120,7 +120,7 @@ impl BrentiStripDigraph {
     /// the edges from height `y` to height `z`.  Targets outside the strip are
     /// ignored.
     pub fn weight_matrix(&self) -> Vec<Vec<BigRational>> {
-        let size = self.num_heights();
+        let size = self.height_count();
         let mut matrix = vec![vec![BigRational::zero(); size]; size];
         for (from, edges) in self.outgoing.iter().enumerate() {
             for edge in edges {
@@ -138,7 +138,7 @@ impl BrentiStripDigraph {
             return Err(BrentiCertificateError::EmptyDigraph);
         }
 
-        let max_height = self.num_heights() - 1;
+        let max_height = self.height_count() - 1;
         for (from, edges) in self.outgoing.iter().enumerate() {
             for edge in edges {
                 if edge.to > max_height {
@@ -158,13 +158,13 @@ impl BrentiStripDigraph {
             }
         }
 
-        for lower in 0..self.num_heights() {
+        for lower in 0..self.height_count() {
             let lower_max = self.outgoing[lower].iter().map(|edge| edge.to).max();
             let Some(lower_max) = lower_max else {
                 continue;
             };
 
-            for upper in (lower + 1)..self.num_heights() {
+            for upper in (lower + 1)..self.height_count() {
                 let upper_min = self.outgoing[upper].iter().map(|edge| edge.to).min();
                 let Some(upper_min) = upper_min else {
                     continue;
@@ -191,11 +191,11 @@ impl BrentiStripDigraph {
     pub fn row_counts(&self, n: usize) -> Result<Vec<BigRational>, BrentiCertificateError> {
         self.validate()?;
 
-        let mut current = vec![BigRational::zero(); self.num_heights()];
+        let mut current = vec![BigRational::zero(); self.height_count()];
         current[0] = BigRational::one();
 
         for _ in 0..n {
-            let mut next = vec![BigRational::zero(); self.num_heights()];
+            let mut next = vec![BigRational::zero(); self.height_count()];
             for (from, weight_here) in current.iter().enumerate() {
                 if weight_here.is_zero() {
                     continue;
@@ -476,7 +476,7 @@ mod tests {
         // i.e. the binomial coefficients.
         let digraph = pascal_strip(4);
         assert_eq!(digraph.max_height(), Some(4));
-        assert_eq!(digraph.num_heights(), 5);
+        assert_eq!(digraph.height_count(), 5);
         let rows = digraph.row_polynomials_prefix(4).unwrap();
         assert_eq!(rows.len(), 5);
         let mut binomial = vec![1i64];

@@ -406,9 +406,9 @@ fn tampered_sample_certificates_are_rejected() {
 #[test]
 fn budgets_give_undecided() {
     let p = from_roots(&[q(1), q(2), q(3)], q(1));
-    let tight_degree = IndexSignBudget {
+    let tight_degree = IndexSignLimits {
         maximum_degree: 2,
-        ..IndexSignBudget::default()
+        ..IndexSignLimits::default()
     };
     assert!(matches!(
         decide_index_rational_function_sign_with_budget(
@@ -420,9 +420,9 @@ fn budgets_give_undecided() {
         ),
         IndexSignDecision::Undecided { .. }
     ));
-    let no_steps = IndexSignBudget {
+    let no_steps = IndexSignLimits {
         maximum_bisection_steps: 0,
-        ..IndexSignBudget::default()
+        ..IndexSignLimits::default()
     };
     assert!(matches!(
         decide_index_rational_function_sign_with_budget(

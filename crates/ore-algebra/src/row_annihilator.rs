@@ -397,16 +397,16 @@ pub fn certify_annihilator_system(
     certificate.verify().is_ok().then_some(certificate)
 }
 
-/// The budget of [`find_annihilator_system`].
+/// Request ceilings for [`find_annihilator_system`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AnnihilatorSystemBudget {
+pub struct AnnihilatorSystemLimits {
     /// Largest derivative order of a member.  Default 3.
     pub max_derivative_order: usize,
     /// Largest coefficient degree in `n` and in `x`.  Default 4.
     pub max_degree: usize,
 }
 
-impl Default for AnnihilatorSystemBudget {
+impl Default for AnnihilatorSystemLimits {
     fn default() -> Self {
         Self {
             max_derivative_order: 3,
@@ -519,7 +519,7 @@ pub fn fit_rows_annihilator(
     rows: &[Vec<Rational>],
     first_index: usize,
     order: usize,
-    budget: &AnnihilatorSystemBudget,
+    budget: &AnnihilatorSystemLimits,
 ) -> Option<OreOperator> {
     first_fit(rows, first_index, order, budget)
 }
@@ -528,7 +528,7 @@ fn first_fit(
     rows: &[Vec<Rational>],
     first_index: usize,
     order: usize,
-    budget: &AnnihilatorSystemBudget,
+    budget: &AnnihilatorSystemLimits,
 ) -> Option<OreOperator> {
     let lowest = usize::from(order == 0);
     for derivative_order in lowest..=budget.max_derivative_order {
@@ -561,7 +561,7 @@ pub fn find_annihilator_system(
     recurrence: &OreOperator,
     rows: &[Vec<Rational>],
     first_index: usize,
-    budget: &AnnihilatorSystemBudget,
+    budget: &AnnihilatorSystemLimits,
 ) -> Option<AnnihilatorSystemCertificate> {
     let (order, _) = crate::division::index_only_leader(recurrence)?;
     let lower = if order >= 2 {

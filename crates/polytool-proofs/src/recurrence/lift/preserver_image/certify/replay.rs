@@ -208,10 +208,14 @@ impl PreserverDivisionCertificate {
             input.seeds.len(),
         );
         if needed > MAX_PRESERVER_IMAGE_CHECKED_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "the certificate needs {needed} candidate rows, more than \
+            return Err(RecurrenceError::request_limit(
+                "candidate_rows",
+                MAX_PRESERVER_IMAGE_CHECKED_ROWS as u64,
+                format!(
+                    "the certificate needs {needed} candidate rows, more than \
                  {MAX_PRESERVER_IMAGE_CHECKED_ROWS}"
-            )));
+                ),
+            ));
         }
         let rows = candidate_rows(&shifted, &form, &gauge, n0, needed)?;
         check_rows(&input, &rows, &self.exceptional_bases)
@@ -261,9 +265,11 @@ impl PreserverHadamardCertificate {
             input.seeds.len(),
         );
         if needed > MAX_PRESERVER_IMAGE_CHECKED_ROWS {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "the certificate needs {needed} candidate rows"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "candidate_rows",
+                MAX_PRESERVER_IMAGE_CHECKED_ROWS as u64,
+                format!("the certificate needs {needed} candidate rows"),
+            ));
         }
         let rows = candidate_rows(&shifted, &form, &gauge, n0, needed)?;
         check_rows(&input, &rows, &self.hadamard.exceptional_bases)

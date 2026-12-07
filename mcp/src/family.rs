@@ -19,7 +19,7 @@ use crate::responses::{
 use num_bigint::BigInt;
 use polytool::linalg::check_total_positivity_bigint;
 use polytool::recurrence::{
-    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchBudget, AdaptiveSearchOptions,
+    find_recurrence_adaptive_rational_with_budget, AdaptiveSearchLimits, AdaptiveSearchOptions,
     AdaptiveSearchOutcome, BigRational,
 };
 use polytool::sequences::StandardSequence;
@@ -333,7 +333,7 @@ fn binomial_capped(n: usize, k: usize, cap: usize) -> usize {
 fn family_recurrence_response_rational(
     polynomials: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> FindRecurrenceResponse {
     if polynomials.len() < 3 {
         return recurrence_failure_response(
@@ -399,7 +399,7 @@ fn family_recurrence_response_rational(
 pub(crate) fn family_recurrence_response(
     polynomials: &[NormalizedBigIntPolynomial],
     search: &AdaptiveSearchOptions,
-    budget: AdaptiveSearchBudget,
+    budget: AdaptiveSearchLimits,
 ) -> FindRecurrenceResponse {
     let rows: Vec<Vec<BigRational>> = polynomials
         .iter()

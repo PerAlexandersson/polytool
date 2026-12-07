@@ -325,10 +325,11 @@ pub(super) fn resolve<'a>(
         .row_count
         .unwrap_or(DEFAULT_IMPLICIT_SEARCH_ROW_COUNT);
     if row_count > limits.max_rows {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "{row_count} rows exceed max_rows = {}",
-            limits.max_rows
-        )));
+        return Err(RecurrenceError::request_limit(
+            "rows",
+            limits.max_rows as u64,
+            format!("{row_count} rows exceed max_rows = {}", limits.max_rows),
+        ));
     }
     let (kind, rule, origin, json) = match defining {
         Some((kind, rule, first, seeds)) => {
@@ -441,16 +442,18 @@ pub(super) fn resolve<'a>(
                 ));
             }
             if rows.len() > limits.max_rows {
-                return Err(RecurrenceError::LimitExceeded(format!(
-                    "{} rows exceed max_rows = {}",
-                    rows.len(),
-                    limits.max_rows
-                )));
+                return Err(RecurrenceError::request_limit(
+                    "rows",
+                    limits.max_rows as u64,
+                    format!("{} rows exceed max_rows = {}", rows.len(), limits.max_rows),
+                ));
             }
             for (i, row) in rows.iter().enumerate() {
                 if vec_poly::degree(row).unwrap_or(0) > limits.max_degree {
-                    return Err(RecurrenceError::LimitExceeded(
-                        "row degree exceeds max_degree".into(),
+                    return Err(RecurrenceError::request_limit(
+                        "row_degree",
+                        limits.max_degree as u64,
+                        "row degree exceeds max_degree",
                     ));
                 }
                 let mapped = map_row(request.transformation.as_ref(), origin + i, row)?;

@@ -96,12 +96,12 @@ pub fn check_rational_groebner_basis(
     let num_vars = generators
         .first()
         .or(candidate.first())
-        .map(SparsePolynomial::num_vars)
+        .map(SparsePolynomial::variable_count)
         .unwrap_or(0);
     if generators
         .iter()
         .chain(candidate)
-        .any(|p| p.num_vars() != num_vars)
+        .any(|p| p.variable_count() != num_vars)
     {
         return Err(GroebnerCertificateError::IncompatibleVariableCounts);
     }
@@ -242,9 +242,9 @@ pub fn certified_modular_groebner_basis(
 ) -> Result<CertifiedModularGroebnerBasis, CertifiedModularGroebnerError> {
     let num_vars = generators
         .first()
-        .map(SparsePolynomial::num_vars)
+        .map(SparsePolynomial::variable_count)
         .unwrap_or(0);
-    if generators.iter().any(|p| p.num_vars() != num_vars) {
+    if generators.iter().any(|p| p.variable_count() != num_vars) {
         return Err(CertifiedModularGroebnerError::IncompatibleVariableCounts);
     }
     let mut seen = BTreeSet::new();
@@ -358,7 +358,7 @@ fn modular_basis(
         .zip(reduced)
         .map(|(p, terms)| {
             Polynomial::<WordPrimeCoefficient>::from_terms(
-                p.num_vars(),
+                p.variable_count(),
                 terms
                     .into_iter()
                     .map(|(m, value)| (m, WordPrimeCoefficient::Residue { value, prime }))

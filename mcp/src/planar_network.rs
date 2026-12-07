@@ -278,7 +278,7 @@ fn brenti_options(input: &BrentiRecognitionRequest) -> Result<BrentiRecognitionO
 
 fn digraph_item(digraph: &BrentiStripDigraph) -> StripDigraphItem {
     StripDigraphItem {
-        num_heights: digraph.num_heights(),
+        num_heights: digraph.height_count(),
         outgoing: digraph
             .outgoing
             .iter()

@@ -23,7 +23,7 @@ fn main() {
     let report = find_recurrence_representations_rational(
         &rows,
         &search,
-        AdaptiveSearchBudget::limited(2000),
+        AdaptiveSearchLimits::limited(2000),
     )
     .unwrap();
     println!("Finite exact fits; {:?} search.", report.status);

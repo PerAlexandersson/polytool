@@ -120,9 +120,11 @@ pub fn root_enclosures(
     request: &RootEnclosureRequest,
 ) -> Result<RootEnclosureReport, RecurrenceError> {
     if request.polynomials.len() > ROOT_ENCLOSURES_MAX_POLYNOMIALS {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "at most {ROOT_ENCLOSURES_MAX_POLYNOMIALS} polynomials are accepted"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "polynomials",
+            ROOT_ENCLOSURES_MAX_POLYNOMIALS as u64,
+            format!("at most {ROOT_ENCLOSURES_MAX_POLYNOMIALS} polynomials are accepted"),
+        ));
     }
     let max_width = request
         .max_width
@@ -148,9 +150,11 @@ pub fn root_enclosures(
             .map(|c| parse_rational_coeff(c).map_err(RecurrenceError::from))
             .collect::<Result<Vec<_>, _>>()?;
         if vec_poly::degree(&polynomial).is_some_and(|d| d > ROOT_ENCLOSURES_MAX_DEGREE) {
-            return Err(RecurrenceError::LimitExceeded(format!(
-                "polynomial {index} exceeds degree {ROOT_ENCLOSURES_MAX_DEGREE}"
-            )));
+            return Err(RecurrenceError::request_limit(
+                "polynomial_degree",
+                ROOT_ENCLOSURES_MAX_DEGREE as u64,
+                format!("polynomial {index} exceeds degree {ROOT_ENCLOSURES_MAX_DEGREE}"),
+            ));
         }
         let mut isolation = isolate_real_roots_rational_coeffs(&polynomial);
         if let Some(width) = &max_width {
@@ -241,9 +245,11 @@ pub fn jensen_fixed_cap_check(
     cap: usize,
 ) -> Result<JensenFixedCapReport, RecurrenceError> {
     if cap > ROOT_ENCLOSURES_MAX_DEGREE {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "cap exceeds {ROOT_ENCLOSURES_MAX_DEGREE}"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "cap",
+            ROOT_ENCLOSURES_MAX_DEGREE as u64,
+            format!("cap exceeds {ROOT_ENCLOSURES_MAX_DEGREE}"),
+        ));
     }
     if multipliers.len() <= cap {
         return Err(RecurrenceError::InvalidInput(format!(

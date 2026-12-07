@@ -234,17 +234,46 @@ impl Default for RecurrenceSpaceLimits {
 impl RecurrenceSpaceLimits {
     /// Reject requests that raise a service's configured resource ceilings.
     pub fn check_ceiling(&self, ceiling: &Self) -> Result<(), RecurrenceError> {
-        if self.max_shapes > ceiling.max_shapes
-            || self.max_rows > ceiling.max_rows
-            || self.max_columns > ceiling.max_columns
-            || self.max_degree > ceiling.max_degree
-            || self.max_matrix_entries > ceiling.max_matrix_entries
-            || self.max_operations > ceiling.max_operations
-            || self.max_coefficient_bits > ceiling.max_coefficient_bits
-        {
-            return Err(RecurrenceError::LimitExceeded(
-                "requested limits exceed recurrence-space service ceilings".into(),
-            ));
+        for (name, value, limit) in [
+            (
+                "max_shapes",
+                self.max_shapes as u64,
+                ceiling.max_shapes as u64,
+            ),
+            ("max_rows", self.max_rows as u64, ceiling.max_rows as u64),
+            (
+                "max_columns",
+                self.max_columns as u64,
+                ceiling.max_columns as u64,
+            ),
+            (
+                "max_degree",
+                self.max_degree as u64,
+                ceiling.max_degree as u64,
+            ),
+            (
+                "max_matrix_entries",
+                self.max_matrix_entries as u64,
+                ceiling.max_matrix_entries as u64,
+            ),
+            (
+                "max_operations",
+                self.max_operations as u64,
+                ceiling.max_operations as u64,
+            ),
+            (
+                "max_coefficient_bits",
+                self.max_coefficient_bits,
+                ceiling.max_coefficient_bits,
+            ),
+        ] {
+            if value > limit {
+                return Err(RecurrenceError::request_limit(
+                    name,
+                    limit,
+                    "requested limits exceed recurrence-space service ceilings",
+                ));
+            }
         }
         Ok(())
     }

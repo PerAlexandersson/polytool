@@ -240,10 +240,11 @@ pub fn implicit_transform_recurrence(
     let origin = source.first_index;
     let count = request.row_count.unwrap_or(10);
     if count > request.limits.max_rows {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "{count} rows exceed max_rows = {}",
-            request.limits.max_rows
-        )));
+        return Err(RecurrenceError::request_limit(
+            "rows",
+            request.limits.max_rows as u64,
+            format!("{count} rows exceed max_rows = {}", request.limits.max_rows),
+        ));
     }
     let rows = source
         .rule
@@ -258,9 +259,11 @@ pub fn implicit_transform_recurrence(
         .max()
         .unwrap_or(0);
     if max_degree > request.limits.max_degree {
-        return Err(RecurrenceError::LimitExceeded(format!(
-            "row degree {max_degree} exceeds max_degree"
-        )));
+        return Err(RecurrenceError::request_limit(
+            "row_degree",
+            request.limits.max_degree as u64,
+            format!("row degree {max_degree} exceeds max_degree"),
+        ));
     }
 
     let map_conditions = match transformation {
@@ -589,7 +592,7 @@ fn search_report(
     let found = match find_recurrence_adaptive_rational_with_budget(
         rows,
         &options,
-        AdaptiveSearchBudget::limited(bounds.max_candidates),
+        AdaptiveSearchLimits::limited(bounds.max_candidates),
     ) {
         AdaptiveSearchOutcome::Found(found) => found,
         AdaptiveSearchOutcome::NoRecurrence(_) => {

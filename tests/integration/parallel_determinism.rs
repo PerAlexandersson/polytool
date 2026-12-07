@@ -20,8 +20,9 @@
 use exact_algebra::parallel::{ordered_first_success, ordered_map, ItemOutcome, WorkEstimate};
 use polytool::recurrence::{
     find_recurrence_adaptive_rational_with_budget, find_recurrence_representations_rational,
-    parse_rational_coeff, set_candidate_profiling, take_candidate_profiles, AdaptiveSearchBudget,
-    AdaptiveSearchDiagnostics, AdaptiveSearchOptions, AdaptiveSearchOutcome, BigRational,
+    parse_rational_coeff, set_candidate_profiling, take_candidate_profiles,
+    AdaptiveSearchDiagnostics, AdaptiveSearchLimits, AdaptiveSearchOptions, AdaptiveSearchOutcome,
+    BigRational,
 };
 use serde_json::Value;
 use std::fs;
@@ -299,7 +300,7 @@ fn adaptive_search_on_fixture_rows_is_identical_for_every_thread_count() {
             serialize_outcome(&find_recurrence_adaptive_rational_with_budget(
                 &fixture.rows,
                 &fixture.search,
-                AdaptiveSearchBudget::unbounded(),
+                AdaptiveSearchLimits::unbounded(),
             ))
         });
         assert!(output.starts_with("found "), "{slug}: {output}");
@@ -310,18 +311,18 @@ fn adaptive_search_on_fixture_rows_is_identical_for_every_thread_count() {
 fn work_budget_ladder_is_identical_for_every_thread_count() {
     for slug in LADDER_FIXTURES {
         let fixture = load_fixture(slug);
-        let run = |budget: AdaptiveSearchBudget| {
+        let run = |budget: AdaptiveSearchLimits| {
             find_recurrence_adaptive_rational_with_budget(&fixture.rows, &fixture.search, budget)
         };
-        let total = work_units(&run(AdaptiveSearchBudget::unbounded()));
+        let total = work_units(&run(AdaptiveSearchLimits::unbounded()));
         assert!(total > 4, "{slug}");
         // Five limits around the exhaustion point, and a candidate limit.
-        let mut budgets: Vec<AdaptiveSearchBudget> =
+        let mut budgets: Vec<AdaptiveSearchLimits> =
             [total / 2, total - 2, total - 1, total, total + 1]
                 .into_iter()
-                .map(|limit| AdaptiveSearchBudget::unbounded().with_max_work(limit))
+                .map(|limit| AdaptiveSearchLimits::unbounded().with_max_work(limit))
                 .collect();
-        budgets.push(AdaptiveSearchBudget::limited(2));
+        budgets.push(AdaptiveSearchLimits::limited(2));
         let mut exhausted = 0;
         for budget in budgets {
             let output = assert_deterministic_across_thread_counts(
@@ -355,7 +356,7 @@ fn candidate_work_boundaries(
     let outcome = find_recurrence_adaptive_rational_with_budget(
         rows,
         search,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     );
     set_candidate_profiling(false);
     let profiles = take_candidate_profiles();
@@ -391,7 +392,7 @@ fn assert_budget_ladders_are_deterministic(
     rows: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
 ) -> usize {
-    let run = |budget: AdaptiveSearchBudget| {
+    let run = |budget: AdaptiveSearchLimits| {
         let output =
             assert_deterministic_across_thread_counts(&format!("{label} {budget:?}"), || {
                 serialize_outcome(&find_recurrence_adaptive_rational_with_budget(
@@ -405,14 +406,14 @@ fn assert_budget_ladders_are_deterministic(
     let mut exhausted = 0;
     for boundary in spread(&boundaries, 8) {
         for limit in [boundary.saturating_sub(1), boundary, boundary + 1] {
-            exhausted += run(AdaptiveSearchBudget::unbounded().with_max_work(limit));
+            exhausted += run(AdaptiveSearchLimits::unbounded().with_max_work(limit));
         }
     }
     let middle = boundaries[boundaries.len() / 2];
     let limits: Vec<usize> = (0..=considered + 1).collect();
     for limit in spread(&limits, 6) {
-        exhausted += run(AdaptiveSearchBudget::limited(limit));
-        exhausted += run(AdaptiveSearchBudget::limited(limit).with_max_work(middle));
+        exhausted += run(AdaptiveSearchLimits::limited(limit));
+        exhausted += run(AdaptiveSearchLimits::limited(limit).with_max_work(middle));
     }
     exhausted
 }
@@ -437,7 +438,7 @@ fn escalation_left_hand_and_failing_searches_are_identical_for_every_thread_coun
     let outcome = find_recurrence_adaptive_rational_with_budget(
         &catalan,
         &defaults,
-        AdaptiveSearchBudget::unbounded(),
+        AdaptiveSearchLimits::unbounded(),
     );
     assert!(diagnostics(&outcome).denominator_escalation_entered);
     assert!(assert_budget_ladders_are_deterministic("catalan", &catalan, &defaults) > 0);
@@ -460,7 +461,7 @@ fn escalation_left_hand_and_failing_searches_are_identical_for_every_thread_coun
         find_recurrence_adaptive_rational_with_budget(
             &legendre,
             &laurent,
-            AdaptiveSearchBudget::unbounded()
+            AdaptiveSearchLimits::unbounded()
         ),
         AdaptiveSearchOutcome::Found(_)
     ));
@@ -480,7 +481,7 @@ fn escalation_left_hand_and_failing_searches_are_identical_for_every_thread_coun
         serialize_outcome(&find_recurrence_adaptive_rational_with_budget(
             &primes,
             &small,
-            AdaptiveSearchBudget::unbounded(),
+            AdaptiveSearchLimits::unbounded(),
         ))
     });
     assert!(output.starts_with("NoRecurrence"), "{output}");
@@ -499,12 +500,12 @@ fn representation_search_is_identical_for_every_thread_count() {
         max_denom_var_deg: 0,
         ..AdaptiveSearchOptions::default()
     };
-    let run = |budget: AdaptiveSearchBudget| {
+    let run = |budget: AdaptiveSearchLimits| {
         let menu = find_recurrence_representations_rational(&rows, &search, budget).expect("menu");
         serde_json::to_string(&menu).expect("JSON")
     };
     let unbounded = assert_deterministic_across_thread_counts("representations", || {
-        run(AdaptiveSearchBudget::unbounded())
+        run(AdaptiveSearchLimits::unbounded())
     });
     let considered = serde_json::from_str::<Value>(&unbounded).expect("JSON")
         ["configurations_considered"]
@@ -512,7 +513,7 @@ fn representation_search_is_identical_for_every_thread_count() {
         .expect("count") as usize;
     let limits: Vec<usize> = (0..=considered + 1).collect();
     for limit in spread(&limits, 8) {
-        let budget = AdaptiveSearchBudget::limited(limit);
+        let budget = AdaptiveSearchLimits::limited(limit);
         assert_deterministic_across_thread_counts(&format!("representations {budget:?}"), || {
             run(budget)
         });

@@ -47,7 +47,7 @@
 //! needs one bisection path), independent of the length of the range, so a
 //! root like `n = 10^30` is located without enumerating the integers before
 //! it.  [`IndexSignDecision::Undecided`] is returned only when the budget
-//! ([`IndexSignBudget`]: a degree limit and a limit on the bisection steps)
+//! ([`IndexSignLimits`]: a degree limit and a limit on the bisection steps)
 //! is exceeded.
 //!
 //! # Certificates
@@ -225,7 +225,7 @@ impl IndexSignCondition {
 
 /// Resource limits of [`decide_index_rational_function_sign_with_budget`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct IndexSignBudget {
+pub struct IndexSignLimits {
     /// Largest degree of the numerator and of the denominator (after
     /// trimming).  Default [`DEFAULT_INDEX_SIGN_MAXIMUM_DEGREE`].
     pub maximum_degree: usize,
@@ -235,7 +235,7 @@ pub struct IndexSignBudget {
     pub maximum_bisection_steps: usize,
 }
 
-impl Default for IndexSignBudget {
+impl Default for IndexSignLimits {
     fn default() -> Self {
         Self {
             maximum_degree: DEFAULT_INDEX_SIGN_MAXIMUM_DEGREE,
@@ -555,7 +555,7 @@ fn sample_polynomial(
     polynomial: &CountedPolynomial<'_>,
     range: &IntegerRange,
     steps: &mut usize,
-    budget: &IndexSignBudget,
+    budget: &IndexSignLimits,
 ) -> Result<(BTreeSet<BigInt>, Vec<IndexRootCell>), String> {
     let mut samples = BTreeSet::new();
     samples.insert(range.first.clone());
@@ -707,7 +707,7 @@ fn taylor_shift_proves(
 // ---------------------------------------------------------------------------
 
 /// Decide `p(n) R 0` for every integer `n` of `range`; `p` has ascending
-/// exact rational coefficients.  The default [`IndexSignBudget`] applies.
+/// exact rational coefficients.  The default [`IndexSignLimits`] applies.
 ///
 /// # Example
 ///
@@ -741,7 +741,7 @@ pub fn decide_index_polynomial_sign(
 }
 
 /// Decide `p(n) / q(n) R 0` for every integer `n` of `range` (module
-/// documentation); the default [`IndexSignBudget`] applies.
+/// documentation); the default [`IndexSignLimits`] applies.
 pub fn decide_index_rational_function_sign(
     numerator: &[BigRational],
     denominator: &[BigRational],
@@ -753,7 +753,7 @@ pub fn decide_index_rational_function_sign(
         denominator,
         range,
         condition,
-        &IndexSignBudget::default(),
+        &IndexSignLimits::default(),
     )
 }
 
@@ -764,7 +764,7 @@ pub fn decide_index_rational_function_sign_with_budget(
     denominator: &[BigRational],
     range: &IntegerRange,
     condition: IndexSignCondition,
-    budget: &IndexSignBudget,
+    budget: &IndexSignLimits,
 ) -> IndexSignDecision {
     let numerator = trimmed(numerator);
     let denominator = trimmed(denominator);

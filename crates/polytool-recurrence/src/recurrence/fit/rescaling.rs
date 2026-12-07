@@ -87,8 +87,10 @@ impl RecurrenceCoefficientRescaling {
             ));
         }
         if m > limits.max_degree || u32::try_from(m).is_err() {
-            return Err(RecurrenceError::LimitExceeded(
-                "factorial rescaling power exceeds the degree limit".into(),
+            return Err(RecurrenceError::request_limit(
+                "rescaling_power",
+                (limits.max_degree as u64).min(u64::from(u32::MAX)),
+                "factorial rescaling power exceeds the degree limit",
             ));
         }
         Ok(())

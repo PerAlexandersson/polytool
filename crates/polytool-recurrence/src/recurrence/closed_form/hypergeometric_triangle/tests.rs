@@ -26,7 +26,7 @@ fn derive_and_check(
 ) -> HypergeometricRowRecurrenceCertificate {
     let certificate = derive_hypergeometric_row_recurrence(
         triangle,
-        &HypergeometricRowRecurrenceBudget::default(),
+        &HypergeometricRowRecurrenceLimits::default(),
     )
     .expect("derived");
     certificate.verify().expect("replays");
@@ -254,7 +254,7 @@ fn certificates_survive_a_json_round_trip() {
     ));
     let certificate = derive_hypergeometric_row_recurrence(
         &triangle,
-        &HypergeometricRowRecurrenceBudget::default(),
+        &HypergeometricRowRecurrenceLimits::default(),
     )
     .unwrap();
     let json = serde_json::to_string(&certificate).unwrap();
