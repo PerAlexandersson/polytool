@@ -349,6 +349,21 @@ mod tests {
     use crate::test_support::{bareiss_leading_principal_minors_bigint, bi, bi_mat};
 
     #[test]
+    fn determinant_with_zero_leading_minor_requires_pivoting() {
+        let mut matrix = bi_mat(&[&[0, 2], &[3, 4]]);
+        assert_eq!(modular_determinant_bigint(&matrix), Some(bi(-6)));
+        assert_eq!(
+            modular_determinant_with_nonzero_leading_minors_bigint(&matrix),
+            None
+        );
+        matrix.swap(0, 1);
+        assert_eq!(
+            modular_determinant_with_nonzero_leading_minors_bigint(&matrix),
+            Some(bi(6))
+        );
+    }
+
+    #[test]
     fn test_modular_leading_principal_minors_match_bareiss() {
         let m = bi_mat(&[&[4, 2, 1], &[2, 5, 3], &[1, 3, 6]]);
         let bareiss = bareiss_leading_principal_minors_bigint(&m).unwrap();

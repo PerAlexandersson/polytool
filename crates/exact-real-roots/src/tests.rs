@@ -151,6 +151,18 @@ fn generated_narayana(n: usize) -> Vec<BigInt> {
 }
 
 #[test]
+fn coefficient_conversion_preserves_i64_bounds_and_rejects_overflow() {
+    let endpoints = [i64::MIN, 0, i64::MAX];
+    assert_eq!(
+        bigint_coeffs_to_i64(&b(&endpoints)),
+        Some(endpoints.to_vec())
+    );
+    for outside in [BigInt::from(i64::MIN) - 1, BigInt::from(i64::MAX) + 1] {
+        assert_eq!(bigint_coeffs_to_i64(&[BigInt::one(), outside]), None);
+    }
+}
+
+#[test]
 fn test_pseudo_remainder_basic() {
     // (x^3 - 1) mod (x - 1) = 0.
     let r = pseudo_remainder_positive_multiplier(&b(&[-1, 0, 0, 1]), &b(&[-1, 1]));
@@ -934,6 +946,12 @@ fn isolates_exact_dyadic_roots_hit_by_bisection() {
     assert!(roots
         .iter()
         .any(|root| *root == IsolatedRealRoot::Exact(DyadicRational::from_integer(0.into()))));
+}
+
+#[test]
+fn isolation_keeps_a_neighboring_root_off_the_window_endpoint() {
+    // When isolating 0 in x(4x + 5), the left edge of a trial window hits -5/4.
+    assert_eq!(assert_valid_isolation(&b(&[0, 5, 4])).len(), 2);
 }
 
 #[test]
