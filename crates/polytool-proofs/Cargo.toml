@@ -24,7 +24,6 @@ exact-algebra.workspace = true
 num-bigint.workspace = true
 num-rational.workspace = true
 num-traits.workspace = true
-num-integer.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

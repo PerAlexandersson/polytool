@@ -23,9 +23,7 @@ workspace = true
 [dependencies]
 polytool = { path = "..", default-features = false, features = ["parallel"] }
 num-bigint.workspace = true
-num-rational.workspace = true
 num-traits.workspace = true
-num-integer.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # `abi3-py310`: one wheel per platform for every CPython >= 3.10.  maturin sets

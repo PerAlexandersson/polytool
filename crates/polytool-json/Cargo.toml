@@ -31,5 +31,3 @@ schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 num-bigint.workspace = true
-# The doctests show the public paths of the `polytool` facade.
-polytool = { path = "../..", default-features = false }

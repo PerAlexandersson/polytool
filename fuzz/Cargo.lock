@@ -223,12 +223,9 @@ dependencies = [
  "exact-algebra",
  "exact-stability",
  "num-bigint",
- "num-integer",
- "num-rational",
  "num-traits",
  "polytool-combinatorics",
  "polytool-proofs",
- "serde",
  "serde_json",
 ]
 
@@ -288,7 +285,6 @@ version = "0.9.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
- "num-integer",
  "num-rational",
  "num-traits",
  "ore-algebra",
@@ -320,7 +316,6 @@ dependencies = [
  "exact-algebra",
  "num-bigint",
  "num-integer",
- "num-rational",
  "num-traits",
  "ore-algebra",
  "polytool-recurrence",
