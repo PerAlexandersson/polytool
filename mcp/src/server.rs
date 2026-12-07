@@ -54,7 +54,8 @@ use crate::responses::{
 use num_bigint::BigInt;
 use polytool::recurrence::{
     find_recurrence_adaptive_rational_with_budget, find_recurrence_representations_rational,
-    format_rational_coeff, AdaptiveSearchOutcome, BigRational, RecurrenceJson,
+    format_rational_coeff, AdaptiveSearchOutcome, BigRational, LeanRecurrenceExport,
+    RecurrenceJson,
 };
 use polytool::*;
 use polytool_json::{FromJson, ToJson};
@@ -1640,11 +1641,7 @@ impl PolynomialToolsServer {
     ) -> Result<Json<FindRecurrenceResponse>, McpError> {
         crate::parallel_setting::run(input.parallel, || {
             let include_code = input.include_code.unwrap_or(false);
-            let lean_name = input.lean_name.as_deref();
-            if let Some(name) = lean_name {
-                polytool::recurrence::validate_lean_recurrence_name(name)
-                    .map_err(|error| invalid_params(error.to_string()))?;
-            }
+            let lean_name = input.checked_lean_name()?;
             let batch = parse_recurrence_batch_rational(&input)?;
             let polynomials = match collect_rational_polynomials_or_errors(batch) {
                 Ok(polynomials) => polynomials,
@@ -1674,7 +1671,15 @@ impl PolynomialToolsServer {
                         &search,
                     );
                     if let Some(name) = lean_name {
-                        record = record.with_lean(name, &polynomials[search.skip_prefix..]);
+                        record = record.with_indexed_lean(
+                            name,
+                            &LeanRecurrenceExport::new(
+                                &polynomials,
+                                0,
+                                search.skip_prefix,
+                                input.lean_theorems.unwrap_or(false),
+                            ),
+                        );
                     }
                     let (_, first, seeds) = record.to_recurrence_parts().map_err(invalid_params)?;
                     let first = i64::try_from(first)
@@ -1751,6 +1756,7 @@ impl PolynomialToolsServer {
         input: FindRecurrenceRequest,
     ) -> Result<Json<BTreeMap<String, serde_json::Value>>, McpError> {
         crate::parallel_setting::run(input.parallel, || {
+            let lean_name = input.checked_lean_name()?;
             let (search, budget) = apply_recurrence_options(Some((&input).into()))?;
             let batch = parse_recurrence_batch_rational(&input)?;
             let polynomials = collect_rational_polynomials_or_errors(batch).map_err(|errors| {
@@ -1762,11 +1768,12 @@ impl PolynomialToolsServer {
             let mut report =
                 find_recurrence_representations_rational(&polynomials, &search, budget)
                     .map_err(invalid_params)?;
-            let lean_name = input.lean_name.as_deref();
-            if let Some(name) = lean_name {
-                polytool::recurrence::validate_lean_recurrence_name(name)
-                    .map_err(|error| invalid_params(error.to_string()))?;
-            }
+            let export = LeanRecurrenceExport::new(
+                &polynomials,
+                0,
+                search.skip_prefix,
+                input.lean_theorems.unwrap_or(false),
+            );
             for (index, item) in report.representations.iter_mut().enumerate() {
                 item.recurrence_json = item
                     .recurrence_json
@@ -1775,10 +1782,10 @@ impl PolynomialToolsServer {
                     .and_then(polytool::recurrence::RecurrenceJson::with_latex)
                     .map_err(|error| invalid_params(error.to_string()))?;
                 if let Some(name) = lean_name {
-                    item.recurrence_json = item.recurrence_json.clone().with_lean(
-                        &format!("{name}_{index}"),
-                        &polynomials[search.skip_prefix..],
-                    );
+                    item.recurrence_json = item
+                        .recurrence_json
+                        .clone()
+                        .with_indexed_lean(&format!("{name}_{index}"), &export);
                 }
                 let (rule, _, _) = item
                     .recurrence_json

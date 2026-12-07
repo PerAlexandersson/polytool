@@ -228,6 +228,7 @@ fn rule_of_json_data(data: &RecurrenceJsonData) -> Result<Recurrence, Recurrence
         normalized_recurrence: None,
         lean: None,
         lean_reason: None,
+        real_rooted_from_index: None,
         latex_checked: None,
     };
     Ok(record.to_recurrence_parts()?.0)

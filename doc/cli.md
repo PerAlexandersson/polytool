@@ -213,7 +213,9 @@ polytool real-rooted --json < polys.txt
 ```
 
 The root-only JSON response is `{"items":[{"index":0,"degree":2,
-"real_rooted":true}]}`. Indices are zero-based positions among parsed
+"real_rooted":true}],"real_rooted_from_index":0}`. The suffix index is one past
+the last input row with a nonreal root, or zero when every input row splits.
+Zero and constant polynomials count as real-rooted. Indices are zero-based positions among parsed
 polynomials. Trailing zero coefficients do not affect the degree; the zero
 polynomial has degree `null`, and a nonzero constant has degree `0`.
 This command performs only the real-rootedness test, without computing the

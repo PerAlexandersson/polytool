@@ -145,6 +145,7 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
             );
         }
     }
+    let lean_theorems = arguments.switch("lean-theorems");
     let format = match arguments.last_of(&["json", "python", "latex", "format"]) {
         Some("json") => RecurrenceOutputFormat::Json,
         Some("python") => RecurrenceOutputFormat::Python,
@@ -156,6 +157,7 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
             Some("lean") => RecurrenceOutputFormat::Lean,
             _ => RecurrenceOutputFormat::Text,
         },
+        None if lean_theorems => RecurrenceOutputFormat::Lean,
         None => RecurrenceOutputFormat::Text,
     };
     let representations = arguments.switch("representations");
@@ -167,6 +169,12 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     });
     let usage_error = |message: &str| -> ! { arguments.fail(message) };
 
+    if lean_theorems
+        && !(format == RecurrenceOutputFormat::Lean
+            || (format == RecurrenceOutputFormat::Json && lean_name.is_some()))
+    {
+        usage_error("--lean-theorems requires Lean output or --json --lean-name NAME");
+    }
     if representations && budget.max_work.is_some() {
         usage_error(
             "--max-work is not supported with --representations; bound it with --max-candidates",
@@ -193,6 +201,12 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
     {
         usage_error("first index or final row index is too large");
     }
+    let lean_export = LeanRecurrenceExport::new(
+        &polys,
+        first_index.unwrap_or(0),
+        search.skip_prefix,
+        lean_theorems,
+    );
     if representations {
         match find_recurrence_representations_rational(&polys, &search, budget) {
             Ok(report) => {
@@ -207,9 +221,9 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
                         .and_then(RecurrenceJson::with_latex)
                         .unwrap_or_else(|error| usage_error(&error.to_string()));
                     if lean_name.is_some() || matches!(format, RecurrenceOutputFormat::Lean) {
-                        item.recurrence_json = item.recurrence_json.clone().with_lean(
+                        item.recurrence_json = item.recurrence_json.clone().with_indexed_lean(
                             &format!("{}_{index}", lean_name.as_deref().unwrap_or("P")),
-                            &polys[search.skip_prefix..],
+                            &lean_export,
                         );
                     }
                     let (rule, _, _) = item
@@ -300,8 +314,8 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
             if matches!(format, RecurrenceOutputFormat::Lean)
                 || (matches!(format, RecurrenceOutputFormat::Json) && lean_name.is_some())
             {
-                recurrence_json =
-                    recurrence_json.with_lean(lean_name.as_deref().unwrap_or("P"), searched_polys);
+                recurrence_json = recurrence_json
+                    .with_indexed_lean(lean_name.as_deref().unwrap_or("P"), &lean_export);
             }
             theorem_report.recurrence_json = recurrence_json.clone();
             match format {
@@ -385,35 +399,35 @@ pub(crate) fn cmd_recurrence(args: &[String]) {
         }
         AdaptiveSearchOutcome::NoRecurrence(summary) => {
             if format == RecurrenceOutputFormat::Json {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&json!({
-                        "status": "not_found",
-                        "candidates_considered": summary.diagnostics.considered_candidates,
-                        "candidates_tried": summary.candidates_tried,
-                        "max_candidates": budget.max_candidates,
-                        "work_units": summary.diagnostics.work_units,
-                        "max_work": budget.max_work,
-                    }))
-                    .unwrap()
-                );
+                let mut report = json!({
+                    "status": "not_found",
+                    "candidates_considered": summary.diagnostics.considered_candidates,
+                    "candidates_tried": summary.candidates_tried,
+                    "max_candidates": budget.max_candidates,
+                    "work_units": summary.diagnostics.work_units,
+                    "max_work": budget.max_work,
+                });
+                if let Some(from) = lean_export.real_rooted_from_index() {
+                    report["real_rooted_from_index"] = json!(from);
+                }
+                println!("{}", serde_json::to_string_pretty(&report).unwrap());
             }
             eprintln!("No recurrence found within the search bounds.");
         }
         AdaptiveSearchOutcome::BudgetExhausted(summary) => {
             if format == RecurrenceOutputFormat::Json {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&json!({
-                        "status": "budget_exhausted",
-                        "candidates_considered": summary.diagnostics.considered_candidates,
-                        "candidates_tried": summary.candidates_tried,
-                        "max_candidates": budget.max_candidates,
-                        "work_units": summary.diagnostics.work_units,
-                        "max_work": budget.max_work,
-                    }))
-                    .unwrap()
-                );
+                let mut report = json!({
+                    "status": "budget_exhausted",
+                    "candidates_considered": summary.diagnostics.considered_candidates,
+                    "candidates_tried": summary.candidates_tried,
+                    "max_candidates": budget.max_candidates,
+                    "work_units": summary.diagnostics.work_units,
+                    "max_work": budget.max_work,
+                });
+                if let Some(from) = lean_export.real_rooted_from_index() {
+                    report["real_rooted_from_index"] = json!(from);
+                }
+                println!("{}", serde_json::to_string_pretty(&report).unwrap());
             }
             eprintln!(
                 "Recurrence search exhausted its budget after {} candidates and {} work units; \

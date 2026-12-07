@@ -37,10 +37,14 @@ pub(crate) fn property_labels(report: &PolynomialProperties) -> Vec<String> {
 pub(crate) fn cmd_real_rooted(args: &[String]) {
     let format = crate::cli::arguments::Arguments::parse("real-rooted", args).output_format();
     let mut items = Vec::new();
+    let mut real_rooted_from_index = 0;
     for (index, coeffs) in read_polys_bigint().into_iter().enumerate() {
         let c = strip_trailing_zeros_bigint(&coeffs);
         let rr = is_real_rooted_bigint_coeffs(c);
         if format == OutputFormat::Json {
+            if !rr {
+                real_rooted_from_index = index + 1;
+            }
             items.push(serde_json::json!({
                 "index": index,
                 "degree": c.len().checked_sub(1),
@@ -55,7 +59,10 @@ pub(crate) fn cmd_real_rooted(args: &[String]) {
         );
     }
     if format == OutputFormat::Json {
-        println!("{}", serde_json::json!({"items": items}));
+        println!(
+            "{}",
+            serde_json::json!({"items": items, "real_rooted_from_index": real_rooted_from_index})
+        );
     }
 }
 

@@ -3143,6 +3143,14 @@ fn recurrence_presentations_share_seeds_normalization_and_checked_lean() {
     }))
     .unwrap();
     assert!(server.find_recurrence_response(invalid).is_err());
+    let unnamed: FindRecurrenceRequest = serde_json::from_value(json!({
+        "coefficients": [[1],[2],[4]], "lean_theorems": true
+    }))
+    .unwrap();
+    assert!(server.find_recurrence_response(unnamed.clone()).is_err());
+    assert!(server
+        .find_recurrence_representations_report(unnamed)
+        .is_err());
 }
 
 #[test]
@@ -3156,10 +3164,15 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
         });
         if let Some(name) = name {
             source["lean_name"] = json!(name);
+            source["lean_theorems"] = json!(true);
         }
         let request: FindRecurrenceRequest = serde_json::from_value(source.clone()).unwrap();
         let Json(response) = server.find_recurrence_response(request).unwrap();
         let record: serde_json::Value = response.recurrence_json.clone().unwrap();
+        assert_eq!(
+            record.get("real_rooted_from_index").cloned(),
+            name.map(|_| json!(0))
+        );
         assert!(record["presentation"].is_object());
         assert!(record["normalized_recurrence"].is_object());
         assert_eq!(record.get("lean").is_some(), name.is_some());
@@ -3182,7 +3195,7 @@ fn recurrence_lean_fields_are_opt_in_in_responses_records_and_menus() {
                 assert!(record["lean"]
                     .as_str()
                     .unwrap()
-                    .contains(&format!("def {name}_{index} :")));
+                    .contains(&format!("theorem {name}_{index}_splits (n : ℕ) :")));
             }
         }
         source["include_code"] = json!(false);

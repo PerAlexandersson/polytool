@@ -38,6 +38,9 @@ pub struct RecurrenceJson {
     /// Reason Lean output was refused; omitted when Lean rendering was not requested.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lean_reason: Option<String>,
+    /// First index after the last non-real-rooted input row, when Lean theorems were requested.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub real_rooted_from_index: Option<usize>,
     /// Whether attached LaTeX was parsed back and checked symbolically against
     /// the normalized identity, initial rows and starting index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,6 +283,7 @@ impl RecurrenceJson {
         self.latex_checked = None;
         self.lean = None;
         self.lean_reason = None;
+        self.real_rooted_from_index = None;
         Ok(self)
     }
 
@@ -337,6 +341,7 @@ impl RecurrenceJson {
             normalized_recurrence: None,
             lean: None,
             lean_reason: None,
+            real_rooted_from_index: None,
             latex_checked: None,
         }
     }

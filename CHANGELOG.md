@@ -5,6 +5,12 @@
 The MCP server now uses rmcp 3.11.0, which fixes RUSTSEC-2026-0462 and
 generates tool output schemas from the serialized responses.
 
+Lean recurrence exports keep the input indices: rows skipped with
+`--skip-prefix` become initial cases, and an explicit `--first-index` is
+honoured. `real-rooted --json` reports `real_rooted_from_index`, and recurrence
+exports with `--lean-theorems` (MCP `lean_theorems`) report the same index and
+append `Splits` and nonzero theorem statements.
+
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 

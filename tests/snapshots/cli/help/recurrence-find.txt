@@ -39,6 +39,7 @@ Options:
       --representations        Return a menu of length/derivative tradeoffs
       --theorem-matches        Also report conditional theorem matches
       --lean-name <NAME>       Request Lean metadata in JSON; name the definition (Lean format default P)
+      --lean-theorems          Append theorem stubs and report the observed real-rooted suffix in JSON
       --verbose                Print candidate search details
   -h, --help                   Print help
 

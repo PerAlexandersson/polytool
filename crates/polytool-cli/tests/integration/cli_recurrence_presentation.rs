@@ -171,6 +171,7 @@ fn invalid_names_and_formats_print_no_definition() {
         vec!["recurrence", "--format", "lean", "--lean-name", "n"],
         vec!["recurrence", "--format", "lean", "--lean-name", "Bad Name"],
         vec!["recurrence", "--format", "unknown"],
+        vec!["recurrence", "--json", "--lean-theorems"],
     ] {
         let output = run(&args, "1\n2\n4\n8\n16\n32");
         assert_eq!(output.status.code(), Some(2));
@@ -689,4 +690,116 @@ fn cli_latex_is_checked_symbolically_in_json_and_text() {
     );
     assert!(text.status.success(), "{}", stderr(&text));
     assert_eq!(stdout(&text).trim(), record.latex.unwrap());
+}
+
+const A122431_ROWS: &str = "1\n3,1\n3,3,1\n1,3,3,1\n0,1,3,3,1\n0,0,1,3,3,1\n0,0,0,1,3,3,1\n0,0,0,0,1,3,3,1\n0,0,0,0,0,1,3,3,1\n0,0,0,0,0,0,1,3,3,1";
+const A122431_DEFINITION: &str = "def A122431 : ℕ → ℝ[X]
+  | 0 => 1
+  | 1 => 3 + X
+  | 2 => 3 + 3 * X + X ^ 2
+  | 3 => 1 + 3 * X + 3 * X ^ 2 + X ^ 3
+  | n + 4 => X * A122431 (n + 3)";
+
+#[test]
+fn skipped_a122431_rows_keep_their_lean_indices() {
+    let output = run(
+        &[
+            "recurrence",
+            "--first-index",
+            "0",
+            "--skip-prefix",
+            "3",
+            "--json",
+            "--lean-name",
+            "A122431",
+        ],
+        A122431_ROWS,
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let record: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let lean = record["lean"].as_str().unwrap();
+    assert!(lean.contains(A122431_DEFINITION), "{lean}");
+    assert!(record.get("real_rooted_from_index").is_none());
+}
+
+#[test]
+fn lean_theorems_for_a122431_use_all_input_rows() {
+    let output = run(
+        &[
+            "recurrence",
+            "--first-index",
+            "0",
+            "--skip-prefix",
+            "3",
+            "--json",
+            "--lean-name",
+            "A122431",
+            "--lean-theorems",
+        ],
+        A122431_ROWS,
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let record: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let lean = record["lean"].as_str().unwrap();
+    assert!(lean.contains(A122431_DEFINITION), "{lean}");
+    assert!(lean.ends_with("theorem A122431_splits (n : ℕ) (h : 3 ≤ n) : (A122431 n).Splits := by\n  sorry\ntheorem A122431_ne_zero (n : ℕ) : A122431 n ≠ 0 := by\n  sorry\n\nend"), "{lean}");
+    assert_eq!(record["real_rooted_from_index"], 3);
+    let output = run(&["real-rooted", "--json"], A122431_ROWS);
+    let observed: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        observed["real_rooted_from_index"],
+        record["real_rooted_from_index"]
+    );
+}
+
+#[test]
+fn lean_theorem_bounds_and_zero_rows_follow_the_original_indices() {
+    let suffix = "1\n2\n4\n8\n16\n32\n64\n128";
+    // The skipped rows cover a split constant, a zero before/after the last
+    // nonsplit row, and a nonsplit polynomial with rational coefficients.
+    for (prefix, from, nonzero) in [
+        ("1\n2", 7, Some("")),
+        ("0\n1/2,0,1", 9, Some(" (h : 9 ≤ n)")),
+        ("1/2,0,1\n0", 8, None),
+        ("0\n0", 7, None),
+    ] {
+        let rows = format!("{prefix}\n{suffix}");
+        let output = run(
+            &[
+                "recurrence",
+                "--first-index",
+                "7",
+                "--skip-prefix",
+                "2",
+                "--json",
+                "--lean-name",
+                "Rows",
+                "--lean-theorems",
+            ],
+            &rows,
+        );
+        assert!(output.status.success(), "{}", stderr(&output));
+        let record: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(record["real_rooted_from_index"], from);
+        let lean = record["lean"].as_str().unwrap();
+        let bound = if from == 7 {
+            String::new()
+        } else {
+            format!(" (h : {from} ≤ n)")
+        };
+        assert!(lean.contains(&format!(
+            "theorem Rows_splits (n : ℕ){bound} : (Rows n).Splits := by\n  sorry"
+        )));
+        if let Some(bound) = nonzero {
+            assert!(lean.contains(&format!(
+                "theorem Rows_ne_zero (n : ℕ){bound} : Rows n ≠ 0 := by\n  sorry"
+            )));
+        } else {
+            assert!(!lean.contains("Rows_ne_zero"));
+        }
+        assert!(
+            lean.contains("| 9 => 1\n  | n + 10 => 2 * Rows (n + 9)\n  | _ => 1"),
+            "{lean}"
+        );
+    }
 }

@@ -293,13 +293,15 @@ Responses are additive: `first_index` is reported next to `first_row`
 
 
 Recurrence search/family presentation uses the same checked seed prefix as the
-CLI. Every export that states seeds (Python, Mathematica and Sage included)
-uses exactly `recurrence_json.initial_polynomials`, after `skip_prefix` and in
+CLI. The Python, Mathematica and Sage exports use exactly `recurrence_json.initial_polynomials`, after `skip_prefix` and in
 the record's numbering. Plain `recurrence` strings retain fitted scaling;
 LaTeX is normalized. `recurrence_json` adds `presentation`,
 `normalized_recurrence`. Supplying `lean_name` to `find_recurrence` (also
 with `representations: true`) requests checked `lean` or `lean_reason`;
-without it neither field is present. The `latex` field contains
+without it neither field is present. Lean restores skipped input rows as initial
+cases and numbers the full input from zero. Add `lean_theorems: true` to append
+the splits and applicable nonzero theorem stubs and report the observed
+`real_rooted_from_index` in the recurrence record. The `latex` field contains
 the complete normalized formula, seed rows and range (or missing-seed reason);
 a left-hand zero comment appears only when the zero set is nonempty. JSON
 always carries the exact zero strings, including an empty array when applicable.

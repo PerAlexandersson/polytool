@@ -224,6 +224,8 @@ fn lists_tools_and_calls_properties() {
         "text",
         "include_code",
         "representations",
+        "lean_name",
+        "lean_theorems",
         "skip_prefix",
         "min_recurrence_length",
         "max_recurrence_length",

@@ -5,7 +5,8 @@ are arbitrary-size integers.
 
 With --json, each item has a zero-based `index` (position in the input),
 `degree` and `real_rooted`. The zero polynomial has degree null; constants have
-degree 0.
+degree 0. Both are real-rooted. real_rooted_from_index is one past the last
+failing row, or zero if all pass.
 
 Usage: polytool real-rooted [OPTIONS]
 

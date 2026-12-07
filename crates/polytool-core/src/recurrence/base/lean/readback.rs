@@ -193,7 +193,7 @@ fn evaluate(
     expression: &Expression,
     kind: Kind,
     index: usize,
-    rows: &[Vec<BigRational>],
+    rows: (usize, &[Vec<BigRational>]),
 ) -> Result<Value, RecurrenceError> {
     use Expression::*;
     let value = match expression {
@@ -205,7 +205,8 @@ fn evaluate(
                 .to_usize()
                 .ok_or_else(|| invalid("Lean row index exceeds machine bounds"))?;
             Value::Polynomial(
-                rows.get(row)
+                row.checked_sub(rows.0)
+                    .and_then(|offset| rows.1.get(offset))
                     .cloned()
                     .ok_or_else(|| invalid("Lean reference is not strictly earlier"))?,
             )
@@ -294,13 +295,36 @@ fn evaluate(
 /// are refused even when they evaluate to an earlier index. Real division by zero is
 /// zero; natural subtraction truncates and natural division floors. Polynomial
 /// division, arbitrary declarations and unparsed suffixes are refused.
-/// Every supplied row (numbered from zero) and every example must agree with
+/// A positive first label requires a final `| _ => 1` for earlier naturals.
+/// Optional theorem stubs must match the splits and nonzero observations on the input.
+/// Every supplied row and every example must agree with
 /// the parsed definition. Base examples must use `rfl`; the two later examples
 /// use `sorry`. This is a finite semantic safeguard, not Lean elaboration.
 pub fn verify_lean_recurrence_output(
     text: &str,
     name: &str,
     supplied_rows: &[Vec<BigRational>],
+) -> Result<(), RecurrenceError> {
+    let example_prefix = format!("example : {name} ");
+    let first = text
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(&example_prefix))
+        .and_then(|example| example.split_once(" = "))
+        .and_then(|(label, _)| label.parse().ok())
+        .unwrap_or(0);
+    let theorems = text
+        .lines()
+        .any(|line| line.trim_start().starts_with("theorem "))
+        .then(|| LeanRowTheorems::from_rows(supplied_rows));
+    verify_indexed(text, name, supplied_rows, first, theorems)
+}
+
+pub(super) fn verify_indexed(
+    text: &str,
+    name: &str,
+    supplied_rows: &[Vec<BigRational>],
+    first: usize,
+    theorems: Option<LeanRowTheorems>,
 ) -> Result<(), RecurrenceError> {
     validate_lean_recurrence_name(name)?;
     // Join physical continuation lines; delimiters are top-level line prefixes.
@@ -317,6 +341,22 @@ pub fn verify_lean_recurrence_output(
         &lines[2..lines.len() - 1]
     } else {
         &lines[..]
+    };
+    let lines = if let Some(theorems) = theorems {
+        let start = lines
+            .iter()
+            .position(|line| line.starts_with("theorem "))
+            .ok_or_else(|| invalid("missing Lean theorem statements"))?;
+        if !lines[start..]
+            .iter()
+            .copied()
+            .eq(theorems.statements(name, first)?.lines().map(str::trim))
+        {
+            return Err(invalid("unexpected Lean theorem statements"));
+        }
+        &lines[..start]
+    } else {
+        lines
     };
     for line in lines {
         let line = line.trim();
@@ -339,6 +379,7 @@ pub fn verify_lean_recurrence_output(
     }
     let mut bases = Vec::new();
     let mut recursive = None;
+    let mut has_fallback = false;
     let mut examples = Vec::new();
     for statement in statements.iter().skip(1) {
         if let Some(case) = statement.strip_prefix('|') {
@@ -348,7 +389,12 @@ pub fn verify_lean_recurrence_output(
             let (pattern, body) = case
                 .split_once("=>")
                 .ok_or_else(|| invalid("missing Lean case arrow"))?;
-            if let Some(base) = pattern.trim().strip_prefix("n + ") {
+            if pattern.trim() == "_" {
+                if first == 0 || recursive.is_none() || has_fallback || body.trim() != "1" {
+                    return Err(invalid("unexpected Lean fallback case"));
+                }
+                has_fallback = true;
+            } else if let Some(base) = pattern.trim().strip_prefix("n + ") {
                 if recursive.is_some() {
                     return Err(invalid("duplicate Lean recursive case"));
                 }
@@ -356,7 +402,7 @@ pub fn verify_lean_recurrence_output(
                     .trim()
                     .parse()
                     .map_err(|_| invalid("invalid Lean recursive boundary"))?;
-                if base != bases.len() {
+                if base.checked_sub(first) != Some(bases.len()) {
                     return Err(invalid("missing Lean base case"));
                 }
                 recursive = Some((base, Parser::new(body, name)?.parse()?));
@@ -368,7 +414,7 @@ pub fn verify_lean_recurrence_output(
                     .trim()
                     .parse()
                     .map_err(|_| invalid("invalid Lean base pattern"))?;
-                if base != bases.len() {
+                if base.checked_sub(first) != Some(bases.len()) {
                     return Err(invalid("missing or duplicate Lean base case"));
                 }
                 bases.push(Parser::new(body, name)?.parse()?);
@@ -384,10 +430,14 @@ pub fn verify_lean_recurrence_output(
             let (body, proof) = rest
                 .split_once(":= by")
                 .ok_or_else(|| invalid("invalid Lean example proof"))?;
-            if index != examples.len() {
+            if index.checked_sub(first) != Some(examples.len()) {
                 return Err(invalid("missing or duplicate Lean example"));
             }
-            let expected = if index < bases.len() { "rfl" } else { "sorry" };
+            let expected = if examples.len() < bases.len() {
+                "rfl"
+            } else {
+                "sorry"
+            };
             if proof.trim() != expected {
                 return Err(invalid("unexpected Lean example proof"));
             }
@@ -397,8 +447,12 @@ pub fn verify_lean_recurrence_output(
         }
     }
     let (base, recursion) = recursive.ok_or_else(|| invalid("missing Lean recursive case"))?;
+    if (first > 0) != has_fallback {
+        return Err(invalid("missing Lean fallback case"));
+    }
     if examples.len()
-        != base
+        != bases
+            .len()
             .checked_add(2)
             .ok_or_else(|| invalid("Lean example count overflow"))?
     {
@@ -457,13 +511,13 @@ pub fn verify_lean_recurrence_output(
         let (expression, index) = if let Some(expression) = bases.get(k) {
             (expression, 0)
         } else {
-            (&recursion, k - base)
+            (&recursion, k - bases.len())
         };
         let row = vec_poly::trim(&polynomial(evaluate(
             expression,
             Kind::Polynomial,
             index,
-            &computed,
+            (first, &computed),
         )?)?);
         if let Some(expected) = supplied_rows.get(k) {
             if row != vec_poly::trim(expected) {
@@ -473,7 +527,7 @@ pub fn verify_lean_recurrence_output(
             }
         }
         if let Some(example) = examples.get(k) {
-            let expected = polynomial(evaluate(example, Kind::Polynomial, 0, &[])?)?;
+            let expected = polynomial(evaluate(example, Kind::Polynomial, 0, (0, &[]))?)?;
             if row != vec_poly::trim(&expected) {
                 return Err(invalid(format!("Lean read-back disagrees at example {k}")));
             }

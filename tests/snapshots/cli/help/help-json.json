@@ -3,7 +3,7 @@
     {
       "aliases": [],
       "deprecated_aliases": [],
-      "description": "Decide exactly whether each input polynomial has only real roots. Coefficients are arbitrary-size integers.\n\nWith --json, each item has a zero-based `index` (position in the input), `degree` and `real_rooted`. The zero polynomial has degree null; constants have degree 0.",
+      "description": "Decide exactly whether each input polynomial has only real roots. Coefficients are arbitrary-size integers.\n\nWith --json, each item has a zero-based `index` (position in the input), `degree` and `real_rooted`. The zero polynomial has degree null; constants have degree 0. Both are real-rooted. real_rooted_from_index is one past the last failing row, or zero if all pass.",
       "details": "",
       "examples": [
         "echo '1, 3, 2' | polytool real-rooted",
@@ -1691,6 +1691,19 @@
               "name": "lean-name",
               "value": "NAME",
               "value_kind": "text"
+            },
+            {
+              "arity": 0,
+              "choices": [],
+              "default": null,
+              "deprecated_aliases": [],
+              "heading": "Options",
+              "help": "Append theorem stubs and report the observed real-rooted suffix in JSON",
+              "hidden": false,
+              "long": "--lean-theorems",
+              "name": "lean-theorems",
+              "value": null,
+              "value_kind": null
             },
             {
               "arity": 0,

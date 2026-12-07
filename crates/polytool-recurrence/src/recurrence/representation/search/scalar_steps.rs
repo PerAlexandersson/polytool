@@ -366,6 +366,7 @@ impl Search<'_> {
                     normalized_recurrence: None,
                     lean: None,
                     lean_reason: None,
+                    real_rooted_from_index: None,
                     latex_checked: None,
                     schema: RECURRENCE_JSON_SCHEMA.to_string(),
                     first_index: self.origin,
