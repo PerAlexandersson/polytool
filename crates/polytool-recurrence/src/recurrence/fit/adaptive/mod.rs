@@ -1314,14 +1314,23 @@ impl PassStop {
 /// the same result.
 fn search_candidate_pass(
     ctx: &AdaptiveCandidateContext<'_>,
-    candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
+    mut candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
     budget: AdaptiveSearchLimits,
     diagnostics: &mut AdaptiveSearchDiagnostics,
     tried: &mut usize,
     threads: usize,
 ) -> Option<PassStop> {
     if threads > 1 {
-        return speculative_candidate_pass(ctx, candidates, budget, diagnostics, tried, threads);
+        // Only the producer varies between passes. Share the parallel window and
+        // its Rayon code across all three concrete candidate iterators.
+        return speculative_candidate_pass(
+            ctx,
+            &mut candidates,
+            budget,
+            diagnostics,
+            tried,
+            threads,
+        );
     }
     for (opts, chart) in candidates {
         if !budget.allows_candidate(diagnostics.considered_candidates) {
@@ -1533,7 +1542,7 @@ thread_local! {
 /// records after it are discarded.
 fn speculative_candidate_pass(
     ctx: &AdaptiveCandidateContext<'_>,
-    mut candidates: impl Iterator<Item = (RecurrenceOptions, LeaderChart)>,
+    candidates: &mut dyn Iterator<Item = (RecurrenceOptions, LeaderChart)>,
     budget: AdaptiveSearchLimits,
     diagnostics: &mut AdaptiveSearchDiagnostics,
     tried: &mut usize,

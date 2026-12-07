@@ -12,11 +12,20 @@ macro_rules! route_certificates {
         $accessor:ident: $view:ty, $bound:expr; )*) => {
         /// A route certificate, tagged in JSON by its theorem's snake-case name.
         /// Each report carries at most one; replay checks that it is its own theorem.
-        #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+        #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
         #[non_exhaustive]
         pub enum RouteCertificate {
             $($(#[$doc])* $variant($payload),)*
+        }
+
+        // Some certificates contain further theorem reports. Emit the recursive
+        // clone once instead of inlining every variant into each report clone.
+        impl Clone for RouteCertificate {
+            #[inline(never)]
+            fn clone(&self) -> Self {
+                match self { $(Self::$variant(certificate) => Self::$variant(certificate.clone()),)* }
+            }
         }
 
         impl RouteCertificate {

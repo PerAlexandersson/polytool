@@ -5,6 +5,10 @@
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 
+Clean development builds spend less time compiling procedural macros. Release
+binaries share the parallel recurrence search across candidate iterators and
+emit one copy of the recursive route-certificate clone.
+
 ### Breaking (Rust API)
 
 | Old | New |
