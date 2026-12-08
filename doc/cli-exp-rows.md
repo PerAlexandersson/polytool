@@ -193,7 +193,8 @@ marked coefficient signs: nonnegative through rank 3, no negative coefficient
   quadratic, cubic or quartic marked series; threshold-two big blocks; and
   exact `Phi(B_seed)` with `Phi(0)=0`, `(1-d*x)Phi'=a+b*x+lambda*Phi`, all
   four parameters nonnegative (including the original `d=0` ODE route);
-  powers `B_seed^(2^k)`; and `a*B_seed^2+c*B_seed^4` with `a,c>=0`.
+  PF polynomial substitutions `P(B_seed)-P(0)`, including every positive
+  integer power `B_seed^k`; and `a*B_seed^2+c*B_seed^4` with `a,c>=0`.
   Both unmarked and inner series must have structurally
   nonnegative coefficients, and the unchanged unmarked series must match
   the seed's hypotheses. These are Rust identity/hypothesis checks against
@@ -226,17 +227,36 @@ The paper obstruction source is
 [RealRooted #2415](https://github.com/PerAlexandersson/RealRooted/issues/2415).
 The exponential registry distinguishes evidence levels, so the optional
 `polynomial_substitution` spec accepts `seed` and ordinary `coefficients` of
-`P`. The paper route requires `A=z`, an admissible seed, and either positive
-leading coefficient with only real nonpositive zeros of `P`, or
-`P(x)-P(0)=a*x^2+b*x^3+c*x^4` with `a,b,c>=0`, checked exactly.
-Outside the proved faces below, it is labelled `paper_proof`, with status
-`paper_proof`, and cites the
+`P`. Route `pf_polynomial_substitution` checks that `P` has nonnegative
+coefficients and only real nonpositive zeros, using exact root counting.
+It applies with any fixed, structurally nonnegative unmarked series `A`
+for which the inner family already has a proof route. The inner marked
+series must also have structurally nonnegative coefficients. A nonnegative
+`A` alone does not establish the seed's real-rootedness.
+
+This route is `theorem_backed` when its seed is, and transfers consecutive
+directed weak interlacing only when the seed supplies that property.
+It cites `RealRooted.ExponentialRows.insertionRow_splits_polynomial_subst`
+and, for interlacing, `insertionRow_interl_polynomial_subst` in
+[SubstitutionPolynomial.lean at 2691f2efd](https://github.com/PerAlexandersson/RealRooted/blob/2691f2efdfdf662dbd4b58d4420f2ac6f5db48bd/RealRooted/ExponentialRows/SubstitutionPolynomial.lean).
+Repeated zeros and zeros at zero are allowed. In particular, arbitrary
+positive powers, such as `B_seed^3` and `B_seed^6`, have proved closure
+routes. For example:
+
+```sh
+polytool exp-rows --unmarked '2*z' --marked '(exp(z)-1)^3' --rows 0..=12 --check interlacing --json
+```
+
+The separate non-PF quartic closure
+`P(x)-P(0)=a*x^2+b*x^3+c*x^4`, `a,b,c>=0`, still requires `A=z` and
+an admissible seed. Outside the proved even-quartic face below, it remains
+labelled `paper_proof`, with status `paper_proof`, and cites the
 [unreviewed round-four argument](https://github.com/PerAlexandersson/RealRooted/issues/2415#issuecomment-7141592218).
-Arbitrary powers (for example `B_seed^3` and `B_seed^6`) and the full quartic
-`a*B_seed^2+b*B_seed^3+c*B_seed^4` remain paper-only closure cases. The general
-PF outer-polynomial route does not claim interlacing transfer. A primitive
-quartic seed at `A=z` still has its separate splitness theorem; this does not
-prove the full quartic substitution closure for arbitrary admissible seeds.
+For example `x^2+x^3+x^4` has nonreal zeros and keeps this lower evidence
+level; `x^2+3*x^3+x^4` is PF and uses the proved polynomial route.
+A primitive quartic seed at `A=z` still has its separate splitness theorem;
+this does not prove the full quartic substitution closure for arbitrary
+admissible seeds.
 
 The proved polynomial faces are recognized before the PF outer-polynomial
 test: `x^2+x^4` is not PF, but has the even-quartic closure theorem.
@@ -250,6 +270,8 @@ also retain their seed witness. The declarations are
 `insertionRow_interl_pow_two_pow`, `insertionRow_splits_even_quartic_subst`
 and `insertionRow_interl_even_quartic_subst` in
 [SubstitutionPowers.lean at b09ae7ff6](https://github.com/PerAlexandersson/RealRooted/blob/b09ae7ff6562bcaada3f998622737f7091feb9f3/RealRooted/ExponentialRows/SubstitutionPowers.lean).
+These specialized route identifiers are unchanged, including the zero-map
+case of the even-quartic theorem.
 
 The `rational_ode_substitution` specification takes the ODE fields plus
 `d`, and defines `(1-d*x)Phi'=a+b*x+lambda*Phi`, with zero constant term.
@@ -277,6 +299,19 @@ seed's evidence level: a paper-only premise keeps the resulting route at
 interlacing theorem and a seed route that supplies it. Quartic splitness
 alone does not establish this premise. These reports check symbolic identities
 and theorem hypotheses in Rust; they do not replay Lean proofs.
+
+The theorem flag `consecutive_weak_interlacing` uses Lean's zero-aware
+`Interl` relation, which permits a zero polynomial in either position.
+The finite `interlacing` entries retain the numerical checker's directed
+degree and zero conventions. For example, `A=0`, `B=z^3` gives `F_3=6t`
+and `F_4=0`: the theorem flag is true, while that finite pair has
+`forward=false` and `reverse=true`. A transferred theorem flag therefore
+does not imply `forward=true` for a pair containing a zero row.
+
+The JSON schema and fields remain unchanged. Complete-report `--verify`
+recomputes proof metadata, so reports saved before the PF polynomial route
+upgrade need to be regenerated from their recorded request; their earlier
+paper-only route metadata is not accepted as a current report.
 
 ## Finite-rank reference certificates
 

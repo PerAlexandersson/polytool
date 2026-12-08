@@ -8,6 +8,7 @@ const SUBSTITUTION:&str="https://github.com/PerAlexandersson/RealRooted/blob/mai
 const QUARTIC:&str="https://github.com/PerAlexandersson/RealRooted/blob/main/RealRooted/ExponentialRows/QuarticGrace.lean";
 const RATIONAL_SUBSTITUTION:&str="https://github.com/PerAlexandersson/RealRooted/blob/b09ae7ff6562bcaada3f998622737f7091feb9f3/RealRooted/ExponentialRows/SubstitutionRational.lean";
 const POWER_SUBSTITUTION:&str="https://github.com/PerAlexandersson/RealRooted/blob/b09ae7ff6562bcaada3f998622737f7091feb9f3/RealRooted/ExponentialRows/SubstitutionPowers.lean";
+const POLYNOMIAL_SUBSTITUTION:&str="https://github.com/PerAlexandersson/RealRooted/blob/2691f2efdfdf662dbd4b58d4420f2ac6f5db48bd/RealRooted/ExponentialRows/SubstitutionPolynomial.lean";
 const PAPER: &str = "https://github.com/PerAlexandersson/RealRooted/issues/2415";
 
 /// Evidence level; an exact finite certificate never becomes an all-rank theorem.
@@ -38,7 +39,10 @@ pub struct ExponentialRouteReport {
     pub references: Vec<String>,
     /// Seed/substitution chain; empty for primitive routes.
     pub premises: Vec<ExponentialRouteReport>,
-    /// Whether the route also transfers consecutive weak interlacing, at its evidence level.
+    /// Whether the route also transfers consecutive weak interlacing, at its evidence level,
+    /// in Lean's zero-aware `Interl` convention (zero is allowed in either position).
+    /// The finite [`ExponentialInterlacingResult`] checks retain the numerical directed-degree
+    /// and zero conventions; this flag does not assert their `forward` result on zero rows.
     pub consecutive_weak_interlacing: bool,
 }
 
@@ -135,8 +139,8 @@ fn with_substitution_premise(
     route
 }
 
-// These faces have closure theorems independent of the general PF outer
-// polynomial conjecture. In particular x^2+x^4 is not a PF polynomial.
+// Keep the existing specialized routes before the general PF outer-polynomial
+// theorem. In particular x^2+x^4 is not a PF polynomial.
 pub(super) fn polynomial_closure(p: &[Q]) -> Option<(&'static str, &'static str, &'static str)> {
     let degree = vec_poly::degree(p).unwrap_or(0);
     if degree.is_power_of_two()
@@ -382,6 +386,7 @@ fn substitution_route(
             .map(|c| rational(c))
             .collect::<Result<Vec<_>, _>>()?;
         let closure = polynomial_closure(&p);
+        let pf_polynomial = closure.is_none() && vec_poly::degree(&p).is_some() && pf(&p);
         let paper_quartic = vec_poly::degree(&p).is_some_and(|d| d <= 4)
             && p.iter().enumerate().skip(1).all(|(i, c)| {
                 if (2..=4).contains(&i) {
@@ -390,13 +395,14 @@ fn substitution_route(
                     c.is_zero()
                 }
             });
-        // The remaining round-four paper routes are restricted to A=z.
-        let admissible = if closure.is_some() {
+        // PF polynomial substitution keeps the arbitrary fixed unmarked series.
+        // The remaining non-PF quartic paper route is restricted to A=z.
+        let admissible = if closure.is_some() || pf_polynomial {
             nonnegative_series(&family.unmarked)?
         } else {
             singleton(&family.unmarked)? == Some(Q::one())
                 && vec_poly::degree(&p).is_some()
-                && (paper_quartic || pf(&p))
+                && paper_quartic
         };
         if !admissible || !nonnegative_series(seed)? {
             return Ok(None);
@@ -421,11 +427,25 @@ fn substitution_route(
             }
             return Ok(Some(with_substitution_premise(route, premise)));
         }
-        let hypotheses = if paper_quartic {
-            "P(x)-P(0)=a*x^2+b*x^3+c*x^4 with a,b,c>=0 checked exactly"
-        } else {
-            "P is nonzero with positive leading coefficient and only real nonpositive zeros (checked exactly using nonnegative coefficients and root counts)"
-        };
+        if pf_polynomial {
+            let mut route = proved(
+                "pf_polynomial_substitution",
+                "Exact P(B_seed)-P(0); P has nonnegative coefficients and only real nonpositive zeros, checked exactly. Nonnegative unmarked/seed coefficients checked structurally. All rows split by the seed route and PF polynomial substitution closure, with the unmarked series fixed and zero rows allowed. Rust identity/hypothesis recognition is not a Lean replay.",
+                POLYNOMIAL_SUBSTITUTION,
+                "RealRooted.ExponentialRows.insertionRow_splits_polynomial_subst",
+                interlacing,
+            );
+            if interlacing {
+                route.statement.push_str(
+                    " Transferred consecutive weak interlacing uses Lean's zero-aware Interl relation.",
+                );
+                route
+                    .references
+                    .push("RealRooted.ExponentialRows.insertionRow_interl_polynomial_subst".into());
+            }
+            return Ok(Some(with_substitution_premise(route, premise)));
+        }
+        let hypotheses = "P(x)-P(0)=a*x^2+b*x^3+c*x^4 with a,b,c>=0 checked exactly";
         return Ok(Some(ExponentialRouteReport {
             route:"polynomial_substitution_paper".into(),evidence:ExponentialEvidenceLevel::PaperProof,status:"paper_proof".into(),
             statement:format!("Paper proof route, not yet reviewed or formalized: A=z, exact P(B_seed)-P(0); {hypotheses}. All-rank splitness follows conditional on the cited paper argument. No Lean closure theorem or interlacing transfer is claimed."),
