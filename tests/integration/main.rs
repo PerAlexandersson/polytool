@@ -68,6 +68,7 @@ mod row_routes;
 mod symmetric_companion_lifts;
 mod theorem_report_wire;
 mod tnn_chain_polynomials;
+mod touchard_replay;
 mod veronese_section_lifts;
 mod veronese_section_lifts_v2;
 mod weyl_step_preserver;

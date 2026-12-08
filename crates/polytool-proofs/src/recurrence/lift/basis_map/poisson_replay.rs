@@ -214,7 +214,7 @@ fn check_output_budget(
     Ok(())
 }
 
-fn bivariate_json(poly: &Biv) -> BivarPolyJson {
+pub(super) fn bivariate_json(poly: &Biv) -> BivarPolyJson {
     BivarPolyJson {
         coeffs: poly
             .to_bivar()
@@ -356,16 +356,25 @@ fn lean_index_polynomial(values: &[Q]) -> String {
         .join(" + ")
 }
 
-fn lean_polynomial(poly: &Biv) -> String {
+pub(super) fn lean_polynomial(poly: &Biv) -> String {
+    lean_polynomial_with_powers(poly, false)
+}
+
+/// A uniform monomial presentation for exact basis-transform proofs.
+pub(super) fn lean_monomial_polynomial(poly: &Biv) -> String {
+    lean_polynomial_with_powers(poly, true)
+}
+
+fn lean_polynomial_with_powers(poly: &Biv, explicit_powers: bool) -> String {
     let mut terms = Vec::new();
     for degree in 0..=poly.variable_degree().unwrap_or(0) {
         let coefficient = lean_index_polynomial(&poly.variable_coefficient(degree));
         if coefficient.is_empty() {
             continue;
         }
-        terms.push(match degree {
-            0 => format!("C ({coefficient})"),
-            1 => format!("C ({coefficient}) * X"),
+        terms.push(match (explicit_powers, degree) {
+            (false, 0) => format!("C ({coefficient})"),
+            (false, 1) => format!("C ({coefficient}) * X"),
             _ => format!("C ({coefficient}) * X ^ {degree}"),
         });
     }
@@ -376,7 +385,7 @@ fn lean_polynomial(poly: &Biv) -> String {
     }
 }
 
-fn lean_expression_line(prefix: &str, expression: &str, continuation: usize) -> String {
+pub(super) fn lean_expression_line(prefix: &str, expression: &str, continuation: usize) -> String {
     let mut lines = Vec::new();
     let mut line = prefix.to_string();
     for token in expression.split_whitespace() {

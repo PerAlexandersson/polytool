@@ -1,0 +1,289 @@
+{
+  "schema": "polytool.touchard-replay.v1",
+  "basis": "touchard",
+  "source": {
+    "schema": "polytool.recurrence.v1",
+    "first_index": 0,
+    "initial_polynomials": [
+      [
+        "1"
+      ]
+    ],
+    "recurrence": {
+      "terms": [
+        {
+          "offset": 1,
+          "deriv_order": 0,
+          "sign": "none",
+          "coeff": {
+            "coeffs": [
+              [
+                "9/8",
+                "9/4",
+                "1/2",
+                "1"
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "target": {
+    "schema": "polytool.poisson-replay.v1",
+    "recurrence": {
+      "schema": "polytool.recurrence.v1",
+      "first_index": 0,
+      "initial_polynomials": [
+        [
+          "1"
+        ]
+      ],
+      "recurrence": {
+        "terms": [
+          {
+            "offset": 1,
+            "deriv_order": 0,
+            "sign": "none",
+            "coeff": {
+              "coeffs": [
+                [
+                  "9/8",
+                  "15/4",
+                  "7/2",
+                  "1"
+                ]
+              ]
+            }
+          },
+          {
+            "offset": 1,
+            "deriv_order": 1,
+            "sign": "none",
+            "coeff": {
+              "coeffs": [
+                [
+                  "0",
+                  "15/4",
+                  "7",
+                  "3"
+                ]
+              ]
+            }
+          },
+          {
+            "offset": 1,
+            "deriv_order": 2,
+            "sign": "none",
+            "coeff": {
+              "coeffs": [
+                [
+                  "0",
+                  "0",
+                  "7/2",
+                  "3"
+                ]
+              ]
+            }
+          },
+          {
+            "offset": 1,
+            "deriv_order": 3,
+            "sign": "none",
+            "coeff": {
+              "coeffs": [
+                [
+                  "0",
+                  "0",
+                  "0",
+                  "1"
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "parameter": "1",
+    "poisson_factor": {
+      "coeffs": [
+        [
+          "9/8",
+          "15/4",
+          "7/2",
+          "1"
+        ]
+      ]
+    },
+    "derivative_coefficients": [
+      {
+        "coeffs": [
+          [
+            "9/8",
+            "15/4",
+            "7/2",
+            "1"
+          ]
+        ]
+      },
+      {
+        "coeffs": [
+          [
+            "0",
+            "15/4",
+            "7",
+            "3"
+          ]
+        ]
+      },
+      {
+        "coeffs": [
+          [
+            "0",
+            "0",
+            "7/2",
+            "3"
+          ]
+        ]
+      },
+      {
+        "coeffs": [
+          [
+            "0",
+            "0",
+            "0",
+            "1"
+          ]
+        ]
+      }
+    ],
+    "replay_order": 3,
+    "coefficient_identities": [
+      {
+        "derivative_order": 0,
+        "factorial": "1",
+        "left_hand_side": {
+          "coeffs": [
+            [
+              "9/8",
+              "15/4",
+              "7/2",
+              "1"
+            ]
+          ]
+        },
+        "right_hand_side": {
+          "coeffs": [
+            [
+              "9/8",
+              "15/4",
+              "7/2",
+              "1"
+            ]
+          ]
+        }
+      },
+      {
+        "derivative_order": 1,
+        "factorial": "1",
+        "left_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "15/4",
+              "7",
+              "3"
+            ]
+          ]
+        },
+        "right_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "15/4",
+              "7",
+              "3"
+            ]
+          ]
+        }
+      },
+      {
+        "derivative_order": 2,
+        "factorial": "2",
+        "left_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "0",
+              "7",
+              "6"
+            ]
+          ]
+        },
+        "right_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "0",
+              "7",
+              "6"
+            ]
+          ]
+        }
+      },
+      {
+        "derivative_order": 3,
+        "factorial": "6",
+        "left_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "0",
+              "0",
+              "6"
+            ]
+          ]
+        },
+        "right_hand_side": {
+          "coeffs": [
+            [
+              "0",
+              "0",
+              "0",
+              "6"
+            ]
+          ]
+        }
+      }
+    ],
+    "lean_module": "RealRooted.Transforms.PoissonTransport",
+    "lean_identity_theorem": "RealRooted.Poisson.sum_mul_iterate_derivative_eq_starC",
+    "lean_certificate_type": "RealRooted.Poisson.RecurrenceCertificate",
+    "lean_source_revision": "12c92de88e88aa2b8aa497dc8fc456d92f145d4c",
+    "unresolved_obligations": [
+      "factor_pf: prove the Poisson factor is PF at every absolute target index where the recurrence applies",
+      "seed_pf: prove every supplied seed polynomial is PF",
+      "external_family_identification: prove that the recurrence and all supplied seeds define any externally claimed family"
+    ],
+    "lean_replay": "not_attempted"
+  },
+  "source_factor": {
+    "coeffs": [
+      [
+        "9/8",
+        "9/4",
+        "1/2",
+        "1"
+      ]
+    ]
+  },
+  "lean_module": "RealRooted.Transforms.TouchardTransport",
+  "lean_identity_theorem": "RealRooted.eq_basisTransform_touchard_of_factor_recurrence",
+  "lean_source_revision": "f85a6b5623d18fbcd9bb0f833c3bd9f7bad91000",
+  "unresolved_obligations": [
+    "factor_pf: prove the Poisson factor is PF at every absolute target index where the recurrence applies",
+    "seed_pf: prove every supplied seed polynomial is PF",
+    "external_family_identification: prove that the recurrence and all supplied seeds define any externally claimed family"
+  ],
+  "lean_replay": "not_attempted"
+}

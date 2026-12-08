@@ -21,7 +21,7 @@ pub const MAX_BASIS_MAP_ROWS: usize = 512;
 
 /// Rows replayed when a basis map is constructed (a check that the rule can
 /// be evaluated; not part of any proof).
-const CONSTRUCTION_ROWS: usize = 6;
+pub(super) const CONSTRUCTION_ROWS: usize = 6;
 
 /// The basis map `T_P : u^k -> P_k(t)` of a polynomial family `P`.
 ///

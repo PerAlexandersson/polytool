@@ -663,6 +663,68 @@ certificate is consumed by `rr_row_splits (certificate := cert)`; its
 diagnostic variant prints a replayable call. This library export does not
 change the automatic proof-discovery search or infer an unknown parameter.
 
+### Touchard product recurrence export
+
+`export_touchard_replay(&source, &target)` checks two independently supplied
+recurrences. The source must have a homogeneous single-lag product rule with
+unit leading coefficient:
+
+```text
+P_n(X) = g(n, X) P_(n-1)(X).
+```
+
+The target may be an expanded differential rule. The exporter first recognizes
+it with the Poisson exporter at parameter one and then checks its full factor
+identity `F(n, X) = S(g(n, X))`, where `S(X^k) = T_k(X)` is the Touchard basis
+transform. Coefficients are exact rational polynomials in the absolute target
+index `n` and `X`. Repeated source terms are added before comparison. The
+Touchard rows come from the canonical recurrence `T_0 = 1`,
+`T_(k+1) = X (T_k + T_k')`, through the existing basis-map routines.
+
+Both records must start at zero and provide the same number of seeds,
+between one and 64. Every target seed must be the exact Touchard image of
+the corresponding source seed, including any exceptional prefix before the
+recurrence starts. Comparing a finite sample of later rows is not used as
+evidence. Before either input is parsed, the exporter bounds the aggregate
+rectangularized coefficient arrays, including zero padding, denominators,
+inhomogeneous terms and seeds. The aggregate output and temporary basis table
+are checked separately against the same
+`MAX_TOUCHARD_REPLAY_COEFFICIENT_CELLS = 20_000` bound; the nested Poisson export
+also retains its existing bound. These checks precede dense basis generation.
+
+The `polytool.touchard-replay.v1` record contains the canonical `source`,
+`source_factor`, basis identifier `touchard`, and the existing Poisson export
+as `target`. This nested record owns the target recurrence, seeds and all
+factorial identities. The outer record adds the Touchard transport API module,
+theorem and source revision. Its PF and external-family obligations are copied
+from the target's canonical obligations, and both replay statuses remain
+`not_attempted`. `verify()` reconstructs the complete record and rejects
+altered factors, seeds, provenance, obligations or replay claims.
+
+`to_lean("ExampleNamespace")` renders the independent differential target in
+`ExampleNamespace.Target`, followed by the independent product source. It
+proves each needed Touchard basis row from the preceding row, then the factor
+identity and every seed identity, and invokes
+`RealRooted.eq_basisTransform_touchard_of_factor_recurrence` from
+`RealRooted.Transforms.TouchardTransport` to identify every row. The target's
+conditional PF certificate can then be consumed by
+`rr_row_splits (certificate := cert)` as before.
+
+The mathematical assumption is PF of each transformed factor `S(g_n)` and
+each transformed seed. The source factors and source rows need not be PF.
+The example uses
+`g(X) = (X + 1/2)(X^2 + 9/4)`, whose nonreal roots are harmless because
+`S(g)(X) = (X + 1/2)(X + 3/2)^2` is PF:
+
+```sh
+cargo run --locked -p polytool --features examples --example touchard_replay -- --json
+cargo run --locked -p polytool --features examples --example touchard_replay
+```
+
+The exact fixtures are `tests/fixtures/lean-replay/touchard_cubic.json` and
+`tests/fixtures/lean-replay/touchard_cubic.lean`. Source generation does not
+run Lean or identify either recurrence with an external combinatorial family.
+
 ## Library and MCP
 
 The library entry point is

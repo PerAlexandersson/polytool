@@ -363,8 +363,9 @@
 //! `riordan` (the index-side transport), `certify` (identity, root
 //! location, summary), `library`, `search`, `forward`,
 //! `reverse_hermite_replay` (a finite structural export for reverse-Hermite
-//! recurrence transport), and `poisson_replay` (complete coefficient
-//! identities and conditional Poisson recurrence certificates).
+//! recurrence transport), `poisson_replay` (complete coefficient identities
+//! and conditional Poisson recurrence certificates) and `touchard_replay`
+//! (exact Touchard transport from product recurrences to Poisson recurrences).
 
 mod even_derivative;
 pub use even_derivative::{
@@ -396,6 +397,7 @@ mod library;
 mod poisson_replay;
 mod reverse_hermite_replay;
 mod search;
+mod touchard_replay;
 pub use forward::{
     apply_basis_map_to_family, BasisMapImage, BasisMapImageConstruction, BasisMapImageOptions,
     BASIS_MAP_IMAGE_SCHEMA,
@@ -412,6 +414,10 @@ pub use reverse_hermite_replay::{
 pub use search::{
     find_basis_map_lifts, BasisMapLiftRejection, BasisMapLiftReport, BasisMapLiftSearchOptions,
     BASIS_MAP_LIFTS_SCHEMA,
+};
+pub use touchard_replay::{
+    export_touchard_replay, TouchardReplayExport, MAX_TOUCHARD_REPLAY_COEFFICIENT_CELLS,
+    TOUCHARD_REPLAY_SCHEMA,
 };
 
 pub(in crate::recurrence::lift) use certify::reverse_hermite_from_parent;

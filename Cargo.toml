@@ -211,6 +211,10 @@ name = "symmetric_companion_lifts"
 required-features = ["examples"]
 
 [[example]]
+name = "touchard_replay"
+required-features = ["examples"]
+
+[[example]]
 name = "veronese_section_lifts"
 required-features = ["examples"]
 

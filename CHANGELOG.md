@@ -31,6 +31,15 @@ record and Lean renderer keep the whole seed prefix, the separate factor and
 seed PF obligations, and `lean_replay: "not_attempted"`; the generated Lean
 builds a conditional `RealRooted.Poisson.RecurrenceCertificate`.
 
+`export_touchard_replay` identifies an independent product recurrence
+`P_n = g(n, X) P_(n-1)` with an independent differential recurrence through the
+Touchard basis: it recognizes the target with the Poisson exporter at parameter
+one, compares the complete factor `S(g)` and every prefix seed, and exports an
+all-index Lean identity through
+`RealRooted.eq_basisTransform_touchard_of_factor_recurrence`. PF obligations stay
+on the transformed factors and seeds, so the source factors may have nonreal
+zeros; the export keeps `lean_replay: "not_attempted"`.
+
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 
