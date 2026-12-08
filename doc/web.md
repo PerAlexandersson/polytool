@@ -13,6 +13,12 @@ primary button with the status line beside it. Routes have the form
 `#workflow` hashes still work. Choosing an example runs the Properties or
 Decomposition tab at once; Ctrl+Enter runs the active tab.
 
+The **Index of the first input row** setting defaults to 1. Properties,
+Decomposition, recurrence searches and transforms of the entered rows use this
+index. A link such as `?firstIndex=0#polynomial-sequence/recurrence` restores
+the setting. Bundled families, recurrence JSON and imported reports use the
+indices recorded in their sources. OEIS searches use the sequence values.
+
 Every result starts with a verdict line and its evidence label, then the
 formula or table, then actions; code, JSON, bounds and long sections are
 collapsed. When the input changes, results computed from the old input are

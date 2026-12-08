@@ -1,3 +1,16 @@
+const firstIndexInput = document.getElementById('firstIndex');
+function restoreLinkedFirstIndex() {
+  const previous = firstIndexInput.value;
+  firstIndexInput.value = new URL(location.href).searchParams.get('firstIndex') ?? firstIndexInput.defaultValue;
+  if (!firstIndexInput.validity.valid) firstIndexInput.value = firstIndexInput.defaultValue;
+  return firstIndexInput.value !== previous;
+}
+restoreLinkedFirstIndex();
+window.addEventListener('popstate', () => {
+  if (restoreLinkedFirstIndex()) firstInputIndexChanged();
+});
+firstIndexInput.addEventListener('input', firstInputIndexChanged);
+
 const inputElement = document.getElementById('input');
 inputElement.addEventListener('input', spaceMainInputChanged);
 inputElement.addEventListener('input', transformMainInputChanged);

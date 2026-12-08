@@ -61,7 +61,7 @@ test('comparison selection changes exported formula and preserves checked domain
   const slot = {};
   const candidate = (lag, derivative, first) => ({
     recurrence: `candidate-${lag}-${derivative}`, latex: 'P(n)',
-    recurrence_json: {schema: 'polytool.recurrence.v1', initial_polynomials: Array(first - 1).fill(['1'])},
+    recurrence_json: {schema: 'polytool.recurrence.v1', first_index: 0, initial_polynomials: Array(first - 1).fill(['1'])},
     complexity: {rec_len: lag, diff_deg: derivative, var_deg: 2, idx_deg: 1,
       denom_var_deg: 0, denom_idx_deg: 1},
     first_checked_index: first, last_checked_index: 20,
@@ -105,6 +105,7 @@ test('comparison selection changes exported formula and preserves checked domain
   assert.equal(JSON.parse(sandbox.window._lastRecJson).initial_polynomials.length, 1);
   sandbox.copyRecurrenceMenu({});
   assert.equal(JSON.parse(copied).status, 'budget_exhausted');
+  assert.match(displayed, /Rows are indexed from 0/);
   report.representations[1].singular_checked_indices = [5];
   sandbox.renderRecurrenceMenu(1);
   assert.match(displayed, /undefined at checked indices 5/);

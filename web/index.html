@@ -7,9 +7,9 @@
 <meta name="author" content="Per Alexandersson">
 <meta name="description" content="Examine polynomial zeros and gamma expansions, identify integer sequences, discover recurrences, and extend polynomial sequences in your browser.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="vendor/katex-0.16.9/katex.min.css?v=20261206b">
-<script defer src="vendor/katex-0.16.9/katex.min.js?v=20261206b"></script>
-<link rel="stylesheet" href="app.css?v=20261206b">
+<link rel="stylesheet" href="vendor/katex-0.16.9/katex.min.css?v=20261207a">
+<script defer src="vendor/katex-0.16.9/katex.min.js?v=20261207a"></script>
+<link rel="stylesheet" href="app.css?v=20261207a">
 </head>
 <body>
 
@@ -124,6 +124,11 @@
 </div>
 <p class="notice notice-info" id="inputUseNotice" hidden><span id="inputUseText"></span> <button type="button" class="button button-small" onclick="useInputForActiveTool()">Use this input</button></p>
 <div class="input-meta">
+  <div class="field field-inline" id="firstIndexField">
+    <label for="firstIndex">Index of the first input row</label>
+    <input id="firstIndex" type="number" value="1" min="0" max="1000000" required>
+    <button type="button" class="help-tip" aria-label="Help: Index of the first input row"><span class="tip" hidden>Use the index from your source. For example, enter 0 when the first row is P₀. Each following row increases the index by one.</span></button>
+  </div>
   <span class="input-formats">Accepted formats <button type="button" class="help-tip" aria-label="Help: Accepted input formats"><span class="tip" hidden id="inputFormatsText"></span></button></span>
   <span class="input-summary" id="inputSummary" aria-live="polite"></span>
   <button type="button" class="button button-small" onclick="clearInput()">Clear</button>
@@ -286,10 +291,6 @@
               <option value="2">Second derivative · P″</option><option value="3">Third derivative · P‴</option>
             </select>
           </div>
-          <div class="field" id="spaceOriginField">
-            <label for="spaceOrigin">Index of the first input row</label>
-            <input id="spaceOrigin" type="number" value="1" min="0" max="1000000" oninput="spaceControlsChanged()">
-          </div>
         </div>
         <details id="spaceCoefficientOptions" class="disclosure">
           <summary>Coefficient bounds</summary>
@@ -364,10 +365,6 @@
         <div class="field" id="transformRowCountField">
           <label for="transformRowCount">Rows to generate</label>
           <input id="transformRowCount" type="number" value="8" min="1" max="64" oninput="transformControlsChanged()">
-        </div>
-        <div class="field" id="transformOriginField" hidden>
-          <label for="transformOrigin">Index of the first input row</label>
-          <input id="transformOrigin" type="number" value="1" min="0" max="1000000" oninput="transformControlsChanged()">
         </div>
       </div>
       <p class="field-note" id="transformOeisName"></p>
@@ -614,16 +611,16 @@
   Source code: <a href="https://github.com/PerAlexandersson/polytool">polytool</a>.
 </footer>
 
-<script src="pkg/polytool_web.js?v=20261206b"></script>
-<script src="js/config.js?v=20261206b"></script>
-<script src="js/sequence-catalog.js?v=20261206b"></script>
-<script src="js/common.js?v=20261206b"></script>
-<script src="js/ui.js?v=20261206b"></script>
-<script src="js/properties.js?v=20261206b"></script>
-<script src="js/recurrence.js?v=20261206b"></script>
-<script src="js/reports.js?v=20261206b"></script>
-<script src="js/transform.js?v=20261206b"></script>
-<script src="js/oeis.js?v=20261206b"></script>
-<script src="js/main.js?v=20261206b"></script>
+<script src="pkg/polytool_web.js?v=20261207a"></script>
+<script src="js/config.js?v=20261207a"></script>
+<script src="js/sequence-catalog.js?v=20261207a"></script>
+<script src="js/common.js?v=20261207a"></script>
+<script src="js/ui.js?v=20261207a"></script>
+<script src="js/properties.js?v=20261207a"></script>
+<script src="js/recurrence.js?v=20261207a"></script>
+<script src="js/reports.js?v=20261207a"></script>
+<script src="js/transform.js?v=20261207a"></script>
+<script src="js/oeis.js?v=20261207a"></script>
+<script src="js/main.js?v=20261207a"></script>
 </body>
 </html>

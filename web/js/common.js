@@ -467,9 +467,9 @@ function previewRecurrenceExtension(sourceRows) {
   let previewRows = data.polynomials.slice(sourceRows);
   let preview = previewRows.map(row => row.join(', ')).join('\n');
   if (activeWorkflow === 'integer-sequence') preview = previewRows.map(row => row[0]).join(', ');
-  const note = data.integral
-    ? 'Generated ' + additional + ' new row' + (additional === 1 ? '' : 's') + ' exactly.'
-    : 'The recurrence generated rational coefficients. They can be copied, but the current input accepts integer coefficients only.';
+  const range = indexRangeText(data.first_index + sourceRows, data.first_index + totalRows - 1);
+  let note = 'Generated ' + additional + ' new row' + (additional === 1 ? '' : 's') + ' exactly ' + range + '.';
+  if (!data.integral) note += ' The rows have rational coefficients. They can be copied, but the input accepts integer coefficients only.';
   slot.innerHTML = '<div class="recurrence-note">' + esc(note) + '</div>' +
     '<pre class="recurrence-code extension-preview" tabindex="0" role="region" aria-label="New rows">' + esc(preview) + '</pre>' +
     '<div class="extension-controls">' +
@@ -486,6 +486,11 @@ function useGeneratedRows() {
   const data = window._lastGeneratedRows;
   if (!data || !data.integral) return;
   const text = generatedRowsText(data, window._lastGeneratedWorkflow);
+  const field = document.getElementById('firstIndex');
+  if (Number(field.value) !== data.first_index || !field.validity.valid) {
+    field.value = String(data.first_index);
+    field.dispatchEvent(new Event('input'));
+  }
   setInputText(text);
   setStatus('Extended sequence moved into the input; you can analyze it or search again.');
 }
@@ -532,7 +537,7 @@ async function run(action) {
     switch (action) {
       case 'properties': renderProperties(text); break;
       case 'decomposition': renderDecompositions(text); break;
-      case 'recurrence': startRecurrence(text); break;
+      case 'recurrence': startRecurrence(text, spaces ? undefined : readFirstInputIndex()); break;
       case 'oeis': await runOeis(); break;
     }
     // Rows that cannot be read are listed in the result; the status says so too.
