@@ -14,6 +14,15 @@ honoured. `real-rooted --json` reports `real_rooted_from_index`, and recurrence
 exports with `--lean-theorems` (MCP `lean_theorems`) report the same index and
 append `Splits` and nonzero theorem statements.
 
+`export_reverse_hermite_replay` exports two independently defined two-lag
+recurrences intertwined by the reverse-Hermite map (exact lag coefficients and
+every seed) together with Lean source that applies
+`RealRooted.eq_reverseHermiteTransform_of_lag_two`; the A261139 -> A261318
+example and fixtures exercise it. The export does not run Lean and keeps
+`lean_replay: "not_attempted"`. The Narayana basis-map theorem now cites the
+current RealRooted declaration `IsPFPolynomial.narayanaTransform`, which changes
+five discovery-report fingerprints in that string only.
+
 The libraries, CLI, MCP, web and Python now share a Cargo workspace and lockfile.
 Select packages with `-p`. Fuzzing retains its own lockfile.
 

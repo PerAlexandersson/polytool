@@ -199,6 +199,10 @@ name = "recurrence_spaces"
 required-features = ["examples"]
 
 [[example]]
+name = "reverse_hermite_replay"
+required-features = ["examples"]
+
+[[example]]
 name = "symmetric_companion_lifts"
 required-features = ["examples"]
 

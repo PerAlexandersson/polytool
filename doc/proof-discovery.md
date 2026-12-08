@@ -530,6 +530,64 @@ The existing theorem reports retain their paper references and applicable
 Lean declaration names. No theorem is labeled Lean-replayed merely because
 its general step appears in the formal library.
 
+### Reverse-Hermite recurrence export
+
+`export_reverse_hermite_replay(&source, &target)` is a small library adapter
+for two independently defined recurrence sequences. It accepts homogeneous
+unit-leader rules starting at index zero with the same seed count `B >= 2`,
+and checks each of the two lag operators in full exact arithmetic:
+
+```text
+source: a_j(n) (X + X D) + b_j(n)
+target: a_j(n) (X + 2 X D) + b_j(n),     j = 1, 2.
+```
+
+Here `n` is the absolute target index and `D` is differentiation in `X`.
+Missing lags are zero. Coefficients may be arbitrary rational polynomials in
+`n`, and repeated terms are added before comparison. This is a symbolic
+coefficient comparison; agreement on finitely many generated rows cannot
+make an incompatible operator pass. Every one of the `B` seeds is checked
+against the exact reverse-Hermite basis
+`H_k(X) = sum_j k!/(2^j j! (k-2j)!) X^(k-j)`.
+
+The result has schema `polytool.reverse-hermite-replay.v1`. It records the
+ordinary source and target recurrence records, two `lag_coefficients`
+entries (lag one, then lag two, each with ascending `multiplication` and
+`constant` coefficients), and `lean_replay: "not_attempted"`. `verify()`
+repeats all structural and seed checks and rejects altered coefficients,
+derived fields or a claimed Lean replay. It does not call the basis-map
+Ore-division verifier: the general derivative transport needed by that
+verifier remains outside its supported class.
+
+`export.to_lean("ExampleNamespace")` generates two independent recursive
+Lean definitions, a finite seed proof and an application of
+`RealRooted.eq_reverseHermiteTransform_of_lag_two`. It imports
+`RealRooted.Transforms.ReverseHermiteTransport`, supplied by
+[RealRooted #2697](https://github.com/PerAlexandersson/RealRooted/pull/2697).
+The generated source requires a checkout containing that transport API.
+The recurrence tail starts
+at `B`, while the theorem's shift is `B-2`; its seed hypothesis also covers
+every earlier exceptional row. The output contains no proof holes, but it
+must still be compiled in a RealRooted checkout with that module. Exporting
+source text leaves the replay status at `not_attempted`.
+
+The first fixture uses the catalog definitions of A261139 and A261318:
+source seeds `1, 0, X^2`, target seeds `1, 0, X + X^2`, and lag coefficients
+`(a_1,b_1)=(1,-2)`, `(a_2,b_2)=(1,-1)`. To reproduce the finite record and
+Lean source:
+
+```sh
+cargo run --locked -p polytool --features examples --example reverse_hermite_replay -- --json
+cargo run --locked -p polytool --features examples --example reverse_hermite_replay
+```
+
+The fixtures are `tests/fixtures/lean-replay/a261318.json` and
+`tests/fixtures/lean-replay/a261318.lean`. An exported identity concerns the
+recurrence-defined sequences. Identifying a sequence with an external
+family, supplying a source PF proof and using the preserving-transform
+theorem are separate formal obligations. This adapter does not change
+proof-discovery results or promote a finite fit to a proof.
+
 ## Library and MCP
 
 The library entry point is

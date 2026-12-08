@@ -134,7 +134,7 @@
 //!   (RealRooted `narayanaPolynomial_deriv_lag_rec` for `k >= 2`;
 //!   `narayanaPolynomial_one` gives `N_(1,m) = 1 + t`, which the rule
 //!   produces at `k = 1`).  Theorem (Mao and Wang, Theorem 1; RealRooted
-//!   `narayanaTransformPreservesPF`): every PF input has a PF image.  So
+//!   `IsPFPolynomial.narayanaTransform`): every PF input has a PF image.  So
 //!   the conclusion is `(-inf, 0] -> (-inf, 0]` (a negative leading
 //!   coefficient only changes the sign).
 //! - **Eulerian** `A°`: `u^0 -> 1`, `u^k -> t A_k(t)` with the Eulerian
@@ -361,7 +361,9 @@
 //! Riordan transport), `published` (the canonical
 //! published families and their recognition), `transport` (`Phi`),
 //! `riordan` (the index-side transport), `certify` (identity, root
-//! location, summary), `library`, `search` and `forward`.
+//! location, summary), `library`, `search`, `forward` and
+//! `reverse_hermite_replay` (a finite structural export for reverse-Hermite
+//! recurrence transport).
 
 mod even_derivative;
 pub use even_derivative::{
@@ -390,12 +392,17 @@ pub use certify::{
 };
 mod forward;
 mod library;
+mod reverse_hermite_replay;
 mod search;
 pub use forward::{
     apply_basis_map_to_family, BasisMapImage, BasisMapImageConstruction, BasisMapImageOptions,
     BASIS_MAP_IMAGE_SCHEMA,
 };
 pub use library::{BasisMapLibrary, BasisMapLibraryEntry, BasisMapLibraryOptions};
+pub use reverse_hermite_replay::{
+    export_reverse_hermite_replay, ReverseHermiteLagCoefficients, ReverseHermiteReplayExport,
+    REVERSE_HERMITE_REPLAY_SCHEMA,
+};
 pub use search::{
     find_basis_map_lifts, BasisMapLiftRejection, BasisMapLiftReport, BasisMapLiftSearchOptions,
     BASIS_MAP_LIFTS_SCHEMA,
