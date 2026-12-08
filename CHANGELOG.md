@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+The web app lets you choose the first input index for row tables, recurrence
+formulas and exports, and row-based transforms. Links preserve the index.
+
 The MCP server now uses rmcp 3.11.0, which fixes RUSTSEC-2026-0462 and
 generates tool output schemas from the serialized responses.
 
