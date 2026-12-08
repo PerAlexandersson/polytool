@@ -232,17 +232,20 @@ pub fn check_exponential_rows(
         ))
     };
     if request.check == ExponentialRowCheck::FirstFailure {
-        let search = ordered_first_success(input, 0, WorkEstimate::heavy(), |(index, row), _| {
-            let p = clear_row_denominators(&row).0;
-            let rooted = is_real_rooted_bigint_coeffs(&p);
-            let record = describe_row(index, &row, Some(rooted))
-                .map(|(row, certificates)| (row, certificates, (!rooted).then_some(p)));
-            if !rooted || record.is_err() {
-                ItemOutcome::Success(record)
-            } else {
-                ItemOutcome::Failure(record)
-            }
-        });
+        // Limit speculative root checks beyond a counterexample to one batch of workers.
+        let window = exact_algebra::parallel::region_thread_count();
+        let search =
+            ordered_first_success(input, window, WorkEstimate::heavy(), |(index, row), _| {
+                let p = clear_row_denominators(&row).0;
+                let rooted = is_real_rooted_bigint_coeffs(&p);
+                let record = describe_row(index, &row, Some(rooted))
+                    .map(|(row, certificates)| (row, certificates, (!rooted).then_some(p)));
+                if !rooted || record.is_err() {
+                    ItemOutcome::Success(record)
+                } else {
+                    ItemOutcome::Failure(record)
+                }
+            });
         for record in search.records {
             let (row, certificates, counterexample) = record?;
             if let Some(p) = counterexample {
