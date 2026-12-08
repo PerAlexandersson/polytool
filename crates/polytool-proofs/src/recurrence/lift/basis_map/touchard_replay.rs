@@ -312,15 +312,17 @@ pub fn export_touchard_replay(
     })
 }
 
+// Quote each tactic separately so `apply` cannot consume the following `intro`
+// as part of its term. The evaluation point has an explicit, stable binder.
 fn lean_normalize(initial: &str) -> String {
     format!(
         "  run_tac do\n\
          \x20   Lean.Elab.Tactic.evalTactic (← `(tactic|\n\
          {}))\n\
          \x20   unless (← Lean.Elab.Tactic.getGoals).isEmpty do\n\
+         \x20     Lean.Elab.Tactic.evalTactic (← `(tactic| apply Polynomial.funext))\n\
+         \x20     Lean.Elab.Tactic.evalTactic (← `(tactic| intro x))\n\
          \x20     Lean.Elab.Tactic.evalTactic (← `(tactic|\n\
-         \x20       apply Polynomial.funext\n\
-         \x20       intro x\n\
          \x20       norm_num [derivative_add, derivative_mul, derivative_C, derivative_X,\n\
          \x20         derivative_pow, eval_add, eval_mul, eval_pow, eval_C, eval_X]))\n\
          \x20   unless (← Lean.Elab.Tactic.getGoals).isEmpty do\n\
@@ -532,7 +534,7 @@ impl TouchardReplayExport {
                  \x20   (fun m => factor_eq_touchard (m + {count}))\n\
                  \x20   (fun i hi => seed_identity i (by lia)) ?_ ?_ n\n\
                  \x20 · intro m\n\
-                 \x20   simp only [source, Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]\n\
+                 \x20   simp only [source, Nat.add_comm, Nat.add_assoc]\n\
                  \x20 · intro m\n\
                  \x20   simpa [Target.rows, Target.parameter, Nat.add_comm, Nat.add_left_comm,\n\
                  \x20     Nat.add_assoc] using\n\
