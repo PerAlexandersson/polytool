@@ -29,7 +29,7 @@ function build(propertiesOutput, options = {}) {
   const nonInterlacing = options.nonInterlacing || [];
   const context = vm.createContext({
     BigInt, window: {},
-    document: {getElementById: () => null, querySelectorAll: () => []},
+    document: {getElementById: id => id === 'firstIndex' ? {validity: {valid: true}, valueAsNumber: options.firstIndex ?? 1} : null, querySelectorAll: () => []},
     performance: {now: () => 0},
     check_properties: () => JSON.stringify(propertiesOutput),
     check_interlacing_pair: (earlier, later) => JSON.stringify({strict: !nonInterlacing.includes(later), weak: false}),
@@ -102,6 +102,19 @@ test('a row that cannot be parsed gives an error verdict and an error status', (
   assert.match(statuses[0].text, /^1 of 3 rows could not be parsed/);
 });
 
+test('the chosen index labels rows, parse errors and exceptions without shifting predecessor checks', () => {
+  const rows = [...eulerian, {error: 'bad'}];
+  rows[2] = {...rows[2], real_rooted: false};
+  const {context, results} = build(rows, {firstIndex: 0, nonInterlacing: [JSON.stringify(rows[2].coefficients)]});
+  context.renderProperties('input');
+  assert.deepEqual([...results[0].matchAll(/<td class="idx">(\d+)</g)].map(m => Number(m[1])), [0, 1, 2, 3]);
+  const text = visibleText(results[0]);
+  assert.match(text, /first at row 3/);
+  assert.match(text, /real-rooted; first exception at row 2/);
+  assert.match(text, /interlace their predecessor; first exception at row 2/);
+  assert.match(text, /no predecessor/);
+});
+
 test('a sequence with no real-rooted row says so', () => {
   const bad = {real_rooted: false, ultra_log_concave: false, log_concave: false};
   const {context, results} = build([row('1 + t^2', ['1', '0', '1'], bad), row('1 + 2t^2', ['1', '0', '2'], bad)]);
@@ -123,7 +136,7 @@ test('no two- or three-letter code is visible in Properties or Decomposition res
     a_real_rooted: true, b_real_rooted: false, b_interlaces_a: true, alternatingly_increasing: false,
     r_interlaces_f: true,
   };
-  const decomp = build([row('1', ['1'])], {decompositions: [decomposed, {...decomposed, a_real_rooted: false}, {error: 'bad'}]});
+  const decomp = build([row('1', ['1'])], {firstIndex: 7, decompositions: [decomposed, {...decomposed, a_real_rooted: false}, {error: 'bad'}]});
   decomp.context.renderDecompositions('input');
   for (const view of ['core', 'companion', 'magic']) {
     decomp.context.setDecompView(view);
@@ -131,6 +144,7 @@ test('no two- or three-letter code is visible in Properties or Decomposition res
   assert.equal(decomp.results.length, 4);
   for (const html of decomp.results) {
     assert.doesNotMatch(visibleText(html), SHORT_CODES);
+    assert.deepEqual([...html.matchAll(/<td class="idx">(\d+)</g)].map(m => Number(m[1])), [7, 8, 9]);
     assert.match(html, /<th>Degree/);
   }
   const core = decomp.results[0];
@@ -209,7 +223,7 @@ test('table polynomials hide the symbols and offer a spoken form; headers and ba
   context.renderProperties('input');
   const html = results[0];
   assert.match(html, /<span aria-hidden="true">1 \+ 4t \+ t<sup>2<\/sup><\/span><span class="visually-hidden">1 plus 4 t plus t to the power 2<\/span>/);
-  assert.match(html, /<th scope="col">n<span class="visually-hidden"> \(row number\)<\/span><\/th>/);
+  assert.match(html, /<th scope="col">n<span class="visually-hidden"> \(index\)<\/span><\/th>/);
   assert.match(html, /<th scope="col">Interlacing <button type="button" class="help-tip" aria-label="Help: Interlacing">/);
   assert.match(html, /visually-hidden">interlaces the previous polynomial \(1 before it\): yes</);
   assert.match(html, /visually-hidden">real-rooted: yes</);

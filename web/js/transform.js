@@ -190,7 +190,7 @@ function buildTransformRequest() {
     if (!parsed.length) throw new Error('Enter polynomial rows above, or choose a bundled family.');
     if (parsed.length > 256) throw new Error('At most 256 rows can be transformed.');
     request.rows = parsed.map(row => row.coefficients);
-    request.row_origin = readTransformInteger('transformOrigin', 0, 1000000);
+    request.row_origin = readFirstInputIndex();
   }
   if (searching) {
     buildRepresentationFields(request);
@@ -302,7 +302,6 @@ function updateTransformControls() {
   document.getElementById('transformOeisField').hidden = source !== 'oeis';
   document.getElementById('transformRecurrenceField').hidden = source !== 'recurrence';
   document.getElementById('transformRowCountField').hidden = source === 'rows';
-  document.getElementById('transformOriginField').hidden = source !== 'rows';
   const rootBox = document.getElementById('transformRootDomain');
   document.getElementById('transformIntervalFields').hidden = !rootBox.checked;
   document.getElementById('transformKindHelp').textContent = TRANSFORM_KIND_HELP[kind] || '';

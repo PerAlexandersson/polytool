@@ -50,7 +50,7 @@ function renderRecurrenceMenu(selected, fromChoice) {
       recurrenceCopyGroupHtml([['plain', 'Plain text'], ['latex', 'LaTeX'], ['json', 'JSON']]) +
       (canExtend ? recurrenceNextGroupHtml(true, false) : '') +
       '<details class="disclosure"><summary>Search details</summary><div class="recurrence-note">' + esc(
-        'Rows are indexed from 1. ' + item.fit_polynomials + ' fit rows; ' +
+        'Rows are indexed from ' + esc(item.recurrence_json.first_index) + '. ' + item.fit_polynomials + ' fit rows; ' +
         item.verification_polynomials + ' held-out rows. Denominator t / n degrees: ' +
         c.denom_var_deg + ' / ' + c.denom_idx_deg + '.'
       ) + '</div></details>';
@@ -179,7 +179,7 @@ function buildGuidedSpaceRequest() {
     if (errors.length) throw new Error(errors.join('; '));
     if (!parsed.length) throw new Error('Enter polynomial rows above, or choose an example.');
     request.rows = parsed.map(row => row.coefficients);
-    request.row_origin = readSpaceInteger('spaceOrigin', 0, 1000000);
+    request.row_origin = readFirstInputIndex();
     request.domain_start = request.row_origin;
   }
   delete request.coefficient_rescaling;
@@ -208,7 +208,6 @@ function updateSpaceControls() {
   const custom = mode === 'custom';
   const integer = activeWorkflow === 'integer-sequence';
   document.getElementById('spaceGuided').hidden = custom;
-  document.getElementById('spaceOriginField').hidden = mode !== 'rows';
   document.getElementById('spaceRescalingField').hidden = !SPACE_RESCALING_SOURCES.includes(mode);
   document.getElementById('spaceAutomaticLabel').hidden = mode === 'rows' || integer;
   document.getElementById('spaceDerivative').disabled = integer;
@@ -400,13 +399,14 @@ function createWorker() {
         }
         const finder = e.data.representations
           ? wasm_bindgen.find_recurrence_representations : wasm_bindgen.find_recurrence;
-        const result = finder(
+        const args = [
           e.data.input, e.data.max_rec_len, e.data.max_var_deg,
           e.data.max_idx_deg, e.data.max_diff_deg,
           e.data.try_inhomogeneous, e.data.try_denominator,
-          e.data.try_alternating_sign, e.data.max_candidates,
-          e.data.max_denom_var_deg, e.data.max_denom_idx_deg
-        );
+          e.data.try_alternating_sign,
+        ];
+        if (e.data.representations) args.push(e.data.max_candidates, e.data.max_denom_var_deg, e.data.max_denom_idx_deg);
+        const result = finder(...args, e.data.first_index);
         postMessage({type: 'result', data: result});
       }
     };
@@ -415,7 +415,7 @@ function createWorker() {
   return new Worker(URL.createObjectURL(blob));
 }
 
-function startRecurrence(text) {
+function startRecurrence(text, firstIndex) {
   if (recurrenceRunning) return;
   recurrenceRunning = true;
   window._recurrenceSpaces = null;
@@ -431,6 +431,7 @@ function startRecurrence(text) {
   };
   const params = {
     type: 'find_recurrence',
+    first_index: firstIndex,
     spaces: document.querySelector('input[name="searchMode"][value="spaces"]').checked,
     representations: document.querySelector('input[name="searchMode"][value="representations"]').checked,
     max_candidates: readInt('representationBudget', 2000),

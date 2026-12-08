@@ -273,6 +273,30 @@ function copyWithFeedback(button, text, doneLabel) {
 
 // ---- Input: rows, summary, use notice ----
 
+function readFirstInputIndex() {
+  const field = document.getElementById('firstIndex');
+  if (!field.validity.valid) {
+    throw new Error('Choose a whole number from ' + field.min + ' to ' + field.max + ' for the index of the first input row.');
+  }
+  return field.valueAsNumber;
+}
+
+function firstInputIndexChanged() {
+  const field = document.getElementById('firstIndex');
+  if (field.validity.valid) {
+    const url = new URL(location.href);
+    if (field.valueAsNumber === 1) url.searchParams.delete('firstIndex');
+    else url.searchParams.set('firstIndex', String(field.valueAsNumber));
+    history.replaceState(null, '', url);
+  }
+  const spaces = document.querySelector('input[name="searchMode"][value="spaces"]').checked;
+  if (!spaces && recurrenceRunning) cancelRecurrence();
+  spaceMainInputChanged();
+  if (!transformCustom) transformMainInputChanged();
+  markResultsStale(spaces ? ['properties', 'decomposition'] : ['properties', 'decomposition', 'recurrence']);
+  refreshInputSummary();
+}
+
 function inputRowCount(text, minimum = 7, maximum = 10) {
   const lines = String(text || '').split('\n').length;
   return Math.max(minimum, Math.min(maximum, lines));
@@ -291,10 +315,11 @@ function polynomialDegree(coefficients) {
 }
 
 // Summary of the output of parse_and_format: {text, error}.
-function summarizeParsedRows(parsed) {
+function summarizeParsedRows(parsed, firstIndex = 1) {
   const failed = parsed.findIndex(row => row.error);
   if (failed >= 0) {
-    return { error: true, text: 'Polynomial ' + (failed + 1) + ' could not be read: ' + parsed[failed].error };
+    const label = Number.isInteger(firstIndex) ? 'Polynomial ' + (firstIndex + failed) : 'Polynomial';
+    return { error: true, text: label + ' could not be read: ' + parsed[failed].error };
   }
   if (!parsed.length) return { error: false, text: '' };
   const degrees = parsed.map(row => polynomialDegree(row.coefficients || [])).filter(d => d >= 0);
@@ -326,7 +351,9 @@ function computeInputSummary(raw) {
   if (activeWorkflow === 'integer-sequence') return summarizeIntegerTerms(parseIntegerSequenceInput(raw));
   if (!wasmReady) return { error: false, text: '' };
   try {
-    return summarizeParsedRows(JSON.parse(wasm_bindgen.parse_and_format(normalizePolynomialInput(raw))));
+    const parsed = JSON.parse(wasm_bindgen.parse_and_format(normalizePolynomialInput(raw)));
+    const indexField = document.getElementById('firstIndex');
+    return summarizeParsedRows(parsed, indexField.validity.valid ? indexField.valueAsNumber : null);
   } catch (e) {
     return { error: true, text: 'The input could not be read: ' + e };
   }
@@ -362,6 +389,7 @@ function handleInputEdited() {
 function describeInputUse() {
   const value = id => { const el = document.getElementById(id); return el ? el.value : ''; };
   if (activeTab === 'transform') {
+    if (transformCustom) return 'Transform is using the custom request JSON below, not this input.';
     const source = value('transformSource');
     if (source === 'oeis') {
       return 'Transform is using the bundled family ' + (value('transformOeis').trim() || 'chosen below') + ', not this input.';
@@ -385,6 +413,8 @@ function updateInputUseNotice() {
   const text = document.getElementById('inputUseText');
   const input = document.getElementById('input');
   const message = describeInputUse();
+  document.getElementById('firstIndexField').hidden = message !== null || activeTab === 'oeis' ||
+    (activeWorkflow === 'polynomial' && activeTab === 'properties');
   if (notice) notice.hidden = message === null;
   if (text) text.textContent = message || '';
   if (input) input.classList.toggle('input-unused', message !== null);

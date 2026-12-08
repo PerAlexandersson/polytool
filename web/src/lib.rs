@@ -282,6 +282,7 @@ pub fn check_interlacing_pairs(input: &str) -> String {
 }
 
 /// Search for a recurrence satisfied by the input polynomial rows (at least three), as JSON.
+/// The optional first index defaults to one.
 #[wasm_bindgen]
 // The exported signature is the JavaScript API: one argument per search bound.
 #[allow(clippy::too_many_arguments)]
@@ -294,6 +295,7 @@ pub fn find_recurrence(
     try_inhomogeneous: bool,
     try_denominator: bool,
     try_alternating_sign: bool,
+    first_index: Option<u32>,
 ) -> String {
     let failure = |message: String| {
         serde_json::to_string(&RecurrenceResult {
@@ -333,35 +335,54 @@ pub fn find_recurrence(
     };
 
     let rational_polys = integer_polys_to_rational(&polys);
-    match find_recurrence_adaptive_rational(&rational_polys, &search) {
-        Some(res) => serde_json::to_string(&RecurrenceResult {
-            found: true,
-            recurrence: Some(format!("{}", res.recurrence)),
-            latex: Some(res.recurrence.to_latex()),
-            mathematica: Some(
-                res.recurrence
-                    .to_mathematica_definition_rational(&rational_polys),
-            ),
-            sage: Some(res.recurrence.to_sage_definition_rational(&rational_polys)),
-            recurrence_json: Some(
-                res.recurrence_json(&rational_polys, search.skip_prefix)
-                    .to_json_string_pretty()
-                    .expect("serialize recurrence JSON"),
-            ),
-            unknowns: Some(res.num_unknowns),
-            weighted_unknowns: Some(res.weighted_unknowns),
-            equations: Some(res.num_equations),
-            fit_polynomials: Some(res.fit_polynomials),
-            verification_polynomials: Some(res.verification_polynomials),
-            candidates_tried: Some(res.candidates_tried),
-            error: None,
-        })
-        .unwrap(),
-        None => failure("no recurrence found within search bounds".to_string()),
-    }
+    let Some(res) = find_recurrence_adaptive_rational(&rational_polys, &search) else {
+        return failure("no recurrence found within search bounds".to_string());
+    };
+    let first_index = first_index.unwrap_or(1);
+    let record = res.recurrence_json(&rational_polys, search.skip_prefix);
+    let (record, rule, seed_count) = if first_index == 1 {
+        // Preserve the original one-based code exports, including their seed prefix.
+        let seed_count = res.recurrence.max_offset().min(rational_polys.len());
+        (record, res.recurrence, seed_count)
+    } else {
+        let shifted = match record.reindexed(first_index as usize) {
+            Ok(record) => record,
+            Err(error) => return failure(error.to_string()),
+        };
+        let rule = match shifted.to_recurrence_parts() {
+            Ok((rule, _, _)) => rule,
+            Err(error) => return failure(error.to_string()),
+        };
+        let seed_count = shifted.initial_polynomials.len();
+        (shifted, rule, seed_count)
+    };
+    let seeds = &rational_polys[..seed_count];
+    serde_json::to_string(&RecurrenceResult {
+        found: true,
+        recurrence: Some(rule.to_string()),
+        latex: Some(rule.to_latex()),
+        mathematica: Some(
+            rule.to_mathematica_definition_rational_indexed(seeds, first_index.into()),
+        ),
+        sage: Some(rule.to_sage_definition_rational_indexed(seeds, first_index.into())),
+        recurrence_json: Some(
+            record
+                .to_json_string_pretty()
+                .expect("serialize recurrence JSON"),
+        ),
+        unknowns: Some(res.num_unknowns),
+        weighted_unknowns: Some(res.weighted_unknowns),
+        equations: Some(res.num_equations),
+        fit_polynomials: Some(res.fit_polynomials),
+        verification_polynomials: Some(res.verification_polynomials),
+        candidates_tried: Some(res.candidates_tried),
+        error: None,
+    })
+    .unwrap()
 }
 
-/// Search for representations of the input rows through recurrence transformations, as JSON.
+/// Search for representations of the input rows within the supplied bounds, as JSON.
+/// The optional first index defaults to one.
 #[wasm_bindgen]
 // The exported signature is the JavaScript API: one argument per search bound.
 #[allow(clippy::too_many_arguments)]
@@ -377,6 +398,7 @@ pub fn find_recurrence_representations(
     max_candidates: u32,
     max_denom_var_deg: u32,
     max_denom_idx_deg: u32,
+    first_index: Option<u32>,
 ) -> String {
     let fail = |message: &str| serde_json::json!({"error": message}).to_string();
     let polys = match parse_all_rows(input) {
@@ -413,7 +435,11 @@ pub fn find_recurrence_representations(
         &integer_polys_to_rational(&polys),
         &search,
         AdaptiveSearchLimits::limited(max_candidates as usize),
-    ) {
+    )
+    .and_then(|report| match first_index {
+        None | Some(1) => Ok(report),
+        Some(index) => report.reindexed(index as usize),
+    }) {
         Ok(report) => report.to_json_string().expect("serialize recurrence menu"),
         Err(message) => fail(&message.to_string()),
     }
@@ -645,7 +671,7 @@ mod tests {
     fn representation_export_preserves_exact_coefficients_and_rejects_bad_rows() {
         let input = "9007199254740993\n18014398509481986\n36028797018963972\n72057594037927944\n144115188075855888";
         let report: Value = serde_json::from_str(&super::find_recurrence_representations(
-            input, 1, 0, 0, 0, false, false, false, 10, 0, 0,
+            input, 1, 0, 0, 0, false, false, false, 10, 0, 0, None,
         ))
         .unwrap();
         assert_eq!(report["schema"], "polytool.recurrence-representations.v1");
@@ -656,7 +682,7 @@ mod tests {
             "9007199254740993"
         );
         let partial: Value = serde_json::from_str(&super::find_recurrence_representations(
-            input, 1, 0, 0, 0, false, false, false, 0, 0, 0,
+            input, 1, 0, 0, 0, false, false, false, 0, 0, 0, None,
         ))
         .unwrap();
         assert_eq!(partial["status"], "budget_exhausted");
@@ -672,6 +698,7 @@ mod tests {
             10,
             0,
             0,
+            None,
         ))
         .unwrap();
         assert!(bad["error"]
@@ -681,11 +708,64 @@ mod tests {
     }
 
     #[test]
+    fn reindexing_a_factorial_fit_shifts_the_rule_exports_and_checked_range() {
+        let input = "1\n1\n2\n6\n24\n120\n720\n5040";
+        let fit = |index| -> Value {
+            serde_json::from_str(&find_recurrence(
+                input, 1, 0, 1, 0, false, false, false, index,
+            ))
+            .unwrap()
+        };
+        let default = fit(None);
+        assert_eq!(fit(Some(1)), default);
+        for index in [0, 5] {
+            let result = fit(Some(index));
+            let record = result["recurrence_json"].as_str().unwrap();
+            let replay: Value = serde_json::from_str(&generate_recurrence_rows(record, 9)).unwrap();
+            assert_eq!(replay["first_index"], index);
+            assert_eq!(replay["rows_text"], format!("{input}\n40320"));
+            assert_ne!(result["recurrence"], default["recurrence"]);
+            assert_ne!(result["latex"], default["latex"]);
+            assert!(result["mathematica"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("P[{index}, t_] := 1;")));
+            assert!(result["sage"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("{index}: R([1])")));
+
+            let menu: Value = serde_json::from_str(&super::find_recurrence_representations(
+                input,
+                1,
+                0,
+                1,
+                0,
+                false,
+                false,
+                false,
+                100,
+                0,
+                0,
+                Some(index),
+            ))
+            .unwrap();
+            let candidate = &menu["representations"][0];
+            assert_eq!(candidate["first_checked_index"], index + 1);
+            assert_eq!(candidate["last_checked_index"], index + 7);
+            assert_eq!(candidate["recurrence_json"]["first_index"], index);
+            assert_eq!(candidate["latex"], result["latex"]);
+        }
+    }
+
+    #[test]
     fn search_export_keeps_initial_rows_through_a_vanishing_leader() {
         let input =
             "1\n1,1\n5\n5,5\n5,10,5\n5,15,15,5\n5,20,30,20,5\n5,25,50,50,25,5\n5,30,75,100,75,30,5";
-        let result: Value =
-            serde_json::from_str(&find_recurrence(input, 1, 1, 1, 0, false, true, false)).unwrap();
+        let result: Value = serde_json::from_str(&find_recurrence(
+            input, 1, 1, 1, 0, false, true, false, None,
+        ))
+        .unwrap();
         let json = result["recurrence_json"].as_str().unwrap();
         let record: Value = serde_json::from_str(json).unwrap();
         assert_eq!(
@@ -713,6 +793,7 @@ mod tests {
             false,
             false,
             false,
+            None,
         ))
         .unwrap();
         assert_eq!(found["found"], false);
@@ -779,7 +860,7 @@ mod tests {
 
     #[test]
     fn recurrence_export_handles_eulerian_example() {
-        let raw = find_recurrence(EULERIAN_INPUT, 3, 2, 2, 1, false, false, false);
+        let raw = find_recurrence(EULERIAN_INPUT, 3, 2, 2, 1, false, false, false, None);
         let value: Value = serde_json::from_str(&raw).expect("recurrence result is valid JSON");
         assert_eq!(value["found"], true);
         assert_eq!(
@@ -792,12 +873,23 @@ mod tests {
 
     #[test]
     fn recurrence_export_finds_alternating_runs_at_cubic_variable_degree() {
-        let too_small = find_recurrence(ALTERNATING_RUN_INPUT, 3, 2, 2, 1, false, false, false);
+        let too_small =
+            find_recurrence(ALTERNATING_RUN_INPUT, 3, 2, 2, 1, false, false, false, None);
         let too_small: Value =
             serde_json::from_str(&too_small).expect("recurrence result is valid JSON");
         assert_eq!(too_small["found"], false);
 
-        let raw = find_recurrence(ALTERNATING_RUN_INPUT, 10, 5, 5, 5, false, false, false);
+        let raw = find_recurrence(
+            ALTERNATING_RUN_INPUT,
+            10,
+            5,
+            5,
+            5,
+            false,
+            false,
+            false,
+            None,
+        );
         let value: Value = serde_json::from_str(&raw).expect("recurrence result is valid JSON");
         assert_eq!(value["found"], true);
         assert!(value["recurrence"]
@@ -808,7 +900,7 @@ mod tests {
 
     #[test]
     fn recurrence_export_finds_delannoy_example_quickly() {
-        let raw = find_recurrence(DELANNOY_INPUT, 10, 5, 5, 5, false, false, false);
+        let raw = find_recurrence(DELANNOY_INPUT, 10, 5, 5, 5, false, false, false, None);
         let value: Value = serde_json::from_str(&raw).expect("recurrence result is valid JSON");
         assert_eq!(value["found"], true);
         assert_eq!(value["recurrence"], "P(n) = (1 + t) P(n-1) + t P(n-2)");
@@ -896,6 +988,7 @@ mod tests {
             false,
             false,
             false,
+            None,
         ))
         .unwrap();
         let generated: Value = serde_json::from_str(&generate_recurrence_rows(
@@ -958,9 +1051,10 @@ mod tests {
             scaled_huge(16),
             scaled_huge(32)
         );
-        let result: Value =
-            serde_json::from_str(&find_recurrence(&input, 1, 0, 0, 0, false, false, false))
-                .unwrap();
+        let result: Value = serde_json::from_str(&find_recurrence(
+            &input, 1, 0, 0, 0, false, false, false, None,
+        ))
+        .unwrap();
         assert_eq!(result["found"], true, "{result:#}");
         assert_eq!(result["recurrence"], "P(n) = 2 P(n-1)");
 
