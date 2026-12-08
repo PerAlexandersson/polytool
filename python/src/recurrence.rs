@@ -10,10 +10,10 @@ use polytool::recurrence::{
     AdaptiveSearchOutcome, AdaptiveSearchResult, AffineCoordinateOptions,
     AlternativeRepresentationOptions, BigRational, CatalogLiftOptions, CatalogParentProofKind,
     LeadingCoefficientCertificate as LibraryLeadingCoefficientCertificate,
-    LeadingCoefficientOptions, LeadingCoefficientSign, RealRootednessTheoremOptions,
-    RealRootednessTheoremReport, RealRootednessTheoremStatus, Recurrence as LibraryRecurrence,
-    RecurrenceError, RecurrenceJson, RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions,
-    RecurrenceRowIterator,
+    LeadingCoefficientOptions, LeadingCoefficientSign, LeanRecurrenceExport,
+    RealRootednessTheoremOptions, RealRootednessTheoremReport, RealRootednessTheoremStatus,
+    Recurrence as LibraryRecurrence, RecurrenceError, RecurrenceJson,
+    RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions, RecurrenceRowIterator,
 };
 use polytool::renewal::RecurrenceTheoremReport;
 use pyo3::exceptions::{PyStopIteration, PyValueError};
@@ -396,12 +396,15 @@ impl RecurrenceRows {
 /// The `polytool.recurrence.v1` record of a search result, as
 /// `polytool recurrence --json` prints it: rows after `skip_prefix` labelled
 /// from `output_first_index`, with search metadata and the LaTeX
-/// presentation. Lean metadata is attached only for an explicit name.
+/// presentation. Lean metadata is attached only for an explicit name; like the
+/// CLI, the Lean export labels the full input from `lean_first_index` and
+/// restores the skipped prefix rows as initial cases.
 fn search_record(
     result: &AdaptiveSearchResult,
     rows: &[Vec<BigRational>],
     search: &AdaptiveSearchOptions,
     output_first_index: usize,
+    lean_first_index: usize,
     work_units: Option<u64>,
     lean_name: Option<&str>,
 ) -> Result<RecurrenceJson, RecurrenceError> {
@@ -414,7 +417,10 @@ fn search_record(
     }
     let record = record.with_checked_presentation(searched)?.with_latex()?;
     Ok(if let Some(name) = lean_name {
-        record.with_lean(name, searched)
+        record.with_indexed_lean(
+            name,
+            &LeanRecurrenceExport::new(rows, lean_first_index, search.skip_prefix, false),
+        )
     } else {
         record
     })
@@ -617,6 +623,7 @@ pub(crate) fn find_recurrence(
                         &rows,
                         &search,
                         output_first_index,
+                        first_index.unwrap_or(0),
                         work_units,
                         lean_name.as_deref(),
                     )
