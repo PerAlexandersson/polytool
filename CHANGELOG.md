@@ -1,6 +1,31 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 — 2026-12-08
+
+First release after 0.9.0. Highlights:
+
+- **Layered crates.** The library is a facade over
+  `polytool-{core,oeis,recurrence,theorems,proofs,combinatorics,json}`, the
+  command-line program lives in `polytool-cli`, and `polytool/` is one Cargo
+  workspace with one lockfile. Consumers can depend on the layer they need;
+  builds compile much less.
+- **Consistent surfaces.** One recurrence command tree, one exit-code rule, one
+  zero-polynomial convention, shared JSON wire structures, one replay entry
+  point, one read surface for the OEIS and family catalogs, and a smaller MCP
+  tool list (48 tools). MCP calls are bounded, cancellable and panic-safe.
+- **New proof routes and exports.** Exact nonreal dominance queries and pencil
+  certificates for the BKW spectral half, theorem-backed PF polynomial
+  substitution in `exp-rows`, Lean replay exports for reverse-Hermite, Poisson
+  and Touchard transforms, and Lean recurrence exports that keep the input
+  indices.
+- **Speed.** A work budget for the refutation scan of `recurrence prove`,
+  parallel BKW and exponential-row scans, and faster row scans.
+- **Web app.** Redesigned interface with a first-index field for row tables,
+  recurrence formulas and exports.
+- **Breaking.** All deprecated aliases are removed, several names follow one
+  word per concept (`*_count` accessors, `*Limits` ceilings, typed limit
+  errors), and ring traits and limit errors come from `exact-algebra`. See the
+  breaking-change sections below.
 
 The web app lets you choose the first input index for row tables, recurrence
 formulas and exports, and row-based transforms. Links preserve the index.

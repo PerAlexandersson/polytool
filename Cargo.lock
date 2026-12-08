@@ -608,7 +608,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "polytool"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "exact-real-roots",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-cli"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "clap",
  "clap_complete",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-combinatorics"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "exact-real-roots",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-json"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "num-bigint",
  "polytool",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-mcp"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "anyhow",
  "exact-algebra",
@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-oeis"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -718,7 +718,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-proofs"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -733,7 +733,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-python"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "num-bigint",
  "num-traits",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-recurrence"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-theorems"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -777,11 +777,11 @@ dependencies = [
 
 [[package]]
 name = "polytool-version"
-version = "0.9.0"
+version = "0.10.0"
 
 [[package]]
 name = "polytool-web"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "num-bigint",
  "polytool",

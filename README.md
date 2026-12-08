@@ -51,7 +51,7 @@ cargo install --locked --path crates/polytool-cli
 Use `polytool --version` (or `polytool -V`) for a single deterministic line:
 
 ```text
-polytool 0.9.0 (git 0123456789ab)
+polytool 0.10.0 (git 0123456789ab)
 ```
 
 The version comes from the CLI's manifest and the lowercase 12-hex-digit Git

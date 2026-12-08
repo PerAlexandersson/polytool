@@ -60,7 +60,7 @@ pub struct ExactBinaryHeader {
     pub schema: String,
     /// What the records are.
     pub value_kind: ExactValueKind,
-    /// Name and version of the writing program (`polytool 0.9.0` by default).
+    /// Name and version of the writing program (`polytool 0.10.0` by default).
     pub producer: String,
     /// Fields shared by all records (for a rows mirror: every field of the
     /// JSON document except the rows array).

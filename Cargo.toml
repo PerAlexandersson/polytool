@@ -21,15 +21,15 @@ num-integer = "0.1"
 num-rational = "0.4"
 num-traits = "0.2"
 ore-algebra = { version = "0.1.0", path = "crates/ore-algebra" }
-polytool = { version = "0.9.0", path = ".", default-features = false }
-polytool-combinatorics = { version = "0.9.0", path = "crates/polytool-combinatorics", default-features = false }
-polytool-core = { version = "0.9.0", path = "crates/polytool-core", default-features = false }
-polytool-json = { version = "0.9.0", path = "crates/polytool-json" }
-polytool-oeis = { version = "0.9.0", path = "crates/polytool-oeis", default-features = false }
-polytool-proofs = { version = "0.9.0", path = "crates/polytool-proofs", default-features = false }
-polytool-recurrence = { version = "0.9.0", path = "crates/polytool-recurrence", default-features = false }
-polytool-theorems = { version = "0.9.0", path = "crates/polytool-theorems", default-features = false }
-polytool-version = { version = "0.9.0", path = "crates/polytool-version" }
+polytool = { version = "0.10.0", path = ".", default-features = false }
+polytool-combinatorics = { version = "0.10.0", path = "crates/polytool-combinatorics", default-features = false }
+polytool-core = { version = "0.10.0", path = "crates/polytool-core", default-features = false }
+polytool-json = { version = "0.10.0", path = "crates/polytool-json" }
+polytool-oeis = { version = "0.10.0", path = "crates/polytool-oeis", default-features = false }
+polytool-proofs = { version = "0.10.0", path = "crates/polytool-proofs", default-features = false }
+polytool-recurrence = { version = "0.10.0", path = "crates/polytool-recurrence", default-features = false }
+polytool-theorems = { version = "0.10.0", path = "crates/polytool-theorems", default-features = false }
+polytool-version = { version = "0.10.0", path = "crates/polytool-version" }
 schemars = "1"
 serde = "1"
 serde_json = "1"
@@ -82,7 +82,7 @@ overflow-checks = true
 
 [package]
 name = "polytool"
-version = "0.9.0"
+version = "0.10.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

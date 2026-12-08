@@ -218,7 +218,7 @@ dependencies = [
 
 [[package]]
 name = "polytool"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "exact-stability",
@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-combinatorics"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "num-bigint",
  "num-integer",
@@ -241,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "exact-real-roots",
@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-oeis"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-proofs"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-recurrence"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
@@ -311,7 +311,7 @@ dependencies = [
 
 [[package]]
 name = "polytool-theorems"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "exact-algebra",
  "num-bigint",
