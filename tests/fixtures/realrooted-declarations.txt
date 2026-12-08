@@ -1,4 +1,4 @@
-# RealRooted commit 6e028081b0d5b5c97ad64623b6982f79108778ae
+# RealRooted commit fb5ee4b2e6ba36c3787e679b46412d41b38218e5
 # Source declaration inventory; not a proof or axiom audit.
 declaration	RealRooted.BigDescents132.bigDescentPoly
 declaration	RealRooted.BigDescents321.bigDescentPoly_splits
@@ -66,6 +66,8 @@ declaration	RealRooted.MaWang.endpointStep
 declaration	RealRooted.MaWang.strictInterl_of_interlaces_evalCoeff_nonpos
 declaration	RealRooted.NewtonPreservesNonposRooted.of_parametersAffine
 declaration	RealRooted.OrderTwoBasis.forall_isPFPolynomial_iff_of_root_bounds
+declaration	RealRooted.Poisson.RecurrenceCertificate
+declaration	RealRooted.Poisson.sum_mul_iterate_derivative_eq_starC
 declaration	RealRooted.PreservesInterlacingSeq0.iff_nonneg_and_2x2
 declaration	RealRooted.PreservesRealRootedOrZero.interlaces
 declaration	RealRooted.ScalarRec.pos_of_ratio
@@ -77,6 +79,7 @@ declaration	RealRooted.Tactic.reflectedRecurrence_isSolution
 module	RealRooted.ThreeTermRecurrence.ParityProduct
 declaration	RealRooted.Toeplitz.Circle.roots_card_of_circleNonneg
 declaration	RealRooted.Toeplitz.Circle.strictInterl_of_circleNonneg
+module	RealRooted.Transforms.PoissonTransport
 module	RealRooted.Transforms.ReverseHermite.Basic
 module	RealRooted.Transforms.ReverseHermiteTransport
 declaration	RealRooted.X_pow_mul_reverse_eq_zero_or_splits

@@ -588,6 +588,81 @@ family, supplying a source PF proof and using the preserving-transform
 theorem are separate formal obligations. This adapter does not change
 proof-discovery results or promote a finite fit to a proof.
 
+### Poisson differential recurrence export
+
+`export_poisson_replay(&recurrence, &parameter)` recognizes a homogeneous
+single-lag differential rule with unit leading coefficient:
+
+```text
+P_n(X) = sum_j A_j(n, X) D^j P_(n-1)(X).
+```
+
+The parameter `c` is an exact nonnegative rational. The coefficients may be
+arbitrary rational polynomials in the absolute target index `n` and `X`.
+The recognizer adds repeated terms exactly, sets `F(n, X) = A_0(n, X)`, and
+checks the complete polynomial identities
+
+```text
+j! A_j(n, X) = c^j X^j D^j F(n, X)
+```
+
+through the maximum of the supplied differential order and the degree of
+`F` in `X`. Missing coefficients are zero. The degree bound certifies the
+remaining tail; a truncated differential operator cannot pass merely
+because its lower-order coefficients agree. The case `c = 0` is ordinary
+multiplication and is handled without dividing by the parameter. Zero and
+constant factors are also supported.
+
+The exporter accepts at most 64 seed rows and bounds the complete output
+by `MAX_POISSON_REPLAY_COEFFICIENT_CELLS = 20_000` exact coefficient strings,
+including repeated polynomial arrays, seeds and factorial witnesses. It
+checks this bound before constructing the witnesses. This limits the
+representation size, not the degree range of the Lean theorem.
+
+The `polytool.poisson-replay.v1` record contains the canonical recurrence,
+parameter, `poisson_factor`, padded `derivative_coefficients`,
+`replay_order`, full `coefficient_identities`, pinned Lean API provenance,
+`unresolved_obligations`, and `lean_replay: "not_attempted"`. The full
+factorial identities are witnesses in `Q[n, X]`; finite row samples are
+not used to establish them. `verify()` reconstructs all canonical fields,
+including the obligations and status, and rejects altered derived data.
+The provenance fields `lean_module`, `lean_identity_theorem`,
+`lean_certificate_type`, and `lean_source_revision` identify the API used by
+the renderer; they are checked by reconstruction and do not attest replay.
+
+`to_lean("ExampleNamespace")` generates an independent recurrence
+definition, proves its finite coefficient identities, and constructs a
+conditional `RealRooted.Poisson.RecurrenceCertificate`. Its core identity
+uses `RealRooted.Poisson.sum_mul_iterate_derivative_eq_starC` in
+`RealRooted.Transforms.PoissonTransport`, supplied by
+[RealRooted #2699](https://github.com/PerAlexandersson/RealRooted/pull/2699).
+The exporter does not invoke Lean; the generated source must be compiled
+against the recorded API revision or a compatible successor.
+
+Every supplied seed is retained. For `B` seeds, the first recurrence
+output is row `B`, the certificate's `start` is `B-1`, and its factor at
+relative index `n` is `F(n+B, X)`. The caller must prove PF of every seed
+and every factor used in the tail. These hypotheses remain explicit even
+when coefficient recognition succeeds. An identification with an external
+OEIS or combinatorial family is a further obligation when such a family
+is claimed.
+
+The example uses the expanded third-order operator
+`(N + 1/2)(N^2 + 9/4)`, where `N = X(1+D)`. Its Poisson factor is
+`(X + 1/2)(X + 3/2)^2`, including the repeated-root boundary:
+
+```sh
+cargo run --locked -p polytool --features examples --example poisson_replay -- --json
+cargo run --locked -p polytool --features examples --example poisson_replay
+```
+
+The corresponding fixtures are
+`tests/fixtures/lean-replay/poisson_cubic.json` and
+`tests/fixtures/lean-replay/poisson_cubic.lean`. In RealRooted, a supplied
+certificate is consumed by `rr_row_splits (certificate := cert)`; its
+diagnostic variant prints a replayable call. This library export does not
+change the automatic proof-discovery search or infer an unknown parameter.
+
 ## Library and MCP
 
 The library entry point is

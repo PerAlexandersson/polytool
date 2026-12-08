@@ -179,6 +179,10 @@ name = "matrix_orbit"
 required-features = ["examples"]
 
 [[example]]
+name = "poisson_replay"
+required-features = ["examples"]
+
+[[example]]
 name = "rational_pf_riordan"
 required-features = ["examples"]
 
