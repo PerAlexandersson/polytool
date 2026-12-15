@@ -263,7 +263,7 @@ fn future_singularity_has_an_explicit_reason_and_no_defining_range() {
 }
 
 #[test]
-fn t_dependent_leader_refuses_lean_but_preserves_the_json_report() {
+fn t_dependent_leader_divides_the_lean_recursive_case() {
     let input = generated_input(
         serde_json::json!({
             "schema":"polytool.recurrence.v1", "first_index":0, "initial_polynomials":[["0","1"]],
@@ -310,17 +310,17 @@ fn t_dependent_leader_refuses_lean_but_preserves_the_json_report() {
         value["presentation"]["left_hand_zeros"],
         serde_json::json!([])
     );
-    assert!(value.get("lean").is_none());
-    assert!(value["lean_reason"]
-        .as_str()
-        .unwrap()
-        .contains("depends on t"));
+    assert!(value.get("lean_reason").is_none());
+    let definition = value["lean"].as_str().unwrap();
+    assert!(
+        definition.contains(") * P n)\n      / (C ((n : ℝ)) + X)\n"),
+        "{definition}"
+    );
     let mut lean_args = args.to_vec();
     lean_args.extend(["--format", "lean"]);
     let lean = run(&lean_args, &input);
-    assert_eq!(lean.status.code(), Some(2));
-    assert!(lean.stdout.is_empty());
-    assert!(stderr(&lean).contains("depends on t"));
+    assert!(lean.status.success(), "{}", stderr(&lean));
+    assert_eq!(stdout(&lean).trim_end(), definition.trim_end());
 }
 
 #[test]
@@ -406,14 +406,9 @@ fn lean_keywords_and_collisions_are_rejected_with_a_reason_by_the_cli() {
 
 #[test]
 fn lean_menus_keep_renderable_candidates_and_explain_the_others() {
-    let input = generated_input(
-        serde_json::json!({
-            "schema":"polytool.recurrence.v1","first_index":0,"initial_polynomials":[["0","1"]],
-            "recurrence":{"denominator":{"coeffs":[["-1","1"],["1"]]},"terms":[
-                {"offset":1,"deriv_order":0,"sign":"none","coeff":{"coeffs":[["0","1"],["1"]]}}]}
-        }),
-        12,
-    );
+    // P_n = n - 20 has the rule (n - 21) P_n = (n - 20) P_(n-1), whose
+    // left-hand factor vanishes beyond the supplied rows.
+    let input: String = (0..12).map(|n| format!("{}\n", n - 20)).collect();
     let args = [
         "recurrence",
         "--representations",
@@ -426,13 +421,13 @@ fn lean_menus_keep_renderable_candidates_and_explain_the_others() {
         "--max-recurrence-length",
         "2",
         "--max-variable-degree",
-        "1",
+        "0",
         "--max-index-degree",
         "1",
         "--max-derivative-order",
         "0",
         "--max-denominator-variable-degree",
-        "1",
+        "0",
         "--max-denominator-index-degree",
         "1",
     ];
@@ -450,7 +445,7 @@ fn lean_menus_keep_renderable_candidates_and_explain_the_others() {
         stdout(&mixed)
     );
     assert!(
-        stdout(&mixed).contains("depends on t"),
+        stdout(&mixed).contains("need rows through index 22"),
         "{}",
         stdout(&mixed)
     );
@@ -463,7 +458,7 @@ fn lean_menus_keep_renderable_candidates_and_explain_the_others() {
     let none = run(&only_unsupported, &input);
     assert_eq!(none.status.code(), Some(2));
     assert!(!stdout(&none).contains("def Menu_"));
-    assert!(stdout(&none).contains("depends on t"));
+    assert!(stdout(&none).contains("need rows through index 22"));
     let partial = run(
         &[
             "recurrence",

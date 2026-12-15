@@ -631,7 +631,7 @@ given by `--first-index` (Lean default 0). Every row skipped by
 `--skip-prefix` appears as a numeric case before the fitted seeds. The
 first recursive index B follows the last seed. For a positive first index,
 a final `| _ => 1` defines the polynomial at earlier naturals. Coefficients are shifted in every occurrence of the
-index, division by the left-hand factor happens on reals inside `C (...)`,
+index, division by a left-hand factor `f(n)` happens on reals inside `C (...)`,
 and all subtractions in coefficients occur after casting the index to ℝ.
 Integers appear as polynomial numerals; rational and index-dependent scalars
 use `C`. Unit coefficients and division by 1 are omitted; negative terms use
@@ -640,6 +640,22 @@ as `C (4 + 2 * (n : ℝ))`. References are `Rows n` for offset zero, or
 `Rows (n + j)` with literal `0 < j < B`; derivatives use `(Rows n).derivative`
 or `(Rows (n + j)).derivative`. Alternating signs use
 `C ((-1 : ℝ) ^ (n + B))`. Forcing terms are additional summands.
+
+A left-hand factor that depends on t is split as `f(n) q(n, t)`, where `f` is
+the gcd of its t-coefficients in `Q[n]`. The scalar `f` is divided inside `C` as
+before, and the recursive case is the quotient `(...) / (q)` of the whole sum in
+`ℝ[X]`; `q` is monic when it is free of n. For the rule
+`(n + 3)(1 + t) P_n = ...` found for A100754 the case is
+`| n + 3 => (...) / (1 + X)`. Mathlib's `/` on `ℝ[X]` is Euclidean division, so
+the definition satisfies the recurrence at an index only where `q` divides the
+sum. The exporter checks this on the supplied rows and the examples, and a
+comment in the output says so; a proof has to establish it for all n, for
+example through `EuclideanDomain.mul_div_cancel'`.
+
+To avoid the quotient, restrict the search to left-hand factors free of t with
+`--max-denominator-variable-degree 0`. Another rule may then fit, often with
+derivatives. For A100754 the option gives a rule with left-hand factor `n + 3`
+and the terms `P_{n-1}`, `P_{n-1}'`, `P_{n-2}` and `P_{n-2}'`.
 
 Each explicit base case and the next two rows have expanded examples. Base proofs are `rfl`; the two recursive
 examples use `sorry`. The definition needs Mathlib in the importing file;
@@ -662,8 +678,8 @@ line limit gives a refusal reason.
 Before output is returned, an independent parser reads the actual printed
 text and evaluates every supplied row and every example using exact rational
 arithmetic. It respects Lean's zero-valued real division by zero, truncated
-natural subtraction and floored natural division. Polynomial division is
-excluded from the grammar. Wrong rows, examples, missing cases, unsupported
+natural subtraction and floored natural division. A polynomial quotient must
+have a nonzero divisor and remainder zero. Wrong rows, examples, missing cases, unsupported
 syntax or any unparsed suffix cause refusal. Recursive references such as
 `Rows (n + 1 - 1)` are rejected even if their values agree on the supplied rows. This finite semantic check does
 not replace Lean elaboration or prove the recurrence for all indices.
@@ -672,8 +688,8 @@ JSON includes `lean` on success and `lean_reason` on refusal only when
 `--lean-name NAME` is supplied. Without this option neither field is present,
 including in representation menus. `--format lean` requests a definition
 directly and uses the name `P` when `--lean-name` is omitted. Lean format
-prints no definition and exits 2 with a reason on refusal, including t-dependent
-leaders, a leader zero at or beyond B, missing seeds and read-back disagreement.
+prints no definition and exits 2 with a reason on refusal, including a left-hand factor
+that vanishes identically in t at or beyond B, missing seeds and read-back disagreement.
 JSON still returns the fitted record and its other presentations. Representation
 menus use names `NAME_0`, `NAME_1`, ... . Each renderable candidate is printed;
 an unsupported candidate gets a Lean comment giving its reason instead. The

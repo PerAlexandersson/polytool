@@ -2,7 +2,13 @@
 //!
 //! Only the emitted expression grammar is accepted. Evaluation distinguishes
 //! naturals, reals and polynomials; real division by zero is zero and natural
-//! subtraction truncates. Polynomial division is deliberately unsupported.
+//! subtraction truncates.
+//!
+//! A left-hand factor `f(n)` is divided out inside `C`. A left-hand factor
+//! that depends on `t` is written as `f(n) q(n, t)` with `f` its content in
+//! `Q[n]`, and the recursive case is a quotient `(...) / q` in `ℝ[X]`. Mathlib's
+//! quotient is Euclidean division, so the defining identity needs `q` to divide
+//! the numerator at every index; the read-back checks that on the supplied rows.
 
 use super::*;
 use crate::vec_poly;
@@ -372,6 +378,66 @@ fn append_recurrence_products(
     }
 }
 
+/// The factors `f(n)` and `q(n, t)` of a nonzero left-hand factor: `f` is its
+/// content in `Q[n]`, and `q` is the remaining factor, monic in `t` when it is
+/// free of `n`. `q` is `None` when the left-hand factor is free of `t`.
+fn split_left_hand_factor(leader: &BivarPoly) -> (Vec<BigRational>, Option<BivarPoly>) {
+    let columns: Vec<_> = (0..leader.variable_width())
+        .map(|j| {
+            crate::Polynomial::new(
+                leader
+                    .coeffs
+                    .iter()
+                    .map(|row| row.get(j).cloned().unwrap_or_else(BigRational::zero))
+                    .collect(),
+            )
+        })
+        .collect();
+    if columns.iter().skip(1).all(|column| column.is_zero()) {
+        return (columns[0].coeffs().to_vec(), None);
+    }
+    let content = columns
+        .iter()
+        .fold(crate::Polynomial::zero(), |gcd, column| gcd.gcd(column));
+    let mut content = content.coeffs().to_vec();
+    let mut quotients: Vec<Vec<BigRational>> = columns
+        .iter()
+        .map(|column| {
+            column
+                .div_rem(&crate::Polynomial::new(content.clone()))
+                .0
+                .coeffs()
+                .to_vec()
+        })
+        .collect();
+    if quotients.iter().all(|quotient| quotient.len() <= 1) {
+        let leading = quotients
+            .iter()
+            .rev()
+            .find_map(|quotient| quotient.first())
+            .expect("nonzero left-hand factor")
+            .clone();
+        for c in quotients.iter_mut().flatten() {
+            *c /= &leading;
+        }
+        for c in &mut content {
+            *c *= &leading;
+        }
+    }
+    let rows = quotients.iter().map(Vec::len).max().unwrap_or(0);
+    let factor = BivarPoly::from_coefficients_normalized(
+        (0..rows)
+            .map(|i| {
+                quotients
+                    .iter()
+                    .map(|quotient| quotient.get(i).cloned().unwrap_or_else(BigRational::zero))
+                    .collect()
+            })
+            .collect(),
+    );
+    (content, Some(factor))
+}
+
 // Keep casts and powers intact; break only at infix operators inside a factor.
 fn wrap_factor(text: &str, reserve: usize) -> Result<Vec<String>, RecurrenceError> {
     let mut lines = Vec::new();
@@ -568,9 +634,11 @@ impl RecurrenceJson {
     /// `rows` contains every supplied row, starting at this record's
     /// `first_index`; Lean renumbers these from zero. Seed count B must already
     /// have been selected with [`Self::with_checked_presentation`]. The rule is
-    /// shifted in every coefficient and alternating sign. Division occurs only
-    /// on reals inside `C`; t-dependent leaders and leaders with zeros at or
-    /// beyond the recursive boundary are rejected. The emitted text is parsed
+    /// shifted in every coefficient and alternating sign. A leader `f(n)`
+    /// divides reals inside `C`. A leader `f(n) q(n, t)` also divides the
+    /// recursive case by `q` in `ℝ[X]` (Euclidean division, exact on every
+    /// supplied row). Leaders that vanish identically in `t` at or beyond the
+    /// recursive boundary are rejected. The emitted text is parsed
     /// back and all supplied rows and examples are checked exactly, with Lean's
     /// totalized real division and natural arithmetic. This safeguard is finite
     /// evaluation, not Lean elaboration or a proof of an all-index identity.
@@ -620,15 +688,6 @@ impl RecurrenceJson {
             coeffs: vec![vec![BigRational::one()]],
         };
         let leader = rule.denominator.as_ref().unwrap_or(&one);
-        if leader
-            .coeffs
-            .iter()
-            .any(|r| r.iter().skip(1).any(|c| !c.is_zero()))
-        {
-            return Err(invalid(
-                "Lean output unavailable: left-hand factor depends on t",
-            ));
-        }
         if rule
             .left_hand_nonnegative_integer_zeros()?
             .iter()
@@ -652,8 +711,7 @@ impl RecurrenceJson {
             .map_err(|e| invalid(e.to_string()))?;
         let base_shift = i64::try_from(base).map_err(|_| invalid("Lean base count exceeds i64"))?;
         // Do not shift alternating signs here; they are emitted explicitly at n+B.
-        let shifted_leader = leader.shift_index(base_shift);
-        let denominator: Vec<_> = shifted_leader.coeffs.iter().map(|r| r[0].clone()).collect();
+        let (denominator, divisor) = split_left_hand_factor(&leader.shift_index(base_shift));
         let mut summands = Vec::new();
         for term in &rule.terms {
             let offset = base - term.offset;
@@ -682,8 +740,13 @@ impl RecurrenceJson {
             "noncomputable section".into(),
             "open Polynomial".into(),
             "-- Finite fit: validity for all indices is unproved.".into(),
-            format!("def {name} : ℕ → ℝ[X]"),
         ];
+        if divisor.is_some() {
+            lines.push(
+                "-- `/` is division in ℝ[X], checked to be exact on the input rows only.".into(),
+            );
+        }
+        lines.push(format!("def {name} : ℕ → ℝ[X]"));
         for (offset, row) in prefix.iter().chain(&seeds).enumerate() {
             let k = first_index + offset;
             lines.push(render_line(
@@ -692,7 +755,14 @@ impl RecurrenceJson {
                 "",
             )?);
         }
-        lines.push(render_line(&format!("  | n + {base} => "), &summands, "")?);
+        let case = format!("  | n + {base} => ");
+        if let Some(divisor) = divisor {
+            let divisor = coefficient_products(&divisor, &[BigRational::one()]);
+            lines.push(render_line(&format!("{case}("), &summands, ")")?);
+            lines.push(render_line("      / (", &divisor, ")")?);
+        } else {
+            lines.push(render_line(&case, &summands, "")?);
+        }
         if first_index > 0 {
             lines.push("  | _ => 1".into());
         }

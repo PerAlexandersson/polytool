@@ -3212,9 +3212,9 @@ fn recurrence_lean_refusal_requires_an_explicit_name() {
     let record: polytool::recurrence::RecurrenceJson = serde_json::from_value(json!({
         "schema":"polytool.recurrence.v1", "first_index":0,
         "initial_polynomials":[["0","1"]],
-        "recurrence":{"denominator":{"coeffs":[["-1","1"],["1"]]},
+        "recurrence":{"denominator":{"coeffs":[["-20"],["1"]]},
             "terms":[{"offset":1,"deriv_order":0,"sign":"none",
-                "coeff":{"coeffs":[["0","1"],["1"]]}}]}
+                "coeff":{"coeffs":[["1"],["1"]]}}]}
     }))
     .unwrap();
     let (rule, first, seeds) = record.to_recurrence_parts().unwrap();
@@ -3243,7 +3243,10 @@ fn recurrence_lean_refusal_requires_an_explicit_name() {
         assert!(response.lean.is_none());
         assert_eq!(response.lean_reason.is_some(), name.is_some());
         if name.is_some() {
-            assert!(response.lean_reason.unwrap().contains("depends on t"));
+            assert!(response
+                .lean_reason
+                .unwrap()
+                .contains("need rows through index"));
         }
     }
 }

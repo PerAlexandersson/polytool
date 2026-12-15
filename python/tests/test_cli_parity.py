@@ -104,11 +104,11 @@ def test_recurrence_padded_coefficients_and_work_metadata(eulerian_rows, lean_na
 def test_recurrence_lean_refusal(lean_name):
     source = {
         "schema": "polytool.recurrence.v1", "first_index": 0,
-        "initial_polynomials": [["0", "1"]],
+        "initial_polynomials": [["1"]],
         "recurrence": {
-            "denominator": {"coeffs": [["-1", "1"], ["1"]]},
+            "denominator": {"coeffs": [["-20"], ["1"]]},
             "terms": [{"offset": 1, "deriv_order": 0, "sign": "none",
-                       "coeff": {"coeffs": [["0", "1"], ["1"]]}}]},
+                       "coeff": {"coeffs": [["1"], ["1"]]}}]},
     }
     rows = [row.coefficients for row in polytool.Recurrence.from_json(source).generate(12)]
     options = {
@@ -130,7 +130,7 @@ def test_recurrence_lean_refusal(lean_name):
     assert "lean" not in record
     assert ("lean_reason" in record) == (lean_name is not None)
     if lean_name is not None:
-        assert "depends on t" in record["lean_reason"]
+        assert "through index 20" in record["lean_reason"]
 
 
 @pytest.mark.parametrize("lean_name", [None, "Rows"])

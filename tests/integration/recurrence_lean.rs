@@ -91,13 +91,6 @@ fn derivatives_alternation_forcing_rationals_and_index_shifts_replay() {
 #[test]
 fn unsupported_leaders_names_rows_and_examples_refuse_output() {
     let (record, rows) = singular();
-    let mut t_dependent = record.clone();
-    t_dependent.recurrence.denominator.as_mut().unwrap().coeffs[0].push("1".into());
-    assert!(t_dependent
-        .to_lean("A", &rows)
-        .unwrap_err()
-        .to_string()
-        .contains("depends on t"));
     let mut too_few_bases = record.clone();
     too_few_bases.initial_polynomials.pop();
     assert!(too_few_bases
@@ -128,6 +121,75 @@ fn unsupported_leaders_names_rows_and_examples_refuse_output() {
     let mut wrong_rows = rows.clone();
     wrong_rows[7][0] += BigRational::from_integer(1.into());
     assert!(record.to_lean("A", &wrong_rows).is_err());
+}
+
+/// `(n + 3)(1 + t) P_n = ...`, the rule found for OEIS A100754 (Polytool #127):
+/// the scalar factor is divided inside `C`, the factor `1 + t` in `ℝ[X]`.
+#[test]
+fn a_left_hand_factor_depending_on_t_divides_the_recursive_case() {
+    let record = record(json!({
+        "schema":"polytool.recurrence.v1", "first_index":0,
+        "initial_polynomials":[["1"],["1","1"],["1","4","1"]],
+        "recurrence":{"denominator":{"coeffs":[["3","3"],["1","1"]]},"terms":[
+            {"offset":1,"deriv_order":0,"sign":"none",
+             "coeff":{"coeffs":[["3","3","3"],["2","3","2"]]}},
+            {"offset":2,"deriv_order":0,"sign":"none",
+             "coeff":{"coeffs":[["0","3","3"],["-1","3","3","-1"]]}},
+            {"offset":3,"deriv_order":0,"sign":"none",
+             "coeff":{"coeffs":[[],["0","-1","2","-1"]]}}]}
+    }));
+    let (rule, first, seeds) = record.to_recurrence_parts().unwrap();
+    let rows = rule.generate_rows_rational(&seeds, first, 12).unwrap();
+    let record = record.with_checked_presentation(&rows).unwrap();
+    let text = record.to_lean("A100754", &rows).unwrap();
+    assert!(text.contains("  | n + 3 => ("), "{text}");
+    assert!(text.contains(" / (6 + (n : ℝ))) * X"), "{text}");
+    assert!(text.contains(")\n      / (1 + X)\n"), "{text}");
+    assert!(text.contains("checked to be exact on the input rows only"));
+    assert!(text.lines().all(|line| line.chars().count() <= 100));
+    verify_lean_recurrence_output(&text, "A100754", &rows).unwrap();
+    for divisor in ["(2 + X)", "(0)", "(X ^ 2)"] {
+        let wrong = text.replace("/ (1 + X)", &format!("/ {divisor}"));
+        assert_ne!(wrong, text);
+        assert!(verify_lean_recurrence_output(&wrong, "A100754", &rows).is_err());
+    }
+}
+
+/// A factor with no splitting `f(n) q(t)`, and one that vanishes at an index
+/// beyond the seeds.
+#[test]
+fn left_hand_factors_in_n_and_t_keep_their_content_and_zeros() {
+    let telescoping = |leader: serde_json::Value, coefficient: serde_json::Value| {
+        let record = record(json!({"schema":"polytool.recurrence.v1","first_index":0,
+            "initial_polynomials":[["0","1"]],
+            "recurrence":{"denominator":{"coeffs":leader},"terms":[{"offset":1,
+                "deriv_order":0,"sign":"none","coeff":{"coeffs":coefficient}}]}}));
+        // P_n = t + n.
+        let rows: Vec<Vec<BigRational>> = (0..9)
+            .map(|n| {
+                [n, 1]
+                    .map(|c: i64| BigRational::from_integer(c.into()))
+                    .to_vec()
+            })
+            .collect();
+        record.to_lean("T", &rows)
+    };
+    // (t + n - 1) P_n = (t + n) P_(n-1), also multiplied by n + 1 and n - 4.
+    let text = telescoping(json!([["-1", "1"], ["1"]]), json!([["0", "1"], ["1"]])).unwrap();
+    assert!(text.contains("\n      / (C ((n : ℝ)) + X)\n"), "{text}");
+    let scaled = telescoping(
+        json!([["-1", "1"], ["0", "1"], ["1"]]),
+        json!([["0", "1"], ["1", "1"], ["1"]]),
+    )
+    .unwrap();
+    assert_eq!(scaled, text);
+    let error = telescoping(
+        json!([["4", "-4"], ["-5", "1"], ["1"]]),
+        json!([["0", "-4"], ["-4", "1"], ["1"]]),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("vanishes at or beyond B"), "{error}");
 }
 
 #[test]

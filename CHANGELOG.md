@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Lean recurrence exports (`--format lean`, `--lean-name`, MCP `lean_name`)
+  support left-hand factors that depend on `t`. A factor `f(n) q(n, t)` is
+  split exactly; the recursive case becomes a quotient `(...) / q` in `ℝ[X]`,
+  and the read-back checks that each division on the supplied rows is exact.
+  These rules used to be refused with "left-hand factor depends on t".
+  `polytool help recurrence-json` lists the supported factors, and how to
+  search for a rule whose factor is free of `t`. (#127)
+
 ## 0.10.0 — 2026-12-08
 
 First release after 0.9.0. Highlights:

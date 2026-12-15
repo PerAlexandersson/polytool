@@ -373,6 +373,16 @@ polytool.recurrence-representations.v1 menu, from which --candidate N \
 --candidate. Extracting a recurrence from a report does not verify the \
 report's claims.
 
+With --lean-name NAME the record also has lean (a definition NAME : \u{2115} \u{2192} \
+\u{211d}[X]) or lean_reason. Lean output supports every left-hand factor that is not \
+identically zero in t at an index of the recursive case. A factor f(n) is \
+divided inside C. A factor that depends on t is written f(n) q(n, t), and the \
+recursive case is a quotient (...) / q in \u{211d}[X]. That quotient is Euclidean \
+division: q divides the sum on the supplied rows, which is checked, and a \
+proof has to show it for all n. Searching with \
+--max-denominator-variable-degree 0 admits only factors f(n), and may find \
+another rule, often with derivatives.
+
 A record fitted to rows is a candidate: it reproduces the rows it was fitted \
 and verified on, which is evidence, not a proof for all n.";
 

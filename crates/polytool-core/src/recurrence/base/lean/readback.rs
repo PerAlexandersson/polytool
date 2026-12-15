@@ -272,9 +272,15 @@ fn evaluate(
                     '-' => vec_poly::sub(&a, &b),
                     '*' => vec_poly::mul(&a, &b),
                     '/' => {
-                        return Err(invalid(
-                            "polynomial division is outside the emitted Lean subset",
-                        ))
+                        let divisor = crate::Polynomial::new(b);
+                        if divisor.is_zero() {
+                            return Err(invalid("Lean polynomial division by zero"));
+                        }
+                        let (quotient, remainder) = crate::Polynomial::new(a).div_rem(&divisor);
+                        if !remainder.is_zero() {
+                            return Err(invalid("Lean polynomial division is not exact"));
+                        }
+                        quotient.coeffs().to_vec()
                     }
                     _ => return Err(invalid("unsupported polynomial operator")),
                 }),
@@ -293,8 +299,9 @@ fn evaluate(
 /// structural references `NAME n` or `NAME (n + j)` with literal `0 < j < B`,
 /// and polynomial derivatives. Arithmetic expressions in recursive references
 /// are refused even when they evaluate to an earlier index. Real division by zero is
-/// zero; natural subtraction truncates and natural division floors. Polynomial
-/// division, arbitrary declarations and unparsed suffixes are refused.
+/// zero; natural subtraction truncates and natural division floors. A quotient
+/// of polynomials must be exact, with a nonzero divisor, at every evaluated
+/// index. Arbitrary declarations and unparsed suffixes are refused.
 /// A positive first label requires a final `| _ => 1` for earlier naturals.
 /// Optional theorem stubs must match the splits and nonzero observations on the input.
 /// Every supplied row and every example must agree with
