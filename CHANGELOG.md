@@ -9,6 +9,12 @@
   These rules used to be refused with "left-hand factor depends on t".
   `polytool help recurrence-json` lists the supported factors, and how to
   search for a rule whose factor is free of `t`. (#127)
+- `oeis rows` reads more irregular triangles. It accepts example rows in braces
+  or brackets, tables with a column of consecutive row labels, and row lengths
+  with repeating increases, quadratic growth or geometric growth. Entries that
+  were read before give the same rows. `OeisRowLengthRule` gains
+  `RepeatingIncreases`, `QuadraticGrowth` and `GeometricGrowth`, and the method
+  `next_length`; JSON gains the matching `kind` values.
 
 ## 0.10.0 — 2026-12-08
 

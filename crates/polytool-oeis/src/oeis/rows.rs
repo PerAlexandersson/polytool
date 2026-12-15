@@ -16,6 +16,62 @@ pub enum OeisRowLengthRule {
         /// from the first regular row after any `prefix_lengths`.
         phase: usize,
     },
+    /// The increases repeat with the given period, for example `1, 2, 1, 2, ...`.
+    RepeatingIncreases(Vec<usize>),
+    /// The increases themselves grow: the first increase is `first_increase`,
+    /// and `growth` repeats as the amount added to each following increase.
+    QuadraticGrowth {
+        /// Increase from the first regular row to the next.
+        first_increase: usize,
+        /// Repeating second differences of the row lengths.
+        growth: Vec<usize>,
+    },
+    /// `next - offset = ratio * (length - offset)`, for example `2^n + 1`.
+    GeometricGrowth {
+        /// Factor between successive shifted lengths, at least two.
+        ratio: usize,
+        /// Constant difference between a row length and the pure power.
+        offset: i64,
+    },
+}
+
+impl OeisRowLengthRule {
+    /// Length of the row after a row of the given length, where `transition`
+    /// counts from zero at the first regular row. `None` means overflow.
+    #[must_use]
+    pub fn next_length(&self, transition: usize, length: usize) -> Option<usize> {
+        let increase = match self {
+            Self::ConstantIncrease(step) => *step,
+            Self::PeriodicIncrease { period, phase } => usize::from(transition % period == *phase),
+            Self::RepeatingIncreases(increases) => increases[transition % increases.len()],
+            Self::QuadraticGrowth {
+                first_increase,
+                growth,
+            } => {
+                let cycle = growth.iter().sum::<usize>();
+                let partial = growth[..transition % growth.len()].iter().sum::<usize>();
+                (transition / growth.len())
+                    .checked_mul(cycle)?
+                    .checked_add(partial)?
+                    .checked_add(*first_increase)?
+            }
+            Self::GeometricGrowth { ratio, offset } => {
+                let shifted = i64::try_from(length).ok()?.checked_sub(*offset)?;
+                let next = shifted
+                    .checked_mul(i64::try_from(*ratio).ok()?)?
+                    .checked_add(*offset)?;
+                return usize::try_from(next).ok();
+            }
+        };
+        length.checked_add(increase)
+    }
+
+    fn holds_for(&self, lengths: &[usize]) -> bool {
+        lengths
+            .windows(2)
+            .enumerate()
+            .all(|(transition, pair)| self.next_length(transition, pair[0]) == Some(pair[1]))
+    }
 }
 
 /// Whether complete rows were inferred or inference was refused.
@@ -151,6 +207,15 @@ impl OeisInferredRows {
     }
 }
 
+/// Contents of a line that is one row in braces, brackets or parentheses.
+fn delimited_row(text: &str) -> Option<&str> {
+    let text = text.trim_end_matches(['.', ';', ',', ' ']);
+    [('{', '}'), ('[', ']'), ('(', ')')]
+        .iter()
+        .find_map(|&(open, close)| text.strip_prefix(open)?.strip_suffix(close))
+        .filter(|row| !row.contains(['{', '}', '[', ']', '(', ')']))
+}
+
 fn table_row(line: &str) -> Option<Vec<BigInt>> {
     let mut parts = line.splitn(3, ' ');
     if parts.next()? != "%e" {
@@ -158,12 +223,18 @@ fn table_row(line: &str) -> Option<Vec<BigInt>> {
     }
     parts.next()?;
     let mut text = parts.next()?.trim();
-    if let Some(rest) = text.strip_prefix('[') {
+    if let Some(row) = delimited_row(text) {
+        text = row;
+    } else if let Some(rest) = text.strip_prefix('[') {
         let (label, rest) = rest.split_once(']')?;
         label.trim().parse::<i64>().ok()?;
         text = rest.trim_start();
     } else if let Some((label, rest)) = text.split_once([':', '|']) {
-        let label = label.trim().strip_prefix("n=").unwrap_or(label.trim());
+        let label = label.trim();
+        let label = ["n=", "Row", "row"]
+            .iter()
+            .find_map(|prefix| label.strip_prefix(prefix))
+            .unwrap_or(label);
         label.trim().parse::<i64>().ok()?;
         text = rest.trim_start();
     } else if let Some(rest) = text.strip_prefix("n=") {
@@ -225,6 +296,67 @@ fn regular_rule(lengths: &[usize]) -> Option<OeisRowLengthRule> {
     })
 }
 
+/// Longest period tried for repeating increases.
+const MAX_REPEATING_PERIOD: usize = 4;
+/// Longest period tried for repeating second differences.
+const MAX_GROWTH_PERIOD: usize = 2;
+/// Rows needed for a geometric rule: three determine it and two confirm it.
+const MIN_GEOMETRIC_ROWS: usize = 5;
+
+/// Shortest period of `values`, seen twice and confirmed by one more value.
+fn repeating_part(values: &[usize], max_period: usize) -> Option<Vec<usize>> {
+    (1..=max_period)
+        .take_while(|period| values.len() > 2 * period)
+        .find(|&period| (period..values.len()).all(|i| values[i] == values[i - period]))
+        .map(|period| values[..period].to_vec())
+        .filter(|part| part.iter().any(|&value| value > 0))
+}
+
+/// Rules for nondecreasing lengths beyond [`regular_rule`], simplest first.
+fn growing_rule(lengths: &[usize]) -> Option<OeisRowLengthRule> {
+    let differences = |values: &[usize]| -> Option<Vec<usize>> {
+        values.windows(2).map(|w| w[1].checked_sub(w[0])).collect()
+    };
+    let increases = differences(lengths)?;
+    if let Some(part) = repeating_part(&increases, MAX_REPEATING_PERIOD) {
+        return Some(OeisRowLengthRule::RepeatingIncreases(part));
+    }
+    if let Some(growth) =
+        differences(&increases).and_then(|second| repeating_part(&second, MAX_GROWTH_PERIOD))
+    {
+        return Some(OeisRowLengthRule::QuadraticGrowth {
+            first_increase: increases[0],
+            growth,
+        });
+    }
+    if lengths.len() < MIN_GEOMETRIC_ROWS || increases[0] == 0 || increases[1] % increases[0] != 0 {
+        return None;
+    }
+    let ratio = increases[1] / increases[0];
+    if ratio < 2 {
+        return None;
+    }
+    // next - ratio * length = offset * (1 - ratio)
+    let defect =
+        i64::try_from(ratio.checked_mul(lengths[0])?).ok()? - i64::try_from(lengths[1]).ok()?;
+    let denominator = i64::try_from(ratio - 1).ok()?;
+    if defect % denominator != 0 {
+        return None;
+    }
+    let rule = OeisRowLengthRule::GeometricGrowth {
+        ratio,
+        offset: defect / denominator,
+    };
+    rule.holds_for(lengths).then_some(rule)
+}
+
+/// The earliest suffix with a [`growing_rule`], longer than what precedes it.
+fn growing_rule_with_prefix(lengths: &[usize]) -> Option<(usize, OeisRowLengthRule)> {
+    (0..lengths.len())
+        .take_while(|prefix| lengths.len() - prefix > *prefix)
+        .find_map(|prefix| growing_rule(&lengths[prefix..]).map(|rule| (prefix, rule)))
+}
+
 fn rule_with_prefix(lengths: &[usize]) -> Option<(usize, OeisRowLengthRule)> {
     if let Some(rule) = regular_rule(lengths) {
         return Some((0, rule));
@@ -237,8 +369,8 @@ fn rule_with_prefix(lengths: &[usize]) -> Option<(usize, OeisRowLengthRule)> {
         }
         if let Some(rule) = regular_rule(suffix) {
             let period = match rule {
-                OeisRowLengthRule::ConstantIncrease(_) => 1,
                 OeisRowLengthRule::PeriodicIncrease { period, .. } => period,
+                _ => 1,
             };
             if suffix.len().saturating_sub(1) / period >= 2 {
                 return Some((prefix, rule));
@@ -257,13 +389,152 @@ fn terminal_truncated_row(lines: &[&str], index: usize) -> bool {
             .is_none()
 }
 
+/// How row labels are told apart from row entries in an example table.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowLabels {
+    /// Only labels marked by punctuation, as read by [`table_row`].
+    Marked,
+    /// The first number of each line is a label, and labels are consecutive.
+    FirstColumn,
+}
+
+/// Lengths of the initial irregular rows, first regular length and rule shown
+/// by an example table that starts at the first term.
+fn row_lengths_from_table(
+    lines: &[&str],
+    terms: &[BigInt],
+    labels: RowLabels,
+) -> Result<(Vec<usize>, usize, OeisRowLengthRule), OeisRowsRefusalReason> {
+    let read = |line: &str| -> Option<(Option<BigInt>, Vec<BigInt>)> {
+        let mut row = table_row(line)?;
+        match labels {
+            RowLabels::Marked => Some((None, row)),
+            RowLabels::FirstColumn if row.len() > 1 => {
+                let label = row.remove(0);
+                Some((Some(label), row))
+            }
+            RowLabels::FirstColumn => None,
+        }
+    };
+    let mut best: Vec<Vec<BigInt>> = Vec::new();
+    let mut saw_table = false;
+    let mut starts_later = false;
+    let mut disagreement = false;
+    let mut best_mismatch = false;
+    let mut best_table_lengths = Vec::new();
+    for start in 0..lines.len() {
+        if terminal_truncated_row(lines, start) {
+            continue;
+        }
+        let Some((first_label, first_row)) = read(lines[start]) else {
+            continue;
+        };
+        saw_table = true;
+        if !terms.starts_with(&first_row) {
+            if terms
+                .windows(first_row.len())
+                .skip(1)
+                .any(|window| window == first_row)
+            {
+                starts_later = true;
+            }
+            continue;
+        }
+        let mut candidate = Vec::new();
+        let mut offset = 0;
+        let mut label = first_label;
+        let mut mismatch = false;
+        for (index, line) in lines.iter().enumerate().skip(start) {
+            if terminal_truncated_row(lines, index) {
+                break;
+            }
+            let Some((row_label, row)) = read(line) else {
+                break;
+            };
+            // Labels in the first column must count the rows.
+            if index > start && row_label != label.as_ref().map(|label| label + 1) {
+                break;
+            }
+            label = row_label;
+            let tail = &terms[offset..];
+            if !tail.starts_with(&row) {
+                if !row.starts_with(tail) {
+                    mismatch = true;
+                }
+                break;
+            }
+            offset += row.len();
+            candidate.push(row);
+            if offset == terms.len() {
+                break;
+            }
+        }
+        if mismatch {
+            disagreement = true;
+        }
+        if candidate.len() > best.len()
+            || (candidate.len() == best.len() && best_mismatch && !mismatch)
+        {
+            best = candidate;
+            best_mismatch = mismatch;
+            best_table_lengths = lines
+                .iter()
+                .enumerate()
+                .skip(start)
+                .take_while(|(index, _)| !terminal_truncated_row(lines, *index))
+                .map_while(|(_, line)| read(line).map(|(_, row)| row.len()))
+                .collect();
+        }
+    }
+    if best_mismatch {
+        return Err(OeisRowsRefusalReason::TermsDisagreeWithTable);
+    }
+    if best.is_empty() {
+        return Err(if disagreement {
+            OeisRowsRefusalReason::TermsDisagreeWithTable
+        } else if starts_later {
+            OeisRowsRefusalReason::TableDoesNotStartAtFirstTerm
+        } else if saw_table {
+            OeisRowsRefusalReason::TermsDisagreeWithTable
+        } else {
+            OeisRowsRefusalReason::NoExampleTable
+        });
+    }
+    let lengths: Vec<_> = best.iter().map(Vec::len).collect();
+    if lengths.len() < 3 {
+        return Err(OeisRowsRefusalReason::TooFewExampleRows);
+    }
+    let Some((prefix, rule)) =
+        rule_with_prefix(&lengths).or_else(|| growing_rule_with_prefix(&lengths))
+    else {
+        let differences: Vec<_> = lengths.windows(2).map(|w| w[1].checked_sub(w[0])).collect();
+        let periodic_candidate = differences.iter().all(|d| matches!(d, Some(0 | 1)))
+            && differences.iter().filter(|d| **d == Some(1)).count() < 2;
+        return Err(if periodic_candidate {
+            OeisRowsRefusalReason::TooFewExampleRows
+        } else {
+            OeisRowsRefusalReason::IrregularLengths
+        });
+    };
+    // Even examples beyond the available terms must obey the rule. They
+    // cannot supply missing terms or justify a longer inferred prefix.
+    if !rule.holds_for(&best_table_lengths[prefix..]) {
+        return Err(OeisRowsRefusalReason::IrregularLengths);
+    }
+    Ok((lengths[..prefix].to_vec(), lengths[prefix], rule))
+}
+
 /// Infer complete rows from internal-format text and an optional b-file.
 ///
 /// For `tabf`, only a run of consecutive example lines matching the beginning
 /// of the terms is used; at least three rows and two periodic increases are
 /// required to infer a rule. A nonregular prefix is accepted when the regular
 /// suffix spans at least two periods and has more rows than the prefix. The
-/// rule phase is relative to the first regular row. A terminal example row
+/// rule phase is relative to the first regular row. When no such rule fits,
+/// repeating increases (period at most four), increases that themselves grow
+/// (growth period at most two) and geometric growth are tried. The first two
+/// must be seen for two full periods and one more row, the last on five rows. When a table is refused, its first column is tried as consecutive
+/// row labels, as under an `n\\k` header. A terminal example row
 /// ending in an ellipsis is excluded from the evidence. Incomplete term rows
 /// are discarded.
 ///
@@ -312,124 +583,21 @@ pub fn infer_oeis_rows(
         (1, OeisRowLengthRule::ConstantIncrease(1))
     } else if record.has_keyword("tabf") {
         let lines: Vec<_> = text.lines().collect();
-        let mut best: Vec<Vec<BigInt>> = Vec::new();
-        let mut saw_table = false;
-        let mut starts_later = false;
-        let mut disagreement = false;
-        let mut best_mismatch = false;
-        let mut best_table_lengths = Vec::new();
-        for start in 0..lines.len() {
-            if terminal_truncated_row(&lines, start) {
-                continue;
-            }
-            let Some(first_row) = table_row(lines[start]) else {
-                continue;
-            };
-            saw_table = true;
-            if !record.terms.starts_with(&first_row) {
-                if record
-                    .terms
-                    .windows(first_row.len())
-                    .skip(1)
-                    .any(|window| window == first_row)
-                {
-                    starts_later = true;
-                }
-                continue;
-            }
-            let mut candidate = Vec::new();
-            let mut offset = 0;
-            let mut mismatch = false;
-            for (index, line) in lines.iter().enumerate().skip(start) {
-                if terminal_truncated_row(&lines, index) {
-                    break;
-                }
-                let Some(row) = table_row(line) else {
-                    break;
-                };
-                let tail = &record.terms[offset..];
-                if !tail.starts_with(&row) {
-                    if !row.starts_with(tail) {
-                        mismatch = true;
-                    }
-                    break;
-                }
-                offset += row.len();
-                candidate.push(row);
-                if offset == record.terms.len() {
-                    break;
-                }
-            }
-            if mismatch {
-                disagreement = true;
-            }
-            if candidate.len() > best.len()
-                || (candidate.len() == best.len() && best_mismatch && !mismatch)
-            {
-                best = candidate;
-                best_mismatch = mismatch;
-                best_table_lengths = lines
-                    .iter()
-                    .enumerate()
-                    .skip(start)
-                    .take_while(|(index, _)| !terminal_truncated_row(&lines, *index))
-                    .map_while(|(_, line)| table_row(line).map(|row| row.len()))
-                    .collect();
-            }
-        }
-        if best_mismatch {
-            result.reason = Some(OeisRowsRefusalReason::TermsDisagreeWithTable);
-            return Ok(result);
-        }
-        if best.is_empty() {
-            result.reason = Some(if disagreement {
-                OeisRowsRefusalReason::TermsDisagreeWithTable
-            } else if starts_later {
-                OeisRowsRefusalReason::TableDoesNotStartAtFirstTerm
-            } else if saw_table {
-                OeisRowsRefusalReason::TermsDisagreeWithTable
-            } else {
-                OeisRowsRefusalReason::NoExampleTable
+        let evidence =
+            row_lengths_from_table(&lines, &record.terms, RowLabels::Marked).or_else(|reason| {
+                row_lengths_from_table(&lines, &record.terms, RowLabels::FirstColumn)
+                    .map_err(|_| reason)
             });
-            return Ok(result);
+        match evidence {
+            Ok((prefix_lengths, first, rule)) => {
+                result.prefix_lengths = prefix_lengths;
+                (first, rule)
+            }
+            Err(reason) => {
+                result.reason = Some(reason);
+                return Ok(result);
+            }
         }
-        let lengths: Vec<_> = best.iter().map(Vec::len).collect();
-        if lengths.len() < 3 {
-            result.reason = Some(OeisRowsRefusalReason::TooFewExampleRows);
-            return Ok(result);
-        }
-        let Some((prefix, rule)) = rule_with_prefix(&lengths) else {
-            let differences: Vec<_> = lengths.windows(2).map(|w| w[1].checked_sub(w[0])).collect();
-            let periodic_candidate = differences.iter().all(|d| matches!(d, Some(0 | 1)))
-                && differences.iter().filter(|d| **d == Some(1)).count() < 2;
-            result.reason = Some(if periodic_candidate {
-                OeisRowsRefusalReason::TooFewExampleRows
-            } else {
-                OeisRowsRefusalReason::IrregularLengths
-            });
-            return Ok(result);
-        };
-        // Even examples beyond the available terms must obey the rule. They
-        // cannot supply missing terms or justify a longer inferred prefix.
-        let later_obeys =
-            best_table_lengths[prefix..]
-                .windows(2)
-                .enumerate()
-                .all(|(transition, pair)| {
-                    let increase = match rule {
-                        OeisRowLengthRule::ConstantIncrease(step) => step,
-                        OeisRowLengthRule::PeriodicIncrease { period, phase } => {
-                            usize::from(transition % period == phase)
-                        }
-                    };
-                    pair[0].checked_add(increase) == Some(pair[1])
-                });
-        if !later_obeys {
-            result.reason = Some(OeisRowsRefusalReason::IrregularLengths);
-            return Ok(result);
-        }
-        result.prefix_lengths = lengths[..prefix].to_vec();
-        (lengths[prefix], rule)
     } else {
         result.reason = Some(OeisRowsRefusalReason::NotTriangleKeyword);
         return Ok(result);
@@ -448,13 +616,7 @@ pub fn infer_oeis_rows(
             .rows
             .push(record.terms[offset..offset + width].to_vec());
         offset += width;
-        let increase = match rule {
-            OeisRowLengthRule::ConstantIncrease(c) => c,
-            OeisRowLengthRule::PeriodicIncrease { period, phase } => {
-                usize::from(transition % period == phase)
-            }
-        };
-        let Some(next) = width.checked_add(increase) else {
+        let Some(next) = rule.next_length(transition, width) else {
             break;
         };
         width = next;
@@ -532,6 +694,89 @@ mod tests {
         );
         // A period inferred near the beginning must also hold at the end.
         assert!(rule_with_prefix(&[9, 1, 2, 2, 3, 3, 4, 9]).is_none());
+    }
+
+    #[test]
+    fn growing_lengths_need_confirmed_rules() {
+        let repeating =
+            |increases: &[usize]| Some(OeisRowLengthRule::RepeatingIncreases(increases.to_vec()));
+        let quadratic = |first_increase, growth: &[usize]| {
+            Some(OeisRowLengthRule::QuadraticGrowth {
+                first_increase,
+                growth: growth.to_vec(),
+            })
+        };
+        let geometric = |ratio, offset| Some(OeisRowLengthRule::GeometricGrowth { ratio, offset });
+        for (lengths, rule) in [
+            (vec![1, 2, 4, 5, 7, 8], repeating(&[1, 2])),
+            (vec![1, 2, 4, 7, 11], quadratic(1, &[1])),
+            (vec![1, 2, 3, 5, 7, 10, 13], quadratic(1, &[0, 1])),
+            (vec![2, 3, 5, 9, 17], geometric(2, 1)),
+            (vec![1, 3, 7, 15, 31], geometric(2, -1)),
+            (vec![1, 2, 4, 5, 7], None),
+            (vec![1, 2, 4, 7], None),
+            (vec![2, 3, 5, 9], None),
+            (vec![1, 2, 4, 8, 15], None),
+            (vec![1, 2, 2, 3, 2, 4], None),
+        ] {
+            assert_eq!(growing_rule(&lengths), rule, "{lengths:?}");
+            let inferred = infer_oeis_rows(&lengths_record(&lengths, ""), "A000001", None).unwrap();
+            assert_eq!(inferred.row_length_rule, rule, "{lengths:?}");
+        }
+        // The rule continues through the terms beyond the example table.
+        let text = lengths_record(&[1, 2, 4, 7, 11], "").replace(
+            "%S A000001 ",
+            &format!("%S A000001 {}", "1,".repeat(16 + 22 + 3)),
+        );
+        let inferred = infer_oeis_rows(&text, "A000001", None).unwrap();
+        assert_eq!(
+            inferred.rows.iter().map(Vec::len).collect::<Vec<_>>(),
+            [1, 2, 4, 7, 11, 16, 22]
+        );
+        assert_eq!(
+            OeisRowLengthRule::ConstantIncrease(1).next_length(0, usize::MAX),
+            None
+        );
+    }
+
+    #[test]
+    fn delimited_rows_and_first_column_labels_are_read() {
+        for row in ["{4, 5, 6},", "[4, 5, 6]", "(4, 5, 6);", "Row 1: 4, 5, 6"] {
+            assert_eq!(
+                table_row(&format!("%e A000001 {row}")),
+                Some(vec![4.into(), 5.into(), 6.into()]),
+                "{row}"
+            );
+        }
+        assert_eq!(table_row("%e A000001 {4},"), Some(vec![4.into()]));
+        assert!(table_row("%e A000001 {{4}, {5, 6}}").is_none());
+        let run = |labels: [i64; 4]| {
+            let rows = ["1", "2 3 4", "5 6 7 8 9", "1 1 1 1 1 1 1"];
+            let examples: String = labels
+                .iter()
+                .zip(rows)
+                .map(|(label, row)| format!("%e A000001 {label}   {row}\n"))
+                .collect();
+            infer_oeis_rows(
+                &record(
+                    "tabf",
+                    "1,2,3,4,5,6,7,8,9,1,1,1,1,1,1,1",
+                    &format!("%e A000001 n\\k  0 1 2\n{examples}"),
+                ),
+                "A000001",
+                None,
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            run([0, 1, 2, 3])
+                .rows
+                .iter()
+                .map(Vec::len)
+                .collect::<Vec<_>>(),
+            [1, 3, 5, 7]
+        );
+        assert!(run([0, 1, 3, 5]).reason.is_some());
     }
 
     #[test]

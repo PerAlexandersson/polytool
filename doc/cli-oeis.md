@@ -20,8 +20,23 @@ two full periods of transitions and has more rows than the prefix. The earliest
 qualifying suffix is used. Later numeric examples beyond the available term prefix must
 also obey the rule. A final example row ending in `...` or `…` without a following
 numeric row is excluded from the evidence; term rows are emitted only when
-complete. Dropping a truncated example can leave too few rows to establish a
-rule and therefore produce a refusal. It also includes a
+complete.
+
+When neither a constant nor a periodic step fits, three further rules are tried:
+
+| `kind` | Row lengths | Example rows needed |
+| --- | --- | --- |
+| `repeating_steps` | increases repeat `steps` (at most four), as in 1, 2, 4, 5, 7, 8 | two full periods and one more increase |
+| `growing_step` | the increase starts at `first_step` and grows by repeating `growth` (at most two), as in 1, 2, 4, 7, 11 | two full periods and one more growth value |
+| `geometric` | length minus `offset` is multiplied by `ratio`, as in 2, 3, 5, 9, 17 | five |
+
+A row may be written in braces, brackets or parentheses. If the table is refused
+as it stands, its first column is tried as row labels, as under an `n\k`
+header; the labels must then be consecutive integers. Either way the entries must
+equal the terms. Other row lengths are refused.
+
+Dropping a truncated example can leave too few rows to establish a
+rule and therefore produce a refusal. JSON also includes a
 stable `reason_code`, human `reason`, exact decimal-string rows, term source,
 and `bfile_rejection`, `bfile_rejection_reason` and optional I/O detail when
 a present b-file cannot be used. Text output gives b-file rejection on stderr.

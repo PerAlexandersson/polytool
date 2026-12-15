@@ -73,6 +73,16 @@ pub(super) fn run(args: &[String]) {
         OeisRowLengthRule::PeriodicIncrease { period, phase } => {
             format!("+1 every {period} rows (transition phase {phase})")
         }
+        OeisRowLengthRule::RepeatingIncreases(steps) => {
+            format!("repeating increases {steps:?}")
+        }
+        OeisRowLengthRule::QuadraticGrowth {
+            first_increase,
+            growth,
+        } => format!("increases start at {first_increase} and grow by repeating {growth:?}"),
+        OeisRowLengthRule::GeometricGrowth { ratio, offset } => {
+            format!("length minus {offset} multiplies by {ratio}")
+        }
     });
     let rule_details = report.row_length_rule.as_ref().map(|rule| match rule {
         OeisRowLengthRule::ConstantIncrease(step) => {
@@ -80,6 +90,16 @@ pub(super) fn run(args: &[String]) {
         }
         OeisRowLengthRule::PeriodicIncrease { period, phase } => {
             json!({"kind":"periodic_step", "step":1, "period":period, "phase":phase})
+        }
+        OeisRowLengthRule::RepeatingIncreases(steps) => {
+            json!({"kind":"repeating_steps", "steps":steps})
+        }
+        OeisRowLengthRule::QuadraticGrowth {
+            first_increase,
+            growth,
+        } => json!({"kind":"growing_step", "first_step":first_increase, "growth":growth}),
+        OeisRowLengthRule::GeometricGrowth { ratio, offset } => {
+            json!({"kind":"geometric", "ratio":ratio, "offset":offset})
         }
     });
     if json_output {

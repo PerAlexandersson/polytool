@@ -18,7 +18,7 @@ const ROWS: CommandSpec = CommandSpec {
         option("data", "DIR", "Local OEIS checkout"),
         option("bfile-dir", "DIR", "Look for b-files here before DATA/files"),
     ],
-    details: "For tabf the example table must start at the first term. At least three\nrows are required, with two observed increases for periodic growth. A prefix\nmay precede a regular suffix spanning two periods and longer than the prefix.\nTerminal ellipsis rows are excluded from the evidence. JSON includes\nprefix_lengths, a structured row-length rule and b-file rejection details.",
+    details: "For tabf the example table must start at the first term. At least three\nrows are required, with two observed increases for periodic growth; repeating\nincreases, quadratic growth and geometric growth need more rows. A prefix\nmay precede a regular suffix spanning two periods and longer than the prefix.\nTerminal ellipsis rows are excluded from the evidence. JSON includes\nprefix_lengths, a structured row-length rule and b-file rejection details.",
     examples: &["polytool oeis rows A001263 --data DIR"],
     exit_codes: EXIT_ANSWERED,
     see_also: &["recurrence", "real-rooted"],

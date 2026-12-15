@@ -226,6 +226,27 @@ fn diagnostics_labels_and_structured_rules() {
         json()["row_length_rule_details"],
         serde_json::json!({"kind":"constant_step","step":1,"period":1,"phase":0})
     );
+    for (lengths, details) in [
+        (
+            [1usize, 2, 4, 5, 7, 8],
+            serde_json::json!({"kind":"repeating_steps","steps":[1,2]}),
+        ),
+        (
+            [1, 2, 4, 7, 11, 16],
+            serde_json::json!({"kind":"growing_step","first_step":1,"growth":[1]}),
+        ),
+        (
+            [2, 3, 5, 9, 17, 33],
+            serde_json::json!({"kind":"geometric","ratio":2,"offset":1}),
+        ),
+    ] {
+        let table: String = lengths
+            .iter()
+            .map(|&length| format!("%e A000001 {{{}}},\n", vec!["1"; length].join(", ")))
+            .collect();
+        write(&vec!["1"; lengths.iter().sum()].join(","), &table);
+        assert_eq!(json()["row_length_rule_details"], details);
+    }
     write("1,2,3,4,5,6", "%e A000001 1\n%e A000001 2,3\n");
     assert_eq!(json()["reason_code"], "too_few_example_rows");
     write("1,2,3,4,5,6", "%e A000001 2,3\n%e A000001 4,5,6\n");
