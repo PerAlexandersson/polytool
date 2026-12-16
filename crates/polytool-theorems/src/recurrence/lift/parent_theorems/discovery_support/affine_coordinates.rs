@@ -45,8 +45,8 @@
 //! # The search and its replay
 //!
 //! Each candidate transforms the record (and the tail record, when discovery
-//! has one) and runs every theorem route of the registry on it, in the
-//! registry order, with the requested root region pulled back to the new
+//! has one) and runs every direct theorem route of the registry on it, and
+//! then the degree-pattern route, in the registry order, with the requested root region pulled back to the new
 //! coordinate.  Depth one: no other stage runs on the transformed record.
 //! The search stops at the first coordinate with a proof; the conclusion is
 //! mapped back as above ([`AffineCoordinateConclusion`]).  Replay
@@ -608,7 +608,13 @@ fn attempts_on(
 ) -> Result<Vec<RealRootednessTheoremReport>, RecurrenceError> {
     let (rule, first_index, seeds) = record.to_recurrence_parts()?;
     validate_discovery_input(&rule, first_index, &seeds, options)?;
-    run_theorems(&rule, first_index, &seeds, options)
+    // No second change of coordinates: the late routes of the shared menu only.
+    let selected = |policy: &RoutePolicy| match policy.phase {
+        DiscoveryPhase::Direct => true,
+        DiscoveryPhase::AfterDirectLifts => false,
+        DiscoveryPhase::AfterClosures => policy.in_degree_law_reversal_menu,
+    };
+    run_selected_theorems(selected, &rule, first_index, &seeds, options)
 }
 
 /// Try one coordinate on `record` and, when it gives no proof, on `tail`.

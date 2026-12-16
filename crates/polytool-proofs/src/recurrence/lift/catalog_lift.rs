@@ -770,7 +770,9 @@ fn identify(
                 .is_ok_and(|region| intervals.iter().any(|w| region.is_subset_of(w)))
         })
     };
-    match crate::recurrence::discover_recurrence_proofs_with_stage_options(
+    // Without the routes that come after this stage, which would displace the
+    // later proofs of other records.
+    match super::discover_before_final_routes(
         &entry.record,
         options,
         &crate::recurrence::RecurrenceProofStageOptions {

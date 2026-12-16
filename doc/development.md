@@ -369,10 +369,10 @@ Its `theorem_routes!` table generates `ROUTES`, in the order of
    `check_real_rootedness_theorem`) and its registry entry `ROUTE`: the
    base reference, the check, the start policy (`MovesStart` or `OwnStarts`),
    the preference among proofs at different starts, the certificate name, the
-   discovery policy (`Always` or `WhenApplicable`), the residue-class,
+   discovery policy (`Always`, `WhenApplicable`, `WhenStronger` or `WhileUnproved`), the residue-class,
    index-section and degree-law-reversal menu flags, and the `ParentPolicy` (stage, requested region,
    whether an attempt that does not apply is recorded). Set the discovery
-   phase (`Direct` or `AfterDirectLifts`), any late-stage eligibility check,
+   phase (`Direct`, `AfterDirectLifts` or `AfterClosures`), any late-stage eligibility check,
    parent replay policy (`RecordedRoute`), and discovery replay membership
    (`Direct` or `TrailingClosure`, with its existing rejection message).
    Branch-specific references

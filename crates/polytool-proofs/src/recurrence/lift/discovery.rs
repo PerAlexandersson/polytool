@@ -47,7 +47,12 @@
 //! 7. **structural closures**: inverse coefficient weights, row factors, gamma
 //!    expansion and fixed differential/Euler preservers compute their parents
 //!    from the input. The registry proves them with attestations disabled,
-//!    recursively to closure depth two. Identities need exact Ore certificates.
+//!    recursively to closure depth two. Identities need exact Ore certificates;
+//! 8. **degree pattern and f-polynomial transform**:
+//!    [`check_degree_pattern_theorem`] and then
+//!    [`check_f_polynomial_transform_theorem`] on the supplied record, when no
+//!    other stage proves it.  The degree-pattern check is also the last one
+//!    in an affine coordinate (step 5).  A family with another proof keeps it.
 //!
 //! A rule with an inhomogeneous term is matched by no theorem: the report
 //! says so with the status `not_applicable` and
@@ -76,8 +81,8 @@
 //! basis-map certification) and its conclusion is recomputed from them.
 //! A recomputation that proves more is fine; a report saved before a theorem
 //! was added (or before a check started to apply to the rule) generally needs
-//! recomputation. Older v1 reports may omit the added effective-BKW route;
-//! their conclusions are still checked against their recorded attempts alone.
+//! recomputation. Older v1 reports may omit the added effective-BKW and
+//! degree-pattern routes; their conclusions are still checked against their recorded attempts alone.
 
 use super::*;
 use crate::recurrence::lift::catalog_lift::catalog_lift_search;
@@ -92,7 +97,7 @@ use polytool_theorems::recurrence::lift::parent_theorems::discovery_support::{
     verify_attempts,
 };
 use polytool_theorems::recurrence::lift::parent_theorems::region::open_root_interval;
-use polytool_theorems::recurrence::lift::parent_theorems::registry::{route, DiscoveryPhase};
+use polytool_theorems::recurrence::lift::parent_theorems::registry::route;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -399,6 +404,29 @@ pub fn discover_recurrence_proofs_with_stage_options(
     options: &RealRootednessTheoremOptions,
     stages: &RecurrenceProofStageOptions,
 ) -> Result<RecurrenceProofDiscoveryReport, RecurrenceError> {
+    let mut report = discover_before_final_routes(record, options, stages)?;
+    let inhomogeneous = report.not_applicable_reason.is_some();
+    if report.status != "proved" && !inhomogeneous {
+        let (rule, first_index, seeds) = record.to_recurrence_parts()?;
+        run_late_routes(
+            &mut report,
+            DiscoveryPhase::AfterClosures,
+            (&rule, first_index, &seeds),
+            options,
+        )?;
+    }
+    Ok(report)
+}
+
+/// The stages 1 to 7 (module documentation), without the final routes.  The
+/// early forward-gamma closure and the catalog lifts prove their parents this
+/// way, so that they do not displace a later stage by a route that comes
+/// after it.
+pub(super) fn discover_before_final_routes(
+    record: &RecurrenceJson,
+    options: &RealRootednessTheoremOptions,
+    stages: &RecurrenceProofStageOptions,
+) -> Result<RecurrenceProofDiscoveryReport, RecurrenceError> {
     let alternative_options = &stages.alternative_representations;
     let lift_options = &stages.catalog_lifts;
     let (rule, first_index, seeds) = record.to_recurrence_parts()?;
@@ -531,53 +559,12 @@ pub fn discover_recurrence_proofs_with_stage_options(
             .to_string()
     }));
     // Late theorem routes run after all direct routes and direct lifts.
-    if report.status != "proved" {
-        for route in ROUTES
-            .iter()
-            .filter(|route| route.policy.phase == DiscoveryPhase::AfterDirectLifts)
-        {
-            if interrupted() {
-                break;
-            }
-            let mut tried = vec![&report.recurrence];
-            if let Some(tail) = &report.tail {
-                tried.push(&tail.recurrence);
-            }
-            if let Some(search) = &report.alternative_representations {
-                tried.extend(
-                    search
-                        .alternatives
-                        .iter()
-                        .filter(|a| a.equality.is_certified())
-                        .map(|a| &a.equality.alternative),
-                );
-            }
-            if let Some(search) = &report.affine_coordinates {
-                tried.extend(search.coordinates.iter().map(|c| &c.recurrence));
-                tried.extend(
-                    search
-                        .coordinates
-                        .iter()
-                        .filter_map(|c| c.tail.as_ref().map(|t| &t.recurrence)),
-                );
-            }
-            if let Some(eligible) = route.policy.after_direct_eligible {
-                if !eligible(&rule, first_index, &seeds, &tried)? {
-                    continue;
-                }
-            }
-            let attempt =
-                check_real_rootedness_theorem(route.theorem, &rule, first_index, &seeds, options)?;
-            if route
-                .policy
-                .discovery
-                .records_after(&attempt, &report.attempts)
-            {
-                report.attempts.push(attempt);
-                report.finish_summary(None);
-            }
-        }
-    }
+    run_late_routes(
+        &mut report,
+        DiscoveryPhase::AfterDirectLifts,
+        (&rule, first_index, &seeds),
+        options,
+    )?;
     if report.status != "proved"
         && !inhomogeneous
         && lift_options.is_enabled()
@@ -590,6 +577,59 @@ pub fn discover_recurrence_proofs_with_stage_options(
         report.finish_summary(None);
     }
     Ok(report)
+}
+
+/// Run the theorem routes of a late `phase` on the record while `report` is
+/// not proved, and append an attempt that its discovery policy records.
+fn run_late_routes(
+    report: &mut RecurrenceProofDiscoveryReport,
+    phase: DiscoveryPhase,
+    (rule, first_index, seeds): (&Recurrence, usize, &[Vec<Q>]),
+    options: &RealRootednessTheoremOptions,
+) -> Result<(), RecurrenceError> {
+    for route in ROUTES.iter().filter(|route| route.policy.phase == phase) {
+        if report.status == "proved" || crate::parallel::interruption_requested() {
+            break;
+        }
+        let mut tried = vec![&report.recurrence];
+        if let Some(tail) = &report.tail {
+            tried.push(&tail.recurrence);
+        }
+        if let Some(search) = &report.alternative_representations {
+            tried.extend(
+                search
+                    .alternatives
+                    .iter()
+                    .filter(|a| a.equality.is_certified())
+                    .map(|a| &a.equality.alternative),
+            );
+        }
+        if let Some(search) = &report.affine_coordinates {
+            tried.extend(search.coordinates.iter().map(|c| &c.recurrence));
+            tried.extend(
+                search
+                    .coordinates
+                    .iter()
+                    .filter_map(|c| c.tail.as_ref().map(|t| &t.recurrence)),
+            );
+        }
+        if let Some(eligible) = route.policy.after_direct_eligible {
+            if !eligible(rule, first_index, seeds, &tried)? {
+                continue;
+            }
+        }
+        let attempt =
+            check_real_rootedness_theorem(route.theorem, rule, first_index, seeds, options)?;
+        if route
+            .policy
+            .discovery
+            .records_after(&attempt, &report.attempts)
+        {
+            report.attempts.push(attempt);
+            report.finish_summary(None);
+        }
+    }
+    Ok(())
 }
 
 /// What the proved attempts of a list give: the smallest first index of a
@@ -995,10 +1035,15 @@ impl RecurrenceProofDiscoveryReport {
                 &options,
             )?;
         }
+        let after_closures = closure
+            .as_ref()
+            .is_some_and(|a| route(a.theorem).policy.phase == DiscoveryPhase::AfterClosures);
         if let Some(closure) = &closure {
             let mut before_closure = self.clone();
-            before_closure.attempts = direct;
-            before_closure.closure_lifts = None;
+            before_closure.attempts = direct.clone();
+            if !after_closures {
+                before_closure.closure_lifts = None;
+            }
             before_closure.finish_summary(None);
             if before_closure.status == "proved" || inhomogeneous {
                 return failed(
@@ -1026,6 +1071,9 @@ impl RecurrenceProofDiscoveryReport {
         if let Some(search) = &self.closure_lifts {
             let mut earlier = self.clone();
             earlier.closure_lifts = None;
+            if after_closures {
+                earlier.attempts = direct;
+            }
             earlier.finish_summary(None);
             let subject = self.tail.as_ref().map_or(&plain, |tail| &tail.recurrence);
             if earlier.status == "proved"

@@ -23,7 +23,29 @@ pub fn prove_parent_real_rootedness(
     attestations: &[VeroneseParentAttestation],
     try_root_domain: bool,
 ) -> Result<VeroneseParentProof, RecurrenceError> {
-    prove_parent_with_routes(record, needed_from, attestations, try_root_domain, None)
+    prove_parent_with_routes(
+        record,
+        needed_from,
+        attestations,
+        try_root_domain,
+        &|_| true,
+        false,
+    )
+}
+
+/// [`prove_parent_real_rootedness`] without attestations supplied by a
+/// caller and without the theorem routes that discovery runs after every
+/// other stage ([`DiscoveryPhase::AfterClosures`]).
+pub(in crate::recurrence) fn prove_parent_without_final_routes(
+    record: &ParentRecurrenceRecord<'_>,
+    needed_from: usize,
+) -> Result<VeroneseParentProof, RecurrenceError> {
+    let allowed = |route: VeroneseParentProofRoute| {
+        !ROUTES.iter().any(|r| {
+            route.theorem() == Some(r.theorem) && r.policy.phase == DiscoveryPhase::AfterClosures
+        })
+    };
+    prove_parent_with_routes(record, needed_from, &[], true, &allowed, false)
 }
 
 /// Internal closure policy: the structural mode never enters either attestation route.
@@ -64,7 +86,14 @@ pub(in crate::recurrence) fn prove_parent_by_routes(
     routes: &[VeroneseParentProofRoute],
 ) -> Result<VeroneseParentProof, RecurrenceError> {
     let try_root_domain = routes.contains(&VeroneseParentProofRoute::RootDomain);
-    prove_parent_with_routes(record, needed_from, &[], try_root_domain, Some(routes))
+    prove_parent_with_routes(
+        record,
+        needed_from,
+        &[],
+        try_root_domain,
+        &|route| routes.contains(&route),
+        true,
+    )
 }
 
 /// Run the theorem routes of `stage` in the registry order
@@ -114,16 +143,16 @@ pub(super) fn run_theorem_routes(
     Ok(())
 }
 
-/// The parent provers, restricted to `only` when given (attestation and
-/// catalog-flag routes are then skipped too).
+/// The parent provers, restricted to the `allowed` theorem routes; a
+/// `replay_only` run skips the attestation and catalog-flag routes.
 fn prove_parent_with_routes(
     record: &ParentRecurrenceRecord<'_>,
     needed_from: usize,
     attestations: &[VeroneseParentAttestation],
     try_root_domain: bool,
-    only: Option<&[VeroneseParentProofRoute]>,
+    allowed: &dyn Fn(VeroneseParentProofRoute) -> bool,
+    replay_only: bool,
 ) -> Result<VeroneseParentProof, RecurrenceError> {
-    let allowed = |route: VeroneseParentProofRoute| only.is_none_or(|r| r.contains(&route));
     let rows = record
         .rule
         .generate_rows_rational(
@@ -196,7 +225,7 @@ fn prove_parent_with_routes(
     run_theorem_routes(
         &normalized,
         ParentStage::Early,
-        &allowed,
+        allowed,
         &mut proved,
         &mut interlacing,
         &mut proof.attempts,
@@ -228,7 +257,7 @@ fn prove_parent_with_routes(
         run_theorem_routes(
             &normalized,
             stage,
-            &allowed,
+            allowed,
             &mut proved,
             &mut interlacing,
             &mut proof.attempts,
@@ -243,7 +272,7 @@ fn prove_parent_with_routes(
         return Ok(proof);
     }
 
-    if only.is_some() {
+    if replay_only {
         proof.statement = format!("open: the replayed routes do not prove that {conclusion}");
         return Ok(proof);
     }

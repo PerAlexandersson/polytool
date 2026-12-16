@@ -66,6 +66,23 @@ route_certificates! {
     EffectiveBkw(Box<crate::bkw::effective::EffectiveBkwReport>) => effective_bkw,
         effective_bkw_certificate: crate::bkw::effective::EffectiveBkwReport,
     |_: &crate::bkw::effective::EffectiveBkwReport| Ok(None);
+    /// [`check_degree_pattern_theorem`]: the degree law by residue class,
+    /// with the sign certificates of every class (JSON key `degree_pattern`).
+    DegreePattern(Box<DegreePatternCertificate>) => degree_pattern,
+        degree_pattern_certificate: DegreePatternCertificate,
+    |_: &DegreePatternCertificate| Ok(None);
+    /// [`check_f_polynomial_transform_theorem`]: the degree bounds and the
+    /// proof of the transformed family (JSON key `f_polynomial_transform`).
+    FPolynomialTransform(Box<FPolynomialTransformCertificate>) => f_polynomial_transform,
+        f_polynomial_transform_certificate: FPolynomialTransformCertificate,
+    |c: &FPolynomialTransformCertificate| {
+        if c.maximum_start_delay > index_section::MAXIMUM_PARENT_START_DELAY {
+            return Err(RecurrenceError::VerificationFailed(
+                "invalid f-polynomial transform proof bound".into(),
+            ));
+        }
+        Ok(Some(c.maximum_start_delay))
+    };
     /// Stationary affine state realization and all quantified pencil checks.
     MatrixOrbit(Box<MatrixOrbitReport>) => matrix_orbit,
         matrix_orbit_certificate: MatrixOrbitReport,

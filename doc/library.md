@@ -440,6 +440,18 @@ closure has no slope limit. See
 and replayable certificate. CLI/MCP generating-function output and stored
 catalog generating functions are later phases of [issue #54](https://github.com/PerAlexandersson/polytool/issues/54).
 
+## Degree plateaus and the f-polynomial transform
+
+`recurrence::check_degree_pattern_theorem` proves first-order derivative rules
+whose degree grows by 0 or 1 in a periodic pattern. Its
+`DegreePatternCertificate` holds the all-index leading-coefficient certificate.
+See [proof discovery](proof-discovery.md#degree-plateaus) for the hypotheses.
+
+`recurrence::check_f_polynomial_transform_theorem` proves a family through
+`P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))`. Its `FPolynomialTransformCertificate`
+holds the degree schedule and the report on `Q_n`. See
+[the f-polynomial transform](proof-discovery.md#the-f-polynomial-transform).
+
 ## Recurrence presentation and Lean export
 
 `Recurrence::presentation_for_rows` replays all available identities and

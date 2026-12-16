@@ -310,7 +310,7 @@ fn reversal_report(
             T::LiuWang | T::MaWangInterval => order == 1,
             T::ThreeTermRecurrence | T::LiuWangDerivativeLag | T::LiuWangThreeTerm => order <= 2,
             // These shapes require nonzero derivative operators.
-            T::LagTwoEuler | T::BinomialPerturbedEulerOrbit => false,
+            T::LagTwoEuler | T::BinomialPerturbedEulerOrbit | T::DegreePattern => false,
             _ => true,
         };
         if !possible {
@@ -548,7 +548,8 @@ mod tests {
                 LagTwoEuler,
                 BinomialPerturbedEulerOrbit,
                 RationalPfRiordan,
-                ParityProduct
+                ParityProduct,
+                DegreePattern
             ]
         );
     }

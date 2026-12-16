@@ -280,10 +280,10 @@ fn matching_twenty_five_rows_is_not_an_all_index_identity() {
 }
 
 #[test]
-fn row_factor_then_gamma_needs_two_closure_levels() {
+fn row_factor_then_preserver_image_needs_two_closure_levels() {
     let image = PreserverImageCandidate {
         parent_name: "test source".into(),
-        parent: record("A008303"),
+        parent: record("A069138"),
         index_shift: 0,
         gauge: VeroneseSectionGauge::None,
         operator: PreserverOperator::DerivativeOfPowerMultiple {
@@ -301,7 +301,7 @@ fn row_factor_then_gamma_needs_two_closure_levels() {
         panic!("expected a recursive parent proof");
     };
     assert_eq!(search.depth, 1);
-    assert_eq!(search.attempts[0].stage, "gamma");
+    assert_eq!(search.attempts[0].stage, "preserver_image");
     search.verify(&Default::default()).unwrap();
     let full = find_discovery_closure_lifts(&image.rule, &Default::default(), &Default::default())
         .unwrap();

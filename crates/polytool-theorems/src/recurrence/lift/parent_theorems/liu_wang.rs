@@ -395,7 +395,11 @@ fn endpoint_and_derivative_hypotheses(
 }
 
 /// `b_n(x) <= 0` for every `x < 0` and `n >= first`.
-fn derivative_coefficient_hypothesis(c1: &Bivariate, f: &[Q], first: usize) -> LiftHypothesis {
+pub(super) fn derivative_coefficient_hypothesis(
+    c1: &Bivariate,
+    f: &[Q],
+    first: usize,
+) -> LiftHypothesis {
     let name = "derivative_coefficient_nonpositive";
     let statement = format!("b_n(x) <= 0 for every x < 0 and every n >= {first}");
     if x_degree(c1).is_none() {

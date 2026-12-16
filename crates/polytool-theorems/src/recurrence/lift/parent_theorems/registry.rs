@@ -164,6 +164,18 @@ macro_rules! theorem_routes {
             "Effective dominant-pair sign-grid proof from a rational generating function.", {
                 check_effective_bkw_theorem,
             };
+            /// [`check_degree_pattern_theorem`] (RealRooted route `degreePattern`).
+            DegreePattern, degree_pattern, "degree_pattern",
+            "First-order derivative recurrence with degree steps zero or one.", {
+                check_degree_pattern_theorem,
+                DegreePatternCertificate,
+            };
+            /// [`check_f_polynomial_transform_theorem`] (RealRooted route `fTransform`).
+            FPolynomialTransform, f_polynomial_transform, "f_polynomial_transform",
+            "The f-polynomial transform followed by a theorem on the transformed family.", {
+                check_f_polynomial_transform_theorem,
+                FPolynomialTransformCertificate,
+            };
         }
     };
 }
@@ -202,6 +214,10 @@ pub enum DiscoveryPolicy {
     /// Record a proof only when earlier attempts do not already cover its
     /// nonzero-row, root-region, simplicity and interlacing conclusions.
     WhenStronger,
+    /// Run and recorded only while no earlier attempt is proved, and then
+    /// only when it is a proof: every report that has a proof keeps it
+    /// unchanged.
+    WhileUnproved,
 }
 
 impl DiscoveryPolicy {
@@ -212,8 +228,13 @@ impl DiscoveryPolicy {
             DiscoveryPolicy::WhenApplicable => {
                 attempt.status != RealRootednessTheoremStatus::NotApplicable
             }
-            DiscoveryPolicy::WhenStronger => attempt.is_proved(),
+            DiscoveryPolicy::WhenStronger | DiscoveryPolicy::WhileUnproved => attempt.is_proved(),
         }
+    }
+
+    /// Whether the check runs after the attempts `earlier`.
+    pub fn runs_after(self, earlier: &[RealRootednessTheoremReport]) -> bool {
+        self != Self::WhileUnproved || !earlier.iter().any(RealRootednessTheoremReport::is_proved)
     }
 
     /// Context-aware recording, preserving an existing report when a new
@@ -223,7 +244,7 @@ impl DiscoveryPolicy {
         attempt: &RealRootednessTheoremReport,
         earlier: &[RealRootednessTheoremReport],
     ) -> bool {
-        if !self.records(attempt) {
+        if !self.records(attempt) || !self.runs_after(earlier) {
             return false;
         }
         if self != Self::WhenStronger {
@@ -302,6 +323,11 @@ pub enum DiscoveryPhase {
     Direct,
     /// After all direct routes, lifts and affine coordinates fail.
     AfterDirectLifts,
+    /// After every other stage fails, the structural closures included; a
+    /// family with another proof keeps it.  A route that may follow a change
+    /// of coordinates ([`RoutePolicy::in_degree_law_reversal_menu`]) also
+    /// runs after the direct routes in an affine coordinate.
+    AfterClosures,
 }
 
 /// Membership in the existing discovery replay protocol.
@@ -379,7 +405,10 @@ pub struct RoutePolicy {
     /// Whether [`check_index_section_lift_theorem`] tries the theorem on the
     /// parent family.
     pub in_index_section_menu: bool,
-    /// Whether degree-law reversal may use the theorem on its transformed family.
+    /// Whether a change of coordinates (degree-law reversal, the
+    /// f-polynomial transform and, for a route of
+    /// [`DiscoveryPhase::AfterClosures`], an affine coordinate) may use the
+    /// theorem on its transformed family.
     pub in_degree_law_reversal_menu: bool,
     /// How the parent cascade runs the route.
     pub parent: ParentPolicy,
@@ -437,6 +466,13 @@ mod tests {
             [RealRootednessTheorem::DegreeLawReversal]
         );
         assert_eq!(
+            filtered(|route| route.policy.phase == DiscoveryPhase::AfterClosures),
+            [
+                RealRootednessTheorem::DegreePattern,
+                RealRootednessTheorem::FPolynomialTransform
+            ]
+        );
+        assert_eq!(
             filtered(|route| route.policy.after_direct_eligible.is_some()),
             [RealRootednessTheorem::DegreeLawReversal]
         );
@@ -446,7 +482,11 @@ mod tests {
                 .discovery_replay
                 .premature_closure_error()
                 .is_some()),
-            [RealRootednessTheorem::DegreeLawReversal]
+            [
+                RealRootednessTheorem::DegreeLawReversal,
+                RealRootednessTheorem::DegreePattern,
+                RealRootednessTheorem::FPolynomialTransform
+            ]
         );
         for route in &ROUTES {
             assert_eq!(route.policy.replay, ParentReplayPolicy::RecordedRoute);
@@ -455,7 +495,7 @@ mod tests {
 
     #[test]
     fn parent_region_recording_stage_and_menu_policies_are_frozen() {
-        use DiscoveryPolicy::{Always, WhenApplicable, WhenStronger};
+        use DiscoveryPolicy::{Always, WhenApplicable, WhenStronger, WhileUnproved as IfOpen};
         use ParentRegion::{
             OpenNonpositiveRay as Ray, OpenNonpositiveRayThenUnrestricted as Fallback, Unrestricted,
         };
@@ -627,6 +667,24 @@ mod tests {
                 false,
                 false,
             ),
+            (
+                DegreePattern,
+                WhileUnproved,
+                Unrestricted,
+                true,
+                IfOpen,
+                true,
+                false,
+            ),
+            (
+                FPolynomialTransform,
+                WhileUnproved,
+                Unrestricted,
+                true,
+                IfOpen,
+                false,
+                false,
+            ),
         ];
         let actual: Vec<_> = ROUTES
             .iter()
@@ -727,7 +785,7 @@ mod tests {
         // may itself be proved by residue classes.
         assert_eq!(
             filtered(|route| route.policy.in_residue_class_menu),
-            [&all[..10], &all[13..16]].concat()
+            [&all[..10], &all[13..16], &all[20..21]].concat()
         );
         assert_eq!(
             filtered(|route| route.policy.in_index_section_menu),
@@ -747,7 +805,8 @@ mod tests {
                 RealRootednessTheorem::ParityProduct,
                 RealRootednessTheorem::DegreeLawReversal,
                 RealRootednessTheorem::MatrixOrbit,
-                RealRootednessTheorem::EffectiveBkw
+                RealRootednessTheorem::EffectiveBkw,
+                RealRootednessTheorem::FPolynomialTransform
             ]
         );
         assert_eq!(
@@ -765,7 +824,9 @@ mod tests {
                 RealRootednessTheorem::ParityProduct,
                 RealRootednessTheorem::DegreeLawReversal,
                 RealRootednessTheorem::MatrixOrbit,
-                RealRootednessTheorem::EffectiveBkw
+                RealRootednessTheorem::EffectiveBkw,
+                RealRootednessTheorem::DegreePattern,
+                RealRootednessTheorem::FPolynomialTransform
             ]
         );
     }

@@ -159,10 +159,11 @@ pub use parent_proof::{
     VeroneseParentProofRoute, VeroneseParentProofStatus,
 };
 use polytool_theorems::recurrence::lift::parent_theorems::registry::{
-    ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute,
+    DiscoveryPhase, ParentRegion, ParentReplayPolicy, ParentStage, TheoremRoute,
 };
 use polytool_theorems::recurrence::lift::parent_theorems::ROUTES;
 mod discovery;
+use discovery::discover_before_final_routes;
 pub use discovery::{
     discover_recurrence_proofs, discover_recurrence_proofs_with_options,
     discover_recurrence_proofs_with_stage_options, discover_recurrence_proofs_with_stages,

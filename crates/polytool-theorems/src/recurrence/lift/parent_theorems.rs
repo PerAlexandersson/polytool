@@ -17,6 +17,14 @@
 //! - [`check_liu_wang_theorem`]: first-order derivative recurrences
 //!   `P_n = a_n(x) P_(n-1) + b_n(x) P'_(n-1)` (Liu and Wang, Theorem 2.1 with
 //!   `g = f'`), with every root in `(-inf, 0)`;
+//! - [`check_degree_pattern_theorem`]: the same rules with degree steps `0` or
+//!   `1` (plateaus) and nonnegative coefficients, the periodic degree law
+//!   proved for every index, with every root in `(-inf, 0]` and weak
+//!   interlacing (the RealRooted route `degreePattern`);
+//! - [`check_f_polynomial_transform_theorem`]: first-order derivative rules
+//!   proved in the coordinate `t = x / (1 + x)`,
+//!   `P_n(x) = (1 + x)^(d_n) Q_n(x / (1 + x))`, by a nonrecursive theorem on
+//!   the exactly transported family `Q_n` (the RealRooted route `fTransform`);
 //! - [`check_liu_wang_derivative_lag_theorem`]: second-order derivative-lag
 //!   recurrences `P_n = A_n(x) P_(n-1) + V_n(x) P'_(n-1) + W_n(x) P_(n-2)`
 //!   (the RealRooted routes `halfGrowth` and `sign`), with strict interlacing

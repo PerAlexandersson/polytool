@@ -11,8 +11,8 @@ use polytool::recurrence::{
     discover_recurrence_proofs, discover_recurrence_proofs_with_stage_options,
     discover_recurrence_proofs_with_stages, AffineCoordinateOptions,
     AlternativeRepresentationOptions, CatalogLiftOptions, CatalogLiftRoute, CatalogParentProofKind,
-    RealRootednessTheoremOptions, RecurrenceJson, RecurrenceProofDiscoveryReport,
-    RecurrenceProofStageOptions,
+    RealRootednessTheorem, RealRootednessTheoremOptions, RecurrenceJson,
+    RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions,
 };
 
 /// The displayed record of a catalog entry (prefix rows and initial rows
@@ -126,7 +126,8 @@ fn a067613_is_a_hermite_basis_map_image() {
 #[test]
 fn the_stage_can_be_disabled() {
     // The affine-coordinate stage is switched off too: it proves A123125 on
-    // its own (iterated preserver in u = x - 1).
+    // its own (iterated preserver in u = x - 1). Then only the final
+    // degree-pattern route is left, and it needs no other stage.
     let report = discover_recurrence_proofs_with_stage_options(
         &catalog_record("A123125"),
         &RealRootednessTheoremOptions::default(),
@@ -137,8 +138,11 @@ fn the_stage_can_be_disabled() {
         },
     )
     .unwrap();
-    assert_eq!(report.status, "not_proved");
     assert!(report.catalog_lifts.is_none());
+    assert!(report.affine_coordinates.is_none());
+    let proving: Vec<_> = report.attempts.iter().filter(|a| a.is_proved()).collect();
+    assert_eq!(proving.len(), 1);
+    assert_eq!(proving[0].theorem, RealRootednessTheorem::DegreePattern);
     report.verify().unwrap();
     // With only the lifts off, the affine-coordinate stage proves it.
     let affine = discover_recurrence_proofs_with_stages(

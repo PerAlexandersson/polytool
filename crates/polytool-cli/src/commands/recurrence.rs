@@ -761,6 +761,21 @@ When no criterion proves the record:
     attestations. Exact Ore identities and named closure chains are required.
     --max-lift-candidates bounds retained candidates per structural stage
     (capped at 6; 0 disables). A requested root region skips this stage.
+  - degree pattern (degree_pattern), after every other stage: first-order rules
+    P_n = A_n P'_(n-1) + B_n P_(n-1) whose degree grows by 0 or 1 in a periodic
+    pattern (plateaus where the top coefficient cancels). Checks A_n <= 0 on
+    (-inf,0], real-rooted seeds, and for every index, by residue class, the
+    degree law, positive leading and nonnegative coefficients. Roots <= 0, weak
+    interlacing after a row of positive degree, no simplicity claim. Lean:
+    derivativeRecurrence_splits_of_degree_pattern_of_nonnegCoeffs. It is also
+    the last criterion in each affine coordinate.
+  - f-polynomial transform (f_polynomial_transform), last: first-order rules
+    whose derivative coefficient is divisible by 1 + x, in the coordinate
+    t = x/(1+x): P_n(x) = (1+x)^(d_n) Q_n(x/(1+x)), d_n affine in n and read off
+    the rule. Checks deg P_n <= d_n for every index, transports the rule and the
+    seeds exactly, and proves Q_n by one nonrecursive theorem (the degree pattern
+    included). Real-rootedness only, possible roots at -1. The certificate holds
+    d_n and the report on Q_n. Lean: splits_fPolynomial.
 A rule with an inhomogeneous term matches no criterion: status not_applicable.
 
 The recurrence input is recurrence.v1 JSON, a theorem wrapper or a

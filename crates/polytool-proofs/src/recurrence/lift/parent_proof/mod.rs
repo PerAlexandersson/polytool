@@ -129,6 +129,16 @@
 //!    #2513): exact theta operators, canonical seeds, `s>=1`, `kappa>=s+4`,
 //!    also after exact Eulerian Mobius transport. Gives simple negative
 //!    roots and strict adjacent interlacing; recorded only when applicable.
+//!    Then, while still open, comes the **degree pattern**
+//!    ([`check_degree_pattern_theorem`], route `degreePattern`): first-order
+//!    derivative rules with degree steps `0` or `1`, the degree law and the
+//!    coefficient signs certified for every index. Gives roots `<= 0` and
+//!    weak interlacing after a row of positive degree; recorded only when
+//!    the rule has the theorem's form.
+//!    The last theorem route is the **f-polynomial transform**
+//!    ([`check_f_polynomial_transform_theorem`], route `fTransform`):
+//!    `P_n(x) = (1 + x)^(d_n) Q_n(x / (1 + x))` with a theorem on the exactly
+//!    transported family `Q_n`; no interlacing.
 //! 9. **attestation**: a caller-supplied [`VeroneseParentAttestation`] whose
 //!    record equals the parent exactly (same first index, the same relation
 //!    term by term, the same identifying seeds); the verdict is then
@@ -631,6 +641,8 @@ mod coefficient_signs;
 use coefficient_signs::*;
 mod cascade;
 pub use cascade::prove_parent_real_rootedness;
-pub(in crate::recurrence) use cascade::{prove_parent_by_routes, prove_parent_with_policy};
+pub(in crate::recurrence) use cascade::{
+    prove_parent_by_routes, prove_parent_with_policy, prove_parent_without_final_routes,
+};
 #[cfg(test)]
 mod tests;

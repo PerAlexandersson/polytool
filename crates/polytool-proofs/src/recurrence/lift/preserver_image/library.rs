@@ -146,9 +146,9 @@ impl PreserverParentLibrary {
     /// polynomials for `k = 2, 3`, and the whole-line families Chebyshev
     /// `T_n`, `U_n`, Hermite `He_n` and the shifted Legendre polynomials (see
     /// [`crate::sequences`] for each generator).  A library keeps only the
-    /// proved ones: the peak polynomials and the `1/k`-Eulerian symmetric
-    /// parts are proved by lifts (gamma, symmetric companion), not by the
-    /// parent provers, so they are listed in [`Self::skipped`].
+    /// proved ones: the `1/k`-Eulerian symmetric parts are proved by a lift
+    /// (symmetric companion), not by the parent provers, so they are listed
+    /// in [`Self::skipped`].
     pub fn named_family_records() -> Vec<(String, RecurrenceJson)> {
         let mut out = vec![
             ("eulerian".into(), GammaLiftParent::eulerian().recurrence),

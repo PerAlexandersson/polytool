@@ -8,6 +8,7 @@
 //! The transport certifies symmetry for all indices, not just sampled rows.
 
 use super::*;
+use crate::recurrence::lift::parent_proof::prove_parent_without_final_routes;
 
 /// Exact forward gamma identity and the initial registry proof of its rows.
 /// The enclosing closure attempt records a registry or bounded structural
@@ -142,15 +143,15 @@ pub(super) fn certify(
     }) {
         return None;
     }
-    let parent_proof = prove_parent_real_rootedness(
+    // This closure runs before most stages. Its gamma rows are proved without
+    // the routes that come after every stage.
+    let parent_proof = prove_parent_without_final_routes(
         &ParentRecurrenceRecord {
             rule: &rule,
             first_index: first,
             seeds: &seeds,
         },
         first,
-        &[],
-        true,
     )
     .ok()?;
     let root_region = super::super::lift_summary::nonpositive_ray();
@@ -160,7 +161,7 @@ pub(super) fn certify(
             affine_coordinates: AffineCoordinateOptions::disabled(),
             ..Default::default()
         };
-        discover_recurrence_proofs_with_stage_options(gamma, &Default::default(), &stages)
+        discover_before_final_routes(gamma, &Default::default(), &stages)
             .ok()
             .filter(|p| accepted_discovery(p, first))
             .map(Box::new)

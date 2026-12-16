@@ -849,9 +849,9 @@ fn the_named_library_is_proved() {
         );
     }
     assert!(library.parents.len() >= 9);
-    // The peak polynomials are proved by a gamma lift, not by the parent
-    // provers, so they are not a library parent.
-    assert!(library.skipped.iter().any(|(name, _)| name == "peak"));
+    // The peak polynomials have half growth: the degree-pattern route proves
+    // them, so they are a library parent.
+    assert!(library.parents.iter().any(|parent| parent.name == "peak"));
 }
 
 // ---------------------------------------------------------------------------

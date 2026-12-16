@@ -15,6 +15,18 @@
   were read before give the same rows. `OeisRowLengthRule` gains
   `RepeatingIncreases`, `QuadraticGrowth` and `GeometricGrowth`, and the method
   `next_length`; JSON gains the matching `kind` values.
+- `recurrence prove` proves first-order derivative rules whose degree stays
+  constant on some steps (theorem `degree_pattern`,
+  `recurrence::check_degree_pattern_theorem`). The periodic degree law,
+  positive leading coefficients and nonnegative coefficients are certified for
+  every index; the conclusion is real-rootedness with roots `<= 0` and weak
+  interlacing. The route runs after every other stage, so records that were
+  proved before keep their proof. (#55)
+- `recurrence prove` proves first-order derivative rules through the
+  f-polynomial transform `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` (theorem
+  `f_polynomial_transform`, `recurrence::check_f_polynomial_transform_theorem`).
+  The degree bound is certified for every index, the rule and the seeds are
+  transported exactly, and a theorem proves the transformed family. (#55)
 
 ## 0.10.0 — 2026-12-08
 

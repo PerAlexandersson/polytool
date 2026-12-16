@@ -26,13 +26,25 @@ pub fn run_theorems(
     seeds: &[Vec<Q>],
     options: &RealRootednessTheoremOptions,
 ) -> Result<Vec<RealRootednessTheoremReport>, RecurrenceError> {
+    let direct = |policy: &RoutePolicy| policy.phase == DiscoveryPhase::Direct;
+    run_selected_theorems(direct, rule, first_index, seeds, options)
+}
+
+/// Every selected theorem route on the record, in the registry order.
+fn run_selected_theorems(
+    selected: impl Fn(&RoutePolicy) -> bool,
+    rule: &Recurrence,
+    first_index: usize,
+    seeds: &[Vec<Q>],
+    options: &RealRootednessTheoremOptions,
+) -> Result<Vec<RealRootednessTheoremReport>, RecurrenceError> {
     // Every route in the registry order; a route recorded only where the
     // rule has its form leaves the reports of other rules unchanged.
     let mut attempts = Vec::new();
-    for route in ROUTES
-        .iter()
-        .filter(|route| route.policy.phase == DiscoveryPhase::Direct)
-    {
+    for route in ROUTES.iter().filter(|route| selected(&route.policy)) {
+        if !route.policy.discovery.runs_after(&attempts) {
+            continue;
+        }
         let attempt =
             check_with_first_proving_start(route.theorem, rule, first_index, seeds, options)?;
         if route.policy.discovery.records_after(&attempt, &attempts) {
@@ -162,15 +174,18 @@ pub fn verify_attempts(
     options: &RealRootednessTheoremOptions,
 ) -> Result<(), RecurrenceError> {
     let failed = |what: &str| Err(RecurrenceError::VerificationFailed(what.to_string()));
-    // Older v1 reports can omit this subsequently added strengthening route.
-    // Their recorded conclusions are still recomputed from their own attempts
-    // below; omitting the only proof cannot preserve a `proved` verdict.
-    let includes_effective = attempts
-        .iter()
-        .any(|a| a.theorem == RealRootednessTheorem::EffectiveBkw);
+    // Older v1 reports can omit these subsequently added routes, which are
+    // recorded only as proofs.  Their recorded conclusions are still recomputed
+    // from their own attempts below; omitting the only proof cannot preserve a
+    // `proved` verdict.
     let reference: Vec<_> = reference
         .iter()
-        .filter(|a| includes_effective || a.theorem != RealRootednessTheorem::EffectiveBkw)
+        .filter(|current| {
+            !matches!(
+                current.theorem,
+                RealRootednessTheorem::EffectiveBkw | RealRootednessTheorem::DegreePattern
+            ) || attempts.iter().any(|a| a.theorem == current.theorem)
+        })
         .collect();
     let recorded = attempts.iter().map(|attempt| attempt.theorem);
     if !recorded.eq(reference.iter().map(|attempt| attempt.theorem)) {

@@ -129,11 +129,11 @@ mod catalog_flag_tests {
 
     /// The flag gives real-rootedness only: a flagged parent that no route
     /// proves and whose rows are not shown one-signed by the weight test
-    /// (A008303) stays open.
+    /// (A046802) stays open.
     #[test]
     fn a_flagged_parent_without_a_one_sign_proof_stays_open() {
-        let (rule, seeds, first_index) = catalog_parent("A008303");
-        assert!(crate::oeis::by_id("A008303")
+        let (rule, seeds, first_index) = catalog_parent("A046802");
+        assert!(crate::oeis::by_id("A046802")
             .unwrap()
             .real_rootedness()
             .is_some());

@@ -33,6 +33,8 @@ Neither fitting nor held-out checks prove that identity.
 | Product induction | `B(n) P_n = A(n,x) P_(n-k)`, `k >= 1`; nonvanishing scalar denominator; uniformly nonzero real-rooted multipliers; every seed nonzero and real-rooted | Nonzero real-rooted rows; no automatic interlacing |
 | Three-term/Favard | Affine preceding-row coefficient and scalar lag-two coefficient, also supported reciprocal coordinates; positive normalized recurrence coefficients and interlacing seeds | Real-rootedness, simple roots and strict interlacing; optional root region |
 | Liu–Wang first order | `P_n = A_n P_(n-1) + V_n P'_(n-1)`; degree, sign, seed and root-location induction | Real-rootedness, negative roots and weak interlacing |
+| Degree pattern (RealRooted `degreePattern`) | `P_n = A_n P'_(n-1) + B_n P_(n-1)` with degree steps `0` or `1` (degree plateaus, for example half growth): `A_n(x) <= 0` on `(-inf, 0]`; the degree law by residue class, positive leading and nonnegative coefficients proved for every index by the `cancel` route of [degree laws](#degree-laws); real-rooted seeds | Real-rootedness with roots in `(-inf, 0]`, or `(-inf, 0)` when the constant terms stay positive; weak interlacing after a row of positive degree; no simplicity claim |
+| f-polynomial transform (RealRooted `fTransform`) | `P_n = c_0 P_(n-1) + c_1 P'_(n-1)` with `c_1` divisible by `1 + x`; `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` with an affine `d_n` read off the rule, `deg P_n <= d_n` for every index; a nonrecursive theorem proves the exactly transported rule of `Q_n` | Real-rootedness, roots in `[-1, u/(1-u)]` when `Q_n` has roots `<= u < 1`; no simplicity or interlacing |
 | Derivative-lag | An additional `W_n P_(n-2)` term; degree/sign conditions, including supported half-growth patterns | Real-rootedness and the reported interlacing/root domain |
 | Ma–Wang interval | Derivative coefficient `kappa_n (x-L)(x-U)` or `K_n(x-U)`; exact degree, leading sign and endpoint conditions with multiplicities | Real-rootedness in a fixed interval or closed half-line and weak interlacing |
 | Liu–Wang three-term | Polynomial lag coefficient, optionally a derivative; degree growth zero or one, appropriate sign and root-location checks; also the degenerate case `A_n = a_n g(x)`, `B_n = b_n g(x)^2` with proportional seeds, where every row is `c_n g^(n-N+2) P_(N-2)` and the check proves `c_n != 0` (a positive sequence, or a hypergeometric closed form `c_n / c_(n-1) = r(n)`, which allows `a_n` to vanish at isolated indices) | Real-rootedness and weak interlacing; root domain when certified |
@@ -54,6 +56,66 @@ Discovery records it only when it strengthens earlier conclusions; a direct
 `bkw effective` request also accepts supplied higher-order pair factors.
 See [effective-BKW certificates](effective-bkw.md) for the input, replay
 evidence and unsupported shapes.
+
+## Degree plateaus
+
+The `degree_pattern` route proves first-order derivative rules whose degree
+stays constant on some steps, such as
+`P_n = (3 + 2(n-1)x) P_(n-1) + x(5-3x) P'_(n-1)`, `P_0 = 2`, where the top
+coefficient cancels once in three steps. The Liu--Wang check needs degree
+growth one and rejects them at `degree_step_positive`. Each step is Theorem 2.1
+of L. L. Liu and Y. Wang, *Adv. in Appl. Math.* **38** (2007), 542--560, with
+`f = P_(n-1)` and `g = f'`: nonnegative coefficients put every zero of `f` in
+`(-inf, 0]`, where `A_n <= 0`, and the theorem admits equal degrees.
+
+Finitely many rows only propose the degree law. The leading-coefficient
+certificate proves `deg P_(s+pq+r) = b_r + g q`, positive leading coefficients
+and nonnegative coefficients by exact sign decisions on every infinite residue
+class; on a plateau it proves that the top multiplier is identically zero and
+that the next coefficient is positive. `certificate.degree_pattern` stores it
+and replay decides it again. A law with a step other than `0` or `1`, a
+vanishing next coefficient, or a multiplier that changes sign fails with the
+smallest witness index found.
+
+This check comes after every other stage, so a family with another proof keeps
+that proof. In an affine coordinate it follows the direct routes. The parents
+of structural closures may use it too, so a closure can give the first proof of
+a family that this check proves directly. Rules with
+constant degree, with `deg_x B_n >= 2`, or with negative leading coefficients
+are outside this route, and the coefficient conditions are sufficient, not
+necessary.
+
+## The f-polynomial transform
+
+The `f_polynomial_transform` route proves a family through the coordinate
+`t = x/(1+x)`. With `d_n = e + s (n - n_0)` put
+`Q_n(t) = (1-t)^(d_n) P_n(t/(1-t))`, so that
+`P_n = sum_k h_(n,k) x^k (1+x)^(d_n-k)` for `Q_n = sum_k h_(n,k) t^k`. For
+example `P_n = (5 + 5x + (n-1)x^2) P_(n-1) + x(1+x)(2-x) P'_(n-1)`, `P_0 = 1`,
+has `d_n = n` and
+`Q_n = (5 + 2(n-1)t) Q_(n-1) + t(2-3t) Q'_(n-1)`, a family with
+[degree plateaus](#degree-plateaus).
+
+A linear factor `t - t_i` becomes `(1 - t_i)x - t_i`, and missing degrees give
+the root `-1`. So `P_n` is real-rooted when `Q_n` is, wherever its roots lie.
+The check is for first-order derivative rules whose derivative coefficient is
+divisible by `1 + x`, and it decides:
+
+- the degree bound: if the two top coefficients cancel in degree
+  `d_(n-1) = s n + b`, this is the schedule; otherwise `s` is the largest
+  degree growth and `e` is the smallest offset allowed by the seeds. The seeds
+  satisfy `deg P_n <= d_n`, and every multiplier into a higher degree is the
+  zero polynomial in `n`;
+- the family `Q_n`: its rule is the exact Mobius transport of the rule
+  (`RecurrenceTransformation::Mobius`), an operator identity for every index,
+  and every seed is transformed;
+- its proof by one of the theorems that the degree-law reversal may use,
+  including the degree pattern. No change of coordinates is nested.
+
+`certificate.f_polynomial_transform` stores the schedule and the complete
+report on `Q_n`; replay recomputes the degree bound and the transformed family
+and replays that report. The route runs last, after the degree-pattern check,
+and does not run in an affine coordinate.
 
 ## Rational PF Riordan arrays
 
@@ -510,13 +572,16 @@ index shifts and inductions still require formal replay when one is wanted.
 The inventory below was source-inspected at RealRooted revision
 `1fc0e36cc67a28fa0fa0be4a1bab818926e020fd` (the two row routes at
 `0d0bf80e278275b57f8a1ba4b12edce102b56747`; the positive lag-two Euler
-route at `5d30bc9fc69d3473c7b7d97afadf04921be45f7f`).
+route at `5d30bc9fc69d3473c7b7d97afadf04921be45f7f`; the degree-pattern and
+f-polynomial routes at `f0f5e430a5d1e7be39eeab0d7b901662f3d5ee34`).
 
 | General building block | Primary Lean source | Additional correspondence work |
 | --- | --- | --- |
 | `RealRooted.productSequence_splits` | [Product induction](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/Interlacing/Euclid.lean#L118) | Scalar division, residue classes and multiplier certificates |
 | `RealRooted.favardInterlacing` | [Favard](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/Favard.lean#L21) | Its normalized constant/linear seeds cover a subcase; general seeds, reciprocal coordinates and region certificates need their step arguments |
 | Derivative recurrence interlacing | [Derivative recurrence](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/DerivativeRecurrence/Interlacing.lean) | Degree, leading signs and root-location induction; do not substitute a global-sign theorem for a sign condition only at roots |
+| `derivativeRecurrence_splits_of_degree_pattern_of_nonnegCoeffs`, `derivativeRecurrence_strictInterl_of_degree_pattern_of_nonnegCoeffs` (route `degreePattern`) | [Derivative recurrence](https://github.com/PerAlexandersson/RealRooted/blob/f0f5e430a5d1e7be39eeab0d7b901662f3d5ee34/RealRooted/DerivativeRecurrence/Interlacing.lean#L231) | The periodic degree law and the coefficient signs from the `cancel` certificate; Lean's `StrictInterl` allows repeated and shared roots, so polytool reports weak interlacing |
+| `splits_fPolynomial`, `eq_fPolynomial_of_derivativeRecurrence_of_natDegree_zero`, `splits_of_eq_fPolynomial` (route `fTransform`) | [f-polynomial recurrence](https://github.com/PerAlexandersson/RealRooted/blob/f0f5e430a5d1e7be39eeab0d7b901662f3d5ee34/RealRooted/SymmetricDecomposition/FPolynomialRecurrence.lean#L159) | Lean's recurrence identity is for a constant first row and `d_n = n - n_0`; other schedules use only `splits_fPolynomial`. The inner theorem has its own correspondence |
 | `derivLag_strictInterl_of_nonnegCoeffs` and Liu–Wang steps | [Derivative-lag](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/DerivativeRecurrence/QuadraticLagStrict.lean) | Report-specific `halfGrowth`/`sign` conditions and any power-of-x normalization |
 | `affineEndpointStep_closed` and endpoint multiplicities | [Ma–Wang endpoint step](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/MaWang/EndpointTwoSided.lean#L298) | Affine coordinate change and multiplicity-counter induction |
 | Three-term sign and window steps | [Three-term recurrence](https://github.com/PerAlexandersson/RealRooted/blob/1fc0e36cc67a28fa0fa0be4a1bab818926e020fd/RealRooted/ThreeTermRecurrence/Interlacing.lean) | Degree and root-region invariants appropriate to the selected route |
@@ -955,6 +1020,16 @@ No parent lookup is used in this stage.
 
 The additive closure_lifts field contains named chains with parent proof references;
 max_lift_candidates bounds each stage, capped at six (0 disables).
+
+Degree pattern (degree_pattern), after every other stage: first-order rules
+P_n = A_n P'_(n-1) + B_n P_(n-1) with degree steps 0 or 1; a residue-class degree law,
+positive leading and nonnegative coefficients certified for every index, A_n <= 0 on
+(-inf,0]; real-rootedness and weak interlacing, replayable degree-law certificate.
+
+f-polynomial transform (f_polynomial_transform), last: first-order derivative rules with
+derivative coefficient divisible by 1+x, P_n(x) = (1+x)^(d_n) Q_n(x/(1+x)); certified
+degree bound, exact Mobius transport, one nonrecursive theorem on Q_n; real-rootedness
+only.
 
 Parity products (parity_product) check a stationary cubic factorization
 (z-mu)(z^2-beta*z+mu^2), polynomial gcd seed allocation (at most 4096 divisors), the
