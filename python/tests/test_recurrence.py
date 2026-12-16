@@ -255,11 +255,13 @@ def test_catalog_lift_proof():
     assert report.certificate == lift
     assert report.verify()
     # The stage can be switched off (with the affine-coordinate stage, which
-    # proves A123125 on its own in u = x - 1).
+    # proves A123125 on its own in u = x - 1). Then the final degree-pattern
+    # route proves it.
     off = polytool.oeis.recurrence("A123125").prove_real_rooted(
         max_lift_candidates=0, max_affine_coordinates=0
     )
-    assert off.status == "not_proved" and off.catalog_lift is None
+    assert off.route == "degree_pattern" and off.catalog_lift is None
+    assert off.verify()
     assert "catalog_lifts" not in off.to_dict()
     affine = polytool.oeis.recurrence("A123125").prove_real_rooted(max_lift_candidates=0)
     assert affine.route == "affine_coordinate:iterated_preserver"
