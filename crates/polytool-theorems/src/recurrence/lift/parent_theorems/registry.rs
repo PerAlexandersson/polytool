@@ -176,6 +176,14 @@ macro_rules! theorem_routes {
                 check_f_polynomial_transform_theorem,
                 FPolynomialTransformCertificate,
             };
+            /// [`check_product_representation_theorem`].
+            ProductRepresentation, product_representation, "product_representation",
+            "Product representation by residue classes, proved from the defining rule.", {
+                check_product_representation_theorem,
+                ProductRepresentationCertificate,
+                ProductRepresentationClass,
+                MAXIMUM_PRODUCT_REPRESENTATION_MODULUS,
+            };
         }
     };
 }
@@ -469,7 +477,8 @@ mod tests {
             filtered(|route| route.policy.phase == DiscoveryPhase::AfterClosures),
             [
                 RealRootednessTheorem::DegreePattern,
-                RealRootednessTheorem::FPolynomialTransform
+                RealRootednessTheorem::FPolynomialTransform,
+                RealRootednessTheorem::ProductRepresentation
             ]
         );
         assert_eq!(
@@ -485,7 +494,8 @@ mod tests {
             [
                 RealRootednessTheorem::DegreeLawReversal,
                 RealRootednessTheorem::DegreePattern,
-                RealRootednessTheorem::FPolynomialTransform
+                RealRootednessTheorem::FPolynomialTransform,
+                RealRootednessTheorem::ProductRepresentation
             ]
         );
         for route in &ROUTES {
@@ -685,6 +695,15 @@ mod tests {
                 false,
                 false,
             ),
+            (
+                ProductRepresentation,
+                WhileUnproved,
+                Ray,
+                true,
+                IfOpen,
+                false,
+                false,
+            ),
         ];
         let actual: Vec<_> = ROUTES
             .iter()
@@ -806,7 +825,8 @@ mod tests {
                 RealRootednessTheorem::DegreeLawReversal,
                 RealRootednessTheorem::MatrixOrbit,
                 RealRootednessTheorem::EffectiveBkw,
-                RealRootednessTheorem::FPolynomialTransform
+                RealRootednessTheorem::FPolynomialTransform,
+                RealRootednessTheorem::ProductRepresentation
             ]
         );
         assert_eq!(
@@ -826,7 +846,8 @@ mod tests {
                 RealRootednessTheorem::MatrixOrbit,
                 RealRootednessTheorem::EffectiveBkw,
                 RealRootednessTheorem::DegreePattern,
-                RealRootednessTheorem::FPolynomialTransform
+                RealRootednessTheorem::FPolynomialTransform,
+                RealRootednessTheorem::ProductRepresentation
             ]
         );
     }

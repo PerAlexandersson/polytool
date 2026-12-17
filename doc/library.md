@@ -452,6 +452,18 @@ See [proof discovery](proof-discovery.md#degree-plateaus) for the hypotheses.
 holds the degree schedule and the report on `Q_n`. See
 [the f-polynomial transform](proof-discovery.md#the-f-polynomial-transform).
 
+## Product representations by residue class
+
+`recurrence::check_product_representation_theorem` proves a family stored with
+a general rule without derivatives whose rows are products. Exact rows propose
+ratio relations `D_r(n, x) P_n = N_r(n, x) P_(n-1)` on the residue classes
+`r = n mod m`, `m <= 2`; one identity in `Q[n, x]` per class shows that the
+defining rule propagates them, so they hold for every index, and the lag-`k`
+product rule `B_r(n) P_n = A_r(n, x) P_(n-k)`, `k <= 2`, follows. The product
+theorem then proves the product family or each of its two classes.
+`ProductRepresentationCertificate` keeps the polynomials and the product
+reports; see [product representations](proof-discovery.md#product-representations).
+
 ## Recurrence presentation and Lean export
 
 `Recurrence::presentation_for_rows` replays all available identities and

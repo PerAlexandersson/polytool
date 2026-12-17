@@ -1128,6 +1128,30 @@ certificate), `skipped_rows`, three `seed_products`, two monic
 `allocations_examined`, and `product_characteristic_polynomial`.
 The existing `factor_proofs` list then contains four reports in order
 even-left, even-right, odd-left, odd-right; `initial_common_divisor` is empty.
+
+### Product representations by residue class
+
+`recurrence prove` tries `product_representation` last, after every other
+stage. It applies to rules without derivatives with at least two terms whose
+rows are products, possibly with multipliers that depend on the parity of `n`.
+Exact rows (20 after the seeds) propose ratio relations
+`D_r(n,x) P_n = N_r(n,x) P_(n-1)` on the classes `r = n mod m`, `m <= 2`,
+from a start within `--max-start-delay` of the earliest one. The report then
+decides for every index: the left-hand factor and every `D_r` are nonzero on
+their range, the first rows satisfy the relations, one identity in `Q[n,x]` per
+class shows that the rule propagates them, and one per class gives the product
+rule `B_r(n) P_n = A_r(n,x) P_(n-k)`, `k <= 2`, `deg A_r <= 2`. The product
+theorem (`product_recurrence`) proves the product family or each of its two
+classes. The fitted rows are only a proposal; see
+[proof discovery](proof-discovery.md#product-representations).
+
+`certificate.product_representation` holds `modulus`, `lag`, `ratio_start`,
+one entry per class with `ratio_numerator`, `ratio_denominator` and
+`multiplier` (lists of `x`-coefficients, each an ascending list of rational
+strings in `n`) and `scalar`, the `product_proofs` and `maximum_start_delay`.
+`recurrence prove --verify` decides every identity again and replays the
+product reports; text output prints them. Only nonzero real-rooted rows are
+claimed. Related Lean: `RealRooted.productSequence_splits`.
 The existing lattice and examination counts are sums across the two sections.
 All pre-existing field positions are unchanged. Replay checks each section,
 every scalar allocation, the characteristic identities and all factor proofs.

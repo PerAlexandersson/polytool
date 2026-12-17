@@ -154,6 +154,14 @@ fn print_attempts_text(attempts: &[RealRootednessTheoremReport], indent: &str) {
                 &format!("{indent}    "),
             );
         }
+        if let Some(certificate) = attempt.product_representation_certificate() {
+            println!(
+                "{indent}  Closure: product representation, residue classes mod {}, lag {}, \
+                 ratio relations from n = {}",
+                certificate.modulus, certificate.lag, certificate.ratio_start
+            );
+            print_attempts_text(&certificate.product_proofs, &format!("{indent}    "));
+        }
         if let Some(certificate) = attempt.index_section_certificate() {
             if let Some(proof) = certificate
                 .selected

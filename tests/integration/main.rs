@@ -43,6 +43,7 @@ mod parallel_determinism;
 mod parent_theorems;
 mod poisson_replay;
 mod preserver_image_lifts;
+mod product_representation;
 mod rational_generating_function;
 mod rational_pf_riordan;
 mod real_rootedness_differential;

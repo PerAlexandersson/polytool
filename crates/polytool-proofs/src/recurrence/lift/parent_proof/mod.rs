@@ -139,6 +139,12 @@
 //!    ([`check_f_polynomial_transform_theorem`], route `fTransform`):
 //!    `P_n(x) = (1 + x)^(d_n) Q_n(x / (1 + x))` with a theorem on the exactly
 //!    transported family `Q_n`; no interlacing.
+//!    After it, while still open, comes the **product representation**
+//!    ([`check_product_representation_theorem`]): ratio relations
+//!    `D_r(n, x) P_n = N_r(n, x) P_(n-1)` by residue class proposed by exact
+//!    rows and proved for every index by identities in `Q[n, x]`, then
+//!    product induction on every class; recorded only when a representation
+//!    is found.
 //! 9. **attestation**: a caller-supplied [`VeroneseParentAttestation`] whose
 //!    record equals the parent exactly (same first index, the same relation
 //!    term by term, the same identifying seeds); the verdict is then

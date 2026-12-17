@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `recurrence prove` finds and proves product representations (theorem
+  `product_representation`, `recurrence::check_product_representation_theorem`):
+  a family stored with a general rule whose rows satisfy
+  `B_r(n) P_n = A_r(n, x) P_(n-k)` on the residue classes `r = n mod m`,
+  `m, k <= 2`. Exact rows only propose the ratio relations
+  `D_r(n, x) P_n = N_r(n, x) P_(n-1)`; an identity in `Q[n, x]` per class proves
+  them for every index from the defining rule, and the product theorem proves
+  every class. The route runs after every other stage, so records that were
+  proved before keep their proof. Three more catalog records are proved.
 - Lean recurrence exports (`--format lean`, `--lean-name`, MCP `lean_name`)
   support left-hand factors that depend on `t`. A factor `f(n) q(n, t)` is
   split exactly; the recursive case becomes a quotient `(...) / q` in `ℝ[X]`,

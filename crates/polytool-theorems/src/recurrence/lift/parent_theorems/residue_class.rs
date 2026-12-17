@@ -156,7 +156,7 @@ check_residue_class_subsequence_theorem, ResidueClassSubsequences
 
 /// `p(first + period m)` for `p` ascending in `n`; the result is ascending
 /// in `m`.
-fn substitute_index(p: &[Q], first: usize, period: usize) -> Vec<Q> {
+pub(super) fn substitute_index(p: &[Q], first: usize, period: usize) -> Vec<Q> {
     let map = [
         Q::from_integer(BigInt::from(first)),
         Q::from_integer(BigInt::from(period)),
@@ -171,7 +171,7 @@ fn substitute_index(p: &[Q], first: usize, period: usize) -> Vec<Q> {
 
 /// The bivariate coefficient `c(first + period m, x)` as `[i][j]` = the
 /// coefficient of `m^i x^j`.
-fn substitute_bivariate(b: &Bivariate, first: usize, period: usize) -> Vec<Vec<Q>> {
+pub(super) fn substitute_bivariate(b: &Bivariate, first: usize, period: usize) -> Vec<Vec<Q>> {
     let width = x_width(b);
     let columns: Vec<Vec<Q>> = (0..width)
         .map(|j| substitute_index(&x_column(b, j), first, period))

@@ -48,9 +48,10 @@
 //!    expansion and fixed differential/Euler preservers compute their parents
 //!    from the input. The registry proves them with attestations disabled,
 //!    recursively to closure depth two. Identities need exact Ore certificates;
-//! 8. **degree pattern and f-polynomial transform**:
-//!    [`check_degree_pattern_theorem`] and then
-//!    [`check_f_polynomial_transform_theorem`] on the supplied record, when no
+//! 8. **degree pattern, f-polynomial transform and product representation**:
+//!    [`check_degree_pattern_theorem`], then
+//!    [`check_f_polynomial_transform_theorem`] and then
+//!    [`check_product_representation_theorem`] on the supplied record, when no
 //!    other stage proves it.  The degree-pattern check is also the last one
 //!    in an affine coordinate (step 5).  A family with another proof keeps it.
 //!

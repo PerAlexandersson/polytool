@@ -776,6 +776,13 @@ When no criterion proves the record:
     seeds exactly, and proves Q_n by one nonrecursive theorem (the degree pattern
     included). Real-rootedness only, possible roots at -1. The certificate holds
     d_n and the report on Q_n. Lean: splits_fPolynomial.
+  - product representation (product_representation), last: rules without
+    derivatives whose rows are products, possibly depending on the parity of n.
+    Exact rows propose ratio relations D_r(n,x) P_n = N_r(n,x) P_(n-1),
+    r = n mod m, m <= 2; one identity in Q[n,x] per class proves them for every
+    index from the rule, and B_r(n) P_n = A_r(n,x) P_(n-k), k <= 2, deg A_r <= 2,
+    follows. The product theorem proves every class (discriminants on the whole
+    class). Nonzero real-rooted rows only. Lean: productSequence_splits.
 A rule with an inhomogeneous term matches no criterion: status not_applicable.
 
 The recurrence input is recurrence.v1 JSON, a theorem wrapper or a

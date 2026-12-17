@@ -83,6 +83,18 @@ route_certificates! {
         }
         Ok(Some(c.maximum_start_delay))
     };
+    /// [`check_product_representation_theorem`]: the ratio relations, the
+    /// product rule and the product proofs (JSON key `product_representation`).
+    ProductRepresentation(Box<ProductRepresentationCertificate>) => product_representation,
+        product_representation_certificate: ProductRepresentationCertificate,
+    |c: &ProductRepresentationCertificate| {
+        if c.maximum_start_delay > index_section::MAXIMUM_PARENT_START_DELAY {
+            return Err(RecurrenceError::VerificationFailed(
+                "invalid product-representation proof bound".into(),
+            ));
+        }
+        Ok(Some(c.maximum_start_delay))
+    };
     /// Stationary affine state realization and all quantified pencil checks.
     MatrixOrbit(Box<MatrixOrbitReport>) => matrix_orbit,
         matrix_orbit_certificate: MatrixOrbitReport,

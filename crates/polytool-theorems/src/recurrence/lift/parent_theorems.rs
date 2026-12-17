@@ -107,6 +107,11 @@
 //!   [`verify_matrix_orbit`] replays its exact certificate.
 //! - [`certify_constant_coefficient_index_subsequence`]: exact index-section
 //!   identities from the shared Newton-sum/companion-matrix kernel.
+//! - [`check_product_representation_theorem`]: rules without derivatives
+//!   whose rows are products by residue class, `B_r(n) P_n = A_r(n, x)
+//!   P_(n-k)`, `r = n mod m`, `m, k <= 2`: ratio relations proposed by exact
+//!   rows are proved for every index by one identity in `Q[n, x]` per class,
+//!   and the product theorem proves every class; run last in discovery.
 //! - [`check_degree_law_reversal_theorem`]: the shared degree-law reversal
 //!   closure of the nonrecursive theorem menu, after direct routes and lifts
 //!   fail; the same [`DegreeLawTransform`] and replay as index

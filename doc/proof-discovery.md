@@ -35,6 +35,7 @@ Neither fitting nor held-out checks prove that identity.
 | Liu–Wang first order | `P_n = A_n P_(n-1) + V_n P'_(n-1)`; degree, sign, seed and root-location induction | Real-rootedness, negative roots and weak interlacing |
 | Degree pattern (RealRooted `degreePattern`) | `P_n = A_n P'_(n-1) + B_n P_(n-1)` with degree steps `0` or `1` (degree plateaus, for example half growth): `A_n(x) <= 0` on `(-inf, 0]`; the degree law by residue class, positive leading and nonnegative coefficients proved for every index by the `cancel` route of [degree laws](#degree-laws); real-rooted seeds | Real-rootedness with roots in `(-inf, 0]`, or `(-inf, 0)` when the constant terms stay positive; weak interlacing after a row of positive degree; no simplicity claim |
 | f-polynomial transform (RealRooted `fTransform`) | `P_n = c_0 P_(n-1) + c_1 P'_(n-1)` with `c_1` divisible by `1 + x`; `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` with an affine `d_n` read off the rule, `deg P_n <= d_n` for every index; a nonrecursive theorem proves the exactly transported rule of `Q_n` | Real-rootedness, roots in `[-1, u/(1-u)]` when `Q_n` has roots `<= u < 1`; no simplicity or interlacing |
+| Product representation (run last) | No derivatives; exact rows propose ratio relations `D_r(n,x) P_n = N_r(n,x) P_(n-1)` on the classes `r = n mod m`, `m <= 2`; one identity in `Q[n, x]` per class proves them for every index from the rule; `B_r(n) P_n = A_r(n,x) P_(n-k)`, `k <= 2`, `deg A_r <= 2`, follows, and the product theorem proves every class (see [product representations](#product-representations)) | Nonzero real-rooted rows; no interlacing |
 | Derivative-lag | An additional `W_n P_(n-2)` term; degree/sign conditions, including supported half-growth patterns | Real-rootedness and the reported interlacing/root domain |
 | Ma–Wang interval | Derivative coefficient `kappa_n (x-L)(x-U)` or `K_n(x-U)`; exact degree, leading sign and endpoint conditions with multiplicities | Real-rootedness in a fixed interval or closed half-line and weak interlacing |
 | Liu–Wang three-term | Polynomial lag coefficient, optionally a derivative; degree growth zero or one, appropriate sign and root-location checks; also the degenerate case `A_n = a_n g(x)`, `B_n = b_n g(x)^2` with proportional seeds, where every row is `c_n g^(n-N+2) P_(N-2)` and the check proves `c_n != 0` (a positive sequence, or a hypergeometric closed form `c_n / c_(n-1) = r(n)`, which allows `a_n` to vanish at isolated indices) | Real-rootedness and weak interlacing; root domain when certified |
@@ -116,6 +117,67 @@ divisible by `1 + x`, and it decides:
 report on `Q_n`; replay recomputes the degree bound and the transformed family
 and replays that report. The route runs last, after the degree-pattern check,
 and does not run in an affine coordinate.
+
+## Product representations
+
+Some families are stored with a general rule although their rows are
+products. For example the rule
+`P_n = 2 P_(n-1) + (2n - 2)(x + 2n - 3) P_(n-2)`, `P_0 = 1`, `P_1 = 2`, has
+`P_n = 2n P_(n-1)` for odd `n` and `P_n = (x + 2n - 1) P_(n-1)` for even `n`,
+and the rule `P_n = -2x P_(n-1) + (((n-1)(n-2) + 5) x^2 - 3) P_(n-2)`,
+`P_1 = 1`, `P_2 = -2x`, has `P_n = (v(n) x^2 - 3) P_(n-2)` for odd `n` and
+`(n - 2) P_n = n (v(n-1) x^2 - 3) P_(n-2)` for even `n`,
+`v(n) = n(n - 1) + 5`. The product theorem needs the product rule itself, and
+the multipliers depend on the parity of `n`, which a single fitted rule with
+polynomial coefficients cannot express. The `product_representation` route
+finds and proves such a representation.
+
+*Search.* With `L` the order of the rule and `N` its first computed row, exact
+rows `P_n` (20 after the seeds) propose, for `m = 1, 2` and a start
+`S = N - L + 1 + delay`, `delay <= max-start-delay`, ratio relations
+`D_r(n, x) P_n = N_r(n, x) P_(n-1)` for `n >= S`, `r = n mod m`. The reduced
+ratio `P_n / P_(n-1)` must have constant degrees at most two on each class,
+and `D_r`, `N_r`, with coefficients of degree at most four in `n`, are fitted
+by an exact kernel on the class rows except the last two, which must satisfy
+the fitted relation. Then `k = 1` when every `D_r` is free of `x`, else
+`k = 2`, and `A_r / B_r = prod_(i<k) N_(r-i)(n-i) / D_(r-i)(n-i)` must be a
+polynomial in `x` of degree at most two over `Q(n)` (exact pseudo-division).
+A family none of whose last three rows is divisible by the row one or two
+steps before is rejected at once. The search proposes; it proves nothing.
+
+*Proof.* Writing `N_i = N_(r-i)(n-i)`, `D_i = D_(r-i)(n-i)`, the report
+decides, for every index:
+
+1. `f(n) != 0` for `n >= S + L - 1`, and `D_r(n, .)` is not the zero
+   polynomial on its whole class (the sum of the squares of its coefficients
+   is positive, an exact sign decision);
+2. the ratio relations on the rows `S, ..., S + L - 2`;
+3. per class, the identity
+   `f(n) prod_(i<L) N_i = sum_j c_j(n, x) prod_(i<j) D_i prod_(j<=i<L) N_i`
+   in `Q[n, x]`, so that the rule propagates the ratio relations from
+   `n - L + 1, ..., n - 1` to `n` (a product of the relations and the rule,
+   no division by a row);
+4. per class, `A_r prod_(i<k) D_i = B_r prod_(i<k) N_i` in `Q[n, x]`, so
+   `B_r(n) P_n = A_r(n, x) P_(n-k)` for every `n >= S + k - 1`;
+5. the product theorem on the product family (`m = 1`), or on each class
+   `P_(first + c + 2t)` (`m = 2`), whose lag-one rule in `t` has the
+   multiplier `A_r` (`k = 2`) or `A_r(n) A_(r-1)(n-1)` (`k = 1`): `B` nonzero
+   on the whole class, nonzero real-rooted seeds, and real-rooted multipliers
+   for every index of the class (a quadratic by its discriminant on the
+   integer range of the class).
+
+Every row from the first index on is then nonzero and real-rooted
+(`RealRooted.productSequence_splits` for each class). Interlacing and simple
+roots are not claimed. `certificate.product_representation` stores `m`, `k`,
+`S`, the polynomials `N_r`, `D_r`, `B_r`, `A_r` and the product reports;
+replay decides every hypothesis again from them, rebuilds the product
+families and replays their reports. Rules with derivatives, with one term,
+with ratios of higher degree, or whose rows have no product structure of lag
+at most two are outside the route. It runs after every other stage (also
+after the f-polynomial transform), so a family with another proof keeps it,
+and it does not run in an affine coordinate. Two catalog families,
+A060523 (`m = 2`, `k = 1`) and A137477 (`m = 2`, `k = 2`), are proved this
+way, besides one more record of the catalog.
 
 ## Rational PF Riordan arrays
 

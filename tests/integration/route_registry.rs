@@ -20,7 +20,7 @@ fn serialized<T: serde::Serialize>(value: T) -> String {
 }
 
 /// Frozen parent-route declaration order.
-const PARENT_ROUTES: [VeroneseParentProofRoute; 26] = [
+const PARENT_ROUTES: [VeroneseParentProofRoute; 27] = [
     VeroneseParentProofRoute::PeriodicProduct,
     VeroneseParentProofRoute::ProductRecurrence,
     VeroneseParentProofRoute::PaperTheorem,
@@ -46,6 +46,7 @@ const PARENT_ROUTES: [VeroneseParentProofRoute; 26] = [
     VeroneseParentProofRoute::EffectiveBkw,
     VeroneseParentProofRoute::DegreePattern,
     VeroneseParentProofRoute::FPolynomialTransform,
+    VeroneseParentProofRoute::ProductRepresentation,
     VeroneseParentProofRoute::Attestation,
 ];
 
@@ -126,6 +127,7 @@ fn the_theorem_order_is_frozen() {
             "effective_bkw",
             "degree_pattern",
             "f_polynomial_transform",
+            "product_representation",
         ]
     );
 }

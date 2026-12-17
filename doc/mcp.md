@@ -338,6 +338,12 @@ no simplicity or strictness is asserted. No new tool or request flag is added.
 The library-only `certify_constant_coefficient_index_subsequence` construction
 has no separate MCP endpoint.
 
+The same tools handle `product_representation`, tried last: ratio relations
+by residue class proposed from exact rows and proved for every index by
+identities in `Q[n, x]`, then the product theorem on every class. The
+`certificate.product_representation` payload keeps the polynomials and the
+product reports for replay.
+
 `matrix_orbit` accepts `{request: {recurrence, state_system?}, verify?: false}`
 and returns the library's `polytool.matrix-orbit.v1` report. A supplied system
 has a polynomial `matrix`, polynomial `start_vector`, and constant
