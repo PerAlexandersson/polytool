@@ -56,6 +56,7 @@ declaration	RealRooted.IsPFPolynomial.factorialHadamardProduct
 declaration	RealRooted.IsPFPolynomial.generalStep_of_natDegree_le
 declaration	RealRooted.IsPFPolynomial.hadamardProduct
 declaration	RealRooted.IsPFPolynomial.narayanaTransform
+declaration	RealRooted.IsPFPolynomial.reverse
 declaration	RealRooted.LinRec.degreeLaw_periodic_decomp
 declaration	RealRooted.LinRec.natDegree_eq_and_leadingCoeff_pos
 declaration	RealRooted.LinRec.natDegree_eq_and_leadingCoeff_pos_of_cancel

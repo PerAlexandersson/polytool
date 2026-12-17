@@ -3,7 +3,8 @@
 //! after the reversal, with a valuation, with seed rows that do not follow
 //! the rule and with a non-hypergeometric first coefficient; families outside
 //! the multiplier scheme (not real-rooted, alternating, not hypergeometric);
-//! and replay with tampered reports and parent records.
+//! bilateral multiplier rows (a non-OEIS family, its near misses and a tamper
+//! test); and replay with tampered reports and parent records.
 
 use polytool::oeis;
 use polytool::recurrence::{
@@ -117,10 +118,113 @@ fn reversed_and_shifted_families_are_proved() {
     assert_proved("A128540", true);
 }
 
+/// `sum_k binom(n, k) 2^k s x^k (2k + 1) ... (2n - 1) (3(n - k) + r) ... (3n - 3 + r)`
+/// for the sign `s` and the offset `r` (`r = 1`: `k -> 1/(1/2)_k` and
+/// `k -> 1/(1/3)_(n - k)` after scaling, no OEIS entry), by the rule
+/// `f(n) P_n = c_0 P_(n-1) + c_1 P'_(n-1)` that the rows satisfy.
+fn bilateral_family(sign: i64, offset: i64) -> (Recurrence, Vec<Vec<BigRational>>) {
+    let rule = match (sign, offset) {
+        (1, 1) => crate::common::rule(
+            &[
+                (1, 0, &[&[-7, -35], &[20, 90], &[-12, -54]]),
+                (1, 1, &[&[0, 14, -21], &[0, -24, 36]]),
+            ],
+            Some(&[&[7], &[-6]]),
+        ),
+        (-1, 1) => crate::common::rule(
+            &[
+                (1, 0, &[&[-7, 35], &[20, -90], &[-12, 54]]),
+                (1, 1, &[&[0, 14, 21], &[0, -24, -36]]),
+            ],
+            Some(&[&[7], &[-6]]),
+        ),
+        (1, -2) => crate::common::rule(
+            &[
+                (1, 0, &[&[-13, -104], &[32, 144], &[-12, -54]]),
+                (1, 1, &[&[0, 26, -39], &[0, -24, 36]]),
+            ],
+            Some(&[&[13], &[-6]]),
+        ),
+        _ => unreachable!(),
+    };
+    (rule, vec![vec![q(1)]])
+}
+
+fn bilateral_report(sign: i64, offset: i64) -> RealRootednessTheoremReport {
+    let (rule, seeds) = bilateral_family(sign, offset);
+    check_hypergeometric_row_theorem(&rule, 0, &seeds, &RealRootednessTheoremOptions::default())
+        .unwrap()
+}
+
+#[test]
+fn bilateral_multiplier_rows_are_proved() {
+    // A non-OEIS family: reciprocal rising factorials in k and in n - k with
+    // non-integer offsets on both sides, so neither one-sided coordinate
+    // matches.
+    let (rule, seeds) = bilateral_family(1, 1);
+    let rows = rule.generate_rows_rational(&seeds, 0, 4).unwrap();
+    assert_eq!(rows[2], vec![q(3), q(24), q(4)]);
+    let report = bilateral_report(1, 1);
+    assert!(report.is_proved(), "{:?}", report.open_hypotheses());
+    report.verify().unwrap();
+    let names: Vec<&str> = report.hypotheses.iter().map(|h| h.name.as_str()).collect();
+    assert!(names.iter().any(|name| name.starts_with("co_reciprocal_")));
+    assert!(names.iter().any(|name| name.starts_with("reciprocal_")));
+    assert!(report
+        .lean_declarations
+        .iter()
+        .any(|name| name == "RealRooted.IsPFPolynomial.reverse"));
+    let conclusion = report.conclusion.as_ref().unwrap();
+    assert!(conclusion.interlacing.is_none() && !conclusion.simple_roots);
+    let region = conclusion.root_region.as_ref().unwrap().at(0).unwrap();
+    assert!(region.lower.is_none() && region.upper == Some(q(0)) && !region.upper_closed);
+    // A catalog family: two-sided Jensen-type rows (A111910: k -> 1/((3/2)_k
+    // (2)_k) on both sides).
+    let report = assert_proved("A111910", false);
+    assert!(report
+        .hypotheses
+        .iter()
+        .any(|h| h.name.starts_with("co_reciprocal_")));
+}
+
+#[test]
+fn bilateral_near_misses_are_not_proved() {
+    // The scale: x -> -x makes the coefficients alternate.
+    let report = bilateral_report(-1, 1);
+    assert!(!report.is_proved());
+    // The co-reciprocal offset: k -> 1/(-2/3)_(n - k) has b + 1 < 0.
+    let report = bilateral_report(1, -2);
+    assert!(!report.is_proved());
+    for report in [bilateral_report(-1, 1), bilateral_report(1, -2)] {
+        assert!(report.hypotheses.iter().any(
+            |h| h.name == "multiplier_matching" && h.status == LiftHypothesisStatus::Unresolved
+        ));
+        report.verify().unwrap();
+    }
+}
+
+#[test]
+fn tampered_bilateral_reports_are_rejected() {
+    let report = bilateral_report(1, 1);
+    assert!(crate::common::tampered(&report, |value| {
+        let hypotheses = value["hypotheses"].as_array_mut().unwrap();
+        let co = hypotheses
+            .iter_mut()
+            .find(|h| h["name"].as_str().unwrap().starts_with("co_reciprocal_"))
+            .unwrap();
+        co["evidence"] = "b(n) + 1 = 1".into();
+    }));
+    assert!(crate::common::tampered(&report, |value| {
+        value["lean_declarations"] = serde_json::json!([]);
+    }));
+}
+
 #[test]
 fn families_outside_the_scheme_are_not_proved() {
     // Double Narayana transforms require a different theorem; their factors
-    // match neither the multiplier menu nor the terminating 3F2 range.
+    // match neither the multiplier menu (one-sided or bilateral: A318397 has
+    // the factor j - n - 1/2 in the denominator) nor the terminating 3F2
+    // range.
     for id in ["A318397", "A367177"] {
         let report = catalog_report(id);
         assert_eq!(

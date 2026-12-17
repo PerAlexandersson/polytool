@@ -99,6 +99,35 @@
 //! reversal does not show `[x^v] P_n != 0`).  The multiplier branch claims no
 //! interlacing.
 //!
+//! # Bilateral multiplier sequences
+//!
+//! When the matching above fails in both coordinates and the
+//! three-over-two branch below does not apply, the matching is repeated
+//! with one more kind of numerator factor (so reports proved before keep
+//! their conclusions):
+//!
+//! - **co-reciprocals**: a numerator factor `j - M(n) - 1 - b(n)` that is
+//!   neither a complement nor paired, with `b(n) + 1 > 0`, giving
+//!   `k -> 1/(b + 1)_(M - k)` (its ratio at `j` is `b + M - j + 1`).  The
+//!   factor is negative for `1 <= j <= M`, so it is counted in the sign of
+//!   `C_eff` like a complement (integer complements are the case `b >= 0`
+//!   integral).
+//!
+//! Then `U_j = U_0 binom(M, j) alpha_j beta_(M - j) / beta_M` with `alpha`
+//! the product of the one-sided sequences and `beta` the product of the
+//! `1/(b + 1)_k`, all nonnegative multiplier sequences.  Real-rootedness:
+//! `f = sum_j binom(M, j) alpha_j y^j` is real-rooted with nonnegative
+//! coefficients (the one-sided argument); its reversal `y^M f(1/y)` at the
+//! degree `M` is again real-rooted with nonnegative coefficients (RealRooted
+//! `IsPFPolynomial.reverse`; a degree below `M` only adds roots at `0`);
+//! `beta` maps it to such a polynomial; the reversal at `M` of that is
+//! `sum_j binom(M, j) alpha_j beta_(M - j) y^j`.  Every `alpha_j`,
+//! `beta_(M - j)` with `0 <= j <= M` is positive (each factor is), so the
+//! roots are `< 0`, and the region is the one of the one-sided case.  These
+//! are, for example, the normalized Jensen rows `(k + 1) q(k) U_(k+1) =
+//! (n - k) q(n - k - 1) U_k` of `q(t) = (a_1 + t) ... (a_r + t)`, `a_i > 0`
+//! (`alpha_k = beta_k = 1/((a_1)_k ... (a_r)_k)`).
+//!
 //! When multiplier matching fails, a terminating three-over-two branch checks
 //! exact positive rational parameters in the weak range of arXiv:2208.03539v2,
 //! Theorem 8.4, with coefficientwise closure at its boundary. Both upper-parameter
@@ -353,55 +382,65 @@ fn hypergeometric_row_report(
         first_index,
     ));
 
-    let mut chosen = None;
-    let mut fallback = None;
-    'search: for coordinates in [Coordinates::Identity, Coordinates::Reversal] {
-        let Some(ratio) = ratio_in_coordinates(&p, &q, &valuation, degree.as_ref(), coordinates)
-        else {
-            continue;
-        };
-        let upper = (coordinates == Coordinates::Reversal)
-            .then(|| {
-                degree
-                    .as_ref()
-                    .map(|d| affine_add(d, &affine_neg(&valuation)))
-            })
-            .flatten();
-        for structure_start in shape_from.max(from)..=from + MAX_STRUCTURE_DELAY {
-            let Some(matching) = find_matching(&ratio, structure_start, upper.as_ref()) else {
+    // The first matching with verified support (else the first matching),
+    // over both coordinates and every structure start.
+    let search = |bilateral: bool| {
+        let mut fallback = None;
+        for coordinates in [Coordinates::Identity, Coordinates::Reversal] {
+            let Some(ratio) =
+                ratio_in_coordinates(&p, &q, &valuation, degree.as_ref(), coordinates)
+            else {
                 continue;
             };
-            let support = support_hypotheses(
-                &shape,
-                &p,
-                &q,
-                &valuation,
-                (coordinates == Coordinates::Reversal)
-                    .then_some(degree.as_ref())
-                    .flatten(),
-                (&rows, first_index, rule_start),
-                structure_start,
-            );
-            let verified = support
-                .iter()
-                .all(|h| h.status == LiftHypothesisStatus::Verified);
-            if verified || fallback.is_none() {
-                fallback = Some((
-                    coordinates,
-                    ratio.clone(),
-                    matching,
-                    upper.clone(),
+            let upper = (coordinates == Coordinates::Reversal)
+                .then(|| {
+                    degree
+                        .as_ref()
+                        .map(|d| affine_add(d, &affine_neg(&valuation)))
+                })
+                .flatten();
+            for structure_start in shape_from.max(from)..=from + MAX_STRUCTURE_DELAY {
+                let Some(matching) =
+                    find_matching(&ratio, structure_start, upper.as_ref(), bilateral)
+                else {
+                    continue;
+                };
+                let support = support_hypotheses(
+                    &shape,
+                    &p,
+                    &q,
+                    &valuation,
+                    (coordinates == Coordinates::Reversal)
+                        .then_some(degree.as_ref())
+                        .flatten(),
+                    (&rows, first_index, rule_start),
                     structure_start,
-                    support,
-                ));
-            }
-            if verified {
-                chosen = fallback.take();
-                break 'search;
+                );
+                let verified = support
+                    .iter()
+                    .all(|h| h.status == LiftHypothesisStatus::Verified);
+                if verified || fallback.is_none() {
+                    fallback = Some((
+                        coordinates,
+                        ratio.clone(),
+                        matching,
+                        upper.clone(),
+                        structure_start,
+                        support,
+                    ));
+                }
+                if verified {
+                    return fallback;
+                }
             }
         }
-    }
-    let Some((coordinates, ratio, matching, upper, s, support)) = chosen.or(fallback) else {
+        fallback
+    };
+    // The one-sided matching first, then the terminating three-over-two
+    // branch, then the bilateral matching (module documentation), so that
+    // the earlier branches keep their conclusions.
+    let mut found_matching = search(false);
+    if found_matching.is_none() {
         if let Some(outcome) = three_f_two::try_report(
             report.clone(),
             three_f_two::RowContext {
@@ -420,6 +459,9 @@ fn hypergeometric_row_report(
         ) {
             return Ok(outcome);
         }
+        found_matching = search(true);
+    }
+    let Some((coordinates, ratio, matching, upper, s, support)) = found_matching else {
         report.hypotheses.push(unresolved_hypothesis(
             "multiplier_matching",
             "the ratio factors match a product of multiplier sequences applied to (1 + x)^M",
@@ -450,6 +492,11 @@ fn hypergeometric_row_report(
     report
         .hypotheses
         .extend(matching_hypotheses(&ratio, &matching, s, upper.as_ref()));
+    if !matching.co_reciprocals.is_empty() {
+        report
+            .lean_declarations
+            .push("RealRooted.IsPFPolynomial.reverse".into());
+    }
 
     // The first coefficient U_0(n): its scalar recurrence
     // f(n) U_0(n) = sum_r sigma_r(n) U_0(n - r) from the rule.
@@ -529,11 +576,20 @@ fn hypergeometric_row_report(
     let size = complement_size(&ratio.numerators[matching.base_numerator])
         .map(|size| affine_text(&size))
         .unwrap_or_default();
+    let image = if matching.co_reciprocals.is_empty() {
+        format!("the image of (1 + y)^({size}) under a nonnegative multiplier sequence")
+    } else {
+        format!(
+            "sum_k binom({size}, k) alpha_k beta_({size} - k) y^k with nonnegative multiplier \
+             sequences alpha and beta (the co-reciprocals); this is the image of (1 + y)^({size}) \
+             under alpha, reversed at degree {size}, mapped by beta and reversed again"
+        )
+    };
     let statement = format!(
         "every P_n, n >= {first_index}, is nonzero and real-rooted with every root in {}: for \
          n >= {s} the coefficients U_j ({}) satisfy U_j = U_0(n) prod_(t <= j) R(n, t), \
-         R(n, j) = {}, so sum_j U_j y^j is U_0(n) times the image of (1 + y)^({size}) under a \
-         nonnegative multiplier sequence, and U_0(n) != 0 for n >= {} by its scalar recurrence",
+         R(n, j) = {}, so sum_j U_j y^j is U_0(n) times {image}, and U_0(n) != 0 for n >= {} by \
+         its scalar recurrence",
         RootInterval::from_real(&region),
         match coordinates {
             Coordinates::Identity => format!(

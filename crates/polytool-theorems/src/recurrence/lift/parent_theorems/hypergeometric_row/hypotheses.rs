@@ -292,14 +292,36 @@ pub(super) fn matching_hypotheses(
             IndexSignCondition::Positive,
         ));
     }
-    let sign = if (matching.complements.len() + 1) % 2 == 0 {
+    for index in &matching.co_reciprocals {
+        let a = &ratio.numerators[*index];
+        let offset = co_reciprocal_offset(a, &size);
+        out.push(sign_hypothesis(
+            &format!("co_reciprocal_{index}"),
+            &format!(
+                "the factor {} = j - M(n) - 1 - b(n) gives k -> 1/(b + 1)_(M - k) with \
+                 b(n) + 1 > 0: 1/(b + 1)_k is a nonnegative multiplier sequence, applied \
+                 between two reversals at the degree M (the reversal of a real-rooted \
+                 polynomial with nonnegative coefficients is again one)",
+                factor_text(a)
+            ),
+            "b(n) + 1",
+            &affine_function(&affine_add(&offset, &one)),
+            first,
+            IndexSignCondition::Positive,
+        ));
+    }
+    let sign = if matching.negative_factor_count() % 2 == 0 {
         Q::one()
     } else {
         -Q::one()
     };
     out.push(sign_hypothesis(
         "scale_positive",
-        "C_eff(n) = C(n) (-1)^(complements) > 0 (the scaling x -> C_eff x)",
+        if matching.co_reciprocals.is_empty() {
+            "C_eff(n) = C(n) (-1)^(complements) > 0 (the scaling x -> C_eff x)"
+        } else {
+            "C_eff(n) = C(n) (-1)^(complements + co-reciprocals) > 0 (the scaling x -> C_eff x)"
+        },
         "C_eff(n)",
         &ratio.scale.scale(&sign),
         first,

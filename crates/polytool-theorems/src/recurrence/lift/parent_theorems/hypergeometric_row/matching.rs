@@ -376,13 +376,29 @@ pub(super) fn support_hypotheses(
 
 /// A matching of the ratio factors with multiplier sequences (module
 /// documentation): `numerators[i]` is `j + num[i]`, `denominators[m]` is
-/// `j + den[m]`.
+/// `j + den[m]`.  `co_reciprocals` (numerator factors `j - M - 1 - b`,
+/// `b > -1`, giving `k -> 1/(b + 1)_(M - k)`) are used only by the
+/// bilateral matching.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Matching {
     pub(super) base_numerator: usize,
     pub(super) complements: Vec<usize>,
     pub(super) pairs: Vec<(usize, usize)>,
     pub(super) reciprocals: Vec<usize>,
+    pub(super) co_reciprocals: Vec<usize>,
+}
+
+impl Matching {
+    /// The number of numerator factors that are negative for `1 <= j <= M`:
+    /// the base, the complements and the co-reciprocals.
+    pub(super) fn negative_factor_count(&self) -> usize {
+        1 + self.complements.len() + self.co_reciprocals.len()
+    }
+}
+
+/// `b` of a co-reciprocal factor `j + a = j - M - 1 - b`.
+pub(super) fn co_reciprocal_offset(a: &Affine, size: &Affine) -> Affine {
+    affine_neg(&affine_add(&affine_add(a, size), &affine_constant(1)))
 }
 
 /// The ratio `R(n, j) = C(n) prod (j + num) / prod (j + den)` in the chosen
@@ -436,11 +452,14 @@ pub(super) fn complement_size(a: &Affine) -> Option<Affine> {
 }
 
 /// The first matching (in a fixed search order) whose conditions all hold
-/// for `n >= first`; `upper` is `d(n) - v` for the reversal.
+/// for `n >= first`; `upper` is `d(n) - v` for the reversal.  With
+/// `bilateral`, a numerator factor that is neither a complement nor paired
+/// may be a co-reciprocal.
 pub(super) fn find_matching(
     ratio: &Ratio,
     first: usize,
     upper: Option<&Affine>,
+    bilateral: bool,
 ) -> Option<Matching> {
     let zero = affine_constant(0);
     let one = affine_constant(1);
@@ -466,6 +485,7 @@ pub(super) fn find_matching(
         used_denominators[base_denominator] = true;
         let mut complements = Vec::new();
         let mut pairs = Vec::new();
+        let mut co_reciprocals = Vec::new();
         let mut ok = true;
         for (index, a) in ratio.numerators.iter().enumerate() {
             if index == base_numerator {
@@ -490,6 +510,11 @@ pub(super) fn find_matching(
                     used_denominators[m] = true;
                     pairs.push((index, m));
                 }
+                None if bilateral
+                    && positive(&affine_add(&co_reciprocal_offset(a, &size), &one)) =>
+                {
+                    co_reciprocals.push(index);
+                }
                 None => {
                     ok = false;
                     break;
@@ -508,7 +533,18 @@ pub(super) fn find_matching(
         {
             continue;
         }
-        let sign = if (complements.len() + 1) % 2 == 0 {
+        let matching = Matching {
+            base_numerator,
+            complements,
+            pairs,
+            reciprocals,
+            co_reciprocals,
+        };
+        if bilateral && matching.co_reciprocals.is_empty() {
+            // The one-sided matching has already been tried.
+            continue;
+        }
+        let sign = if matching.negative_factor_count() % 2 == 0 {
             Q::one()
         } else {
             -Q::one()
@@ -520,12 +556,7 @@ pub(super) fn find_matching(
         ) {
             continue;
         }
-        return Some(Matching {
-            base_numerator,
-            complements,
-            pairs,
-            reciprocals,
-        });
+        return Some(matching);
     }
     None
 }

@@ -1438,8 +1438,20 @@ region).  `verify()` replays it.
   in `(-inf, 0)` (`(-inf, 0]` with a valuation), no interlacing: OEIS
   A330798 (`sum_k binom(n, k) (2n + 1)_k / (n + 2)_k x^k`), A124848,
   A110608, A119308, A123160, A124860, A128540, A253283, A286785, A357613,
-  A359363, A376827.  Families such as A318397 (`binom(n, k)^2 binom(2(n -
-  k), n - k)`, a double Narayana transform) stay `unresolved`.
+  A359363, A376827.  When no such matching exists and the three-over-two
+  branch below does not apply, a bilateral matching also admits
+  co-reciprocals: numerator factors `j - M - 1 - b` with `b > -1`, giving
+  `k -> 1/(b + 1)_(M - k)`.  The rows are then `sum_k binom(M, k) alpha_k
+  beta_(M - k) y^k` for nonnegative multiplier sequences `alpha`, `beta`:
+  the image of `(1 + y)^M` under `alpha`, reversed at degree `M`, mapped by
+  `beta` and reversed again (the reversal of a real-rooted polynomial with
+  nonnegative coefficients is again one, RealRooted
+  `IsPFPolynomial.reverse`).  This covers the normalized Jensen rows of
+  `k -> 1/((a_1)_k ... (a_r)_k)` (OEIS A111910); its hypotheses are
+  `co_reciprocal_<i>`, and the same conclusion is claimed.  Families such as
+  A318397 (`binom(n, k)^2 binom(2(n - k), n - k)`, a double Narayana
+  transform, with the factor `j - n - 1/2` in the denominator) stay
+  `unresolved`.
   The row-hypergeometric theorem also recognizes terminating three-over-two rows
   in the exact weak parameter range of arXiv:2208.03539v2, Theorem 8.4, with
   coefficientwise closure at the boundary. The typed

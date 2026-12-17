@@ -27,6 +27,15 @@
   `f_polynomial_transform`, `recurrence::check_f_polynomial_transform_theorem`).
   The degree bound is certified for every index, the rule and the seeds are
   transported exactly, and a theorem proves the transformed family. (#55)
+- The row-hypergeometric theorem (`hypergeometric_row`) also matches
+  bilateral multiplier sequences: rows `sum_k binom(M, k) alpha_k
+  beta_(M - k) x^k` with nonnegative multiplier sequences on both sides,
+  for example normalized Jensen rows of `k -> 1/((a)_k (b)_k)`. A numerator
+  factor `j - M - 1 - b` with `b > -1` (hypothesis `co_reciprocal_<i>`,
+  decided for every index) gives `k -> 1/(b + 1)_(M - k)`; the proof applies
+  `beta` between two reversals at the degree. The matching is tried only
+  after the one-sided matching and the three-over-two branch fail, so reports
+  proved before are unchanged. Five more catalog records are proved. (#55)
 
 ## 0.10.0 — 2026-12-08
 
