@@ -1492,11 +1492,13 @@ region).  `verify()` replays it.
   the paper-theorem route `fixed_delay_predecessor_window` covers `a = 1`
   with canonical seeds only.
 - [Residue bounds](residue-cone.md) (`residue_cone`).
-  `recurrence::check_residue_cone_theorem` checks startup from 1, an
-  operator with derivative coefficient `x(c-kx)` and nonnegative affine
-  delayed terms. The report's `residue_cone_certificate()` records a
-  leading coefficient ratio bound, the feasibility polynomial and its
-  distinct positive root count.
+  `recurrence::check_residue_cone_theorem` checks the startup, derivative
+  coefficient `x(c-kx)` and nonnegative affine delayed terms.
+  `residue_cone_certificate()` records the method and its evidence.
+  `Growing` counts positive roots of one polynomial. `Split` checks
+  two simultaneous inequalities using Sturm–Tarski queries.
+  `Alternating` records a common power of x and a possible older zero seed.
+  Its index sign certificates appear in the report hypotheses.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and

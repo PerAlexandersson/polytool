@@ -1,8 +1,13 @@
 # Certifying real-rootedness of differential recurrences with delays
 
-The Rust route `residue_cone` proves strict interlacing from a recurrence
-and its initial rows. It checks the following sufficient condition. Failure
-leaves real-rootedness open.
+The Rust route `residue_cone` proves interlacing from a recurrence and
+its initial rows. It checks three sufficient conditions. The first uses
+both ordinary and normalized residues when the degree grows at every
+step. The second uses just the normalized residues and allows degree
+plateaus. The third handles a single delay with coefficients depending
+on the index. Failure leaves real-rootedness open.
+
+## Growing degree
 
 Polytool indexes a recurrence by its **output**. In the notation below,
 the absolute output index is `first_index + n + 1`. The implementation
@@ -12,7 +17,7 @@ supplied seed step it recovers $b_n$ from the ratio of leading
 coefficients and checks the entire row. The minimum over these ratios
 and the first rule value supplies $b$. The other parameters are fixed.
 
-## Statement
+### Statement
 
 Take $b,c>0$, $k,d_j,e_j\ge0$, $\sum d_j\le1$, and $b_n\ge b$. Set $P_0=1$, $p=\min(n,m)$ and
 $$
@@ -31,7 +36,7 @@ $$
 $$
 Then $P_n$ has $n$ simple negative zeros and strictly interlaces $P_{n+1}$ for every $n$.
 
-## Proof
+### Proof
 
 Every row has constant term one and degree $n$ with positive leading coefficient by cancellation of the degree $n+1$ terms involving $k$. At step $n\ge1$ put $f=P_n$, $F=P_{n+1}$. For each zero $r_i<0$ of $f$ define
 $$
@@ -103,7 +108,7 @@ $$
 $$
 These are precisely the recursions needed for (3), after taking any required principal submatrix. This completes the induction.
 
-## Exact search
+### Exact search
 
 Multiply the left side minus the right side of (1) by $\delta^{m-1}$. This polynomial has negative leading coefficient, so feasibility on the positive half-line is equivalent to existence of a positive real root, including roots of even multiplicity. The checker uses the signed polynomial remainder sequence on
 the open positive axis. Replay reconstructs the polynomial and its
@@ -115,10 +120,180 @@ denominators is $-64\delta^2+32\delta-1$. There are two positive
 roots. With $b_n=c=1$, $d_2=1/2$ and $k=e_1=e_2=d_1=0$ the unscaled
 polynomial is $-4(\delta-1/4)^2$. Equality is essential in this case.
 
-The proof requires degree growth by one at every step. The Rust report
-does not claim a Lean proof.
+## Splitting the inequalities when degrees can stay constant
 
-## Reproduce the first example
+In the displayed recurrence replace $b_n+nk$ by $L_n$. Suppose
+$h_n=L_n-k\deg P_n\ge0$. This includes $h_n=0$. With the other
+assumptions on $c,k,d_j,e_j$ as before, put
+$D_\ell=\sum_{j>\ell}d_j$ and $E_\ell=\sum_{j>\ell}e_j$.
+A second sufficient condition is that some $\delta>0$ satisfies both
+
+$$
+4c(c-D_0-\delta)\ge\sum_{\ell=1}^{m-1}D_\ell^2/\delta^\ell,
+\qquad
+4k(k+E_0)\ge\sum_{\ell=1}^{m-1}E_\ell^2/\delta^\ell. \tag{4}
+$$
+
+Every row then has simple negative zeros. Consecutive degrees differ by
+zero or one, with the largest zero in the new row whenever it has zeros.
+We record weak interlacing since the strict convention in the API
+requires an increase of one.
+
+**Proof.** Retain $v_i\ge\delta x_i$ and $G\preceq B$. At $n=0$
+these statements are vacuous. Suppose they hold for the current row.
+Let $\alpha_j$ be the limit of $P_{n-j}/P_n$ at infinity. This is
+nonnegative, and can be nonzero only at equal degrees. Since the rows
+have constant term one, we have
+
+$$
+P_{n-j}/P_n=1-\sum_i x_{ij}t/(t-r_i),\qquad
+R(t)=1+\beta t+\sum_i v_i t/(t-r_i),\qquad
+\beta=h_n+\sum_{j=1}^p e_j\alpha_j\ge0 .
+$$
+
+When $\beta=0$, $R(-\infty)=1+\sum_i v_i>0$ and there is no
+zero to the left of the smallest pole. When there are no poles,
+$R=1+\beta t$. Otherwise the same monotonicity argument applies, and
+the degree grows exactly when $\beta>0$. The new leading coefficient
+is positive in either case.
+
+The first matrix in the proof above still has orthonormal rows. On
+a plateau there is one fewer row than columns. Its action on column
+vectors is a contraction, so the whole new Gram matrix satisfies
+
+$$
+G'\preceq \mathbf1\mathbf1^T+\operatorname{diag}(0,G/\delta),
+$$
+
+restricted to the necessary delays. This proves the claimed bound on
+$G'$ including the first row and column.
+
+For a new zero $s$, write $\lambda=-s$. Use $u'_j=\lambda x'_j$
+and the formula for $x'_j$ above. Truncate the parameters at the
+available delays of the new step. With $A_i$ as above and
+$C_i^*=\sum_j e_{j+1}x_{ij}$, the required inequality becomes
+
+$$
+Dv'-\delta
+=cD-D_0-\delta+\sum_i A_i z_i
++\lambda\left(kD+E_0-\sum_i C_i^* z_i\right)\ge0 .
+$$
+
+Completing squares separately and using $v_i\ge\delta x_i$ and
+$G\preceq B$ proves this by (4). If $k=0$, (4) forces $e_j=0$
+for $j>1$, so the second bracket is already nonnegative. Truncating
+the delays preserves the first inequality. For the second, each
+$E_\ell^2/(k+E_0)$ is nondecreasing when a term is appended beyond
+the current last index, since $0\le E_\ell\le E_0$ and both sums
+increase by the same amount. New summands are nonnegative. This
+completes the induction.
+
+**Exact test.** Clear the negative powers in (4) with
+$\delta^{m-1}$, obtaining polynomials $U,V$ for the left sides
+minus the right sides. The leading coefficient of $U$ is negative,
+and $V(\delta)/\delta^{m-1}$ is nondecreasing on the positive axis.
+Thus any feasible parameter can be increased to a positive zero of
+$U$ with $V\ge0$. The converse is immediate. The implementation uses
+the signs of $V(y^2)$ at all real zeros of $U(y^2)$ after removing
+the factor at zero. Each admissible positive parameter occurs twice.
+This handles irrational parameters and equality without rounding.
+
+**Degree check.** The checker recovers each seed value $h_n$ from the
+linear coefficient and verifies the whole row. On the rule range,
+$L_n$ is affine with slope $a$. If $a\ge k$, a nonnegative initial
+$h$ stays nonnegative. For $0<a<k$ put $g=k-a$. Require $k/g$ and
+the initial $h/g$ to be integers. If the initial $h$ is zero, require
+either a preceding rise or all $e_j=0$. A positive $h$ forces a rise
+and decreases by $g$. At zero the preceding rise eliminates all
+$\alpha_j$ contributions, or the initial check eliminates them
+directly. Thus there is a plateau and $h$ increases by $a$. Both
+updates preserve nonnegative integer multiples of $g$.
+
+## One delay with coefficients depending on the index
+
+Here $n$ denotes the absolute output index. At $n\ge N$ write
+
+$$
+P_n=(a_n+B_n t)P_{n-1}+t(c_n-k_nt)P'_{n-1}
+      +(d_n+e_nt)P_{n-2}.
+$$
+
+The seeds are positive multiples of $t^s$, except that the older one
+may vanish. Put $Q_n=P_n/t^s$ and $A_n=a_n+s c_n$. Require
+$A_n,c_n>0$, $d_n,e_n\ge0$, and either $k_n>0$ throughout or
+$k_n=0$ identically. Write $p=0$ for an older zero seed and $p=1$
+otherwise. The checker verifies the identity and inequality
+
+$$
+2B_n=k_n(2s+n-N+p),\qquad c_n>d_n/A_{n-1}\quad(n>N),
+$$
+
+with the identity required already at $N$. It uses the integer-range
+sign checker, including for nonvanishing of the original denominator.
+
+For $k_n>0$ the input degree of $Q_{n-1}$ is
+$\lfloor(n-N+p)/2\rfloor$ by induction. The residual linear
+coefficient is $k_n/2$ on rises and zero on plateaus. Every plateau
+follows a rise, except possibly the first step where the older row is
+zero. Thus the delay cannot contribute to degree growth on a plateau.
+When $k_n$ vanishes identically, $B_n=0$ and the lag term alone
+decides growth. No degree formula is needed in this case.
+
+To see the induction, write $f=Q_{n-1}$, $g=Q_{n-2}$.
+There are no poles in the first step. Later, $g/f$ has positive
+residues $u_i$ at the negative zeros $r_i$ of $f$ by interlacing,
+with nonnegative limit at infinity. Therefore
+
+$$
+\sum_i u_i/(-r_i)\le g(0)/f(0)\le 1/A_{n-1}.
+$$
+
+The residue of $Q_n/f$ at $r_i$ is
+$r_i(c_n-k_n r_i)+(d_n+e_n r_i)u_i<0$. The value at zero is positive
+and the linear coefficient at infinity is nonnegative by the degree
+check. The preceding partial fraction argument proves the induction.
+Restoring $t^s$ gives weak interlacing and preserves simplicity exactly
+when $s\le1$. An initial zero row lies outside the conclusion.
+
+## Short bushes (A108263)
+
+For [A108263](https://oeis.org/A108263), the catalog has $P_1=0$,
+$P_2=t$ and
+$$
+(n+1)P_n=(n-1)(1+t)P_{n-1}+2t(1-t)P'_{n-1}+3(n-1)tP_{n-2}.
+$$
+
+The preceding test applies with $s=1$, $N=3$, $p=0$, $A_n=1$,
+$c_n=k_n=2/(n+1)$ and $d_n=0$. In particular every $P_n$ for
+$n\ge2$ has one simple zero at zero and $\lfloor n/2\rfloor-1$
+simple negative zeros.
+
+Here is a separate verification that the recurrence counts the stated
+trees. The Rust checker proves the recurrence result and does not
+assume this identification. For trees with $n$ edges and $j$ branch
+nodes, select the $j$ positive outdegrees among $n+1$ vertices and
+write $n$ as a sum of $j$ integers at least two. Exactly one cyclic
+shift of the outdegrees minus one has nonnegative proper partial sums
+and total $-1$, giving the preorder traversal. Thus for
+$1\le j\le\lfloor n/2\rfloor$ the count is
+
+$$
+T(n,j)=\frac1{n+1}\binom{n+1}{j}\binom{n-j-1}{j-1}.
+$$
+
+At $n\ge3$, divide the three terms of the coefficient recurrence
+by $T(n,j)$. Their sum is
+
+$$
+\frac{(n-1+2j)(n-2j)(n-j+1)}{n(n-j-1)}
++\frac{j(j-1)}n
++\frac{3j(j-1)(n-j+1)}{n(n-j-1)}=n+1 .
+$$
+
+The only possible term above the support is killed by the factor
+$n+1-2j$ for odd $n$. The constant term vanishes and the seeds agree.
+
+## Reproduce the growing-degree example
 
 Save this record as `cone.json`. The output index is one more than the
 input degree, so the coefficient of $t$ on the current row is the output

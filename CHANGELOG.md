@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- `recurrence prove` can certify strict interlacing for delayed differential
-  recurrences by exact positive-root counting (`residue_cone`). See
+- `recurrence prove` certifies interlacing for delayed differential
+  recurrences, including degree plateaus (`residue_cone`). This proves
+  the A108263 recurrence from its first nonzero seed. See
   [the criterion and proof](doc/residue-cone.md).
 - `recurrence prove` finds and proves product representations (theorem
   `product_representation`, `recurrence::check_product_representation_theorem`):

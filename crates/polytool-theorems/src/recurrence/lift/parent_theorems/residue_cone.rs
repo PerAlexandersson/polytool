@@ -3,12 +3,15 @@
 
 use super::*;
 
+mod alternating;
+
 theorem_entry_point! {
-/// Prove strict interlacing by the residue inequalities in doc/residue-cone.md.
+/// Prove real-rootedness and interlacing by the residue inequalities in doc/residue-cone.md.
 /// With relative input index m, the undelayed operators are
-/// a + (b_m + mk)x and x(c-kx)D. Older rows have nonnegative affine
-/// multipliers. The constant term is normalized to one, including during
-/// startup. Every supplied seed step is checked.
+/// a + L(m)x and x(c-kx)D. Older rows have nonnegative affine
+/// multipliers. The fixed-coefficient check normalizes the constant
+/// term to one, including during startup. The alternating degree check
+/// permits rational functions of the output index and a common power of x.
 ///
 /// # Errors
 ///
@@ -27,14 +30,34 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
 
 /// Exact data for the one-variable feasibility test, reconstructed on replay.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ResidueConeCertificate {
-    /// Lower bound for the leading coefficient ratio, including the seeds.
-    pub slope_bound: String,
-    /// Coefficients in ascending powers of delta, after clearing denominators.
-    pub polynomial: Vec<String>,
-    /// Distinct positive solutions of the boundary equation.
-    pub positive_roots: usize,
+#[serde(tag = "method", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ResidueConeCertificate {
+    /// Both residue estimates, for strictly growing degree.
+    Growing {
+        /// Positive lower bound on ratios of leading coefficients.
+        slope_bound: String,
+        /// Integer feasibility polynomial in ascending powers of delta.
+        polynomial: Vec<String>,
+        /// Distinct positive roots of the polynomial.
+        positive_roots: usize,
+    },
+    /// Separate the terms constant and linear in the negative of a root.
+    Split {
+        /// Integer polynomial for the constant inequality.
+        constant: Vec<String>,
+        /// Integer polynomial for the linear inequality.
+        linear: Vec<String>,
+        /// Positive roots of the first polynomial satisfying the second inequality.
+        admissible_roots: usize,
+    },
+    /// One delay with rational functions of the index. The sign
+    /// certificates are recorded in the enclosing theorem report.
+    Alternating {
+        /// Common power of x removed from the rows.
+        common_power: usize,
+        /// Whether the older seed vanishes identically.
+        zero_seed: bool,
+    },
 }
 
 fn int(i: usize) -> Q {
@@ -49,8 +72,7 @@ struct Parameters {
 }
 
 impl Parameters {
-    fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Result<Self, String> {
-        let shape = recurrence_shape(rule)?;
+    fn recognize(shape: &RecurrenceShape, first: usize, seeds: &[Vec<Q>]) -> Result<Self, String> {
         let form = "expected an affine delayed recurrence with x(c-kx)D";
         let m = shape.terms.keys().map(|key| key.0).max().unwrap_or(0);
         if m < 2 || m > seeds.len() || shape.denominator.len() != 1 {
@@ -62,7 +84,7 @@ impl Parameters {
         let mut c = Q::zero();
         let mut k = Q::zero();
         let mut delays = vec![(Q::zero(), Q::zero()); m - 1];
-        for ((lag, order), poly) in shape.terms {
+        for (&(lag, order), poly) in &shape.terms {
             for (i, row) in poly.iter().enumerate() {
                 for (j, coeff) in row.iter().enumerate() {
                     if coeff.is_zero() {
@@ -82,13 +104,16 @@ impl Parameters {
                 }
             }
         }
-        // Polytool indexes the output row. Its relative input degree is
+        // Polytool indexes the output row. Its relative input index is
         // absolute_output - first - 1. The slope surplus must stay nonnegative.
-        let b = intercept + &slope * (int(first) + int(seeds.len())) - &k * int(seeds.len() - 1);
+        let degree = seeds
+            .last()
+            .and_then(|row| row.len().checked_sub(1))
+            .ok_or(form)?;
+        let b = intercept + &slope * (int(first) + int(seeds.len())) - &k * int(degree);
         if !c.is_positive()
             || k.is_negative()
-            || slope < k
-            || !b.is_positive()
+            || b.is_negative()
             || a.is_negative()
             || delays
                 .iter()
@@ -97,39 +122,61 @@ impl Parameters {
         {
             return Err("coefficient signs or constant normalization do not match".into());
         }
-        if k.is_zero() && delays[0].1.is_zero() && delays.iter().any(|(_, e)| !e.is_zero()) {
-            return Err("a linear delay beyond the first needs k + e_1 > 0".into());
-        }
         let mut params = Self { b, c, k, delays };
+        let h = params.b.clone();
         params.check_seeds(seeds)?;
+        if slope < params.k {
+            // h=L-k deg changes by slope on plateaus and by -gap on
+            // growth steps. At h=0, any preceding growth kills all lag
+            // contributions to the next top degree.
+            let gap = &params.k - &slope;
+            if !slope.is_positive()
+                || !(&params.k / &gap).is_integer()
+                || !(&h / &gap).is_integer()
+                || (h.is_zero()
+                    && seeds[seeds.len() - 2].len() == degree + 1
+                    && params.delays.iter().any(|(_, e)| e.is_positive()))
+            {
+                return Err("uncertified degree steps".into());
+            }
+            params.b = Q::zero();
+        }
         Ok(params)
     }
 
     fn check_seeds(&mut self, seeds: &[Vec<Q>]) -> Result<(), String> {
-        if vec_poly::trim(&seeds[0]) != [Q::one()] {
+        if seeds[0] != [Q::one()] {
             return Err("expected initial row 1".into());
         }
         for (n, pair) in seeds.windows(2).enumerate() {
-            let f = vec_poly::trim(&pair[0]);
-            let g = vec_poly::trim(&pair[1]);
-            if g.len() != n + 2 || !g[n + 1].is_positive() {
+            let f = &pair[0];
+            let g = &pair[1];
+            let degree = f.len() - 1;
+            if g.len() < f.len()
+                || g.len() > f.len() + 1
+                || !g.last().is_some_and(Signed::is_positive)
+            {
                 return Err("wrong seed degree or leading sign".into());
             }
-            let b = &g[n + 1] / &f[n];
             let mut a = Q::one();
-            let mut next = vec![Q::zero(); n + 2];
+            let mut next = vec![Q::zero(); degree + 2];
             for (j, (d, e)) in self.delays.iter().take(n).enumerate() {
                 a -= d;
-                for (i, h) in seeds[n - j - 1].iter().take(n - j).enumerate() {
+                for (i, h) in seeds[n - j - 1].iter().enumerate() {
                     next[i] += d * h;
                     next[i + 1] += e * h;
                 }
             }
             for (i, h) in f.iter().enumerate() {
                 next[i] += (&a + &self.c * int(i)) * h;
-                next[i + 1] += (&b + &self.k * int(n - i)) * h;
+                next[i + 1] += &self.k * int(degree - i) * h;
             }
-            if next != g {
+            // Recover the missing multiple of x f from [x], since f(0)=1.
+            let b = g.get(1).cloned().unwrap_or_default() - &next[1];
+            for (i, h) in f.iter().enumerate() {
+                next[i + 1] += &b * h;
+            }
+            if b.is_negative() || vec_poly::trim(&next) != *g {
                 return Err(format!(
                     "invalid residue-cone seed at relative index {}",
                     n + 1
@@ -143,30 +190,73 @@ impl Parameters {
     }
 
     fn certificate(&self) -> ResidueConeCertificate {
-        // Multiply (1), left minus right, by delta^(m-1). The leading
-        // coefficient is negative, so feasibility is equivalent to existence
-        // of a positive root, including even multiplicities.
         let m = self.delays.len();
         let eta_b = (&self.k + &self.delays[0].1) * &self.b;
         let mut p = vec![Q::zero(); m + 1];
+        let mut linear = vec![Q::zero(); m];
         let mut tail = Q::zero();
+        let mut e_tail = Q::zero();
         for (j, (d, e)) in self.delays.iter().enumerate().rev() {
             tail += d;
+            e_tail += e;
             if j > 0 {
                 p[m - 1 - j] -= &tail * &tail;
-                if !e.is_zero() {
-                    p[m - j] -= e * e / &eta_b;
-                }
+                linear[m - 1 - j] -= &e_tail * &e_tail;
             }
         }
         p[m - 1] += int(4) * &self.c * (&self.c - tail);
         p[m] = -int(4) * &self.c;
-        let coeffs = vec_poly::clear_denominators(&p);
-        ResidueConeCertificate {
-            slope_bound: format_rational_coeff(&self.b),
-            polynomial: coeffs.iter().map(ToString::to_string).collect(),
-            positive_roots: crate::root_count::count_positive_roots_prs_bigint_coeffs(&coeffs),
+        linear[m - 1] += int(4) * &self.k * (&self.k + e_tail);
+        if self.b.is_positive()
+            && (eta_b.is_positive() || self.delays.iter().all(|(_, e)| e.is_zero()))
+        {
+            let mut growing = p.clone();
+            for (j, (_, e)) in self.delays.iter().enumerate().skip(1) {
+                if !e.is_zero() {
+                    growing[m - j] -= e * e / &eta_b;
+                }
+            }
+            let coeffs = vec_poly::clear_denominators(&growing);
+            let count = crate::root_count::count_positive_roots_prs_bigint_coeffs(&coeffs);
+            if count > 0 {
+                return ResidueConeCertificate::Growing {
+                    slope_bound: format_rational_coeff(&self.b),
+                    polynomial: coeffs.iter().map(ToString::to_string).collect(),
+                    positive_roots: count,
+                };
+            }
         }
+        split(&p, &linear)
+    }
+}
+
+// Substitute delta=y^2, drop the zero root, and count both signs
+// of each square root by one sign distribution on the real axis.
+fn split(p: &[Q], linear: &[Q]) -> ResidueConeCertificate {
+    let even = |poly: &[Q]| {
+        let mut v = vec![Q::zero(); 2 * poly.len() - 1];
+        for (i, a) in poly.iter().enumerate() {
+            v[2 * i] = a.clone();
+        }
+        vec_poly::clear_denominators(&v)
+    };
+    let constant = even(p);
+    let nonzero = constant
+        .iter()
+        .position(|v| !v.is_zero())
+        .expect("leading term is -4c");
+    let signs =
+        crate::root_count::count_root_signs_prs_bigint_coeffs(&constant[nonzero..], &even(linear));
+    ResidueConeCertificate::Split {
+        constant: vec_poly::clear_denominators(p)
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        linear: vec_poly::clear_denominators(linear)
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        admissible_roots: (signs.positive + signs.zero) / 2,
     }
 }
 
@@ -176,9 +266,14 @@ pub(super) fn verify_certificate_in_report(
 ) -> Result<(), RecurrenceError> {
     let (rule, first, seeds) = report.recurrence.to_recurrence_parts()?;
     let (rule, _) = rule_with_x_free_left_hand_factor(&rule)?;
-    let params =
-        Parameters::recognize(&rule, first, &seeds).map_err(RecurrenceError::VerificationFailed)?;
-    if params.certificate() != *cert || (report.is_proved() && cert.positive_roots == 0) {
+    let expected = recognize(&rule, first, &seeds).map_err(RecurrenceError::VerificationFailed)?;
+    if expected.0 != *cert
+        || (report.is_proved()
+            && expected
+                .1
+                .iter()
+                .any(|h| h.status != LiftHypothesisStatus::Verified))
+    {
         return Err(RecurrenceError::VerificationFailed(
             "invalid residue cone certificate".into(),
         ));
@@ -186,6 +281,55 @@ pub(super) fn verify_certificate_in_report(
     Ok(())
 }
 
+fn recognize(
+    rule: &Recurrence,
+    first: usize,
+    seeds: &[Vec<Q>],
+) -> Result<(ResidueConeCertificate, Vec<LiftHypothesis>, String), String> {
+    let shape = recurrence_shape(rule)?;
+    let params = match Parameters::recognize(&shape, first, seeds) {
+        Ok(p) => p,
+        Err(reason) => {
+            let Some((cert, hypotheses)) = alternating::recognize(&shape, first, seeds) else {
+                return Err(reason);
+            };
+            return Ok((
+                cert,
+                hypotheses,
+                "one affine delay with degree steps 0 or 1 and exact index signs".into(),
+            ));
+        }
+    };
+    let cert = params.certificate();
+    let count = match &cert {
+        ResidueConeCertificate::Growing { positive_roots, .. } => *positive_roots,
+        ResidueConeCertificate::Split {
+            admissible_roots, ..
+        } => *admissible_roots,
+        ResidueConeCertificate::Alternating { .. } => unreachable!(),
+    };
+    let normal = format!(
+        "x(c-kx)D with c={}, k={}, {} delay(s)",
+        params.c,
+        params.k,
+        params.delays.len()
+    );
+    let hypothesis = exact_hypothesis(
+        "residue_cone",
+        "a positive parameter satisfies the residue bounds",
+        if count > 0 {
+            Ok(format!(
+                "{count} admissible positive boundary roots by signed PRS"
+            ))
+        } else {
+            Err((
+                None,
+                "no feasible positive parameter for this sufficient criterion".into(),
+            ))
+        },
+    );
+    Ok((cert, vec![hypothesis], normal))
+}
 fn check(
     rule: &Recurrence,
     first: usize,
@@ -199,61 +343,60 @@ fn check(
         seeds,
         options,
     );
-    let params = match Parameters::recognize(rule, first, seeds) {
-        Ok(p) => p,
+    let (cert, hypotheses, normal) = match recognize(rule, first, seeds) {
+        Ok(result) => result,
         Err(reason) => return Ok(report.not_applicable(reason)),
     };
-    let cert = params.certificate();
-    report.normal_form = format!(
-        "x(c-kx)D with c={}, k={}, {} delays and b_m >= {}",
-        params.c,
-        params.k,
-        params.delays.len(),
-        cert.slope_bound
-    );
-    report.hypotheses.push(exact_hypothesis(
-        "residue_cone",
-        "the feasibility polynomial has a positive root",
-        if cert.positive_roots > 0 {
-            Ok(format!(
-                "{} distinct positive roots by signed PRS",
-                cert.positive_roots
-            ))
-        } else {
-            Err((
-                None,
-                "no feasible positive parameter for this sufficient criterion".into(),
-            ))
-        },
-    ));
+    let (power, skip) = match &cert {
+        ResidueConeCertificate::Alternating {
+            common_power,
+            zero_seed,
+        } => (*common_power, usize::from(*zero_seed)),
+        _ => (0, 0),
+    };
+    let growing = matches!(cert, ResidueConeCertificate::Growing { .. });
+    report.normal_form = normal;
+    report.hypotheses = hypotheses;
     report.certificate = Some(RouteCertificate::ResidueCone(cert));
-    if options
-        .root_region
-        .as_ref()
-        .is_some_and(|r| r.lower.is_some() || r.upper.as_ref().is_some_and(Signed::is_negative))
-    {
-        report.hypotheses.push(unresolved_hypothesis(
-            "requested_root_region",
-            "the region contains (-inf, 0)",
-            "only the open negative ray is certified".into(),
-        ));
-    }
-    let negative_axis = RealInterval {
+    let ray = RealInterval {
         lower: None,
         lower_closed: false,
         upper: Some(Q::zero()),
-        upper_closed: false,
+        upper_closed: power > 0,
+    };
+    if options
+        .root_region
+        .as_ref()
+        .is_some_and(|r| !requested_region_contains(r, &ray))
+    {
+        report.hypotheses.push(unresolved_hypothesis(
+            "requested_root_region",
+            "the requested region contains the certified ray",
+            "the residue bound gives no smaller region".into(),
+        ));
+    }
+    let start = first + skip;
+    let prefix = if skip > 0 {
+        format!("P_{first} is zero. ")
+    } else {
+        String::new()
+    };
+    let statement = if growing {
+        format!("Every P_n for n >= {first} has n - {first} simple negative roots. Consecutive rows strictly interlace.")
+    } else {
+        format!("{prefix}For n >= {start}, P_n / x^{power} has simple negative roots. Consecutive rows interlace weakly.")
     };
     Ok(report.finish(RealRootednessTheoremConclusion {
-        first_index: first,
+        first_index: start,
         zero_residue_classes: None,
-        interlacing_from: Some(first + 1),
-        interlacing: Some(RowInterlacing::Strict),
-        simple_roots: true,
-        root_region: Some(open_root_interval(&negative_axis)),
-        statement: format!(
-            "Every P_n for n >= {first} has n - {first} simple negative roots. \
-             Consecutive rows strictly interlace."
-        ),
+        interlacing_from: Some(start + 1),
+        interlacing: Some(if growing {
+            RowInterlacing::Strict
+        } else {
+            RowInterlacing::Weak
+        }),
+        simple_roots: power <= 1,
+        root_region: Some(RootInterval::from_real(&ray)),
+        statement,
     }))
 }

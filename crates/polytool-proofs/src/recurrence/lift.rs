@@ -98,8 +98,8 @@
 //!   8e); [`check_factor_gauge_theorem`] proves rules whose lag-`j`
 //!   multiplier is `kappa_j(n) q(x)^j` through `P_n = q^(n-e) g S_n` with a
 //!   bounded residual `S_n` (also parent route 8f);
-//!   [`check_residue_cone_theorem`] uses exact positive-root counting
-//!   to prove strict interlacing for delayed differential recurrences.
+//!   [`check_residue_cone_theorem`] uses exact root counts and sign checks
+//!   to prove interlacing for delayed differential recurrences.
 //!   [`check_lag_two_euler_theorem`] proves the positive lag-two Euler
 //!   operator recurrence, with simple negative roots and strict adjacent
 //!   and auxiliary interlacing (also parent route 8g); every theorem is also

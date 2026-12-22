@@ -186,7 +186,7 @@ macro_rules! theorem_routes {
             };
             /// [`check_residue_cone_theorem`].
             ResidueCone, residue_cone, "residue_cone",
-            "Strict interlacing by bounds on residues of delayed rows.", {
+            "Interlacing by bounds on residues of delayed rows.", {
                 check_residue_cone_theorem,
                 ResidueConeCertificate,
             };
