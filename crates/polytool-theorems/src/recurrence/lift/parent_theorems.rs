@@ -83,6 +83,9 @@
 //!   its degree, a discriminant or the palindromic-quartic criterion, each
 //!   decided for every index when the coordinates are polynomial in `n`.
 //!
+//! - [`check_auxiliary_interlacing_theorem`] recovers a primitive, a
+//!   quadratic generating function or a Hermite square and verifies
+//!   the defining recurrence and seeds against the candidate.
 //! - [`check_residue_cone_theorem`] proves interlacing for delayed
 //!   differential recurrences, including degree plateaus, by residue bounds.
 //! - [`check_lag_two_euler_theorem`]: the positive lag-two Euler operators,

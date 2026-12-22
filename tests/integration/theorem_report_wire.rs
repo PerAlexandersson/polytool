@@ -51,7 +51,10 @@ fn raw_report_bytes_and_rejection_stages_match_the_pre_wire_corpus() {
         let mut expected: Case = serde_json::from_str(line).unwrap();
         if expected.name == "unknown-certificate" {
             let error = expected.parse_error.as_mut().unwrap();
-            *error = error.replace("`lag_two_euler`", "`residue_cone`, `lag_two_euler`");
+            *error = error.replace(
+                "`lag_two_euler`",
+                "`residue_cone`, `auxiliary_interlacing`, `lag_two_euler`",
+            );
             // Keep the recorded certificates and report bytes frozen; the
             // intentional new tag extends only this rejection diagnostic.
             let diagnostic = expected.parse_error.as_mut().unwrap();
@@ -64,7 +67,7 @@ fn raw_report_bytes_and_rejection_stages_match_the_pre_wire_corpus() {
             let diagnostic = expected.parse_error.as_mut().unwrap();
             *diagnostic = diagnostic.replace(
                 "`degree_law_reversal`",
-                "`parity_product`, `degree_law_reversal`, `matrix_orbit`, `effective_bkw`, `degree_pattern`, `f_polynomial_transform`, `product_representation`, `residue_cone`",
+                "`parity_product`, `degree_law_reversal`, `matrix_orbit`, `effective_bkw`, `degree_pattern`, `f_polynomial_transform`, `product_representation`, `residue_cone`, `auxiliary_interlacing`",
             );
         }
         if matches!(

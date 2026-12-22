@@ -1,7 +1,7 @@
 # Odd binomial sections and Hermite squares
 
-The Rust route `hypergeometric_row` covers the first example. The
-second is a candidate for a future proof rule. In both
+The Rust route `hypergeometric_row` covers the first example and
+[auxiliary_interlacing](auxiliary-interlacing.md) the second. In both
 examples $n$ denotes the output index of the stored rule, which starts
 its initial rows at `recurrence_first_index = 1`. The OEIS row indices
 differ between the two examples.
@@ -124,5 +124,5 @@ The three-term recurrence has positive subdiagonal parameters
 $\lambda(m-1)$. Induction by signs at successive zeros gives simple
 real zeros of $h_m$. By parity every nonzero pair $\pm r$ yields a
 double root $r^2$ of $P_m$, and odd $m$ additionally gives a simple
-zero at the origin. A proof route should certify nonnegative roots,
-without requiring simplicity or negative roots.
+zero at the origin. The proof route certifies nonnegative roots and
+allows these multiplicities.

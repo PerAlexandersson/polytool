@@ -42,6 +42,12 @@ of the index and a common power of x. Simple negative roots after that division,
 strict interlacing for growing and weak interlacing otherwise. See
 doc/residue-cone.md.
 
+Auxiliary sequences (auxiliary_interlacing) Recovers a primitive with a
+first-order recurrence, a quadratic generating function, or a squared Hermite
+family. Checks exact identities and seeds. The first two cases give simple
+negative roots and strict interlacing. Hermite squares allow repeated roots. See
+doc/auxiliary-interlacing.md.
+
 Positive lag-two Euler (lag_two_euler, recorded only when its form matches):
 with theta = x D and m = n - first_index, the operators are [(a+b
 theta)+x(a+b(m-1)-b theta)] P_(n-1) and c x(theta+1)(m-1-theta) P_(n-2). The

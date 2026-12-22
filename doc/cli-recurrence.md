@@ -882,6 +882,11 @@ polytool recurrence degree --verify < degree.json
 
 ## General proof discovery
 
+The [auxiliary interlacing route](auxiliary-interlacing.md) runs during
+`recurrence prove`. For A130749 it reconstructs a quadratic generating
+function. A142706 and A111595 illustrate recovery of a primitive and a
+Hermite square. Replay uses `recurrence prove --verify` on the JSON report.
+
 Lift proofs retain consecutive interlacing when their exact transfer theorem
 applies. Fixed global preservers gain `previous_interlaces_next` when a
 replayed degree certificate proves nonzero successor image degrees. Positive

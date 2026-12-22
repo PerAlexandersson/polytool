@@ -190,6 +190,12 @@ macro_rules! theorem_routes {
                 check_residue_cone_theorem,
                 ResidueConeCertificate,
             };
+            /// [`check_auxiliary_interlacing_theorem`].
+            AuxiliaryInterlacing, auxiliary_interlacing, "auxiliary_interlacing",
+            "Interlacing or real-rootedness via a recovered auxiliary sequence.", {
+                check_auxiliary_interlacing_theorem,
+                AuxiliaryInterlacingCertificate,
+            };
         }
     };
 }
@@ -719,6 +725,15 @@ mod tests {
                 false,
                 false,
             ),
+            (
+                AuxiliaryInterlacing,
+                WhileUnproved,
+                Unrestricted,
+                true,
+                WhenApplicable,
+                false,
+                false,
+            ),
         ];
         let actual: Vec<_> = ROUTES
             .iter()
@@ -843,6 +858,7 @@ mod tests {
                 RealRootednessTheorem::FPolynomialTransform,
                 RealRootednessTheorem::ProductRepresentation,
                 RealRootednessTheorem::ResidueCone,
+                RealRootednessTheorem::AuxiliaryInterlacing,
             ]
         );
         assert_eq!(
@@ -865,6 +881,7 @@ mod tests {
                 RealRootednessTheorem::FPolynomialTransform,
                 RealRootednessTheorem::ProductRepresentation,
                 RealRootednessTheorem::ResidueCone,
+                RealRootednessTheorem::AuxiliaryInterlacing,
             ]
         );
     }

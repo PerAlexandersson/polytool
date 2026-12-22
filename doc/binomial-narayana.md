@@ -1,7 +1,8 @@
 # The binomial transform of the Narayana polynomials
 
-This proof is a candidate for a future rule. The current Rust checker
-does not certify the Taylor remainder argument.
+The Rust route [auxiliary_interlacing](auxiliary-interlacing.md)
+recognizes this family by the more general Motzkin path criterion.
+The Taylor remainder argument below gives an independent proof.
 
 For $n\ge1$, let
 $$

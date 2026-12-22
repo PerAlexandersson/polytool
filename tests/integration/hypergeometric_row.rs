@@ -367,8 +367,13 @@ fn tampered_reports_and_records_are_rejected() {
     };
     let mut proof =
         prove_parent_real_rootedness(&record, family.recurrence_first_index, &[], true).unwrap();
-    assert_ne!(proof.status, VeroneseParentProofStatus::Proved);
-    proof.status = VeroneseParentProofStatus::Proved;
+    // A genuine auxiliary proof must not replay under a different label.
+    assert_eq!(proof.status, VeroneseParentProofStatus::Proved);
+    assert_eq!(
+        proof.route,
+        Some(VeroneseParentProofRoute::AuxiliaryInterlacing)
+    );
+    check_recorded_parent_proof(&record, family.recurrence_first_index, &[], true, &proof).unwrap();
     proof.route = Some(VeroneseParentProofRoute::HypergeometricRow);
     assert!(
         check_recorded_parent_proof(&record, family.recurrence_first_index, &[], true, &proof)

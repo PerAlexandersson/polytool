@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `recurrence prove` recovers [auxiliary sequences](doc/auxiliary-interlacing.md)
+  from recurrences and seeds (`auxiliary_interlacing`). This adds automatic
+  proofs of strict interlacing for A130749 and A142706 and real-rootedness
+  with possible double roots for A111595. The new theorem and certificate
+  tags extend the diagnostic lists for unknown variants.
+
 - `hypergeometric_row` recognizes [triangle squares and their
   reversals](doc/triangle-powers.md) and [odd binomial sections
   with Euler factors](doc/recurrence-proof-candidates.md). This adds

@@ -194,6 +194,10 @@ route_certificates! {
     ResidueCone(ResidueConeCertificate) => residue_cone,
         residue_cone_certificate: ResidueConeCertificate,
     |_: &ResidueConeCertificate| Ok(None);
+    /// [`check_auxiliary_interlacing_theorem`] and its reconstructed auxiliary data.
+    AuxiliaryInterlacing(AuxiliaryInterlacingCertificate) => auxiliary_interlacing,
+        auxiliary_interlacing_certificate: AuxiliaryInterlacingCertificate,
+    |_: &AuxiliaryInterlacingCertificate| Ok(None);
     /// [`check_lag_two_euler_theorem`]: normalized operators and exact seed steps.
     LagTwoEuler(LagTwoEulerCertificate) => lag_two_euler,
         lag_two_euler_certificate: LagTwoEulerCertificate,

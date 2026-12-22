@@ -1,6 +1,7 @@
 //! Integration regressions, linked once; select a module with a test-name filter.
 
 mod affine_coordinates;
+mod auxiliary_interlacing;
 mod basis_map_even_derivative;
 mod basis_map_lifts;
 mod basis_map_published;

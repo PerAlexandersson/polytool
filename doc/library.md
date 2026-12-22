@@ -1495,6 +1495,12 @@ region).  `verify()` replays it.
   (`P_n = (n + 2) P_(n-1) + binom(n + 2, 2) x P_(n-3)`) is proved this way;
   the paper-theorem route `fixed_delay_predecessor_window` covers `a = 1`
   with canonical seeds only.
+- [Auxiliary sequences](auxiliary-interlacing.md) (`auxiliary_interlacing`).
+  `recurrence::check_auxiliary_interlacing_theorem` recovers a primitive,
+  a quadratic generating function or a shifted Hermite square and checks
+  the full rule. The report accessor `auxiliary_interlacing_certificate()`
+  returns the exact reconstructed parameters. The first two cases prove
+  strict interlacing. The last allows repeated roots and either ray.
 - [Residue bounds](residue-cone.md) (`residue_cone`).
   `recurrence::check_residue_cone_theorem` checks the startup, derivative
   coefficient `x(c-kx)` and nonnegative affine delayed terms.

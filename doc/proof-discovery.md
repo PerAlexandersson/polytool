@@ -33,6 +33,7 @@ Neither fitting nor held-out checks prove that identity.
 | Product induction | `B(n) P_n = A(n,x) P_(n-k)`, `k >= 1`; nonvanishing scalar denominator; uniformly nonzero real-rooted multipliers; every seed nonzero and real-rooted | Nonzero real-rooted rows; no automatic interlacing |
 | Three-term/Favard | Affine preceding-row coefficient and scalar lag-two coefficient, also supported reciprocal coordinates; positive normalized recurrence coefficients and interlacing seeds | Real-rootedness, simple roots and strict interlacing; optional root region |
 | Liu–Wang first order | `P_n = A_n P_(n-1) + V_n P'_(n-1)`; degree, sign, seed and root-location induction | Real-rootedness, negative roots and weak interlacing |
+| Auxiliary interlacing | [Recovered primitive, quadratic generating function or Hermite square](auxiliary-interlacing.md), with exact operator and seed checks | Simple negative roots and strict interlacing in the first two cases. Hermite squares can have double roots. |
 | Residue bounds | Delayed differential recurrences with affine lag terms and exact startup checks. See [the three criteria](residue-cone.md). | Simple negative roots after removing a common monomial, strict interlacing for the growing method and weak interlacing otherwise |
 | Degree pattern (RealRooted `degreePattern`) | `P_n = A_n P'_(n-1) + B_n P_(n-1)` with degree steps `0` or `1` (degree plateaus, for example half growth): `A_n(x) <= 0` on `(-inf, 0]`; the degree law by residue class, positive leading and nonnegative coefficients proved for every index by the `cancel` route of [degree laws](#degree-laws); real-rooted seeds | Real-rootedness with roots in `(-inf, 0]`, or `(-inf, 0)` when the constant terms stay positive; weak interlacing after a row of positive degree; no simplicity claim |
 | f-polynomial transform (RealRooted `fTransform`) | `P_n = c_0 P_(n-1) + c_1 P'_(n-1)` with `c_1` divisible by `1 + x`; `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` with an affine `d_n` read off the rule, `deg P_n <= d_n` for every index; a nonrecursive theorem proves the exactly transported rule of `Q_n` | Real-rootedness, roots in `[-1, u/(1-u)]` when `Q_n` has roots `<= u < 1`; no simplicity or interlacing |
@@ -80,9 +81,17 @@ from the constant term, including the zero tail. The scalar recurrence
 certifies that the constant term never vanishes. The report replays all
 these checks. No Lean declarations are attached to this branch.
 
-Two hand proofs suggest further rules for [binomial transforms of Narayana
-polynomials](binomial-narayana.md) and [squares of Hermite polynomials](recurrence-proof-candidates.md).
-These arguments have no automatic recognition step yet.
+## Auxiliary interlacing sequences
+
+The [auxiliary theorem](auxiliary-interlacing.md) reconstructs the
+horizontal weights of a Motzkin path model from four consecutive rows,
+then checks the recurrence on its quadratic generating function by
+exact polynomial operations. For derivative families it reconstructs
+an integration constant and a first-order recurrence from the two
+lag operators. For Hermite squares it checks the shift, scale and lag
+identity and locates the roots on the correct side of the endpoint.
+The direct report stores the auxiliary parameters and checks them
+again during replay. Parent proofs require nonpositive roots.
 
 ## Degree plateaus
 
