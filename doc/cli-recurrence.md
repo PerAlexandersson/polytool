@@ -885,7 +885,44 @@ polytool recurrence degree --verify < degree.json
 The [auxiliary interlacing route](auxiliary-interlacing.md) runs during
 `recurrence prove`. For A130749 it reconstructs a quadratic generating
 function. A142706 and A111595 illustrate recovery of a primitive and a
-Hermite square. Replay uses `recurrence prove --verify` on the JSON report.
+Hermite square. Other examples include a perturbed even binomial section
+(A108558), a corrected Legendre family (A080721) and two Eulerian
+gamma substitutions (A225678 and A291977). The report records the
+recovered parameters and the conclusions valid for that family.
+Replay uses `recurrence prove --verify` on the JSON report.
+
+For fourth-order row relations, `hypergeometric_row` tests the fitted
+operator directly under the recurrence. The `structured_row_ratio`
+hypothesis recognizes [coefficientwise Jacobi products](jacobi-products.md)
+and fixed multipliers. This branch proves simple negative roots and
+strict interlacing. See A202750 for fourth powers of binomial coefficients
+and A370232 for a lag-two example.
+
+For higher binomial powers the checker recovers the exponent directly
+from the differential operator. The following example searches for the
+recurrence of $\sum_k\binom nk^5 x^k$ and replays its proof.
+
+```sh
+python3 - <<'PYTHON' > rows.txt
+from math import comb
+for n in range(32):
+    print(*(comb(n, k)**5 for k in range(n + 1)))
+PYTHON
+polytool recurrence find --first-index 0 --max-recurrence-length 1 \
+    --max-variable-degree 5 --max-index-degree 4 --max-derivative-order 4 \
+    --max-denominator-index-degree 4 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 16 --json < rows.txt > rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+Search is adaptive by default within the specified bounds.
+If a candidate fits an initial segment and fails on later rows,
+increasing `--fit-extra-rows` can resolve an underdetermined fit.
+In this example 27 rows determine a candidate and five are held out.
+The [symbolic identity](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
+then proves the recurrence for the formula in every degree. Its
+hypothesis in the proof report is `binomial_power_identity`.
 
 Lift proofs retain consecutive interlacing when their exact transfer theorem
 applies. Fixed global preservers gain `previous_interlaces_next` when a

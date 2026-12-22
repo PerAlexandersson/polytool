@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `hypergeometric_row` certifies fourth-order coefficient relations
+  directly and proves strict interlacing for eight [Jacobi and multiplier
+  families](doc/jacobi-products.md), including A202750 and A370232.
+  A direct check recovers higher binomial powers from the supplied operator,
+  including the [adaptive fifth-power example](doc/cli-recurrence.md).
+- `auxiliary_interlacing` recognizes [cubic denominators](doc/rational-interlacing.md),
+  [binomial and Legendre perturbations](doc/perturbed-binomial.md) and
+  [real substitutions](doc/real-substitutions.md). This adds automatic
+  proofs for A080721, A108558, A118433, A208513, A210039, A225678,
+  A277513 and A291977.
+
 - `recurrence prove` recovers [auxiliary sequences](doc/auxiliary-interlacing.md)
   from recurrences and seeds (`auxiliary_interlacing`). This adds automatic
   proofs of strict interlacing for A130749 and A142706 and real-rootedness

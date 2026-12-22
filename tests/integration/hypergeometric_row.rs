@@ -476,3 +476,95 @@ fn terminating_three_f_two_positive_roots_and_region_requests() {
         report.verify().unwrap();
     }
 }
+
+#[test]
+fn quartic_row_relations_use_the_fitted_operator_as_a_pivot() {
+    for id in [
+        "A056940", "A140982", "A142470", "A155497", "A155516", "A202750", "A278880", "A370232",
+    ] {
+        let report = assert_proved(id, false);
+        let relation = report
+            .hypotheses
+            .iter()
+            .find(|h| h.name == "row_relation")
+            .unwrap();
+        assert_eq!(
+            relation.status,
+            LiftHypothesisStatus::Verified,
+            "{id}: {}",
+            relation.evidence
+        );
+        assert!(report.is_proved(), "{id}: {:?}", report.open_hypotheses());
+        let conclusion = report.conclusion.unwrap();
+        assert!(conclusion.simple_roots, "{id}");
+        assert_eq!(
+            conclusion.interlacing,
+            Some(polytool::recurrence::RowInterlacing::Strict),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn adaptive_search_and_exact_replay_for_scaled_fifth_powers() {
+    use polytool::numeric::binomial_bigrational;
+    // The fitter pads each term to the full rectangular coefficient grid.
+    let rows: Vec<Vec<BigRational>> = (0..32)
+        .map(|n| {
+            (0..=n)
+                .map(|k| binomial_bigrational(n, k).pow(5) * q(3).pow(k as i32))
+                .collect()
+        })
+        .collect();
+    let options = AdaptiveSearchOptions {
+        max_rec_len: 1,
+        min_var_deg: 5,
+        max_var_deg: 5,
+        min_idx_deg: 4,
+        max_idx_deg: 4,
+        min_diff_deg: 4,
+        max_diff_deg: 4,
+        try_denominator: true,
+        max_denom_idx_deg: 4,
+        max_denom_var_deg: 0,
+        fit_extra_rows: 16,
+        ..Default::default()
+    };
+    let mut rule = find_recurrence_adaptive_rational(&rows, &options)
+        .unwrap()
+        .recurrence;
+    let check = |rule: &Recurrence, first, seeds: &[Vec<BigRational>]| {
+        check_hypergeometric_row_theorem(
+            rule,
+            first,
+            seeds,
+            &RealRootednessTheoremOptions {
+                maximum_start_delay: 0,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let report = check(&rule, 1, &rows[..1]);
+    assert!(report.is_proved(), "{}", report.normal_form);
+    assert!(report
+        .hypotheses
+        .iter()
+        .any(|h| h.name == "binomial_power_identity"));
+    assert_eq!(
+        report.conclusion.as_ref().unwrap().interlacing,
+        Some(polytool::recurrence::RowInterlacing::Strict)
+    );
+    report.verify().unwrap();
+    assert!(check(&rule, 5, &rows[4..7]).is_proved());
+    let mut wrong = rows[..4].to_vec();
+    wrong[1][1] += q(1);
+    assert!(!check(&rule, 1, &wrong).is_proved());
+    // This leaves the fitted parameters at the first output unchanged.
+    rule.terms.push(RecurrenceTerm::new(
+        1,
+        0,
+        BivarPoly::from_integer_rows(&[&[0, -2], &[0, 1]]),
+    ));
+    assert!(!check(&rule, 1, &rows[..1]).is_proved());
+}

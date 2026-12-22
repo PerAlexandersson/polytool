@@ -6,6 +6,7 @@ use super::*;
 use crate::vec_poly::{add, mul, scale, shift, sub};
 
 mod identity;
+pub(super) use identity::algebraic_identity;
 
 struct Parameters {
     a: [Q; 2],
@@ -126,16 +127,7 @@ pub(super) fn recognize(
     seeds: &[Vec<Q>],
 ) -> Option<Proof> {
     let count = seeds.len().max(4);
-    if seeds.is_empty()
-        || count > 32
-        || seeds[0].len() > 33 - count
-        || seeds[0].first()?.is_zero()
-        || shape.terms.is_empty()
-        || shape.terms.len() > 32
-        || shape.denominator.len() > 5
-        || shape.terms.iter().any(|(&(lag, order), poly)| {
-            lag > 8 || order > 4 || order + poly.len() > 5 || x_width(poly) > 9
-        })
+    if seeds.is_empty() || count > 32 || seeds[0].len() > 33 - count || seeds[0].first()?.is_zero()
     {
         return None;
     }
@@ -145,7 +137,7 @@ pub(super) fn recognize(
     let p = Parameters::fit(&rows)?;
     if !p.nonnegative_delta()
         || !p.matches_rows(&rows)
-        || !identity::holds(&p, shape, first, seeds.len())
+        || !algebraic_identity(identity::motzkin(&p), shape, first, seeds.len(), p.degree)
     {
         return None;
     }

@@ -4,6 +4,10 @@
 //! product of multiplier sequences applied to `(1 + x)^M(n)`
 //! ([`check_hypergeometric_row_theorem`]).
 //!
+//! For higher derivative orders, the binomial power branch can infer
+//! the exponent directly from the rule and check a bivariate identity.
+//! See doc/jacobi-products.md for the proof and size limits.
+//!
 //! # The row relation
 //!
 //! From the rows `P_n`, `n >= s` (`s` the first base where the rule holds
@@ -212,8 +216,9 @@ theorem_entry_point! {
 /// restrictions documented in [`HypergeometricThreeFTwoCertificate`] and the
 /// module documentation. Its certificate is replayed with the report.
 ///
-/// Also checks for triangle squares and odd binomial sections with Euler
-/// factors using the all-index row relation and a nonzero constant term.
+/// Also checks Jacobi products, triangle squares and odd binomial sections.
+/// Higher binomial powers have a direct operator check independent of the
+/// total degree bound of four in the general row fit.
 ///
 /// # Errors
 ///
@@ -256,6 +261,13 @@ fn hypergeometric_row_report(
     };
     if seeds.is_empty() || shape.terms.is_empty() {
         return Ok(report.not_applicable("the rule needs seed rows and a lag term"));
+    }
+    if shape.terms.keys().any(|&(_, d)| d >= 4) {
+        if let Some(outcome) =
+            binomial_power::try_report(report.clone(), &shape, first_index, seeds, options)
+        {
+            return Ok(outcome);
+        }
     }
     let total = seeds.len() + FIT_ROWS;
     let rows: Vec<Vec<Q>> = match rule.generate_rows_rational(seeds, first_index, total) {
@@ -443,23 +455,32 @@ fn hypergeometric_row_report(
         }
         fallback
     };
+    let context = RowContext {
+        shape: &shape,
+        p: &p,
+        q: &q,
+        valuation: &valuation,
+        degree: degree.as_ref(),
+        rows: &rows,
+        first_index,
+        rule_start,
+        from,
+        shape_from,
+    };
+    // A Jacobi product can prove strict interlacing in addition to
+    // real-rootedness. Prefer that conclusion for quartic ratios.
+    if p.roots.len() == 4 && q.roots.len() == 4 {
+        if let Some(outcome) = structured_rows::try_report(report.clone(), context, options) {
+            if outcome.is_proved() {
+                return Ok(outcome);
+            }
+        }
+    }
     // The one-sided matching first, then the terminating three-over-two
     // branch, then the bilateral matching (module documentation), so that
     // the earlier branches keep their conclusions.
     let mut found_matching = search(false);
     if found_matching.is_none() {
-        let context = RowContext {
-            shape: &shape,
-            p: &p,
-            q: &q,
-            valuation: &valuation,
-            degree: degree.as_ref(),
-            rows: &rows,
-            first_index,
-            rule_start,
-            from,
-            shape_from,
-        };
         if let Some(outcome) = three_f_two::try_report(report.clone(), context, options) {
             return Ok(outcome);
         }
@@ -642,6 +663,7 @@ struct RowContext<'a> {
     shape_from: usize,
 }
 
+mod binomial_power;
 mod structured_rows;
 mod three_f_two;
 pub(super) use three_f_two::verify_certificate_in_report;

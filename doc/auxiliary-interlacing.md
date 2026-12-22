@@ -9,6 +9,11 @@ the recurrence and seeds. The examples below illustrate each method.
 | A130749 | Motzkin polynomials with the same weights at every height | Simple negative roots and strict interlacing |
 | A142706 | Eulerian polynomials whose derivatives are the supplied rows | Simple negative roots and strict interlacing |
 | A111595 | Hermite polynomials before squaring | Nonnegative roots, with double roots away from zero |
+| A080721, A108558 | [Legendre and even binomial perturbations](perturbed-binomial.md) | Negative roots, with one double root in degree two |
+| A208513 | [Chebyshev level sets](rational-interlacing.md) | Simple roots in $(-4,0)$ |
+| A210039, A277513 | [Even binomial sections with a term removed](rational-interlacing.md) | Simple negative roots and alternation, allowing degree plateaus |
+| A225678, A291977 | [Eulerian gamma polynomials](real-substitutions.md) | Simple real roots |
+| A118433 | [Real parts of complex powers](real-substitutions.md) | Simple real roots |
 
 ## Motzkin paths with different weights at height zero
 
@@ -201,6 +206,9 @@ Here $R_{n-k}$ denotes the row at absolute index $n-k$. In particular
 the index operator acts **after** multiplication by $z^k$.
 The common row multiplier cancels.
 
+More generally the same checker accepts a proposed
+$G=(U+V\sqrt D)/H$ with bivariate polynomial data.
+For a rational function it takes $V=0$ and $D=1$.
 Separate the rational and square root terms. After $p$ differentiations
 a common denominator is $H(HD)^p$. The Rust checker requires the
 radical numerator of the residual to vanish identically. Exact

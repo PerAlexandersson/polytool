@@ -650,10 +650,15 @@ of x. Simple negative roots after that division, strict interlacing for
 growing and weak interlacing otherwise. See doc/residue-cone.md.
 
 Auxiliary sequences (auxiliary_interlacing)
-Recovers a primitive with a first-order recurrence, a quadratic generating
-function, or a squared Hermite family. Checks exact identities and seeds.
-The first two cases give simple negative roots and strict interlacing.
-Hermite squares allow repeated roots. See doc/auxiliary-interlacing.md.
+Recovers a primitive, a rational or quadratic generating function, a
+Hermite square, an Eulerian gamma polynomial or a real part of a complex
+power. Checks all seeds and operator identities. The conclusion depends
+on the family and can include repeated roots. See doc/auxiliary-interlacing.md.
+
+Fourth-order coefficient ratios (hypergeometric_row)
+Tests the fitted operator under the recurrence and checks the degree bound.
+Jacobi products and fixed multipliers yield simple negative roots and
+strict interlacing. See doc/jacobi-products.md.
 
 Positive lag-two Euler (lag_two_euler, recorded only when its form matches):
 with theta = x D and m = n - first_index, the operators are

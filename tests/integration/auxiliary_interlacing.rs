@@ -297,3 +297,98 @@ fn reindexed_primitive_checks_the_whole_prefix() {
     seeds[3][2] += q(1);
     assert!(!check(&rule, 1, &seeds).is_proved());
 }
+
+#[test]
+fn perturbed_and_rational_families_use_full_identities() {
+    for id in ["A080721", "A108558", "A208513", "A210039", "A277513"] {
+        let entry = polytool::oeis::by_id(id).unwrap();
+        let (rule, seeds) = entry.recurrence_parts().unwrap();
+        let first = entry.recurrence_first_index;
+        let report = check(&rule, first, &seeds);
+        assert!(
+            report.is_proved(),
+            "{id}: {} {:?}",
+            report.normal_form,
+            report.open_hypotheses()
+        );
+        report.verify().unwrap();
+        let result = report.conclusion.unwrap();
+        assert_eq!(result.simple_roots, !matches!(id, "A080721" | "A108558"));
+        assert_eq!(
+            result.interlacing,
+            matches!(id, "A210039" | "A277513").then_some(RowInterlacing::Weak)
+        );
+        let mut more = rule.generate_rows_rational(&seeds, first, 8).unwrap();
+        assert!(check(&rule, first, &more).is_proved());
+        more[7][0] += q(1);
+        assert!(!check(&rule, first, &more).is_proved());
+    }
+}
+
+#[test]
+fn real_substitutions_keep_both_sides_of_the_origin() {
+    for id in ["A118433", "A225678", "A291977"] {
+        let entry = polytool::oeis::by_id(id).unwrap();
+        let (rule, seeds) = entry.recurrence_parts().unwrap();
+        let first = entry.recurrence_first_index;
+        let report = check(&rule, first, &seeds);
+        assert!(
+            report.is_proved(),
+            "{id}: {} {:?}",
+            report.normal_form,
+            report.open_hypotheses()
+        );
+        report.verify().unwrap();
+        let result = report.conclusion.unwrap();
+        assert!(result.simple_roots);
+        let region = result.root_region.unwrap().at(0).unwrap();
+        assert!(region.lower.is_none() && region.upper.is_none());
+        assert_eq!(result.interlacing, None);
+        let mut more = rule.generate_rows_rational(&seeds, first, 8).unwrap();
+        assert!(check(&rule, first, &more).is_proved());
+        more[6][0] += q(1);
+        assert!(!check(&rule, first, &more).is_proved());
+        let record = RecurrenceJson::from_recurrence_rational(&rule, first, &seeds, None);
+        let discovery = discover_recurrence_proofs(&record, &Default::default()).unwrap();
+        assert_eq!(discovery.status, "proved", "{id}");
+        discovery.verify().unwrap();
+    }
+}
+
+#[test]
+fn trigonometric_boundaries_and_extra_terms() {
+    let entry = polytool::oeis::by_id("A108558").unwrap();
+    let (mut rule, mut seeds) = entry.recurrence_parts().unwrap();
+    let first = entry.recurrence_first_index;
+    // The operator also annihilates the perturbation with lambda=-2.
+    seeds[2] = vec![q(1), q(10), q(1)];
+    seeds[3] = vec![q(1), q(21), q(21), q(1)];
+    seeds[4] = vec![q(1), q(36), q(86), q(36), q(1)];
+    let report = check(&rule, first, &seeds);
+    assert!(report.is_proved(), "{}", report.normal_form);
+    assert!(report.conclusion.as_ref().unwrap().simple_roots);
+    assert!(crate::common::tampered(&report, |v| {
+        v["certificate"]["auxiliary_interlacing"]["lambda"] = "2".into();
+    }));
+    rule.terms.push(term(1, 0, &[&[0, 1]]));
+    assert!(!check(&rule, first, &seeds).is_proved());
+    let (cheb, _) = polytool::oeis::by_id("A208513")
+        .unwrap()
+        .recurrence_parts()
+        .unwrap();
+    // At level -2 the second-degree polynomial has a double root.
+    assert!(!check(
+        &cheb,
+        0,
+        &[vec![q(4)], vec![q(4), q(1)], vec![q(4), q(4), q(1)]]
+    )
+    .is_proved());
+}
+
+#[test]
+fn conjugate_powers_require_the_quadratic_seed_identity() {
+    let entry = polytool::oeis::by_id("A118433").unwrap();
+    let (rule, mut seeds) = entry.recurrence_parts().unwrap();
+    seeds[2][0] = q(-2);
+    assert!(!check(&rule, entry.recurrence_first_index, &seeds).is_proved());
+}

@@ -1468,6 +1468,12 @@ region).  `verify()` replays it.
   row relation, a nonzero constant coefficient and absence of poles
   at positive integer indices. In each case a fixed positive scaling
   of the variable is allowed.
+  For [quartic ratios](jacobi-products.md) the checker tests whether
+  the proposed operator generates an invariant system, possibly with an
+  adjacent-row relation. It checks support independently. Jacobi products
+  can give strict interlacing and simple negative roots.
+  A [direct binomial power check](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
+  uses the operator to identify powers beyond the degree-four fit.
   The row-hypergeometric theorem also recognizes terminating three-over-two rows
   in the exact weak parameter range of arXiv:2208.03539v2, Theorem 8.4, with
   coefficientwise closure at the boundary. The typed
@@ -1497,10 +1503,11 @@ region).  `verify()` replays it.
   with canonical seeds only.
 - [Auxiliary sequences](auxiliary-interlacing.md) (`auxiliary_interlacing`).
   `recurrence::check_auxiliary_interlacing_theorem` recovers a primitive,
-  a quadratic generating function or a shifted Hermite square and checks
-  the full rule. The report accessor `auxiliary_interlacing_certificate()`
-  returns the exact reconstructed parameters. The first two cases prove
-  strict interlacing. The last allows repeated roots and either ray.
+  a rational or quadratic generating function, a shifted Hermite square,
+  a gamma polynomial or a real part of a complex power. The report accessor
+  `auxiliary_interlacing_certificate()` returns the exact reconstructed
+  parameters. Check the conclusion for the root region, simplicity and
+  interlacing available in each case.
 - [Residue bounds](residue-cone.md) (`residue_cone`).
   `recurrence::check_residue_cone_theorem` checks the startup, derivative
   coefficient `x(c-kx)` and nonnegative affine delayed terms.

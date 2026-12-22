@@ -4,11 +4,14 @@
 use super::*;
 
 mod hermite;
+mod perturbed;
 mod primitive;
 mod quadratic;
+mod rational;
+mod substitution;
 
 theorem_entry_point! {
-/// Recover a primitive, a quadratic generating function or a Hermite square.
+/// Recover an auxiliary family by integration, a generating function or a Hermite square.
 /// The certificate includes the auxiliary data found from coefficients or
 /// seeds. Replay also checks the operator identity over the entire rule range.
 /// See doc/auxiliary-interlacing.md for the criteria and search limits.
@@ -56,6 +59,56 @@ pub enum AuxiliaryInterlacingCertificate {
         scale: String,
         /// Degree of the first supplied row.
         first_degree: usize,
+    },
+    /// Even binomial sections with the constant term removed, divided by cx.
+    EvenBinomialTail {
+        /// Positive argument scale.
+        c: String,
+        /// Nonzero common multiplier.
+        scale: String,
+    },
+    /// A level set of 2 T_n(1 + cx/2).
+    ChebyshevLevel {
+        /// Positive argument scale.
+        c: String,
+        /// Subtracted constant strictly between -2 and 2.
+        level: String,
+        /// Nonzero common multiplier.
+        scale: String,
+    },
+    /// Even binomial sections with a correction proportional to n cx (1+cx)^(n-2).
+    PerturbedEvenSection {
+        /// Positive argument scale.
+        c: String,
+        /// Subtracted multiple of the correction, of modulus at most two.
+        lambda: String,
+        /// Nonzero common multiplier.
+        scale: String,
+    },
+    /// Shifted Legendre polynomials with an integral correction.
+    PerturbedLegendre {
+        /// Positive argument scale.
+        c: String,
+        /// Subtracted multiple of the correction, at most one.
+        lambda: String,
+        /// Nonzero common multiplier.
+        scale: String,
+    },
+    /// Gamma polynomials evaluated at L(1-L), with an extra factor L.
+    EulerianGamma {
+        /// Constant and linear coefficients of L.
+        linear: [String; 2],
+        /// Nonzero scalar at each step.
+        ratio: String,
+    },
+    /// A real part of a complex power for each parity.
+    ConjugatePowers {
+        /// Real translation of the argument.
+        origin: String,
+        /// Positive square of the imaginary part.
+        square: String,
+        /// Nonzero scalar at each two-step transition.
+        ratio: String,
     },
     /// A shifted square in the variable x-origin.
     HermiteSquare {
@@ -113,7 +166,23 @@ fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Option<Proof>
             }
         }
     }
-    quadratic::recognize(&shape, rule, first, seeds)
+    if let Some(proof) = rational::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
+    // Bound the degree and number of differentiations in the shared
+    // bivariate generating function check.
+    if shape.terms.is_empty()
+        || shape.terms.len() > 32
+        || shape.denominator.len() > 5
+        || shape.terms.iter().any(|(&(lag, order), poly)| {
+            lag > 8 || order > 4 || order + poly.len() > 5 || x_width(poly) > 9
+        })
+    {
+        return None;
+    }
+    substitution::recognize(&shape, rule, first, seeds)
+        .or_else(|| quadratic::recognize(&shape, rule, first, seeds))
+        .or_else(|| perturbed::recognize(&shape, rule, first, seeds))
 }
 
 pub(super) fn verify_certificate_in_report(
