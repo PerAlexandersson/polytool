@@ -58,6 +58,15 @@ Discovery records it only when it strengthens earlier conclusions; a direct
 See [effective-BKW certificates](effective-bkw.md) for the input, replay
 evidence and unsupported shapes.
 
+## Delayed differential recurrences
+
+The direct route `residue_cone` checks the [residue inequalities](residue-cone.md)
+when the supplied seeds and operator match. The same check is available
+for an open parent. A positive root of the recorded polynomial certifies
+simple negative roots and strict interlacing for every successive pair.
+Replay checks the entire recurrence, including the initial steps, and
+recomputes the positive root count. There is no Lean declaration for this route.
+
 ## Degree plateaus
 
 The `degree_pattern` route proves first-order derivative rules whose degree

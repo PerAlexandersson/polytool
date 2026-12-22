@@ -1491,6 +1491,12 @@ region).  `verify()` replays it.
   (`P_n = (n + 2) P_(n-1) + binom(n + 2, 2) x P_(n-3)`) is proved this way;
   the paper-theorem route `fixed_delay_predecessor_window` covers `a = 1`
   with canonical seeds only.
+- [Residue bounds](residue-cone.md) (`residue_cone`).
+  `recurrence::check_residue_cone_theorem` checks startup from 1, an
+  operator with derivative coefficient `x(c-kx)` and nonnegative affine
+  delayed terms. The report's `residue_cone_certificate()` records a
+  leading coefficient ratio bound, the feasibility polynomial and its
+  distinct positive root count.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and

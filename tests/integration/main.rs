@@ -63,6 +63,7 @@ mod recurrence_representations;
 mod recurrence_rescaled_spaces;
 mod recurrence_spaces;
 mod recurrence_work_budget;
+mod residue_cone;
 mod reverse_hermite_replay;
 mod route_extensions;
 mod route_registry;

@@ -190,6 +190,10 @@ route_certificates! {
     FactorGauge(FactorGaugeCertificate) => factor_gauge,
         factor_gauge_certificate: FactorGaugeCertificate,
     |_: &FactorGaugeCertificate| Ok(None);
+    /// [`check_residue_cone_theorem`]: the exact feasibility polynomial.
+    ResidueCone(ResidueConeCertificate) => residue_cone,
+        residue_cone_certificate: ResidueConeCertificate,
+    |_: &ResidueConeCertificate| Ok(None);
     /// [`check_lag_two_euler_theorem`]: normalized operators and exact seed steps.
     LagTwoEuler(LagTwoEulerCertificate) => lag_two_euler,
         lag_two_euler_certificate: LagTwoEulerCertificate,

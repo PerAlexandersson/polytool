@@ -83,6 +83,8 @@
 //!   its degree, a discriminant or the palindromic-quartic criterion, each
 //!   decided for every index when the coordinates are polynomial in `n`.
 //!
+//! - [`check_residue_cone_theorem`] proves strict interlacing for delayed
+//!   differential recurrences by simultaneous bounds on two sets of residues.
 //! - [`check_lag_two_euler_theorem`]: the positive lag-two Euler operators,
 //!   `a > 0`, `b >= a`, `c >= 0`, positive constant/linear seeds and exact
 //!   later seed steps, with simple negative roots and strict adjacent and

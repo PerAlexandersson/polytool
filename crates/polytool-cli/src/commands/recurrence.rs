@@ -642,6 +642,13 @@ Seeded half-step window (half_step_lag): unit seeds below k and
 P_n=(1+xD)P_(n-1)+c(n)xP_(n-k), c(n)>0 throughout the integer rule range.
 Certifies PF rows, degree floor((n-first)/k), and interlacing at distances <=k.
 
+Delayed differential recurrence (residue_cone):
+With relative input degree m, the two operators on the current row are
+a+(b_m+mk)x and x(c-kx)D. Older rows have nonnegative affine multipliers.
+Checks normalized startup from 1, an affine nondecreasing b_m > 0 and
+the existence of a positive residue bound by exact polynomial root counting.
+Proves simple negative roots and strict interlacing. See doc/residue-cone.md.
+
 Positive lag-two Euler (lag_two_euler, recorded only when its form matches):
 with theta = x D and m = n - first_index, the operators are
 [(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1) and

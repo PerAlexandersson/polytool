@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `recurrence prove` can certify strict interlacing for delayed differential
+  recurrences by exact positive-root counting (`residue_cone`). See
+  [the criterion and proof](doc/residue-cone.md).
 - `recurrence prove` finds and proves product representations (theorem
   `product_representation`, `recurrence::check_product_representation_theorem`):
   a family stored with a general rule whose rows satisfy

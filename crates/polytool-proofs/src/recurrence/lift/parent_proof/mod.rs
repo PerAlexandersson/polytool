@@ -135,7 +135,7 @@
 //!    coefficient signs certified for every index. Gives roots `<= 0` and
 //!    weak interlacing after a row of positive degree; recorded only when
 //!    the rule has the theorem's form.
-//!    The last theorem route is the **f-polynomial transform**
+//!    The next theorem route is the **f-polynomial transform**
 //!    ([`check_f_polynomial_transform_theorem`], route `fTransform`):
 //!    `P_n(x) = (1 + x)^(d_n) Q_n(x / (1 + x))` with a theorem on the exactly
 //!    transported family `Q_n`; no interlacing.
@@ -145,6 +145,8 @@
 //!    rows and proved for every index by identities in `Q[n, x]`, then
 //!    product induction on every class; recorded only when a representation
 //!    is found.
+//!    For a still open parent, [`check_residue_cone_theorem`] checks
+//!    residue bounds for affine delays and a quadratic derivative coefficient.
 //! 9. **attestation**: a caller-supplied [`VeroneseParentAttestation`] whose
 //!    record equals the parent exactly (same first index, the same relation
 //!    term by term, the same identifying seeds); the verdict is then

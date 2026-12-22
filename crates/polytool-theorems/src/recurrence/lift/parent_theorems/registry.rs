@@ -184,6 +184,12 @@ macro_rules! theorem_routes {
                 ProductRepresentationClass,
                 MAXIMUM_PRODUCT_REPRESENTATION_MODULUS,
             };
+            /// [`check_residue_cone_theorem`].
+            ResidueCone, residue_cone, "residue_cone",
+            "Strict interlacing by bounds on residues of delayed rows.", {
+                check_residue_cone_theorem,
+                ResidueConeCertificate,
+            };
         }
     };
 }
@@ -704,6 +710,15 @@ mod tests {
                 false,
                 false,
             ),
+            (
+                ResidueCone,
+                WhileUnproved,
+                Ray,
+                true,
+                WhenApplicable,
+                false,
+                false,
+            ),
         ];
         let actual: Vec<_> = ROUTES
             .iter()
@@ -826,7 +841,8 @@ mod tests {
                 RealRootednessTheorem::MatrixOrbit,
                 RealRootednessTheorem::EffectiveBkw,
                 RealRootednessTheorem::FPolynomialTransform,
-                RealRootednessTheorem::ProductRepresentation
+                RealRootednessTheorem::ProductRepresentation,
+                RealRootednessTheorem::ResidueCone,
             ]
         );
         assert_eq!(
@@ -847,7 +863,8 @@ mod tests {
                 RealRootednessTheorem::EffectiveBkw,
                 RealRootednessTheorem::DegreePattern,
                 RealRootednessTheorem::FPolynomialTransform,
-                RealRootednessTheorem::ProductRepresentation
+                RealRootednessTheorem::ProductRepresentation,
+                RealRootednessTheorem::ResidueCone,
             ]
         );
     }
