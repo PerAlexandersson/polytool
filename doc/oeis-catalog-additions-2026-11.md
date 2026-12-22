@@ -92,7 +92,7 @@ Nine additions deliberately have no proof flag:
 | Entries | Reason |
 | --- | --- |
 | A010816, A089799, A106459, A184366, A197870 | The OEIS row grouping gives constant polynomials with trailing zeros; the upstream definitions give shifted monomials. We did not equate those different row definitions. |
-| A108263, A108759 | The irregular-table recurrences passed all finite checks, but we did not establish an all-index identity with the upstream closed forms. |
+| A108263, A108759 | The original checks were finite. All-index identities are now available for [A108263](residue-cone.md#short-bushes-a108263) and [A108759](recurrence-proof-candidates.md). The catalog flags are unchanged. |
 | A335340 | The upstream definition includes a forced factor of `X` omitted from the catalog's OEIS row coordinates. |
 | A337991 | The recurrence passed the finite checks; its all-index equality with the upstream affine-transform definition was not certified. |
 

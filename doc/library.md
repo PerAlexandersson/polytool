@@ -1460,10 +1460,14 @@ region).  `verify()` replays it.
   nonnegative coefficients is again one, RealRooted
   `IsPFPolynomial.reverse`).  This covers the normalized Jensen rows of
   `k -> 1/((a_1)_k ... (a_r)_k)` (OEIS A111910); its hypotheses are
-  `co_reciprocal_<i>`, and the same conclusion is claimed.  Families such as
-  A318397 (`binom(n, k)^2 binom(2(n - k), n - k)`, a double Narayana
-  transform, with the factor `j - n - 1/2` in the denominator) stay
-  `unresolved`.
+  `co_reciprocal_<i>`, and the same conclusion is claimed.  The factor `j - n - 1/2` in the
+  denominator for A318397 has no multiplier match. A separate exact
+  ratio check within the same theorem now handles [triangle squares
+  and reversals](triangle-powers.md) and [odd binomial sections with
+  Euler factors](recurrence-proof-candidates.md). It uses the all-index
+  row relation, a nonzero constant coefficient and absence of poles
+  at positive integer indices. In each case a fixed positive scaling
+  of the variable is allowed.
   The row-hypergeometric theorem also recognizes terminating three-over-two rows
   in the exact weak parameter range of arXiv:2208.03539v2, Theorem 8.4, with
   coefficientwise closure at the boundary. The typed
@@ -2324,7 +2328,9 @@ applies. In particular, the map theorems for `c_k=1/k!^2` and
 `c_k=1/(k!(k+1)!)` are proved, while the A318397/A104684 and
 A095801/A126216 identities remain unsupported; reversing A367177 reduces it
 to the same blocked A318397 identity. Their parent rules depend on the index
-and are outside both transports. When a scalar transported rule exists but division fails, the
+and are outside both transports. The independent `hypergeometric_row`
+check now proves real-rootedness of all three targets without using
+these transports. When a scalar transported rule exists but division fails, the
 shared recurrence-equality engine (including invariant modules) is tried;
 its replayed certificate is recorded with identity status `recurrence_equality`.
 

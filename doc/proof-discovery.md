@@ -41,7 +41,8 @@ Neither fitting nor held-out checks prove that identity.
 | Ma–Wang interval | Derivative coefficient `kappa_n (x-L)(x-U)` or `K_n(x-U)`; exact degree, leading sign and endpoint conditions with multiplicities | Real-rootedness in a fixed interval or closed half-line and weak interlacing |
 | Liu–Wang three-term | Polynomial lag coefficient, optionally a derivative; degree growth zero or one, appropriate sign and root-location checks; also the degenerate case `A_n = a_n g(x)`, `B_n = b_n g(x)^2` with proportional seeds, where every row is `c_n g^(n-N+2) P_(N-2)` and the check proves `c_n != 0` (a positive sequence, or a hypergeometric closed form `c_n / c_(n-1) = r(n)`, which allows `a_n` to vanish at isolated indices) | Real-rootedness and weak interlacing; root domain when certified |
 | Iterated preserver | First-order or single-lag rules `P_n = a_n(x) S_n(P_(n-L))`: a real-rooted multiplier after the identity or a preserver of the menu (Laguerre, Pólya–Schur, Rolle, Euler step, Brändén's Weyl step), also in gauge, translation and reversal coordinates; lag-one second-order steps can also be factored into first-order menu or Liu–Wang steps; earlier seed rows checked exactly | Real-rootedness with roots in `(-inf, 0]`, `[0, inf)` or on the line |
-| Hypergeometric row | Rows whose coefficient ratio is a product of factors linear in `k` (a row relation proved for every `n`), the image of `(1 + x)^M(n)` under nonnegative multiplier sequences, or (bilateral, tried last) `sum_k binom(M, k) alpha_k beta_(M-k) x^k` for two such sequences, by two reversals at the degree `M` (for example normalized Jensen rows) | Real-rootedness with roots in `(-inf, 0]` |
+| Hypergeometric row | Rows whose coefficient ratio is a product of factors linear in `k` (a row relation proved for every `n`), the image of `(1 + x)^M(n)` under nonnegative multiplier sequences, or (bilateral) `sum_k binom(M, k) alpha_k beta_(M-k) x^k` for two such sequences, by two reversals at the degree `M` (for example normalized Jensen rows) | Real-rootedness with roots in `(-inf, 0]` |
+| Hypergeometric row, further ratios | [Triangle squares and reversals](triangle-powers.md) or [odd binomial sections with Euler factors](recurrence-proof-candidates.md), after the multiplier and terminating three-over-two checks | Negative roots, with weak interlacing in the consecutive cases |
 | Fixed-delay window (RealRooted `variableDelay`) | `f(n) P_n = A(n) P_(n-1) + B(n) x P_(n-L)`, `L >= 2`; `A/f > 0`, `B/f >= 0` for every index, constant first row, seed rows as exact window steps | Nonnegative coefficients, roots in `(-inf, 0)`, `P_A << P_B` for `A <= B <= A + L` |
 | Residue classes (RealRooted `subseq`) | Every lag a multiple of `p >= 2`; each class `P_(first + j + p m)` proved by one of the rules above (zero classes allowed, but not only zero classes) | Zero or real-rooted rows: the zero classes are named in `conclusion.zero_residue_classes`, every other row is nonzero and real-rooted; hull of the class root regions; no interlacing of consecutive rows |
 | Index-section lift (RealRooted `pathPower`) | Multipliers depending on `x` only; `P_(first + s + m) = T(Q_(p m))` for every `m`, with `T` the identity or the reversal `x^(d m + e) P(1/x)`, `p <= 5`, `s` exceptional prefix rows, and a parent `Q` with a constant-coefficient rule found by factoring `chi_T(w^p)`: `Res_w(psi(w), z - w^p) = chi_T(z)` and polynomial parent seeds (an equal-order recurrence argument, nothing fitted); the parent proved by one of the rules above | Nonzero real-rooted rows; the parent region (identity) or its reciprocal image closed at `0` (reversal); no interlacing |
@@ -68,6 +69,20 @@ inequalities in a single positive parameter. The alternating method
 checks index signs and accounts for a possible zero seed. In A108263
 it proves simple nonpositive roots from row 2 and weak interlacing
 from row 3. Replay checks the entire recurrence and seeds. There is no Lean declaration for this route.
+
+## Further coefficient ratios
+
+For A095801, A318397, A367177 and A108759, `hypergeometric_row` proves
+the coefficient identity by the same invariant system of annihilators as
+in the multiplier cases. The hypothesis `structured_row_ratio` identifies
+the factors. In these cases the row relation determines all coefficients
+from the constant term, including the zero tail. The scalar recurrence
+certifies that the constant term never vanishes. The report replays all
+these checks. No Lean declarations are attached to this branch.
+
+Two hand proofs suggest further rules for [binomial transforms of Narayana
+polynomials](binomial-narayana.md) and [squares of Hermite polynomials](recurrence-proof-candidates.md).
+These arguments have no automatic recognition step yet.
 
 ## Degree plateaus
 

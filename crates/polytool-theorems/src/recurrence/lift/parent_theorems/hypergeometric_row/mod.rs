@@ -137,6 +137,10 @@
 //! Strict parameters give strict interlacing without a common monomial factor;
 //! simplicity also requires simple earlier rows and at most one factor of `x`.
 //! See [`HypergeometricThreeFTwoCertificate`] for replay and normalization.
+//!
+//! If those searches fail, exact ratios can also identify triangle squares,
+//! their reversals and odd binomial sections with Euler factors. See
+//! doc/triangle-powers.md and doc/recurrence-proof-candidates.md.
 
 use super::*;
 use crate::factorization::irreducible_factorization_monic_bivariate_with_budget;
@@ -207,6 +211,9 @@ theorem_entry_point! {
 /// or negative roots, consecutive interlacing and simplicity under the
 /// restrictions documented in [`HypergeometricThreeFTwoCertificate`] and the
 /// module documentation. Its certificate is replayed with the report.
+///
+/// Also checks for triangle squares and odd binomial sections with Euler
+/// factors using the all-index row relation and a nonzero constant term.
 ///
 /// # Errors
 ///
@@ -441,25 +448,27 @@ fn hypergeometric_row_report(
     // the earlier branches keep their conclusions.
     let mut found_matching = search(false);
     if found_matching.is_none() {
-        if let Some(outcome) = three_f_two::try_report(
-            report.clone(),
-            three_f_two::RowContext {
-                shape: &shape,
-                p: &p,
-                q: &q,
-                valuation: &valuation,
-                degree: degree.as_ref(),
-                rows: &rows,
-                first_index,
-                rule_start,
-                from,
-                shape_from,
-            },
-            options,
-        ) {
+        let context = RowContext {
+            shape: &shape,
+            p: &p,
+            q: &q,
+            valuation: &valuation,
+            degree: degree.as_ref(),
+            rows: &rows,
+            first_index,
+            rule_start,
+            from,
+            shape_from,
+        };
+        if let Some(outcome) = three_f_two::try_report(report.clone(), context, options) {
             return Ok(outcome);
         }
         found_matching = search(true);
+        if found_matching.is_none() {
+            if let Some(outcome) = structured_rows::try_report(report.clone(), context, options) {
+                return Ok(outcome);
+            }
+        }
     }
     let Some((coordinates, ratio, matching, upper, s, support)) = found_matching else {
         report.hypotheses.push(unresolved_hypothesis(
@@ -619,6 +628,21 @@ use matching::*;
 mod hypotheses;
 use hypotheses::*;
 
+#[derive(Clone, Copy)]
+struct RowContext<'a> {
+    shape: &'a RecurrenceShape,
+    p: &'a LinearFactors,
+    q: &'a LinearFactors,
+    valuation: &'a Affine,
+    degree: Option<&'a Affine>,
+    rows: &'a [Vec<Q>],
+    first_index: usize,
+    rule_start: usize,
+    from: usize,
+    shape_from: usize,
+}
+
+mod structured_rows;
 mod three_f_two;
 pub(super) use three_f_two::verify_certificate_in_report;
 pub use three_f_two::HypergeometricThreeFTwoCertificate;

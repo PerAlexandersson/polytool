@@ -220,23 +220,75 @@ fn tampered_bilateral_reports_are_rejected() {
 }
 
 #[test]
-fn families_outside_the_scheme_are_not_proved() {
-    // Double Narayana transforms require a different theorem; their factors
-    // match neither the multiplier menu (one-sided or bilateral: A318397 has
-    // the factor j - n - 1/2 in the denominator) nor the terminating 3F2
-    // range.
-    for id in ["A318397", "A367177"] {
-        let report = catalog_report(id);
-        assert_eq!(
-            report.status,
-            RealRootednessTheoremStatus::Unresolved,
-            "{id}"
-        );
-        assert!(report.hypotheses.iter().any(
-            |h| h.name == "multiplier_matching" && h.status == LiftHypothesisStatus::Unresolved
-        ));
-        report.verify().unwrap();
+fn triangle_squares_and_odd_sections_replay() {
+    use polytool::recurrence::RowInterlacing;
+    for (id, model, simple) in [
+        ("A318397", "nu=0, M(n)=n, reversed=false", false),
+        ("A095801", "nu=1", false),
+        ("A367177", "reversed=true", false),
+        ("A108759", "odd binomial section", true),
+    ] {
+        let report = assert_proved(id, false);
+        assert!(report.normal_form.contains(model), "{}", report.normal_form);
+        assert!(report.lean_declarations.is_empty());
+        let conclusion = report.conclusion.as_ref().unwrap();
+        assert_eq!(conclusion.interlacing, Some(RowInterlacing::Weak));
+        assert_eq!(conclusion.simple_roots, simple);
+        assert!(crate::common::tampered(&report, |value| {
+            let ratio = value["hypotheses"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|h| h["name"] == "structured_row_ratio")
+                .unwrap();
+            ratio["evidence"] = "changed ratio".into();
+        }));
     }
+}
+
+#[test]
+fn scaled_triangle_square_outside_the_catalog() {
+    // M_2(1)^2 with t replaced by a*t. See doc/triangle-powers.md.
+    let check = |a: i64, lag: i64| {
+        let poly = |rows: &[&[i64]]| {
+            BivarPoly::from_coefficients_normalized(
+                rows.iter()
+                    .map(|r| r.iter().copied().map(q).collect())
+                    .collect(),
+            )
+        };
+        let rule = Recurrence {
+            terms: vec![
+                RecurrenceTerm::new(1, 0, poly(&[&[36, 9 * a], &[30, 20 * a], &[4, 6 * a]])),
+                RecurrenceTerm::new(1, 1, poly(&[&[0, 18, -18 * a], &[0, 8, -8 * a]])),
+                RecurrenceTerm::new(
+                    2,
+                    0,
+                    poly(&[&[0, 12 * a, -3 * a * a], &[], &[0, -12 * a, lag * a * a]]),
+                ),
+            ],
+            denominator: Some(poly(&[&[24], &[10], &[1]])),
+            inhomogeneous: None,
+        };
+        let report = check_hypergeometric_row_theorem(
+            &rule,
+            0,
+            &[vec![q(1)], vec![q(2), q(a)]],
+            &Default::default(),
+        )
+        .unwrap();
+        report.verify().unwrap();
+        report
+    };
+    let report = check(3, 3);
+    assert!(report.is_proved(), "{:?}", report.open_hypotheses());
+    assert!(report.normal_form.contains("nu=2"));
+    assert!(!check(-3, 3).is_proved());
+    assert!(!check(3, 4).is_proved());
+}
+
+#[test]
+fn families_outside_the_scheme_are_not_proved() {
     // The Eulerian numbers: no hypergeometric row relation.
     let report = catalog_report("A008292");
     assert_eq!(report.status, RealRootednessTheoremStatus::NotApplicable);
@@ -306,7 +358,7 @@ fn tampered_reports_and_records_are_rejected() {
     assert!(tampered.verify().is_err());
 
     // A parent record claiming this route for a family it does not prove.
-    let family = oeis::by_id("A318397").unwrap();
+    let family = oeis::by_id("A130749").unwrap();
     let (rule, seeds) = family.recurrence_parts().unwrap();
     let record = ParentRecurrenceRecord {
         rule: &rule,

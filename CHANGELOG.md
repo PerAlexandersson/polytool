@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `hypergeometric_row` recognizes [triangle squares and their
+  reversals](doc/triangle-powers.md) and [odd binomial sections
+  with Euler factors](doc/recurrence-proof-candidates.md). This adds
+  automatic proofs for A095801, A108759, A318397 and A367177.
 - `recurrence prove` certifies interlacing for delayed differential
   recurrences, including degree plateaus (`residue_cone`). This proves
   the A108263 recurrence from its first nonzero seed. See
