@@ -882,6 +882,28 @@ polytool recurrence degree --verify < degree.json
 
 ## General proof discovery
 
+`polytool recurrence prove --explain` reads a recurrence record and prints
+the proof selected by the library summary. It gives the first covered
+index, the normal form, the hypotheses with their exact checks and the
+reference. For a fitted record it also shows the reported numbers of
+fitted and held-out rows. For example, try an auxiliary sequence and
+a residue bound on a tail.
+
+```sh
+polytool oeis info A130749 --json | jq .recurrence_data | polytool recurrence prove --explain
+polytool oeis info A108263 --json | jq .recurrence_data | polytool recurrence prove --explain
+```
+
+In the first case the parameters are $A=2+x$, $B=1$ and $c=1$.
+In the second the theorem starts at index two because the first row
+vanishes. It gives simple negative roots after removing one factor of $x$.
+
+On failure, `--explain` shows the available diagnostics, including a
+failing row when the refutation supplies one. Omit the flag for the
+full list of attempts. Use `--json` separately to save a report and
+`--verify` to replay it. Both flags are incompatible with `--explain`.
+The text option leaves the discovery exit status unchanged.
+
 The [auxiliary interlacing route](auxiliary-interlacing.md) runs during
 `recurrence prove`. For A130749 it reconstructs a quadratic generating
 function. A142706 and A111595 illustrate recovery of a primitive and a
@@ -923,6 +945,44 @@ In this example 27 rows determine a candidate and five are held out.
 The [symbolic identity](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
 then proves the recurrence for the formula in every degree. Its
 hypothesis in the proof report is `binomial_power_identity`.
+
+### Recovering multipliers from coefficients
+
+Put $g(t)=t^2+3t+1$. The following input has coefficients
+$c_{n,k}=\binom nk/\prod_{j=1}^k g(j)$. Neither root of $g$ is rational.
+
+```sh
+python3 - <<'PYTHON' > rows.txt
+from fractions import Fraction
+from math import comb, prod
+for n in range(16):
+    print(*(Fraction(comb(n,k), prod(j*j+3*j+1 for j in range(1,k+1))) for k in range(n+1)))
+PYTHON
+polytool recurrence find --first-index 0 --max-recurrence-length 1 \
+    --max-variable-degree 2 --max-index-degree 2 --max-derivative-order 2 \
+    --max-denominator-index-degree 2 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 5 --json < rows.txt > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+The fitted rule, up to an overall sign, is
+$$
+g(n)P_n=(g(n)+x)P_{n-1}+(n+4)xP'_{n-1}+x^2P''_{n-1}.
+$$
+The checker recovers $A(t)=t g(t)$ and $B(t)=t$ by
+[interpolating at both ends of each row](jacobi-products.md#recovering-two-polynomial-factors).
+It proves $A(k)c_{n,k}=B(n+1-k)c_{n,k-1}$ by checking
+$$
+(g(n)+(n+3)k+k^2)(n-k)+k g(k)=n g(n).
+$$
+The constant term stays one. This identifies the given formula for
+every $n$, and the multiplier argument gives simple negative roots
+and strict interlacing. Look for `diagonal_identity` and
+`diagonal_multipliers` in the report.
+
+### Proofs through transformations
 
 Lift proofs retain consecutive interlacing when their exact transfer theorem
 applies. Fixed global preservers gain `previous_interlaces_next` when a
@@ -991,7 +1051,7 @@ For example, this supplied one-state system proves `P_n=(1+x)^n`:
 }
 ```
 
-`polytool recurrence prove --recurrence recurrence.json --json` checks eight
+`polytool recurrence prove --recurrence recurrence.json --json` checks the
 general theorem families (the parent cascade, including the iterated-preserver
 and hypergeometric-row criteria) and the RealRooted row routes fixed-delay
 window (`variable_delay`) and residue classes (`residue_class_subsequences`)

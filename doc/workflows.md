@@ -32,6 +32,22 @@ held-out checks are evidence, not an all-indices proof.
 first two. OEIS `--format csv` is a long `n,k,value` table, not coefficient
 rows suitable for recurrence input.
 
+## Inspect a real-rootedness proof
+
+Use the fitted record above or supply your own recurrence and seeds.
+
+```sh
+polytool recurrence prove --explain < recurrence.json
+polytool recurrence prove --json < recurrence.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+The explanation shows the selected argument and the range it covers.
+Replay checks the saved report, including its discovery status. See
+[proof discovery](proof-discovery.md) for conditional results and
+[examples](cli-recurrence.md#general-proof-discovery) for recovering
+auxiliary sequences and coefficient ratios.
+
 ## Reuse theorem reports and choose a formula
 
 ```sh

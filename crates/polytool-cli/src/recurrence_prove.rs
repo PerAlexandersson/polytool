@@ -6,9 +6,10 @@ use crate::recurrence_input::read_recurrence_json;
 use crate::verify::{replay_command_report, SummaryFormat};
 use polytool::recurrence::{
     discover_recurrence_proofs_with_stage_options, AffineCoordinateOptions,
-    AlternativeRepresentationOptions, CatalogLiftOptions, CatalogLiftSearch,
-    RealRootednessTheoremOptions, RealRootednessTheoremReport, RecurrenceProofDiscoveryReport,
-    RecurrenceProofStageOptions, RECURRENCE_PROOF_DISCOVERY_SCHEMA,
+    AlternativeRepresentationOptions, CatalogLiftOptions, CatalogLiftRoute, CatalogLiftSearch,
+    DiscoveryClosureSearch, LiftHypothesis, RealRootednessTheoremOptions,
+    RealRootednessTheoremReport, RecurrenceProofDiscoveryReport, RecurrenceProofStageOptions,
+    StructuralClosureParentProof, RECURRENCE_PROOF_DISCOVERY_SCHEMA,
 };
 use polytool_json::ToJson;
 
@@ -37,6 +38,10 @@ fn run(args: &[String]) -> Result<bool, String> {
     let refutation_index: Option<usize> = arguments.value("max-refutation-row-index");
     let json = arguments.switch("json");
     let verify = arguments.switch("verify");
+    let explain = arguments.switch("explain");
+    if explain && (json || verify) {
+        return Err("--explain cannot be combined with --json or --verify".into());
+    }
     if verify {
         if path.is_some()
             || candidate.is_some()
@@ -107,32 +112,113 @@ fn run(args: &[String]) -> Result<bool, String> {
     if json {
         println!("{}", report.to_json_string_pretty().map_err(error_text)?);
     } else {
-        print_report_text(&report);
+        print_report_text(&report, explain);
     }
     Ok(report.status == "proved")
+}
+
+fn print_checks(hypotheses: &[LiftHypothesis], proved: bool, lean: &[String], indent: &str) {
+    for h in hypotheses {
+        let detail = if proved { &h.statement } else { &h.evidence };
+        println!("{indent}  {} [{:?}]: {detail}", h.name, h.status);
+        if proved {
+            println!("{indent}    Evidence: {}", h.evidence);
+        }
+    }
+    if !lean.is_empty() {
+        println!(
+            "{indent}  Related Lean: {} (replay not attempted)",
+            lean.join(", ")
+        );
+    }
+}
+
+// Some normal forms name parameters stored separately in the certificate.
+// Keep these small witnesses alongside the formula that uses them.
+fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String> {
+    use polytool::recurrence::{
+        AuxiliaryInterlacingCertificate as Aux, ResidueConeCertificate as Cone,
+    };
+    let affine = |[a, b]: &[String; 2]| match (a.as_str(), b.as_str()) {
+        (_, "0") => a.clone(),
+        ("0", "1") => "x".to_string(),
+        ("0", _) => format!("{b} x"),
+        (_, "1") => format!("{a} + x"),
+        _ => format!("{a} + ({b}) x"),
+    };
+    if let Some(cert) = attempt.auxiliary_interlacing_certificate() {
+        return Some(match cert {
+            Aux::Quadratic { a, b, c, scale, .. } => format!(
+                "A = {}, B = {}, c = {c}, scale = {scale}",
+                affine(a),
+                affine(b)
+            ),
+            Aux::Primitive { initial } => format!(
+                "initial primitive (ascending coefficients) [{}]",
+                initial.join(", ")
+            ),
+            Aux::EulerianGamma { linear, ratio } => {
+                format!("L = {}, ratio = {ratio}", affine(linear))
+            }
+            Aux::ConjugatePowers {
+                origin,
+                square,
+                ratio,
+            } => format!("origin = {origin}, squared imaginary part = {square}, ratio = {ratio}"),
+            Aux::EvenBinomialTail { c, scale } => format!("c = {c}, scale = {scale}"),
+            Aux::ChebyshevLevel { c, level, scale } => {
+                format!("c = {c}, level = {level}, scale = {scale}")
+            }
+            Aux::PerturbedEvenSection { c, lambda, scale }
+            | Aux::PerturbedLegendre { c, lambda, scale } => {
+                format!("c = {c}, lambda = {lambda}, scale = {scale}")
+            }
+            Aux::HermiteSquare {
+                origin,
+                slope,
+                parameter,
+            } => format!("origin = {origin}, slope = {slope}, parameter = {parameter}"),
+        });
+    }
+    Some(match attempt.residue_cone_certificate()? {
+        Cone::Growing {slope_bound,polynomial,positive_roots} => format!(
+            "slope bound {slope_bound}, feasibility polynomial [{}] (ascending), {positive_roots} positive root(s)",
+            polynomial.join(", ")
+        ),
+        Cone::Split {constant,linear,admissible_roots} => format!(
+            "constant [{}], linear [{}] (ascending), {admissible_roots} admissible root(s)",
+            constant.join(", "), linear.join(", ")
+        ),
+        Cone::Alternating {common_power,zero_seed} =>
+            format!("common power x^{common_power}, zero seed = {zero_seed}"),
+    })
 }
 
 fn print_attempts_text(attempts: &[RealRootednessTheoremReport], indent: &str) {
     for attempt in attempts {
         println!("\n{indent}{:?}: {:?}", attempt.theorem, attempt.status);
         if let Some(conclusion) = &attempt.conclusion {
-            println!("{indent}  {}", conclusion.statement);
+            println!("{indent}  Normal form: {}", attempt.normal_form);
+            if let Some(parameters) = recovered_parameters(attempt) {
+                println!("{indent}  Parameters: {parameters}");
+            }
+            if attempt.start_delay > 0 {
+                println!(
+                    "{indent}  Induction start delayed by {} row(s).",
+                    attempt.start_delay
+                );
+            }
+            println!("{indent}  Conclusion: {}", conclusion.statement);
         } else {
             println!("{indent}  {}", attempt.normal_form);
         }
-        for hypothesis in &attempt.hypotheses {
-            println!(
-                "{indent}  {} [{:?}]: {}",
-                hypothesis.name, hypothesis.status, hypothesis.evidence
-            );
-        }
+        print_checks(
+            &attempt.hypotheses,
+            attempt.is_proved(),
+            &attempt.lean_declarations,
+            indent,
+        );
         println!("{indent}  Reference: {}", attempt.reference);
-        if !attempt.lean_declarations.is_empty() {
-            println!(
-                "{indent}  Related Lean: {} (replay not attempted)",
-                attempt.lean_declarations.join(", ")
-            );
-        }
         if let Some(certificate) = attempt.parity_product_certificate() {
             if certificate.independent_sections.is_some() {
                 println!("{indent}  Closure: independent parity-section products; four certified factors; no consecutive interlacing transfer");
@@ -174,10 +260,185 @@ fn print_attempts_text(attempts: &[RealRootednessTheoremReport], indent: &str) {
                 print_attempts_text(std::slice::from_ref(proof), &format!("{indent}    "));
             }
         }
+        if let Some(certificate) = attempt.residue_class_certificate() {
+            for class in &certificate.classes {
+                if let Some(proof) = class.selected.and_then(|i| class.attempts.get(i)) {
+                    println!(
+                        "{indent}  Class P_({} + {} + {} m)",
+                        attempt.recurrence.first_index, class.residue, certificate.period
+                    );
+                    print_attempts_text(std::slice::from_ref(proof), &format!("{indent}    "));
+                }
+            }
+        }
     }
 }
 
-fn print_report_text(report: &RecurrenceProofDiscoveryReport) {
+// Follow the same selection as the compact summary, including its preference
+// for all-row conclusions over proofs that leave zero residue classes.
+fn print_selected_proof(report: &RecurrenceProofDiscoveryReport, indent: &str) {
+    let summary = report.summary();
+    if report.status != "proved" {
+        if let Some(refutation) = &report.bkw_refutation {
+            if let Some(row) = &refutation.first_failing_row {
+                println!(
+                    "P_{} coefficients in ascending order: [{}]",
+                    row.index,
+                    row.coefficients.join(", ")
+                );
+            }
+        } else {
+            for (status, count) in &summary.attempt_counts {
+                println!("Theorem attempts ({status}): {count}");
+            }
+            for miss in &summary.near_misses {
+                println!(
+                    "Failed or unresolved: {} / {}: {}",
+                    miss.theorem, miss.hypothesis, miss.evidence
+                );
+            }
+            println!("Omit --explain to see all attempts.");
+        }
+        return;
+    }
+
+    let (Some(stage), Some(route)) = (summary.stage.as_deref(), summary.route.as_deref()) else {
+        return;
+    };
+    let show = |attempts: &[RealRootednessTheoremReport], name: &str| {
+        if let Some(proof) = attempts
+            .iter()
+            .find(|a| a.is_proved() && a.theorem.as_str() == name)
+        {
+            print_attempts_text(std::slice::from_ref(proof), indent);
+        }
+    };
+    match stage {
+        "direct" => show(&report.attempts, route),
+        "tail" => {
+            if let Some(tail) = &report.tail {
+                println!(
+                    "{indent}Tail from index {}: {}",
+                    tail.first_index, tail.reason
+                );
+                show(&tail.attempts, route);
+            }
+        }
+        "alternative_representation" => {
+            if let Some(alternative) = report
+                .alternative_representations
+                .as_ref()
+                .and_then(|s| s.alternatives.iter().find(|a| a.proved))
+            {
+                let equality = &alternative.equality;
+                if let Ok((rule, _, _)) = equality.alternative.to_recurrence_parts() {
+                    println!("{indent}Alternative rule: {rule}");
+                }
+                println!(
+                    "{indent}Equality with the family: {} {}",
+                    equality.status,
+                    equality.method.as_deref().unwrap_or("")
+                );
+                println!("{indent}{}", equality.statement);
+                show(&alternative.attempts, route);
+            }
+        }
+        "affine_coordinate" => {
+            if let Some(search) = &report.affine_coordinates {
+                if let Some(conclusion) = &search.conclusion {
+                    let coord = &conclusion.coordinate;
+                    println!(
+                        "{indent}Transformed variable: x = ({}) u + ({})",
+                        coord.slope, coord.intercept
+                    );
+                    if let Some(candidate) =
+                        search.coordinates.iter().find(|c| &c.coordinate == coord)
+                    {
+                        let attempts = if conclusion.on_tail {
+                            candidate
+                                .tail
+                                .as_ref()
+                                .map(|t| t.attempts.as_slice())
+                                .unwrap_or_default()
+                        } else {
+                            &candidate.attempts
+                        };
+                        show(attempts, conclusion.theorem.as_str());
+                    }
+                    println!("{indent}In the original variable: {}", conclusion.statement);
+                }
+            }
+        }
+        "catalog_lift" => {
+            if let Some(search) = &report.catalog_lifts {
+                print_selected_catalog_lift(search, indent);
+            }
+        }
+        "closure" => {
+            if let Some(search) = &report.closure_lifts {
+                print_closures(search, indent, true);
+            }
+        }
+        _ => println!("{indent}Route: {route}"),
+    }
+}
+
+fn print_selected_catalog_lift(search: &CatalogLiftSearch, indent: &str) {
+    let Some(conclusion) = &search.conclusion else {
+        return;
+    };
+    println!("{indent}Catalog lift: {}", conclusion.statement);
+    if let Some(stage) = &search.basis_maps {
+        if let Some(lift) = stage.search.as_ref().and_then(|s| {
+            s.lifts.iter().find(|l| {
+                Some(l.candidate.basis.name()) == conclusion.basis_map.as_deref()
+                    && l.map_theorem.is_proved()
+            })
+        }) {
+            let map = &lift.map_theorem;
+            println!("{indent}Basis map: {}", map.basis_name);
+            print_checks(&map.hypotheses, true, &map.lean_declarations, indent);
+        }
+    }
+    let identification = match conclusion.route {
+        CatalogLiftRoute::NormalizedIdentification => {
+            search.identifications.iter().find(|i| i.is_proved())
+        }
+        CatalogLiftRoute::BasisMapWithIdentifiedCoefficients => search
+            .basis_maps
+            .as_ref()
+            .and_then(|s| {
+                s.coefficient_identifications
+                    .iter()
+                    .find(|i| i.map_conclusion.is_some() && i.identification.is_proved())
+            })
+            .map(|i| &i.identification),
+        CatalogLiftRoute::BasisMap => None,
+    };
+    if let Some(i) = identification {
+        println!(
+            "{indent}Parent {}: equality {}",
+            i.catalog_id, i.equality.status
+        );
+        if let Some(transfer) = &i.transfer {
+            println!("{indent}{}", transfer.statement);
+            // A transfer can require a narrower region than the first
+            // successful parent theorem supplies.
+            if let Some(parent) = &i.parent {
+                let summary = parent.summary();
+                let region = &transfer.premise_region;
+                if summary.real_rooted_from_index == Some(transfer.premise_from_index)
+                    && (summary.root_region.as_ref() == Some(region)
+                        || (region.lower.is_none() && region.upper.is_none()))
+                {
+                    print_selected_proof(parent, &format!("{indent}  "));
+                }
+            }
+        }
+    }
+}
+
+fn print_report_text(report: &RecurrenceProofDiscoveryReport, explain: bool) {
     println!("Proof discovery: {}", report.status);
     if let Some(index) = report.real_rooted_from_index {
         println!("Every row P_n with n >= {index} is nonzero and real-rooted.");
@@ -192,6 +453,24 @@ fn print_report_text(report: &RecurrenceProofDiscoveryReport) {
     }
     if let Some(reason) = &report.not_applicable_reason {
         println!("Not applicable: {reason}");
+    }
+    if explain {
+        if let Some(search) = &report.recurrence.search {
+            println!(
+                "Reported finite fit: {} fitted rows, {} held-out rows.",
+                search.fit_polynomials, search.verification_polynomials
+            );
+        }
+        if report.status == "proved" {
+            println!(
+                "Scope: the recurrence-defined sequence. A separate definition requires an \
+                all-index recurrence identity and matching seeds. No Lean replay was attempted."
+            );
+        } else {
+            println!("{}", report.statement);
+        }
+        print_selected_proof(report, "");
+        return;
     }
     println!("{}", report.statement);
     if report.trivially_real_rooted {
@@ -277,13 +556,36 @@ fn print_report_text(report: &RecurrenceProofDiscoveryReport) {
             "\nGeneral closures: {} candidate(s) certified",
             search.candidates_tried
         );
-        for attempt in &search.attempts {
-            println!("  {} from {}", attempt.stage, attempt.parents.join(", "));
-            for (i, step) in attempt.steps.iter().enumerate() {
-                println!("  {}. {}: {}", i + 1, step.name, step.statement);
-                println!("     Certificate: {}", step.certificate);
+        print_closures(search, "  ", false);
+    }
+}
+
+fn print_closures(search: &DiscoveryClosureSearch, indent: &str, explain: bool) {
+    for attempt in &search.attempts {
+        println!(
+            "{indent}{} from {}",
+            attempt.stage,
+            attempt.parents.join(", ")
+        );
+        for (i, step) in attempt.steps.iter().enumerate() {
+            println!("{indent}{}. {}: {}", i + 1, step.name, step.statement);
+            println!("{indent}   Certificate: {}", step.certificate);
+        }
+        println!("{indent}{}", attempt.conclusion.statement);
+        if explain {
+            let nested = format!("{indent}  ");
+            println!("{indent}Parent proof:");
+            match &attempt.parent_proof {
+                StructuralClosureParentProof::Discovery { proof } => {
+                    print_selected_proof(proof, &nested)
+                }
+                StructuralClosureParentProof::Registry { proof } => {
+                    println!("{nested}{}", proof.statement)
+                }
+                StructuralClosureParentProof::Closure { search } => {
+                    print_closures(search, &nested, true)
+                }
             }
-            println!("  {}", attempt.conclusion.statement);
         }
     }
 }

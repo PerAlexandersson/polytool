@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- [`recurrence prove --explain`](doc/cli-recurrence.md#general-proof-discovery)
+  follows one proof through the search or shows why the search stopped.
+  Successful text reports include the recovered normal form, hypothesis
+  statements and evidence. JSON and replay use the existing schema.
+- `hypergeometric_row` can [recover polynomial factors](doc/jacobi-products.md#recovering-two-polynomial-factors)
+  from both ends of a row and certify strict interlacing. The exact
+  check allows repeated and irrational roots of these factors.
+
 - `hypergeometric_row` certifies fourth-order coefficient relations
   directly and proves strict interlacing for eight [Jacobi and multiplier
   families](doc/jacobi-products.md), including A202750 and A370232.

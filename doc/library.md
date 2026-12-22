@@ -1474,6 +1474,11 @@ region).  `verify()` replays it.
   can give strict interlacing and simple negative roots.
   A [direct binomial power check](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
   uses the operator to identify powers beyond the degree-four fit.
+  The same theorem can [recover two polynomial factors](jacobi-products.md#recovering-two-polynomial-factors)
+  of an adjacent coefficient ratio from both ends of each row, then
+  prove the relation by exact substitution into rules of lag at most
+  three. The report records the factors in `normal_form` and the checks
+  in `diagonal_identity` and `diagonal_multipliers`.
   The row-hypergeometric theorem also recognizes terminating three-over-two rows
   in the exact weak parameter range of arXiv:2208.03539v2, Theorem 8.4, with
   coefficientwise closure at the boundary. The typed

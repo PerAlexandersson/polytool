@@ -568,3 +568,174 @@ fn adaptive_search_and_exact_replay_for_scaled_fifth_powers() {
     ));
     assert!(!check(&rule, 1, &rows[..1]).is_proved());
 }
+
+// For g(t) = t^2 + 3t + 1 the adjacent ratio is (n+1-k)/(k g(k)).
+// The two irrational roots of g defeat a rational linear-factor search.
+fn irrational_multiplier_rule() -> Recurrence {
+    crate::common::rule(
+        &[
+            (1, 0, &[&[1, 1], &[3], &[1]]),
+            (1, 1, &[&[0, 4], &[0, 1]]),
+            (1, 2, &[&[0, 0, 1]]),
+        ],
+        Some(&[&[1], &[3], &[1]]),
+    )
+}
+
+fn diagonal_report(
+    rule: &Recurrence,
+    first: usize,
+    seeds: &[Vec<BigRational>],
+) -> RealRootednessTheoremReport {
+    check_hypergeometric_row_theorem(
+        rule,
+        first,
+        seeds,
+        &RealRootednessTheoremOptions {
+            maximum_start_delay: 0,
+            ..Default::default()
+        },
+    )
+    .unwrap()
+}
+
+#[test]
+fn recover_irrational_multipliers_on_both_edges_and_replay() {
+    let seeds = [vec![q(1)]];
+    let rule = irrational_multiplier_rule();
+    let reversed = crate::common::rule(
+        &[
+            (1, 0, &[&[1, -1], &[0, 3], &[0, 3]]),
+            (1, 1, &[&[0], &[0, 0, -3]]),
+            (1, 2, &[&[0, 0, 0, 1]]),
+        ],
+        Some(&[&[1], &[3], &[1]]),
+    );
+    let rows = rule.generate_rows_rational(&seeds, 0, 12).unwrap();
+    let reversed_rows = reversed.generate_rows_rational(&seeds, 0, 12).unwrap();
+    for (n, (p, r)) in rows.iter().zip(&reversed_rows).enumerate() {
+        assert!(p.iter().eq(r.iter().rev()));
+        for k in 1..=n {
+            let j = k as i64;
+            assert_eq!(
+                p[k].clone() * q(j * (j * j + 3 * j + 1)),
+                p[k - 1].clone() * q((n + 1 - k) as i64)
+            );
+        }
+    }
+    for (rule, first, initial) in [
+        (&rule, 0, seeds.as_slice()),
+        (&reversed, 0, seeds.as_slice()),
+        (&rule, 4, &rows[4..7]),
+    ] {
+        let mut report = diagonal_report(rule, first, initial);
+        assert!(report.is_proved(), "{report:?}");
+        assert!(report
+            .hypotheses
+            .iter()
+            .any(|h| h.name == "diagonal_identity"));
+        let c = report.conclusion.as_ref().unwrap();
+        assert_eq!(
+            c.interlacing,
+            Some(polytool::recurrence::RowInterlacing::Strict)
+        );
+        assert_eq!(c.interlacing_from, Some(first + 1));
+        assert!(c.simple_roots);
+        report.verify().unwrap();
+        report.normal_form.push('0');
+        assert!(report.verify().is_err());
+    }
+}
+
+#[test]
+fn certify_lag_two_after_clearing_row_scales() {
+    // Add a shifted copy of the rule to itself, then multiply row n by
+    // (-1)^n n!. The checker must recover rho(n) = -n and check both seeds.
+    let rule = crate::common::rule(
+        &[
+            (1, 0, &[&[0], &[-2, -1], &[-2]]),
+            (1, 1, &[&[0], &[0, -4], &[0, -1]]),
+            (1, 2, &[&[0], &[0, 0, -1]]),
+            (2, 0, &[&[0], &[1, -1], &[-2, 1], &[0], &[1]]),
+            (2, 1, &[&[0], &[0, -3], &[0, 2], &[0, 1]]),
+            (2, 2, &[&[0], &[0, 0, -1], &[0, 0, 1]]),
+        ],
+        Some(&[&[1], &[3], &[1]]),
+    );
+    let mut seeds = [vec![q(1)], vec![q(-1), q(-1) / q(5)]];
+    let report = diagonal_report(&rule, 0, &seeds);
+    assert!(
+        report.is_proved(),
+        "{} {:?}",
+        report.normal_form,
+        report.open_hypotheses()
+    );
+    assert!(report
+        .hypotheses
+        .iter()
+        .any(|h| h.name == "constant_term_ratio" && h.evidence.contains("-n")));
+    report.verify().unwrap();
+    seeds[0][0] = q(2);
+    assert!(!diagonal_report(&rule, 0, &seeds).is_proved());
+}
+
+#[test]
+fn a_fit_on_all_sampled_rows_is_not_an_identity() {
+    let mut rule = irrational_multiplier_rule();
+    let seeds = [vec![q(1)]];
+    let original = rule.generate_rows_rational(&seeds, 0, 16).unwrap();
+    // Add x (n-1)...(n-14) P_(n-1). Every row used for interpolation
+    // and both extra rows still match, but the bivariate identity fails.
+    let mut polynomial = vec![1_i64];
+    for j in 1..=14 {
+        polynomial.push(0);
+        for i in (0..polynomial.len()).rev() {
+            polynomial[i] = if i == 0 { 0 } else { polynomial[i - 1] } - j * polynomial[i];
+        }
+    }
+    let columns: Vec<_> = polynomial.into_iter().map(|c| vec![0, c]).collect();
+    let coeffs: Vec<_> = columns.iter().map(Vec::as_slice).collect();
+    rule.terms.push(RecurrenceTerm::new(
+        1,
+        0,
+        BivarPoly::from_integer_rows(&coeffs),
+    ));
+    let altered = rule.generate_rows_rational(&seeds, 0, 16).unwrap();
+    assert_eq!(altered[..15], original[..15]);
+    assert_ne!(altered[15], original[15]);
+    assert!(!diagonal_report(&rule, 0, &seeds).is_proved());
+}
+
+#[test]
+fn recover_repeated_irrational_roots_beyond_the_quartic_fit() {
+    // Replace g by g^2. The ratio has degree five and the two real
+    // irrational roots of g occur with multiplicity two.
+    let rule = crate::common::rule(
+        &[
+            (1, 0, &[&[1, 1], &[6], &[11], &[6], &[1]]),
+            (1, 1, &[&[0, 24], &[0, 18], &[0, 7], &[0, 1]]),
+            (1, 2, &[&[0, 0, 36], &[0, 0, 9], &[0, 0, 1]]),
+            (1, 3, &[&[0, 0, 0, 12], &[0, 0, 0, 1]]),
+            (1, 4, &[&[0, 0, 0, 0, 1]]),
+        ],
+        Some(&[&[1], &[6], &[11], &[6], &[1]]),
+    );
+    let report = diagonal_report(&rule, 0, &[vec![q(1)]]);
+    assert!(report.is_proved());
+    assert!(report.normal_form.contains("A(t) = t^5"));
+    report.verify().unwrap();
+}
+
+#[test]
+fn a_positive_quadratic_with_nonreal_roots_is_insufficient() {
+    // g(t)=t^2+1 still gives an exact identity and positive coefficients.
+    let rule = crate::common::rule(
+        &[
+            (1, 0, &[&[1, 1], &[0], &[1]]),
+            (1, 1, &[&[0, 1], &[0, 1]]),
+            (1, 2, &[&[0, 0, 1]]),
+        ],
+        Some(&[&[1], &[0], &[1]]),
+    );
+    assert!(!diagonal_report(&rule, 0, &[vec![q(1)]]).is_proved());
+}

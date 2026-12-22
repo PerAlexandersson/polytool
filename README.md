@@ -21,6 +21,8 @@ and standard sequences — all with exact arithmetic.
 - Recurrence search for polynomial sequences (with certified complete spaces,
   coordinate transformations and implicit differential relations), renewal
   recognition, and a bundled catalog of recurrence-backed OEIS families.
+- [Automatic real-rootedness proofs](#proving-real-rootedness) for recurrences,
+  with exact hypothesis checks and replayable certificates.
 - Planar-network certificates: TNN triangles, strip digraphs and Pólya
   frequency rows.
 - Finite Athanasiadis--Wagner interlacing matrices, standard sequences
@@ -144,6 +146,37 @@ Start with the [CLI workflows](doc/workflows.md) for generation, recurrence
 discovery, report reuse and shell pipelines. `polytool --help` groups commands
 by task; `polytool help --json` provides a machine-readable command index.
 
+## Proving real-rootedness
+
+Start with a recurrence and its seeds, or let `recurrence find` guess one
+from coefficient rows. The search is adaptive by default.
+
+```sh
+polytool sequence eulerian 8 --format rows | polytool recurrence find --json > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+Here the finder fits five rows and checks three more. It recovers
+$P_1=1$ and
+$$
+P_n=(1+(n-1)x)P_{n-1}+x(1-x)P'_{n-1}.
+$$
+The Liu–Wang check shows that $x(1-x)<0$ for $x<0$ and the leading
+coefficient stays positive. It proves that **every row has only negative
+real zeros** and consecutive rows interlace. To apply this to a separately
+defined sequence, prove the recurrence and match its seeds.
+
+`--explain` shows the selected argument, its range and the evidence for
+each hypothesis. Omit it to see all attempts. Replay checks the saved
+report in Rust. Check its `status` as well, since an inconclusive report
+can also replay successfully.
+
+The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
+[auxiliary sequences](doc/auxiliary-interlacing.md) and
+[recovering coefficient ratios](doc/jacobi-products.md#recovering-two-polynomial-factors).
+
 ## MCP server and web app
 
 - `mcp/` contains a local Model Context Protocol server (`polytool-mcp`) that
@@ -180,7 +213,10 @@ by task; `polytool help --json` provides a machine-readable command index.
   - [doc/cli-networks.md](doc/cli-networks.md): planar networks, TNN triangles,
     strip digraphs, Pólya frequency rows.
   - [doc/cli-recurrence.md](doc/cli-recurrence.md): recurrence search, complete
-    spaces and certificates, machine-readable recurrence JSON.
+    spaces, [degree laws and leading signs](doc/cli-recurrence.md#degree-laws-and-leading-coefficients)
+    with `recurrence degree`, and machine-readable recurrence JSON.
+  - [Effective dominant pairs](doc/effective-bkw.md) with `bkw effective` and
+    [nonreal dominance queries](doc/dominance-queries.md) with `bkw dominance`.
   - [doc/cli-recurrence-transforms.md](doc/cli-recurrence-transforms.md):
     coordinate transformations, root-domain information, implicit relations.
   - [doc/cli-recurrence-representations.md](doc/cli-recurrence-representations.md):
@@ -202,14 +238,3 @@ by task; `polytool help --json` provides a machine-readable command index.
 
 Report issues in the Git repository, or contact Per Alexandersson
 (@PerAlexandersson, <per.w.alexandersson@gmail.com>).
-
-For general recurrence proofs, use `polytool recurrence prove --recurrence
-recurrence.json`. The [proof-discovery guide](doc/proof-discovery.md) explains
-the exact theorem checks, certificates and Lean correspondence. Rational
-generating functions also have [effective dominant-pair certificates](doc/effective-bkw.md)
-through `polytool bkw effective`, and `polytool bkw dominance` decides
-whether some nonreal parameter gives two or more dominant characteristic roots
-([nonreal dominance queries](doc/dominance-queries.md)). For the
-degree law and the leading-coefficient signs of every row, use `polytool
-recurrence degree --recurrence recurrence.json` (see
-[doc/cli-recurrence.md](doc/cli-recurrence.md#degree-laws-and-leading-coefficients)).

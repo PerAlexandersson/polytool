@@ -10,9 +10,17 @@ renewal/predecessor-window matcher, whose schema is unchanged.
 
 ```sh
 polytool recurrence --json < rows.txt > recurrence.json
+polytool recurrence prove --explain < recurrence.json
 polytool recurrence prove --recurrence recurrence.json --json > proof.json
 polytool recurrence prove --verify --json < proof.json
 ```
+
+`--explain` follows one proof from the supplied record. It shows
+the recovered formula and parameters, the conclusion and the hypotheses
+with their evidence. This includes a tail or a certified change of
+recurrence when needed. The default text lists all attempts. See the
+[CLI examples](cli-recurrence.md#general-proof-discovery) for both
+output modes and replay.
 
 For a representation menu, select a candidate explicitly:
 
@@ -20,9 +28,8 @@ For a representation menu, select a candidate explicitly:
 polytool recurrence prove --recurrence menu.json --candidate 0
 ```
 
-The first command fits a recurrence to finite data. A successful proof in the
-second command concerns the sequence **defined by that recurrence and its
-seeds**. To apply it to an independently defined combinatorial sequence, we
+The finder fits a recurrence to finite data. A successful proof concerns
+the sequence **defined by that recurrence and its seeds**. To apply it to an independently defined combinatorial sequence, we
 still need an all-index recurrence identity and agreement of the seeds.
 Neither fitting nor held-out checks prove that identity.
 
@@ -93,6 +100,13 @@ recovers the exponent and argument scale from two polynomial evaluations
 and a derivative. It clears the coefficient ratios and checks a single
 identity in the index and coefficient number. It also checks the support,
 every supplied seed and the nonvanishing of both scalar factors.
+
+If the general ratio fit cannot find a split relation,
+the checker can also [recover two polynomial factors](jacobi-products.md#recovering-two-polynomial-factors)
+of degree up to twelve from the first two and last two coefficients
+of each row. An exact identity for the supplied recurrence and seeds
+certifies the ratio. This works even for repeated irrational roots of
+the factors. The conclusion is strict interlacing and simple negative roots.
 
 ## Auxiliary interlacing sequences
 

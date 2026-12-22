@@ -288,3 +288,102 @@ of degree at most $2r-1$ vanishing to order at least $r$ at both
 zero and one. Taking $d=A=M^{r-1}$, $U=A W(k/M)$ and
 $V=c A W(1-k/M)$ gives the required identity. Expanding in the
 two falling factorial bases recovers the differential rule.
+
+## Recovering two polynomial factors
+
+The preceding binomial powers have coefficient ratio
+$((M+1-k)/k)^r$ up to a constant. More generally, suppose that
+$A(t)=t\,a(t)$ and $B(t)=t\,b(t)$, where $a,b$ have positive
+leading coefficients and all their roots are real and strictly less
+than one. Assume that at least one of $a,b$ is nonconstant.
+
+**Proposition.** Write $F!_j=\prod_{i=1}^j F(i)$, with $F!_0=1$.
+For any nonzero real $C_M$ the polynomials
+$$
+P_M(x)=C_M\sum_{k=0}^M\frac{x^k}{A!_k B!_{M-k}}
+$$
+have simple negative roots and strictly interlace in consecutive degrees.
+
+**Proof.** Start with $(1+x)^M$. Up to a row multiplier and a
+fixed positive rescaling of $x$, each factor $t+u$ of $a$ contributes
+the multiplier $1/(1+u)_k$. Each factor $t+v$ of $b$ contributes
+$1/(1+v)_{M-k}$. All parameters exceed $-1$.
+
+For the first factor, reverse the rows if necessary. Put
+$L_M=\sum_k\binom Mk x^k/(1+u)_k$. Comparing coefficients gives
+$$
+(M+1+u)L_{M+1}=(x+2M+1+u)L_M-M L_{M-1}.
+$$
+Since $L_0=1$ and $L_1=1+x/(1+u)$, the signs at the zeros of $L_M$
+alternate and force strict interlacing, including the two exterior
+zeros. All coefficients are positive, so all zeros are negative.
+Each remaining factor preserves strict interlacing by the
+[fixed multiplier argument](#fixed-multipliers). Reversal also
+preserves strict alternation on the negative axis. This proves
+the proposition, including repeated and irrational roots of $a,b$.
+
+### Recovering the factors
+
+Let $c_{n,k}=[x^k]P_n$ for the supplied recurrence, whose first
+index is $s$. Take $M=\deg P_s+n-s$. We seek a relation
+$$
+A(k)c_{n,k}=B(M+1-k)c_{n,k-1}\qquad (1\le k\le M).
+$$
+A common positive rescaling permits $B(1)=1$. For every $M>0$,
+$$
+\frac{c_{n,M-1}}{M c_{n,M}}=a(M),
+\qquad
+\frac{c_{n,1}}{M c_{n,0}}=\frac{b(M)}{A(1)}.
+$$
+Thus the two ends of the rows determine two univariate interpolation
+problems. The checker uses twelve positive degrees, recovers $A(1)$
+and rescales the second polynomial. It tests the remaining rows and
+every seed, including all interior coefficients. It checks
+real-rootedness of $a,b$ exactly and positivity of every coefficient
+of $a(1+t),b(1+t)$. Together these tests give the root and sign
+conditions without requiring a factorization over the rationals.
+
+### Verifying the recurrence
+
+Write $f(n)$ for the left-hand factor. For a lag-one rule with
+coefficient multipliers $U,V$ as above, put
+$\rho(n)=U(n,0)/f(n)$. Substituting the proposed formula reduces to
+$$
+U(n,k)B(M-k)+V(n,k)A(k)=f(n)\rho(n)B(M).
+$$
+In fact the proposed row scales satisfy
+$C_n/C_{n-1}=\rho(n) B(M)$, where $C_n=c_{n,0} B!_M$.
+
+For lag $L$ up to three, the checker proposes a rational ratio
+$\rho(n)=c_{n,0}/c_{n-1,0}$ with numerator and denominator degrees
+at most two when $L>1$. It checks the ratios in the last $L$ seeds
+and proves that $\rho$ is defined and nonzero from the first required
+ratio onward. It also checks $f(n)\ne0$ throughout the rule range.
+
+Put $F_{[j]}(t)=\prod_{i=0}^{j-1}F(t-i)$. A term
+$w(n)x^{d+j}\partial_x^d P_{n-h}$ contributes
+$$
+w(n)(k-j)^{\underline d} A_{[j]}(k) B_{[h-j]}(M-k)
+$$
+to the polynomial $S_h(n,k)$ obtained by summing these expressions
+over lag $h$. Indeed, multiplication by $A!_k B!_{M-k}$ clears the
+denominators of the coefficient at $k-j$ in degree $M-h$, leaving
+this expression times $C_{n-h}$. We require $0\le j\le h$.
+Out-of-range terms vanish because the products then contain $A(0)$
+or $B(0)$. No term produces a power above $M$.
+
+Starting with $E_0=f(n)$, compute
+$$
+E_h=E_{h-1}\rho(n-h+1)B(M-h+1)-S_h(n,k).
+$$
+The residual of the recurrence after clearing the factorials is
+$C_{n-L} E_L$. The checker clears the remaining scalar denominators
+and requires the zero polynomial in $\mathbb Q[n,k]$. The formula
+now follows by induction from the seeds, with no assumption that
+the sampled ratios continue.
+
+This search in `hypergeometric_row` handles $\deg A,\deg B\le12$,
+derivative order at most twelve and index degree at most 32. It runs
+when the general fit cannot supply a split row relation.
+The [CLI example](cli-recurrence.md#recovering-multipliers-from-coefficients)
+has $A(t)=t(t^2+3t+1)$ and $B(t)=t$.

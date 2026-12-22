@@ -13,6 +13,11 @@ for all indices. Reports every attempt, its obligations and conclusion. A fit
 still needs an all-index identity for an independently defined family. Rust
 certificates can be replayed; Lean replay is not attempted.
 
+--explain follows the proof selected by the report summary. It shows the normal
+form, hypotheses and exact evidence, conclusion and references. When no proof
+succeeds it shows the result and available diagnostics. Use plain text for all
+attempts. --explain cannot be combined with --json or --verify.
+
 Iterated preserver also searches bounded exact factorizations of lag-one
 second-order steps over Q(n)[x]. Each first-order factor uses the existing
 preserver menu or the shared Liu-Wang conditions on its actual input degree. The
@@ -203,7 +208,7 @@ entry. --verify replays the recorded routes of a report from standard input
 certificates with their parent reports, the affine coordinates with their
 transformed records), and structural closure chains; takes no search flags.
 
-Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N] [--max-refutation-row-index N]
+Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N] [--max-refutation-row-index N] [--explain | --json]
        polytool recurrence prove --verify < proof.json
 
 Options:
@@ -221,6 +226,8 @@ Options:
           Coordinates x = a u + b tried by the affine-coordinate stage (0: off) [default: 8]
       --max-refutation-row-index <N>
           Scan through absolute row N without the automatic refutation work budget
+      --explain
+          Explain the selected proof or show failure diagnostics (text only)
       --verify
           Replay the recorded routes of a report from stdin; no search flags
   -h, --help
@@ -276,6 +283,7 @@ Details:
   was added.
 
 Examples:
+  polytool recurrence find --json < rows.txt | polytool recurrence prove --explain
   polytool recurrence find --json < rows.txt | polytool recurrence prove --recurrence - --json
   polytool recurrence prove --recurrence rec.json --json > proof.json
     polytool recurrence prove --verify < proof.json

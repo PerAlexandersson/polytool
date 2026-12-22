@@ -6,7 +6,10 @@
 //!
 //! For higher derivative orders, the binomial power branch can infer
 //! the exponent directly from the rule and check a bivariate identity.
-//! See doc/jacobi-products.md for the proof and size limits.
+//! When the general fit has no split relation, the diagonal branch
+//! interpolates A and B in A(k) c[n,k] = B(M+1-k) c[n,k-1] from both
+//! edges, checks the recurrence symbolically, and tests the roots of A/t
+//! and B/t directly. See doc/jacobi-products.md for proofs and limits.
 //!
 //! # The row relation
 //!
@@ -218,7 +221,10 @@ theorem_entry_point! {
 ///
 /// Also checks Jacobi products, triangle squares and odd binomial sections.
 /// Higher binomial powers have a direct operator check independent of the
-/// total degree bound of four in the general row fit.
+/// total degree bound of four in the general row fit. A further check
+/// recovers polynomial factors of degree up to twelve from both row edges,
+/// including factors with irrational roots, and verifies the identity in
+/// the index and coefficient number for lags up to three.
 ///
 /// # Errors
 ///
@@ -276,6 +282,10 @@ fn hypergeometric_row_report(
             return Ok(report.not_applicable(format!("the rule cannot generate rows: {error}")))
         }
     };
+    // When the fitted relation does not split over Q, or its degree
+    // exceeds the general fit, try a separable ratio from both row edges.
+    let diagonal =
+        || diagonal::try_report(&report, &shape, first_index, seeds.len(), &rows, options);
     // The prepared rule; when the supplied seeds do not all follow the rule
     // (more seeds than its order), the family is prepared from its last
     // identifying seeds on, and the earlier rows are checked exactly below.
@@ -287,7 +297,11 @@ fn hypergeometric_row_report(
                 .then(|| prepare_lift_rule(rule, &rows[skip..], first_index + skip, "input"))
             {
                 Some(Ok(prepared)) => prepared,
-                _ => return Ok(report.not_applicable(error.to_string())),
+                _ => {
+                    return Ok(
+                        diagonal().unwrap_or_else(|| report.not_applicable(error.to_string()))
+                    )
+                }
             }
         }
     };
@@ -334,6 +348,9 @@ fn hypergeometric_row_report(
         }
     }
     let Some((from, (p, q, operator))) = found else {
+        if let Some(outcome) = diagonal() {
+            return Ok(outcome);
+        }
         return Ok(report.not_applicable(match shape_failure {
             Some(reason) => format!("the row relation is not of hypergeometric shape: {reason}"),
             None => format!(
@@ -664,6 +681,7 @@ struct RowContext<'a> {
 }
 
 mod binomial_power;
+mod diagonal;
 mod structured_rows;
 mod three_f_two;
 pub(super) use three_f_two::verify_certificate_in_report;

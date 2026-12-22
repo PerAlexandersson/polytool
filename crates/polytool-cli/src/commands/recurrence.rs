@@ -604,7 +604,7 @@ pub(crate) const RECURRENCE_PROVE: CommandSpec = CommandSpec {
     usage: &[
         "recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] \
          [--max-representation-candidates N] [--max-lift-candidates N] \
-         [--max-affine-coordinates N] [--max-refutation-row-index N]",
+         [--max-affine-coordinates N] [--max-refutation-row-index N] [--explain | --json]",
         "recurrence prove --verify < proof.json",
     ],
     description: r#"Discover general proofs for a recurrence and seeds; no named-sequence lookup.
@@ -619,6 +619,12 @@ form; every hypothesis is checked exactly for all indices. Reports every attempt
 conclusion. A fit still needs
 an all-index identity for an independently defined family. Rust certificates can
 be replayed; Lean replay is not attempted.
+
+--explain follows the proof selected by the report summary. It shows the
+normal form, hypotheses and exact evidence, conclusion and references.
+When no proof succeeds it shows the result and available diagnostics.
+Use plain text for all attempts. --explain cannot be combined with --json
+or --verify.
 
 Iterated preserver also searches bounded exact factorizations of lag-one
 second-order steps over Q(n)[x]. Each first-order factor uses the existing
@@ -847,6 +853,7 @@ transformed records), and structural closure chains; takes no search flags."#,
             "N",
             "Scan through absolute row N without the automatic refutation work budget",
         ),
+        switch("explain", "Explain the selected proof or show failure diagnostics (text only)"),
         switch("verify", "Replay the recorded routes of a report from stdin; no search flags"),
     ],
     details: r#"After every proof route fails, stationary recurrences receive a separate exact
@@ -885,6 +892,7 @@ steps and the nonzero-row conclusion. Replay needs
 the attempts of exactly the criteria the current search records; recompute
 reports saved before a criterion was added."#,
     examples: &[
+        "polytool recurrence find --json < rows.txt | polytool recurrence prove --explain",
         "polytool recurrence find --json < rows.txt | polytool recurrence prove --recurrence - --json",
         "polytool recurrence prove --recurrence rec.json --json > proof.json\npolytool recurrence prove --verify < proof.json",
     ],
