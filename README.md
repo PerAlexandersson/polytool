@@ -173,6 +173,17 @@ each hypothesis. Omit it to see all attempts. Replay checks the saved
 report in Rust. Check its `status` as well, since an inconclusive report
 can also replay successfully.
 
+For a proof with an auxiliary polynomial, try Riordan's generalized
+Eulerian triangle.
+
+```sh
+polytool oeis info A157012 --json | jq .recurrence_data | polytool recurrence prove --explain
+```
+
+The two lag terms determine a [coupled recurrence](doc/signed-residues.md).
+The report gives the parameters, the bound on signed residues and
+the pair of rows where strict interlacing starts.
+
 The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
 [auxiliary sequences](doc/auxiliary-interlacing.md) and
 [recovering coefficient ratios](doc/jacobi-products.md#recovering-two-polynomial-factors).

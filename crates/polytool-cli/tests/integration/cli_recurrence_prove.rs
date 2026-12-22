@@ -98,6 +98,23 @@ fn explanation_preserves_the_path_from_the_supplied_record() {
             "AuxiliaryInterlacing: Proved",
             "A = 2 + x, B = 1, c = 1",
         ),
+        ("A046741", "AuxiliaryInterlacing: Proved", "edge mask 22"),
+        (
+            "A119307",
+            "AuxiliaryInterlacing: Proved",
+            "binomial shift 1",
+        ),
+        (
+            "A176331",
+            "AuxiliaryInterlacing: Proved",
+            "signed binomial sum with d = 1",
+        ),
+        ("A157012", "ResidueCone: Proved", "u = 7/8"),
+        (
+            "A390725",
+            "HypergeometricRow: Proved",
+            "Jensen product with a=2, b=2",
+        ),
         ("A108263", "ResidueCone: Proved", "common power x^1"),
         ("A122431", "Tail from index 3", "P_2 is not real-rooted"),
         (

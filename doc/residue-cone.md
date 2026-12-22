@@ -1,11 +1,14 @@
 # Certifying real-rootedness of differential recurrences with delays
 
 The Rust route `residue_cone` proves interlacing from a recurrence and
-its initial rows. It checks three sufficient conditions. The first uses
+its initial rows. It checks four sufficient conditions. The first uses
 both ordinary and normalized residues when the degree grows at every
 step. The second uses just the normalized residues and allows degree
 plateaus. The third handles a single delay with coefficients depending
-on the index. Failure leaves real-rootedness open.
+on the index. The fourth [recovers two coupled recurrences](signed-residues.md)
+from a lag-two rule. It bounds the total variation of the signed
+residues of a quotient, giving strict interlacing for A157012.
+Failure leaves real-rootedness open.
 
 ## Growing degree
 

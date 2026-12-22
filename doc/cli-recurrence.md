@@ -913,6 +913,19 @@ gamma substitutions (A225678 and A291977). The report records the
 recovered parameters and the conclusions valid for that family.
 Replay uses `recurrence prove --verify` on the JSON report.
 
+For A046741 the report includes an edge mask and the two vertices
+retained at each step. The [matching proof](matching-system.md)
+explains why four consecutive zero residuals suffice. For A119307 and
+A176331 a [gamma expansion](gamma-identity.md) and a
+[signed binomial sum](signed-binomial.md) give different root arguments
+from the same type of generating function.
+
+For A157012 the report identifies [two coupled recurrences](signed-residues.md)
+and gives the rational witness $u=7/8$ for the bound on signed residues.
+For A390725 the `jensen_product` hypothesis shows how a coefficient identity
+proved by two generators leads to [strict interlacing after division by
+$x$](jensen-products.md).
+
 For fourth-order row relations, `hypergeometric_row` tests the fitted
 operator directly under the recurrence. The `structured_row_ratio`
 hypothesis recognizes [coefficientwise Jacobi products](jacobi-products.md)
@@ -945,6 +958,49 @@ In this example 27 rows determine a candidate and five are held out.
 The [symbolic identity](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
 then proves the recurrence for the formula in every degree. Its
 hypothesis in the proof report is `binomial_power_identity`.
+
+### Recovering a second polynomial
+
+Here the rows are generated from two polynomials $P_n,B_n$. Only $P_n$
+is passed to the finder. Both start at one, and
+$$
+\begin{aligned}
+ P_n&=(3+nx)P_{n-1}+x(1/2-x)P'_{n-1}-2B_{n-1},\\
+ B_n&=2P_{n-1}-B_{n-1}.
+\end{aligned}
+$$
+The second row update involves subtraction, so a positive combination
+argument does not apply directly.
+
+```sh
+python3 - <<'PYTHON' > coupled.rows
+from fractions import Fraction as Q
+p, b = [1], [1]
+for n in range(1, 33):
+    print(*p)
+    a = p + [0]
+    p = [(3 + Q(k, 2))*a[k] - 2*b[k] + ((n-k+1)*a[k-1] if k else 0)
+         for k in range(n)] + [a[n-1]]
+    b = [2*x - y for x, y in zip(a, b)] + [0]
+PYTHON
+polytool recurrence find --first-index 0 --json < coupled.rows > coupled.json
+polytool recurrence prove --explain < coupled.json
+polytool recurrence prove --json < coupled.json > coupled-proof.json
+polytool recurrence prove --verify < coupled-proof.json
+```
+
+The adaptive fit uses seven rows and checks the remaining 25. The
+resulting scalar rule is
+$$
+ P_n=(2+nx)P_{n-1}+((n-1)x-1)P_{n-2}
+       +x(1/2-x)(P'_{n-1}+P'_{n-2}).
+$$
+Eliminating $B_{n-1}$ in the displayed system gives exactly this
+identity, with $P_0=1$ and $P_1=1+x$. This proves that the fitted
+rule generates the intended family. In the reverse direction, the
+[proof checker](signed-residues.md) recovers $\lambda=-1$, $h=2$,
+$d=c=1$ and $s=1/2$. It verifies $u=3/16$ and $D(u)=-1/16$, proving
+simple negative roots and strict interlacing in every degree.
 
 ### Recovering multipliers from coefficients
 

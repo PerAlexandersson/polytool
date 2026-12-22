@@ -14,6 +14,9 @@ the recurrence and seeds. The examples below illustrate each method.
 | A210039, A277513 | [Even binomial sections with a term removed](rational-interlacing.md) | Simple negative roots and alternation, allowing degree plateaus |
 | A225678, A291977 | [Eulerian gamma polynomials](real-substitutions.md) | Simple real roots |
 | A118433 | [Real parts of complex powers](real-substitutions.md) | Simple real roots |
+| A046741, A100898, A101350 | [Matching polynomials with two distinguished vertices](matching-system.md) | Simple negative roots. Consecutive rows interlace for the two one-vertex extensions. |
+| A119307 | [Gamma expansion using Fibonacci and Pascal rows](gamma-identity.md) | Simple negative roots and strict interlacing |
+| A176331 | [Signed binomial sum compared with Legendre polynomials](signed-binomial.md) | Simple negative roots |
 
 ## Motzkin paths with different weights at height zero
 

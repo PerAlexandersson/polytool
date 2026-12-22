@@ -506,6 +506,9 @@ fn hypergeometric_row_report(
             if let Some(outcome) = structured_rows::try_report(report.clone(), context, options) {
                 return Ok(outcome);
             }
+            if let Some(outcome) = jensen_product::try_report(report.clone(), context, options) {
+                return Ok(outcome);
+            }
         }
     }
     let Some((coordinates, ratio, matching, upper, s, support)) = found_matching else {
@@ -682,6 +685,7 @@ struct RowContext<'a> {
 
 mod binomial_power;
 mod diagonal;
+mod jensen_product;
 mod structured_rows;
 mod three_f_two;
 pub(super) use three_f_two::verify_certificate_in_report;

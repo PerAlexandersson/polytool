@@ -1509,7 +1509,8 @@ region).  `verify()` replays it.
 - [Auxiliary sequences](auxiliary-interlacing.md) (`auxiliary_interlacing`).
   `recurrence::check_auxiliary_interlacing_theorem` recovers a primitive,
   a rational or quadratic generating function, a shifted Hermite square,
-  a gamma polynomial or a real part of a complex power. The report accessor
+  a gamma polynomial, a signed binomial sum, a four-state matching
+  recurrence or a real part of a complex power. The report accessor
   `auxiliary_interlacing_certificate()` returns the exact reconstructed
   parameters. Check the conclusion for the root region, simplicity and
   interlacing available in each case.
@@ -1521,6 +1522,8 @@ region).  `verify()` replays it.
   two simultaneous inequalities using Sturm–Tarski queries.
   `Alternating` records a common power of x and a possible older zero seed.
   Its index sign certificates appear in the report hypotheses.
+  `SignedResidues` gives the parameters of [two coupled recurrences](signed-residues.md)
+  and a rational witness for the total variation bound.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and

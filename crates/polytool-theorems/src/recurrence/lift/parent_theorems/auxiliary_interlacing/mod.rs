@@ -3,7 +3,9 @@
 
 use super::*;
 
+mod gamma;
 mod hermite;
+mod matchings;
 mod perturbed;
 mod primitive;
 mod quadratic;
@@ -11,7 +13,8 @@ mod rational;
 mod substitution;
 
 theorem_entry_point! {
-/// Recover an auxiliary family by integration, a generating function or a Hermite square.
+/// Recover an auxiliary family by integration, a generating function,
+/// a Hermite square or a four-state recurrence for graph matchings.
 /// The certificate includes the auxiliary data found from coefficients or
 /// seeds. Replay also checks the operator identity over the entire rule range.
 /// See doc/auxiliary-interlacing.md for the criteria and search limits.
@@ -41,6 +44,43 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuxiliaryInterlacingCertificate {
+    /// Weighted matching polynomials with two distinguished terminals.
+    Matchings {
+        /// Bits 0 and 1 mark the initial isolated vertices.
+        initial_mask: usize,
+        /// One or two new vertices per step, in slots 2 and possibly 3.
+        new_vertices: usize,
+        /// Bits in order (0,2), (1,2), (0,3), (1,3), (2,3) specify edges.
+        edge_mask: usize,
+        /// The two slots retained as terminals at the next step.
+        terminals: [usize; 2],
+        /// Positive weight of each edge.
+        weight: String,
+        /// Nonzero common multiplier of the rows.
+        scale: String,
+    },
+    /// Gamma coefficients with a signed binomial sum.
+    SignedBinomial {
+        /// Positive rescaling of the argument.
+        argument_scale: String,
+        /// Nonzero common multiplier of the rows.
+        scale: String,
+        /// Degree of the first row.
+        first_degree: usize,
+        /// Magnitude of the negative weight in the sum.
+        weight: String,
+    },
+    /// A gamma expansion from a coefficientwise product with a binomial row.
+    GammaIdentity {
+        /// Positive rescaling of the argument.
+        argument_scale: String,
+        /// Nonzero common multiplier of the rows.
+        scale: String,
+        /// Degree of the first row.
+        first_degree: usize,
+        /// Shift of the upper binomial index.
+        shift: usize,
+    },
     /// Recover the integration constant and prove interlacing by differentiation.
     Primitive {
         /// The entire first primitive, including the recovered constant.
@@ -169,6 +209,9 @@ fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Option<Proof>
     if let Some(proof) = rational::recognize(&shape, rule, first, seeds) {
         return Some(proof);
     }
+    if let Some(proof) = matchings::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
     // Bound the degree and number of differentiations in the shared
     // bivariate generating function check.
     if shape.terms.is_empty()
@@ -183,6 +226,7 @@ fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Option<Proof>
     substitution::recognize(&shape, rule, first, seeds)
         .or_else(|| quadratic::recognize(&shape, rule, first, seeds))
         .or_else(|| perturbed::recognize(&shape, rule, first, seeds))
+        .or_else(|| gamma::recognize(&shape, rule, first, seeds))
 }
 
 pub(super) fn verify_certificate_in_report(

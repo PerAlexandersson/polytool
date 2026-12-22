@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `recurrence prove` now recovers a [coupled differential recurrence](doc/signed-residues.md)
+  for A157012 and a [four-state matching recurrence](doc/matching-system.md)
+  for A046741, A100898 and A101350. Additional proofs use
+  [Fibonacci and Pascal rows](doc/gamma-identity.md) for A119307,
+  [signed binomial sums](doc/signed-binomial.md) for A176331 and
+  [Jensen polynomials](doc/jensen-products.md) for A390725.
+
 - [`recurrence prove --explain`](doc/cli-recurrence.md#general-proof-discovery)
   follows one proof through the search or shows why the search stopped.
   Successful text reports include the recovered normal form, hypothesis

@@ -148,6 +148,15 @@ fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String>
     };
     if let Some(cert) = attempt.auxiliary_interlacing_certificate() {
         return Some(match cert {
+            Aux::Matchings { initial_mask, new_vertices, edge_mask, terminals, weight, scale } => format!(
+                "initial mask {initial_mask}, add {new_vertices}, edge mask {edge_mask}, retain {terminals:?}, edge weight {weight}, scale {scale}"
+            ),
+            Aux::SignedBinomial { argument_scale, scale, first_degree, weight } => format!(
+                "signed binomial sum with d = {weight}, argument scale {argument_scale}, first degree {first_degree}, row scale {scale}"
+            ),
+            Aux::GammaIdentity { argument_scale, scale, first_degree, shift } => format!(
+                "binomial shift {shift}, argument scale {argument_scale}, first degree {first_degree}, row scale {scale}"
+            ),
             Aux::Quadratic { a, b, c, scale, .. } => format!(
                 "A = {}, B = {}, c = {c}, scale = {scale}",
                 affine(a),
@@ -181,6 +190,9 @@ fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String>
         });
     }
     Some(match attempt.residue_cone_certificate()? {
+        Cone::SignedResidues { prefix, lambda, h, d, c, s, mass_product } => format!(
+            "prefix {prefix}, lambda = {lambda}, h = {h}, d = {d}, c = {c}, s = {s}, u = {mass_product}"
+        ),
         Cone::Growing {slope_bound,polynomial,positive_roots} => format!(
             "slope bound {slope_bound}, feasibility polynomial [{}] (ascending), {positive_roots} positive root(s)",
             polynomial.join(", ")

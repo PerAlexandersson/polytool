@@ -739,3 +739,55 @@ fn a_positive_quadratic_with_nonreal_roots_is_insufficient() {
     );
     assert!(!diagonal_report(&rule, 0, &[vec![q(1)]]).is_proved());
 }
+
+#[test]
+fn jensen_product_with_a_common_zero_and_cancelled_factor() {
+    let mut report = assert_proved("A390725", true);
+    assert!(report.normal_form.contains("Jensen product with a=2, b=2"));
+    let conclusion = report.conclusion.as_ref().unwrap();
+    assert!(conclusion.simple_roots);
+    assert_eq!(
+        conclusion.interlacing,
+        Some(polytool::recurrence::RowInterlacing::Weak)
+    );
+    report.normal_form = report.normal_form.replace("a=2", "a=3");
+    assert!(report.verify().is_err());
+}
+
+#[test]
+fn jensen_product_with_distinct_parameters_and_no_cancellation() {
+    // M=n, a=1, b=3, argument 3x. With theta=xD and p(z)=z^2(z+2)^2
+    // use (n-theta)J_n = n J_(n-1) to obtain the recurrence
+    // p(n)/n J_n = [(p(n)-p(theta))/(n-theta) + 3x(2theta+3)(2theta+4)] J_(n-1).
+    let mut rec = crate::common::rule(
+        &[
+            (1, 0, &[&[0, 36], &[4], &[4], &[1]]),
+            (1, 1, &[&[0, 9, 54], &[0, 5], &[0, 1]]),
+            (1, 2, &[&[0, 0, 7, 12], &[0, 0, 1]]),
+            (1, 3, &[&[0, 0, 0, 1]]),
+        ],
+        Some(&[&[0], &[4], &[4], &[1]]),
+    );
+    let seeds = [vec![q(1)]];
+    let rows = rec.generate_rows_rational(&seeds, 0, 4).unwrap();
+    assert_eq!(rows[2], [q(1), q(8), q(45) / q(4)]);
+    let check = |r: &Recurrence| {
+        check_hypergeometric_row_theorem(r, 0, &seeds, &Default::default()).unwrap()
+    };
+    let report = check(&rec);
+    assert!(
+        report.is_proved(),
+        "{:?} {:?}",
+        report.normal_form,
+        report.open_hypotheses()
+    );
+    assert!(report.normal_form.contains("a=1, b=3"));
+    assert!(report.normal_form.contains("argument scale=3"));
+    assert_eq!(
+        report.conclusion.as_ref().unwrap().interlacing,
+        Some(polytool::recurrence::RowInterlacing::Strict)
+    );
+    report.verify().unwrap();
+    rec.terms.pop();
+    assert!(!check(&rec).is_proved());
+}

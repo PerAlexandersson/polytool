@@ -4,6 +4,7 @@
 use super::*;
 
 mod alternating;
+mod signed;
 
 theorem_entry_point! {
 /// Prove real-rootedness and interlacing by the residue inequalities in doc/residue-cone.md.
@@ -12,6 +13,8 @@ theorem_entry_point! {
 /// multipliers. The fixed-coefficient check normalizes the constant
 /// term to one, including during startup. The alternating degree check
 /// permits rational functions of the output index and a common power of x.
+/// The coupled recurrence check bounds the total variation of the signed
+/// partial fractions of the auxiliary polynomial divided by the normalized row.
 ///
 /// # Errors
 ///
@@ -32,6 +35,23 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResidueConeCertificate {
+    /// Two coupled first-order rules certified by a signed residue bound.
+    SignedResidues {
+        /// Number of constant rows preceding the normalized family.
+        prefix: usize,
+        /// Coefficient of the subtracted auxiliary polynomial.
+        h: String,
+        /// Weight of the previous auxiliary polynomial in its update.
+        lambda: String,
+        /// Positive ratio of consecutive leading coefficients.
+        d: String,
+        /// Nonnegative curvature in the derivative coefficient.
+        c: String,
+        /// Positive coefficient of x in the derivative coefficient.
+        s: String,
+        /// Rational u = t(t+1), where t bounds the total negative mass.
+        mass_product: String,
+    },
     /// Both residue estimates, for strictly growing degree.
     Growing {
         /// Positive lower bound on ratios of leading coefficients.
@@ -290,6 +310,9 @@ fn recognize(
     let params = match Parameters::recognize(&shape, first, seeds) {
         Ok(p) => p,
         Err(reason) => {
+            if let Some(proof) = signed::recognize(rule, &shape, first, seeds) {
+                return Ok(proof);
+            }
             let Some((cert, hypotheses)) = alternating::recognize(&shape, first, seeds) else {
                 return Err(reason);
             };
@@ -306,7 +329,8 @@ fn recognize(
         ResidueConeCertificate::Split {
             admissible_roots, ..
         } => *admissible_roots,
-        ResidueConeCertificate::Alternating { .. } => unreachable!(),
+        ResidueConeCertificate::Alternating { .. }
+        | ResidueConeCertificate::SignedResidues { .. } => unreachable!(),
     };
     let normal = format!(
         "x(c-kx)D with c={}, k={}, {} delay(s)",
@@ -354,7 +378,11 @@ fn check(
         } => (*common_power, usize::from(*zero_seed)),
         _ => (0, 0),
     };
-    let growing = matches!(cert, ResidueConeCertificate::Growing { .. });
+    let growing_from = match &cert {
+        ResidueConeCertificate::Growing { .. } => Some(first),
+        ResidueConeCertificate::SignedResidues { prefix, .. } => Some(first + prefix),
+        _ => None,
+    };
     report.normal_form = normal;
     report.hypotheses = hypotheses;
     report.certificate = Some(RouteCertificate::ResidueCone(cert));
@@ -381,7 +409,9 @@ fn check(
     } else {
         String::new()
     };
-    let statement = if growing {
+    let statement = if let Some(base) = growing_from.filter(|&n| n > first) {
+        format!("Every P_n for n >= {first} has only simple negative roots. Rows through index {base} are constant. From P_{base} on, consecutive rows strictly interlace.")
+    } else if growing_from.is_some() {
         format!("Every P_n for n >= {first} has n - {first} simple negative roots. Consecutive rows strictly interlace.")
     } else {
         format!("{prefix}For n >= {start}, P_n / x^{power} has simple negative roots. Consecutive rows interlace weakly.")
@@ -389,8 +419,8 @@ fn check(
     Ok(report.finish(RealRootednessTheoremConclusion {
         first_index: start,
         zero_residue_classes: None,
-        interlacing_from: Some(start + 1),
-        interlacing: Some(if growing {
+        interlacing_from: Some(growing_from.unwrap_or(start) + 1),
+        interlacing: Some(if growing_from.is_some() {
             RowInterlacing::Strict
         } else {
             RowInterlacing::Weak
