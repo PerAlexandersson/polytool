@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added [Eulerian rows with a negative lag](doc/library.md#eulerian-rows-with-negative-lag)
+  for rational parameters, including a streaming integer generator.
+  The lag-two theorem report recognizes the standard seeds and can
+  explain [nonreal zeros](doc/negative-euler-threshold.md) for
+  $0<m\le1.7454219730979334078652998$ or
+  [strict gamma positivity](doc/negative-euler-gamma.md) for $m\ge3$.
+  The four catalog real-rootedness questions remain open.
+
 - `recurrence prove` recognizes [nine more auxiliary families](doc/auxiliary-interlacing.md),
   including [Schröder paths](doc/schroeder-narayana.md), [Stirling diagonals](doc/diagonal-stirling.md)
   and [two weights on binomial cubes](doc/binomial-cube.md). This adds proofs

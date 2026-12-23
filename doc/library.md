@@ -898,6 +898,29 @@ real-rootedness routes directly instead of a fitted rule: the peak polynomials
 are proved by a gamma lift from the Eulerian polynomials, and the symmetric
 parts `a_n` (`k = 2, 3`, from `n = 2`) by the symmetric-companion lift.
 
+### Eulerian rows with negative lag
+
+For the [negative lag recurrence](negative-euler-lag.md) take an exact
+rational parameter `m = N/D` with reduced denominator `D > 0`.
+`sequences::negative_lag_euler_recurrence(&m)` gives the differential
+rule for the original rows, with first index zero and seeds
+`[1]`, `[1, 1]`. The two integer generators clear denominators.
+`negative_lag_euler_scaled_rows(&m, max_n)` returns the coefficients
+of $D^n P_n$ through `max_n` inclusive. The iterator keeps half of
+each of the two preceding rows by symmetry.
+
+```rust
+use polytool::{BigRational, sequences::negative_lag_euler_scaled_rows_iter};
+use polytool::is_real_rooted_bigint_coeffs;
+
+let m = BigRational::new(4.into(), 3.into());
+let row = negative_lag_euler_scaled_rows_iter(&m).nth(14).unwrap();
+assert!(!is_real_rooted_bigint_coeffs(&row));
+```
+
+The positive scaling preserves the zeros. Use the unscaled rule
+and seeds together for theorem discovery.
+
 ## Lazy rows
 
 Recurrence-based generation can be consumed one polynomial at a time, without
@@ -1559,7 +1582,10 @@ region).  `verify()` replays it.
   specialization `a=1`, `b=m`, `c=m lambda_n` covers A157147–A157151 and
   A157637. Negative lag corrections (A157152–A157156) fail `c >= 0`;
   A157152 already has a non-real-rooted row at index 8, while the other
-  negative-sign families remain open. Discovery records this route only
+  negative-sign families remain open. For matching negative-lag seeds the
+  failed sign check may also explain a [parameter obstruction](negative-euler-threshold.md)
+  or [strict gamma positivity](negative-euler-gamma.md).
+  Discovery records this route only
   when its operator form matches; it follows the existing routes to retain
   their proof priority and is offered in both parent menus.
 - Binomial-perturbed Euler orbit (`binomial_perturbed_euler_orbit`): the exact

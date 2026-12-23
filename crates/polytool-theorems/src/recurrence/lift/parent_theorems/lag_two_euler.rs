@@ -320,6 +320,64 @@ pub(super) fn verify_certificate_in_report(
     Ok(())
 }
 
+/// A separate result for the prescribed negative-lag seeds. Only add
+/// evidence to a failed hypothesis. This never satisfies the positive
+/// lag theorem and does not change the report or certificate schema.
+fn negative_lag_evidence(
+    a: &IndexFunction,
+    b: &IndexFunction,
+    c: &IndexFunction,
+    seeds: &[Vec<Q>],
+) -> Option<String> {
+    // All three functions have the same normalized denominator. Use the
+    // leading coefficient to propose the parameter, then check every term.
+    let parameter = b.numerator.last()?;
+    if !parameter.is_positive()
+        || a.numerator != a.denominator
+        || b.numerator != vec_poly::scale(&b.denominator, parameter)
+        || c.numerator != vec_poly::neg(&b.numerator)
+        || seeds.len() < 2
+        || vec_poly::trim(&seeds[0]) != [Q::one()]
+        || vec_poly::trim(&seeds[1]) != [Q::one(), Q::one()]
+    {
+        return None;
+    }
+    for j in 2..seeds.len() {
+        let next = seed_successor(
+            &seeds[j - 1],
+            &seeds[j - 2],
+            j,
+            &Q::one(),
+            parameter,
+            &-parameter,
+        );
+        if vec_poly::trim(&seeds[j]) != next {
+            return None;
+        }
+    }
+
+    // Lower endpoint proved by scripts/check-negative-euler-threshold.py.
+    let lower = Q::new(
+        BigInt::from(17_454_219_730_979_334_078_652_998_u128),
+        BigInt::from(10_u128.pow(25)),
+    );
+    let result = if parameter < &Q::one() {
+        "row 6 (counting from zero) has nonreal zeros"
+    } else if parameter.is_one() {
+        "row 8 (counting from zero) has nonreal zeros and a positive fraction of zeros are nonreal in every sufficiently large row"
+    } else if parameter <= &lower {
+        "all sufficiently large rows have a positive fraction of nonreal zeros by the limiting moment obstruction"
+    } else if parameter >= &Q::from_integer(3.into()) {
+        "all rows are strictly gamma-positive, which leaves real-rootedness undecided"
+    } else {
+        return None;
+    };
+    Some(format!(
+        ". For the negative Eulerian lag with b = -c = {} and these seeds, {result}.",
+        format_rational_coeff(parameter)
+    ))
+}
+
 fn lag_two_euler_report(
     rule: &Recurrence,
     first: usize,
@@ -366,14 +424,24 @@ fn lag_two_euler_report(
         start,
         IndexSignCondition::Nonnegative,
     ));
-    hypotheses.push(sign_hypothesis(
+    let mut lag = sign_hypothesis(
         "lag_coefficient_nonnegative",
         &format!("c(n) >= 0 for every n >= {start}"),
         "c(n)",
         &c,
         start,
         IndexSignCondition::Nonnegative,
-    ));
+    );
+    if matches!(lag.status, LiftHypothesisStatus::Failed { .. })
+        && hypotheses
+            .iter()
+            .all(|h| h.name != "left_factor_nonzero" || h.status == LiftHypothesisStatus::Verified)
+    {
+        if let Some(evidence) = negative_lag_evidence(&a, &b, &c, seeds) {
+            lag.evidence.push_str(&evidence);
+        }
+    }
+    hypotheses.push(lag);
     let initial = seeds.first().map(|p| vec_poly::trim(p));
     let linear = seeds.get(1).map(|p| vec_poly::trim(p));
     let w = initial

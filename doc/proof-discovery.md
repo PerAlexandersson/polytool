@@ -89,7 +89,10 @@ root location, simplicity and interlacing guaranteed in each case.
 Failure to find a proof has several possible explanations. For the
 [negative Eulerian lag](negative-euler-lag.md), the single-step
 interlacing bound fails to propagate for general seeds. The four
-catalog cases remain undecided here. For [restricted set partitions](restricted-stirling.md)
+catalog cases remain undecided here. For these seeds there is a
+[parameter bound](negative-euler-threshold.md) below which some
+rows have nonreal zeros and a [gamma positivity result](negative-euler-gamma.md)
+for $m\ge3$. For [restricted set partitions](restricted-stirling.md)
 with block size at most five, a nonreal pair first appears at $n=718$.
 This counterexample is checked separately from proof discovery.
 
@@ -370,6 +373,12 @@ The positive lag-two Euler route follows the existing routes, preserving
 their proof priority. It proves A157147–A157151 (`a=1`, `b=m>=1`, `c=m`)
 and A157637 (`c=n/2`). A negative lag correction fails `c>=0`: it does
 not prove A157152 (row 8 is not real-rooted) or the open A157153–A157156.
+For the [prescribed seeds](negative-euler-lag.md), the failed sign
+hypothesis can still report a separate obstruction or gamma positivity.
+The checker requires an identity of rational functions, a nonsingular
+rule range and agreement of every supplied seed. The parameter
+is the constant value of `b`, with `a=1` and `c=-b`.
+These diagnostics never set a real-rootedness proof flag.
 
 The dispatcher tries the first eight, in the order of the parent cascade of
 the lift provers, and records every result; the RealRooted row routes

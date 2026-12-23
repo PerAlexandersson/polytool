@@ -200,6 +200,10 @@ A long run of real-rooted rows can be misleading. For partitions into
 blocks of size at most five, the [first nonreal pair](doc/restricted-stirling.md)
 occurs at $n=718$. A [single sum of squares](doc/restricted-stirling.md#a-certificate-for-every-order-starting-at-718)
 then rules out real-rootedness for every $n\ge718$.
+For the [Eulerian recurrence with a negative lag](doc/negative-euler-lag.md),
+a [parameter bound](doc/negative-euler-threshold.md) gives a positive
+fraction of nonreal zeros for every fixed $1\le m\le1.7454219730979334$
+and all sufficiently large $n$.
 
 The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
 [auxiliary sequences](doc/auxiliary-interlacing.md) and

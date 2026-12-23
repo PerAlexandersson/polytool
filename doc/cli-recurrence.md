@@ -1163,6 +1163,19 @@ then omits `real_rooted_from_index` and names them in
 [General recurrence proof discovery](proof-discovery.md) for the supported
 rules, evidence boundaries, product certificates and Lean correspondence.
 
+A failed hypothesis may include information about other properties.
+For example, the following command exits with status 1. The
+`lag_coefficient_nonnegative` evidence in the lag-two Euler attempt
+reports [strict gamma positivity](negative-euler-gamma.md) for all rows
+of A157154. The real-rootedness status stays `not_proved`.
+
+```sh
+polytool oeis info A157154 --json | jq .recurrence_data | polytool recurrence prove --json
+```
+
+The same check recognizes [parameters that force nonreal zeros](negative-euler-threshold.md)
+when the exact recurrence and initial rows match.
+
 The index-section lift (theorem `index_section_lift`) is recorded only when the
 rows, possibly reversed, are every `p`-th row (`p <= 5`) of a
 constant-coefficient parent found by factoring; its `index_section` certificate

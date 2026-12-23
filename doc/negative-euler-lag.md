@@ -7,7 +7,22 @@ $$
  A_n=(x+y)A_{n-1}+mxy(\partial_x+\partial_y)A_{n-1}
       -mxyD_xD_yA_{n-2},\qquad A_0=1,\quad A_1=x+y.
 $$
-The question of real-rootedness for these seeds remains open here.
+For these four parameters real-rootedness remains open. There are
+two results for the same recurrence with a real parameter.
+
+- Below the [critical value](negative-euler-threshold.md)
+  $m_c=1.7454219730979334078652998\ldots$, every fixed $m\ge1$
+  gives a positive proportion of nonreal zeros in all sufficiently
+  large rows. The [growth law](negative-euler-convergence.md) and its
+  [boundary case](negative-euler-one.md) use the positive recurrence
+  below. At and above $m_c$ the [limiting moments](negative-euler-moments.md)
+  admit a positive measure.
+- For $m\ge3$, [strict gamma positivity](negative-euler-gamma.md)
+  holds in all degrees, coefficientwise in $m-3$. This includes
+  A157154 through A157156.
+
+The [Rust generator](library.md#eulerian-rows-with-negative-lag)
+takes an arbitrary rational parameter.
 
 ## A positive recurrence
 
@@ -20,6 +35,23 @@ $$
 $$
 Substituting $B_{n-1}=A_{n-1}-yD_x A_{n-2}$ gives the original rule.
 This proves coefficient nonnegativity for every real $m\ge1$.
+
+## A word interpretation
+
+For an integer $m\ge1$ read a word on $x,y$ from left to right.
+At each letter either leave it unmarked, or choose an earlier occurrence
+of the other letter and one of $m$ colors. Forbid adjacent $yx$ when
+the $y$ is unmarked or uses color 1 and the $x$ is marked.
+Then the coefficient of $x^iy^j$ in $A_{i+j}$ counts the admissible
+decorated words.
+
+Indeed an unrestricted last $x$ gives $1+mj$ choices and an
+unrestricted last $y$ gives $1+mi$ choices. For a forbidden final
+$yx$, the $y$ has $1+(i-1)=i$ choices and the $x$ has $mj$.
+Such pairs cannot overlap. Subtracting these extensions of admissible
+prefixes gives precisely the negative lag. The auxiliary $B_n$
+counts words to which a marked $x$ could be appended without violating
+the adjacency rule, ignoring whether a previous $y$ is available.
 
 ## What one interlacing step requires
 
