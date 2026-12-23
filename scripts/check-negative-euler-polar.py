@@ -1,7 +1,8 @@
 """Exact tests of the reciprocal derivative argument at m = 2."""
 
 from fractions import Fraction
-from math import comb
+from math import comb, gcd
+import sys
 
 
 def row_pair(n):
@@ -70,6 +71,43 @@ def reflected_grid(left, center):
     return left + center + [1 / x for x in reversed(left)]
 
 
+def positive_residues(f, g):
+    """Check g/f by successive negative remainders with positive scaling."""
+    assert len(f) == len(g) and f[-1] > 0 and g[-1] > 0
+    # Subtract the constant part of g/f and clear the denominator.
+    g = [b * f[-1] - a * g[-1] for a, b in zip(f[:-1], g[:-1])]
+    while g:
+        assert len(f) == len(g) + 1 and g[-1] > 0
+        # The next row is -lc(g)^2 times the remainder of f by g.
+        linear = f[-1] * g[-1]
+        constant = f[-2] * g[-1] - f[-1] * (g[-2] if len(g) >= 2 else 0)
+        rem = [
+            constant * g[i] + (linear * g[i - 1] if i else 0) - g[-1] ** 2 * f[i]
+            for i in range(len(g) - 1)
+        ]
+        content = gcd(*rem) or 1
+        f, g = g, [a // content for a in rem]
+
+
+def check_combination(limit):
+    for n in range(4, limit + 1):
+        _, _, _, first, delta = states(n)
+        row, successor = row_pair(n + 1)
+        g = gamma(row)
+        c = [(n - 2 * i) * x for i, x in enumerate(g) if 2 * i < n]
+        k = [2 * x for x in c]
+        for i, x in enumerate(first):
+            k[i] += x
+        for i, x in enumerate(delta, 1):
+            k[i] += 2 * x
+        reconstructed = [1] + k
+        for i in range(1, len(g)):
+            reconstructed[i] += (i + 1) * g[i]
+        assert reconstructed == gamma(successor)
+        positive_residues(c, k)
+    print(f"Strict residue test for K_n/C_n passed in rows 4 through {limit}")
+
+
 def verify():
     f, h, k, _, delta = states(15)
     grid = reflected_grid(
@@ -102,3 +140,5 @@ if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
     verify()
+    if len(sys.argv) > 1:
+        check_combination(int(sys.argv[1]))

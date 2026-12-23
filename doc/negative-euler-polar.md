@@ -78,3 +78,64 @@ positive to get the last root to the left. These conditions give
 strict interlacing of the original rows by the
 [change of variable](negative-euler-homotopy.md#the-determinant).
 The counterexamples above do not decide these weaker inequalities.
+
+## A different pair for the induction
+
+There is a way to ask for a weaker conclusion than interlacing
+of consecutive rows. It avoids any assertion about the individual
+zeros of $\Delta_{n+1}$. Write
+$$
+ C_n=nG_n-2tG_n',\qquad
+ K_n=\frac{G_{n+1}-G_n-tG_n'}{t}.
+$$
+At $m=2$, the last identity of the preceding section becomes
+$$
+ K_n=2C_n+G_n'+2t\Delta_{n+1}.
+$$
+The following implication works for arbitrary sequences of gamma
+polynomials with constant coefficient one.
+
+**Proposition.** Let $n\ge1$. Suppose $G_n$ has degree $\lfloor n/2\rfloor$
+and simple negative zeros. Suppose $K_n$ has degree $\deg C_n$,
+positive leading coefficient and
+$$
+ K_n(c)/C_n'(c)\ge0\qquad(C_n(c)=0).
+$$
+Then $G_{n+1}$ has degree $\lfloor(n+1)/2\rfloor$ and simple
+negative zeros. In particular $P_{n+1}$ is real-rooted.
+
+**Proof.** Put $d=\deg G_n$. The partial fractions
+$$
+ C_n/G_n=n-2d+\sum_{G_n(r)=0}\frac{-2r}{t-r}
+$$
+show that $C_n$ has simple negative zeros, positive leading
+coefficient and degree $\lfloor(n-1)/2\rfloor$.
+Indeed the quotient decreases from positive to negative infinity
+between the poles, and there is one further zero to their left
+exactly when $n$ is odd. At a zero $c$ we have $C_n'(c)/G_n(c)<0$.
+Hence
+$$
+ \frac{G_{n+1}(c)}{C_n'(c)}
+ =\frac{n+2}{2}\frac{G_n(c)}{C_n'(c)}
+    +c\frac{K_n(c)}{C_n'(c)}<0 .
+$$
+Since $G_{n+1}=G_n+tG_n'+tK_n$ has positive leading coefficient,
+degree $\deg C_n+1$ and constant term one, these signs give one
+simple root in each gap, with the final root between the last
+zero and zero. If $C_n$ is constant the conclusion follows directly.
+
+At $m=2$, the [checker](../scripts/check-negative-euler-polar.py)
+also verifies the strict residue signs for $4\le n\le100$ using
+signed Euclidean remainders. Run it with the optional argument
+`100`. The open step for this approach is to propagate the signs.
+
+Here is why the remainder test proves the strict inequalities. First
+subtract the constant part of $K_n/C_n$, retaining a positive
+multiple of the numerator of the proper fraction. Starting with
+$C_n$ and this new numerator, take negative remainders up to positive
+scaling. The test requires a drop by exactly one in the degree at
+each step and positive leading coefficients down to a constant.
+At each zero of an intermediate row its two neighbors have opposite
+signs. Starting with the linear and constant rows and working
+backwards gives strict interlacing with positive residues, including
+for the original quotient since the constant part has no residues.
