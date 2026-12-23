@@ -190,6 +190,17 @@ fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String>
         });
     }
     Some(match attempt.residue_cone_certificate()? {
+        Cone::AuxiliarySystem { prefix, d, c, s, matrix, weights } => {
+            let rows = matrix.iter().map(|r| format!("[{}]",r.join(", "))).collect::<Vec<_>>().join(", ");
+            format!("{} auxiliary polynomials, prefix {prefix}, d = {d}, c = {c}, s = {s}, A = [{rows}], w = [{}]", matrix.len(),weights.join(", "))
+        }
+        Cone::EulerianGeometric { first_degree, scale, row_ratio, argument_scale, multiplier }
+        | Cone::EulerianLevel { first_degree, scale, row_ratio, argument_scale, multiplier } => format!(
+            "m = {multiplier}, first degree {first_degree}, row scale {scale}, ratio {row_ratio}, argument scale {argument_scale}"
+        ),
+        Cone::EulerianResidual { prefix, first_degree, scale, row_ratio, argument_scale } => format!(
+            "zero prefix {prefix}, first exponent {first_degree}, row scale {scale}, ratio {row_ratio}, argument scale {argument_scale}"
+        ),
         Cone::SignedResidues { prefix, lambda, h, d, c, s, mass_product } => format!(
             "prefix {prefix}, lambda = {lambda}, h = {h}, d = {d}, c = {c}, s = {s}, u = {mass_product}"
         ),

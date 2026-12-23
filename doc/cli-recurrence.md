@@ -1002,6 +1002,15 @@ rule generates the intended family. In the reverse direction, the
 $d=c=1$ and $s=1/2$. It verifies $u=3/16$ and $D(u)=-1/16$, proving
 simple negative roots and strict interlacing in every degree.
 
+### Recovering several auxiliary polynomials
+
+The [two-polynomial example](auxiliary-systems.md#an-example-with-two-hidden-polynomials)
+uses the same commands with 32 visible rows. The lagged derivatives
+determine the denominator of a rational generating function. The
+checker recovers a matrix and signed weights, verifies the operator
+and seeds, and proves strict interlacing by bounding the signed residues.
+The report includes the matrix, the weights and the exact inequality test.
+
 ### Recovering multipliers from coefficients
 
 Put $g(t)=t^2+3t+1$. The following input has coefficients

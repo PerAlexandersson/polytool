@@ -1308,8 +1308,9 @@ region).  `verify()` replays it.
   [RealRooted](https://github.com/PerAlexandersson/RealRooted) in
   `lean_route` (`halfGrowth`, `sign` for three-term rules, or `LiuWang`) and
   its declarations in `lean_declarations` (both omitted from the JSON for the
-  other checks).  The binomial Eulerian rule (OEIS A046802) is refused: its
-  lag coefficient `(1 - n) x` is positive left of `0` (witness `n = 2`).
+  other checks). This test refuses the binomial Eulerian rule (OEIS A046802)
+  because its lag coefficient `(1 - n) x` is positive left of `0` at `n = 2`.
+  The residue bound below proves it directly.
 - Liu--Wang three-term (L. L. Liu and Y. Wang, Adv. Appl. Math. 38 (2007)
   542-560, Theorem 2.1 and Corollary 2.4): `f(n) P_n = c_1(n, x) P_(n-1) +
   c_2(n, x) P_(n-2)`, optionally with a derivative term `c_d(n, x)
@@ -1515,8 +1516,8 @@ region).  `verify()` replays it.
   parameters. Check the conclusion for the root region, simplicity and
   interlacing available in each case.
 - [Residue bounds](residue-cone.md) (`residue_cone`).
-  `recurrence::check_residue_cone_theorem` checks the startup, derivative
-  coefficient `x(c-kx)` and nonnegative affine delayed terms.
+  `recurrence::check_residue_cone_theorem` checks the startup and the
+  differential operator, including the derivative terms at earlier lags.
   `residue_cone_certificate()` records the method and its evidence.
   `Growing` counts positive roots of one polynomial. `Split` checks
   two simultaneous inequalities using Sturm–Tarski queries.
@@ -1524,6 +1525,10 @@ region).  `verify()` replays it.
   Its index sign certificates appear in the report hypotheses.
   `SignedResidues` gives the parameters of [two coupled recurrences](signed-residues.md)
   and a rational witness for the total variation bound.
+  `AuxiliarySystem` records the [recovered matrix and signed weights](auxiliary-systems.md).
+  `EulerianResidual` and `EulerianLevel` identify [Eulerian differences and binomial Eulerian levels](eulerian-residual.md).
+  `EulerianGeometric` identifies [Eulerian rows with a geometric sum removed](eulerian-geometric.md)
+  and proves simplicity and negativity without an interlacing claim.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and

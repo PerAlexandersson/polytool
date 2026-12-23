@@ -2,6 +2,7 @@
 
 mod affine_coordinates;
 mod auxiliary_interlacing;
+mod auxiliary_system;
 mod basis_map_even_derivative;
 mod basis_map_lifts;
 mod basis_map_published;
@@ -13,6 +14,7 @@ mod catalog_lifts;
 mod common;
 mod degree_pattern;
 mod discovery_fingerprints;
+mod eulerian_residual;
 mod exact_algebra_adapters;
 mod exact_root_regions;
 mod f_polynomial_transform;

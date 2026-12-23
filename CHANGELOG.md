@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `recurrence prove` can recover [several auxiliary polynomials](doc/auxiliary-systems.md)
+  from a single differential recurrence. It allows signed weights and
+  checks the residue inequality exactly, including equality cases.
+  Related arguments prove [A168287 through A168290 and A290448](doc/eulerian-residual.md)
+  and [A176200 and A176204](doc/eulerian-geometric.md). A046802 now has a
+  direct proof of strict interlacing.
+
 - `recurrence prove` now recovers a [coupled differential recurrence](doc/signed-residues.md)
   for A157012 and a [four-state matching recurrence](doc/matching-system.md)
   for A046741, A100898 and A101350. Additional proofs use

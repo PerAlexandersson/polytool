@@ -41,7 +41,7 @@ Neither fitting nor held-out checks prove that identity.
 | Three-term/Favard | Affine preceding-row coefficient and scalar lag-two coefficient, also supported reciprocal coordinates; positive normalized recurrence coefficients and interlacing seeds | Real-rootedness, simple roots and strict interlacing; optional root region |
 | Liu–Wang first order | `P_n = A_n P_(n-1) + V_n P'_(n-1)`; degree, sign, seed and root-location induction | Real-rootedness, negative roots and weak interlacing |
 | Auxiliary interlacing | [Recovered auxiliary family](auxiliary-interlacing.md) with exact seed and operator checks | Real roots. Interlacing, simplicity and root location depend on the family. |
-| Residue bounds | Delayed differential recurrences with affine lag terms and exact startup checks. See [the four criteria](residue-cone.md). | Simple negative roots after removing a common monomial, strict interlacing for growing degrees and coupled recurrences, weak interlacing in the other two cases |
+| Residue bounds | [Delayed differential recurrences](residue-cone.md), [coupled systems](auxiliary-systems.md) and Eulerian rows with a [binomial row](eulerian-residual.md) or a [geometric sum](eulerian-geometric.md) removed | Simple negative roots after removing a common monomial. The interlacing conclusion depends on the family. |
 | Degree pattern (RealRooted `degreePattern`) | `P_n = A_n P'_(n-1) + B_n P_(n-1)` with degree steps `0` or `1` (degree plateaus, for example half growth): `A_n(x) <= 0` on `(-inf, 0]`; the degree law by residue class, positive leading and nonnegative coefficients proved for every index by the `cancel` route of [degree laws](#degree-laws); real-rooted seeds | Real-rootedness with roots in `(-inf, 0]`, or `(-inf, 0)` when the constant terms stay positive; weak interlacing after a row of positive degree; no simplicity claim |
 | f-polynomial transform (RealRooted `fTransform`) | `P_n = c_0 P_(n-1) + c_1 P'_(n-1)` with `c_1` divisible by `1 + x`; `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` with an affine `d_n` read off the rule, `deg P_n <= d_n` for every index; a nonrecursive theorem proves the exactly transported rule of `Q_n` | Real-rootedness, roots in `[-1, u/(1-u)]` when `Q_n` has roots `<= u < 1`; no simplicity or interlacing |
 | Product representation (run last) | No derivatives; exact rows propose ratio relations `D_r(n,x) P_n = N_r(n,x) P_(n-1)` on the classes `r = n mod m`, `m <= 2`; one identity in `Q[n, x]` per class proves them for every index from the rule; `B_r(n) P_n = A_r(n,x) P_(n-k)`, `k <= 2`, `deg A_r <= 2`, follows, and the product theorem proves every class (see [product representations](#product-representations)) | Nonzero real-rooted rows; no interlacing |
@@ -78,6 +78,10 @@ checks index signs and accounts for a possible zero seed. In A108263
 it proves simple nonpositive roots from row 2 and weak interlacing
 from row 3. In A157012 the [signed residue bound](signed-residues.md)
 uses an auxiliary polynomial and a single quadratic inequality.
+With several auxiliary polynomials, the checker recovers a matrix
+from the lag terms, verifies a polynomial identity and tests a cubic
+inequality. For the binomial Eulerian polynomials $F_n$ it proves
+strict interlacing of $mF_n-(m-1)(1+x)^n$ for $m\ge1$.
 Replay checks the entire recurrence and seeds. There is no Lean declaration for this route.
 
 ## Further coefficient ratios

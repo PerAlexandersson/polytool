@@ -4,7 +4,11 @@
 use super::*;
 
 mod alternating;
+mod eulerian;
+mod feasibility;
+mod modal;
 mod signed;
+mod system;
 
 theorem_entry_point! {
 /// Prove real-rootedness and interlacing by the residue inequalities in doc/residue-cone.md.
@@ -14,7 +18,9 @@ theorem_entry_point! {
 /// term to one, including during startup. The alternating degree check
 /// permits rational functions of the output index and a common power of x.
 /// The coupled recurrence check bounds the total variation of the signed
-/// partial fractions of the auxiliary polynomial divided by the normalized row.
+/// partial fractions of one or more auxiliary polynomials divided by the
+/// normalized row. A separate gamma-basis check covers differences of
+/// Eulerian polynomials and binomial powers.
 ///
 /// # Errors
 ///
@@ -35,6 +41,60 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ResidueConeCertificate {
+    /// Recovered system of several auxiliary polynomials, certified by signed residues.
+    AuxiliarySystem {
+        /// Number of constant rows preceding the normalized family.
+        prefix: usize,
+        /// Positive ratio of consecutive normalized leading coefficients.
+        d: String,
+        /// Nonnegative coefficient of -x² in the derivative multiplier.
+        c: String,
+        /// Positive coefficient of x in the derivative multiplier.
+        s: String,
+        /// Square matrix A, indexed by row then column, both zero-based.
+        matrix: Vec<Vec<String>>,
+        /// Weights w, in the same order as the rows of A.
+        weights: Vec<String>,
+    },
+    /// Eulerian polynomial perturbed by a finite geometric sum.
+    EulerianGeometric {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// Nonzero multiplier of the first polynomial.
+        scale: String,
+        /// Nonzero ratio of consecutive multipliers.
+        row_ratio: String,
+        /// Positive scale applied to x.
+        argument_scale: String,
+        /// Multiplier m >= 1 of the Eulerian row.
+        multiplier: String,
+    },
+    /// Gamma polynomial evaluated at a horizontal level in [0,1).
+    EulerianLevel {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// Nonzero multiplier of the first polynomial.
+        scale: String,
+        /// Nonzero ratio of consecutive multipliers.
+        row_ratio: String,
+        /// Positive scale applied to x.
+        argument_scale: String,
+        /// Parameter m >= 1 in the level 1 - 1/m.
+        multiplier: String,
+    },
+    /// Eulerian polynomial with a binomial power subtracted.
+    EulerianResidual {
+        /// Number of initial zero rows before the first nonzero row.
+        prefix: usize,
+        /// Exponent of the subtracted power in the first nonzero row.
+        first_degree: usize,
+        /// Multiplier of the first nonzero Eulerian difference.
+        scale: String,
+        /// Nonzero ratio of consecutive multipliers.
+        row_ratio: String,
+        /// Positive scale applied to x.
+        argument_scale: String,
+    },
     /// Two coupled first-order rules certified by a signed residue bound.
     SignedResidues {
         /// Number of constant rows preceding the normalized family.
@@ -313,6 +373,11 @@ fn recognize(
             if let Some(proof) = signed::recognize(rule, &shape, first, seeds) {
                 return Ok(proof);
             }
+            if let Some(proof) = system::recognize(rule, &shape, first, seeds)
+                .or_else(|| eulerian::recognize(rule, &shape, first, seeds))
+            {
+                return Ok(proof);
+            }
             let Some((cert, hypotheses)) = alternating::recognize(&shape, first, seeds) else {
                 return Err(reason);
             };
@@ -330,8 +395,23 @@ fn recognize(
             admissible_roots, ..
         } => *admissible_roots,
         ResidueConeCertificate::Alternating { .. }
+        | ResidueConeCertificate::AuxiliarySystem { .. }
+        | ResidueConeCertificate::EulerianGeometric { .. }
+        | ResidueConeCertificate::EulerianLevel { .. }
+        | ResidueConeCertificate::EulerianResidual { .. }
         | ResidueConeCertificate::SignedResidues { .. } => unreachable!(),
     };
+    if count == 0 {
+        if let Some(proof) = system::recognize(rule, &shape, first, seeds) {
+            if proof
+                .1
+                .iter()
+                .all(|h| h.status == LiftHypothesisStatus::Verified)
+            {
+                return Ok(proof);
+            }
+        }
+    }
     let normal = format!(
         "x(c-kx)D with c={}, k={}, {} delay(s)",
         params.c,
@@ -371,7 +451,11 @@ fn check(
         Ok(result) => result,
         Err(reason) => return Ok(report.not_applicable(reason)),
     };
+    let geometric = matches!(cert, ResidueConeCertificate::EulerianGeometric { .. });
+    let level = matches!(cert, ResidueConeCertificate::EulerianLevel { .. });
+    let eulerian = matches!(cert, ResidueConeCertificate::EulerianResidual { .. });
     let (power, skip) = match &cert {
+        ResidueConeCertificate::EulerianResidual { prefix, .. } => (1, *prefix),
         ResidueConeCertificate::Alternating {
             common_power,
             zero_seed,
@@ -379,8 +463,11 @@ fn check(
         _ => (0, 0),
     };
     let growing_from = match &cert {
-        ResidueConeCertificate::Growing { .. } => Some(first),
-        ResidueConeCertificate::SignedResidues { prefix, .. } => Some(first + prefix),
+        ResidueConeCertificate::Growing { .. } | ResidueConeCertificate::EulerianLevel { .. } => {
+            Some(first)
+        }
+        ResidueConeCertificate::AuxiliarySystem { prefix, .. }
+        | ResidueConeCertificate::SignedResidues { prefix, .. } => Some(first + prefix),
         _ => None,
     };
     report.normal_form = normal;
@@ -409,7 +496,13 @@ fn check(
     } else {
         String::new()
     };
-    let statement = if let Some(base) = growing_from.filter(|&n| n > first) {
+    let statement = if geometric {
+        format!("Every P_n for n >= {first} has only simple negative roots.")
+    } else if level {
+        format!("Every P_n for n >= {first} has only simple negative roots and strictly interlaces the next row.")
+    } else if eulerian {
+        format!("Every P_n for n >= {start} has a simple zero at zero and all other zeros simple and negative. Consecutive rows strictly interlace after division by x.")
+    } else if let Some(base) = growing_from.filter(|&n| n > first) {
         format!("Every P_n for n >= {first} has only simple negative roots. Rows through index {base} are constant. From P_{base} on, consecutive rows strictly interlace.")
     } else if growing_from.is_some() {
         format!("Every P_n for n >= {first} has n - {first} simple negative roots. Consecutive rows strictly interlace.")
@@ -419,8 +512,8 @@ fn check(
     Ok(report.finish(RealRootednessTheoremConclusion {
         first_index: start,
         zero_residue_classes: None,
-        interlacing_from: Some(growing_from.unwrap_or(start) + 1),
-        interlacing: Some(if growing_from.is_some() {
+        interlacing_from: (!geometric).then_some(growing_from.unwrap_or(start) + 1),
+        interlacing: (!geometric).then_some(if growing_from.is_some() {
             RowInterlacing::Strict
         } else {
             RowInterlacing::Weak

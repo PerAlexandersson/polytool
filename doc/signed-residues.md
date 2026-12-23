@@ -188,6 +188,6 @@ Then $(B_{j-1})_\ell=P_{j-1-\ell}$, with $P_i=1$ for $i\le0$.
 Taking $s=t=1$ proves strict interlacing after subtracting **any**
 nonnegative combination of these older rows with total weight
 $h\le3/8$, provided the constant coefficient in $R_j$ is $1+h$.
-The bound is uniform in the delays. The Rust checker currently
-recovers a single auxiliary polynomial and uses the sharper scalar
-bound above.
+The bound is uniform in the delays. For one auxiliary polynomial the
+Rust checker uses the sharper scalar bound above. For several it
+[recovers a matrix and allows signed weights](auxiliary-systems.md).

@@ -184,6 +184,13 @@ The two lag terms determine a [coupled recurrence](doc/signed-residues.md).
 The report gives the parameters, the bound on signed residues and
 the pair of rows where strict interlacing starts.
 
+The checker can also recover [several auxiliary polynomials](doc/auxiliary-systems.md#an-example-with-two-hidden-polynomials).
+In the example, adaptive search fits nine rows of a single sequence
+and checks 23 more. The proof reconstructs two hidden updates with
+multipliers $1/2$ and $-1/2$ and proves strict interlacing in every degree.
+Related residue arguments give [Eulerian rows with a binomial row removed](doc/eulerian-residual.md)
+and [Eulerian rows with a geometric sum removed](doc/eulerian-geometric.md).
+
 The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
 [auxiliary sequences](doc/auxiliary-interlacing.md) and
 [recovering coefficient ratios](doc/jacobi-products.md#recovering-two-polynomial-factors).

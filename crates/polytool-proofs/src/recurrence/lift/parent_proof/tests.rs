@@ -127,13 +127,23 @@ mod catalog_flag_tests {
         assert!(catalog_attempts(&proof).is_empty());
     }
 
+    #[test]
+    fn binomial_eulerian_parent_has_an_unconditional_residue_proof() {
+        let (rule, seeds, first_index) = catalog_parent("A046802");
+        let proof = prove(&rule, &seeds, first_index);
+        assert_eq!(proof.status, VeroneseParentProofStatus::Proved);
+        assert_eq!(proof.route, Some(VeroneseParentProofRoute::ResidueCone));
+        assert!(proof.conditional_on.is_empty());
+        assert!(catalog_attempts(&proof).is_empty());
+    }
+
     /// The flag gives real-rootedness only: a flagged parent that no route
     /// proves and whose rows are not shown one-signed by the weight test
-    /// (A046802) stays open.
+    /// (A030524) stays open.
     #[test]
     fn a_flagged_parent_without_a_one_sign_proof_stays_open() {
-        let (rule, seeds, first_index) = catalog_parent("A046802");
-        assert!(crate::oeis::by_id("A046802")
+        let (rule, seeds, first_index) = catalog_parent("A030524");
+        assert!(crate::oeis::by_id("A030524")
             .unwrap()
             .real_rootedness()
             .is_some());

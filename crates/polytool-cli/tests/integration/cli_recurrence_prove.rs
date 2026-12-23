@@ -110,6 +110,9 @@ fn explanation_preserves_the_path_from_the_supplied_record() {
             "signed binomial sum with d = 1",
         ),
         ("A157012", "ResidueCone: Proved", "u = 7/8"),
+        ("A290448", "ResidueCone: Proved", "zero prefix 2"),
+        ("A168287", "ResidueCone: Proved", "m = 2"),
+        ("A176204", "ResidueCone: Proved", "endpoint_residue_bound"),
         (
             "A390725",
             "HypergeometricRow: Proved",
@@ -709,4 +712,47 @@ fn budget_stop_is_inconclusive_replayable_and_can_be_overridden() {
     assert_eq!(explicit["status"], limited["status"]);
     assert!(explicit["bkw_budget_stop"].is_null());
     assert!(explicit["bkw_refutation"].is_null());
+}
+
+#[test]
+fn adaptive_search_recovers_hidden_polynomials_and_verifies_the_proof() {
+    // Only the visible p_j are supplied. B and C update by (B+p)/2
+    // and (3p-C)/2 respectively. See doc/auxiliary-systems.md.
+    let rows = r"1
+1 1
+1 7 1
+1 77/2 22 1
+1 795/4 292 55 1
+1 8075/8 12563/4 2963/2 124 1
+1 81675/16 60583/2 115543/4 6181 265 1
+1 825259/32 4386687/16 3758983/8 808551/4 46097/2 550 1
+1 8336531/64 19080947/8 109219309/16 10364457/2 4802027/4 80146 1123 1
+1 84208515/128 1294242235/64 2943459227/32 1817628763/16 370647603/8 25620883/4 532535/2 2272 1
+1 850591611/256 5393723271/32 75291091223/64 4473292099/2 23516934689/16 719597105/2 126982383/4 857875 4573 1
+1 8591815515/512 355535821423/256 1855379137939/128 2609585763107/64 1301277858995/32 256286784875/16 20234185559/8 597153071/4 5412485/2 9178 1
+1 86785769411/1024 1453349904485/128 44495027889413/256 5618241095101/8 65163469847643/64 4841479322765/8 2468741886621/16 33056574067/2 2702545555/4 8412424 18391 1
+";
+    let fit = run(
+        &["recurrence", "find", "--first-index", "0", "--json"],
+        rows,
+    );
+    assert!(fit.status.success(), "{fit:?}");
+    let rule = String::from_utf8(fit.stdout).unwrap();
+    let result = run(&["recurrence", "prove", "--explain"], &rule);
+    assert!(result.status.success(), "{result:?}");
+    let text = String::from_utf8(result.stdout).unwrap();
+    for phrase in [
+        "2 auxiliary polynomials",
+        "ResidueCone: Proved",
+        "matrix_residue_bound",
+        "RHS-LHS=",
+    ] {
+        assert!(text.contains(phrase), "{text}");
+    }
+    let json = run(&["recurrence", "prove", "--json"], &rule);
+    assert!(json.status.success());
+    let saved = String::from_utf8(json.stdout).unwrap();
+    assert!(run(&["recurrence", "prove", "--verify"], &saved)
+        .status
+        .success());
 }
