@@ -6,9 +6,12 @@
   for rational parameters, including a streaming integer generator.
   The lag-two theorem report recognizes the standard seeds and can
   explain [nonreal zeros](doc/negative-euler-threshold.md) for
-  $0<m\le1.7454219730979334078652998$ or
-  [strict gamma positivity](doc/negative-euler-gamma.md) for $m\ge3$.
-  The four catalog real-rootedness questions remain open.
+  $0<m\le1.7454219730979334078652998$,
+  [strict ultra-log-concavity](doc/negative-euler-edge.md) for $m\ge1$
+  or [strict gamma positivity](doc/negative-euler-gamma.md) for $m\ge3/2+\sqrt2$.
+  The new `negative_lag_euler_interlacing_bound` certifies
+  [interlacing at each end](doc/negative-euler-finite.md) from a single
+  row onward. The four catalog real-rootedness questions remain open.
 
 - `recurrence prove` recognizes [nine more auxiliary families](doc/auxiliary-interlacing.md),
   including [Schröder paths](doc/schroeder-narayana.md), [Stirling diagonals](doc/diagonal-stirling.md)

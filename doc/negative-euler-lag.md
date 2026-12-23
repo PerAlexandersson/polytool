@@ -7,22 +7,27 @@ $$
  A_n=(x+y)A_{n-1}+mxy(\partial_x+\partial_y)A_{n-1}
       -mxyD_xD_yA_{n-2},\qquad A_0=1,\quad A_1=x+y.
 $$
-For these four parameters real-rootedness remains open. There are
-two results for the same recurrence with a real parameter.
+For these four parameters real-rootedness of all rows remains open.
+The following results use the prescribed initial rows.
 
-- Below the [critical value](negative-euler-threshold.md)
-  $m_c=1.7454219730979334078652998\ldots$, every fixed $m\ge1$
-  gives a positive proportion of nonreal zeros in all sufficiently
-  large rows. The [growth law](negative-euler-convergence.md) and its
-  [boundary case](negative-euler-one.md) use the positive recurrence
-  below. At and above $m_c$ the [limiting moments](negative-euler-moments.md)
-  admit a positive measure.
-- For $m\ge3$, [strict gamma positivity](negative-euler-gamma.md)
-  holds in all degrees, coefficientwise in $m-3$. This includes
-  A157154 through A157156.
+| Parameter range | Conclusion |
+|---|---|
+| $m\ge1$ | [Strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice) in every degree. |
+| $m>1$ | For $c<1/(\sqrt2\,\pi)$ the first $\lfloor c\sqrt{n\log n}\rfloor$ zeros at each end are [real, simple and strictly interlacing](negative-euler-edge.md) for all sufficiently large $n$. |
+| $m\ge3/2+\sqrt2$ | [Strict gamma positivity](negative-euler-gamma.md) in all degrees. An [obstruction at $m=2$](negative-euler-obstruction.md) explains the limit of this induction. |
+| $m\ge3$ | The [empirical distribution of zeros](negative-euler-distribution.md) converges to an explicit probability measure on the negative axis. |
+| $1\le m<m_c$ | A positive fraction of zeros stay in a compact set disjoint from the real line. The [critical value](negative-euler-threshold.md) is $m_c=1.7454219730979334078652998\ldots$. |
 
-The [Rust generator](library.md#eulerian-rows-with-negative-lag)
-takes an arbitrary rational parameter.
+For rational $m$ the [Rust API](library.md#eulerian-rows-with-negative-lag)
+generates exact rows and gives an [exterior bound from a single row](negative-euler-finite.md).
+From degree 460 onward, this certifies 16 zeros at each end for
+A157153 and 17 at each end for A157154 through A157156.
+
+The [growth law](negative-euler-convergence.md) and its
+[boundary case](negative-euler-one.md) use the positive recurrence
+below. At and above $m_c$ the [limiting moments](negative-euler-moments.md)
+admit a positive measure. At $m=2$, the [spectral bound](negative-euler-distribution.md#failure-of-the-bound-at-two)
+used to prove convergence for $m\ge3$ fails.
 
 ## A positive recurrence
 

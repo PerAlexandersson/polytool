@@ -481,18 +481,17 @@ fn negative_lag_obstructions_require_the_full_operator_and_every_seed() {
         (q(1) / q(2), "row 6"),
         (q(1), "row 8"),
         (lower, "positive fraction"),
-        (upper, ""),
-        (q(2), ""),
+        (upper, "strictly ultra-log-concave"),
+        (q(2), "strictly ultra-log-concave"),
+        (q(29142) / q(10000), "strictly ultra-log-concave"),
+        (q(29143) / q(10000), "strictly gamma-positive"),
         (q(3), "strictly gamma-positive"),
     ] {
         let message = evidence(
             &polytool::sequences::negative_lag_euler_recurrence(&m),
             &seeds(),
         );
-        assert_eq!(
-            message.contains("negative Eulerian lag"),
-            !expected.is_empty()
-        );
+        assert!(message.contains("negative Eulerian lag"));
         assert!(message.contains(expected), "{message}");
     }
 }

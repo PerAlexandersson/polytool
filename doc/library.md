@@ -921,6 +921,21 @@ assert!(!is_real_rooted_bigint_coeffs(&row));
 The positive scaling preserves the zeros. Use the unscaled rule
 and seeds together for theorem discovery.
 
+For `m >= 1`, `sequences::negative_lag_euler_interlacing_bound(&m, n)`
+uses the integer coefficients of row `n` to certify a number of
+simple negative roots at **each end** of all rows from that degree on.
+These zeros strictly interlace between consecutive rows.
+The [proof](negative-euler-finite.md) bounds all subsequent changes
+in the ratios. A zero bound is inconclusive. The function returns
+`None` if `m < 1` or the row length overflows.
+
+```rust
+use polytool::{BigRational, sequences::negative_lag_euler_interlacing_bound};
+
+let m = BigRational::from_integer(2.into());
+assert_eq!(negative_lag_euler_interlacing_bound(&m, 460), Some(16));
+```
+
 ## Lazy rows
 
 Recurrence-based generation can be consumed one polynomial at a time, without
@@ -1583,7 +1598,8 @@ region).  `verify()` replays it.
   A157637. Negative lag corrections (A157152–A157156) fail `c >= 0`;
   A157152 already has a non-real-rooted row at index 8, while the other
   negative-sign families remain open. For matching negative-lag seeds the
-  failed sign check may also explain a [parameter obstruction](negative-euler-threshold.md)
+  failed sign check may also explain a [parameter obstruction](negative-euler-threshold.md),
+  [strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice)
   or [strict gamma positivity](negative-euler-gamma.md).
   Discovery records this route only
   when its operator form matches; it follows the existing routes to retain

@@ -128,6 +128,43 @@ pub fn negative_lag_euler_scaled_rows_iter(m: &BigRational) -> impl Iterator<Ite
     })
 }
 
+/// A certified number of strictly interlacing zeros at **each** end of every
+/// pair of consecutive negative-lag Euler rows starting at `first_degree`.
+///
+/// For `m >= 1`, returns `Some(j)`. In each degree `n >= first_degree` the
+/// `j` zeros nearest zero are simple and negative. Their moduli in rows
+/// `n + 1` and `n` alternate strictly, starting with the smaller one in
+/// row `n + 1`. The reciprocal zeros satisfy the reversed inequalities.
+/// Zero is an inconclusive bound. There is no claim about the middle zeros.
+/// Returns `None` if `m < 1` or the row length would overflow `usize`.
+///
+/// This uses exact coefficient ratios in one row and a uniform bound on
+/// their subsequent changes. See `doc/negative-euler-finite.md` for the
+/// induction, the circle estimates and the proof of strict interlacing.
+///
+/// ```
+/// use polytool::{BigRational, sequences::negative_lag_euler_interlacing_bound};
+/// let m = BigRational::from_integer(2.into());
+/// assert_eq!(negative_lag_euler_interlacing_bound(&m, 100), Some(7));
+/// ```
+pub fn negative_lag_euler_interlacing_bound(m: &BigRational, first_degree: usize) -> Option<usize> {
+    if m < &BigRational::one() || first_degree == usize::MAX {
+        return None;
+    }
+    let row = negative_lag_euler_scaled_rows_iter(m).nth(first_degree)?;
+    let threshold = (m.numer() * first_degree + m.denom() * 2u8) * 256u16;
+    // The common row scale cancels from both inequalities. The first
+    // ratio test also covers j = 1 by strict log-concavity.
+    let count = row
+        .windows(3)
+        .take_while(|triple| {
+            let (a, b, c) = (&triple[0], &triple[1], &triple[2]);
+            c * m.numer() >= b * &threshold && b * b * 2u8 >= a * c * 9u8
+        })
+        .count();
+    Some(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +200,23 @@ mod tests {
                 scale *= m.denom();
             }
         }
+    }
+
+    #[test]
+    fn interlacing_at_both_ends() {
+        let bound = |a: i32, b: i32, n| {
+            negative_lag_euler_interlacing_bound(&BigRational::new(a.into(), b.into()), n)
+        };
+        assert_eq!(bound(1, 2, 100), None);
+        assert_eq!(bound(2, 1, usize::MAX), None);
+        for n in 0..=3 {
+            assert_eq!(bound(2, 1, n), Some(0));
+        }
+        // Even m = 1, which has nonreal zeros, admits an exterior bound.
+        assert_eq!(bound(1, 1, 30), Some(1));
+        assert_eq!(bound(2, 1, 30), Some(2));
+        assert_eq!(bound(3, 1, 60), Some(5));
+        assert_eq!(bound(3, 2, 100), Some(7));
     }
 
     #[test]

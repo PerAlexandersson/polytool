@@ -72,8 +72,8 @@ mod negative_euler;
 pub mod schur;
 
 pub use negative_euler::{
-    negative_lag_euler_recurrence, negative_lag_euler_scaled_rows,
-    negative_lag_euler_scaled_rows_iter,
+    negative_lag_euler_interlacing_bound, negative_lag_euler_recurrence,
+    negative_lag_euler_scaled_rows, negative_lag_euler_scaled_rows_iter,
 };
 
 /// The six standard sequences that the front ends offer by name (the CLI

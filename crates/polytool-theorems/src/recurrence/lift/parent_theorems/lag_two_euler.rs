@@ -361,16 +361,18 @@ fn negative_lag_evidence(
         BigInt::from(17_454_219_730_979_334_078_652_998_u128),
         BigInt::from(10_u128.pow(25)),
     );
+    // Test m >= 3/2 + sqrt(2) by clearing the denominator before squaring.
+    let gap = parameter.numer() * 2u8 - parameter.denom() * 3u8;
     let result = if parameter < &Q::one() {
         "row 6 (counting from zero) has nonreal zeros"
     } else if parameter.is_one() {
         "row 8 (counting from zero) has nonreal zeros and a positive fraction of zeros are nonreal in every sufficiently large row"
     } else if parameter <= &lower {
         "all sufficiently large rows have a positive fraction of nonreal zeros by the limiting moment obstruction"
-    } else if parameter >= &Q::from_integer(3.into()) {
+    } else if gap.is_positive() && gap.pow(2) >= parameter.denom().pow(2) * 8u8 {
         "all rows are strictly gamma-positive, which leaves real-rootedness undecided"
     } else {
-        return None;
+        "all rows are strictly ultra-log-concave, which leaves real-rootedness undecided"
     };
     Some(format!(
         ". For the negative Eulerian lag with b = -c = {} and these seeds, {result}.",

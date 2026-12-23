@@ -1173,7 +1173,9 @@ of A157154. The real-rootedness status stays `not_proved`.
 polytool oeis info A157154 --json | jq .recurrence_data | polytool recurrence prove --json
 ```
 
-The same check recognizes [parameters that force nonreal zeros](negative-euler-threshold.md)
+For A157153 the same hypothesis reports
+[strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice).
+The check also recognizes [parameters that force nonreal zeros](negative-euler-threshold.md)
 when the exact recurrence and initial rows match.
 
 The index-section lift (theorem `index_section_lift`) is recorded only when the

@@ -29,7 +29,7 @@ The proof gives a necessary condition on positive parameters.
 Whether every row is real-rooted for $m\ge m_c$
 remains open, including the four catalog cases. For $m\ge m_c$ the
 [limiting moment test](negative-euler-moments.md) is satisfied.
-For $m\ge3$ there is also a [gamma positivity theorem](negative-euler-gamma.md)
+For $m\ge3/2+\sqrt2$ there is also a [gamma positivity theorem](negative-euler-gamma.md)
 valid at every degree.
 
 ## The obstruction from a subsequence of rows

@@ -92,7 +92,9 @@ interlacing bound fails to propagate for general seeds. The four
 catalog cases remain undecided here. For these seeds there is a
 [parameter bound](negative-euler-threshold.md) below which some
 rows have nonreal zeros and a [gamma positivity result](negative-euler-gamma.md)
-for $m\ge3$. For [restricted set partitions](restricted-stirling.md)
+for $m\ge3/2+\sqrt2$. The [exterior interlacing argument](negative-euler-edge.md)
+also proves strict ultra-log-concavity for every $m\ge1$.
+For [restricted set partitions](restricted-stirling.md)
 with block size at most five, a nonreal pair first appears at $n=718$.
 This counterexample is checked separately from proof discovery.
 
@@ -374,7 +376,8 @@ their proof priority. It proves A157147–A157151 (`a=1`, `b=m>=1`, `c=m`)
 and A157637 (`c=n/2`). A negative lag correction fails `c>=0`: it does
 not prove A157152 (row 8 is not real-rooted) or the open A157153–A157156.
 For the [prescribed seeds](negative-euler-lag.md), the failed sign
-hypothesis can still report a separate obstruction or gamma positivity.
+hypothesis can still report an obstruction, strict ultra-log-concavity
+or strict gamma positivity.
 The checker requires an identity of rational functions, a nonsingular
 rule range and agreement of every supplied seed. The parameter
 is the constant value of `b`, with `a=1` and `c=-b`.
