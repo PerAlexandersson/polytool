@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `recurrence prove` recognizes [nine more auxiliary families](doc/auxiliary-interlacing.md),
+  including [Schröder paths](doc/schroeder-narayana.md), [Stirling diagonals](doc/diagonal-stirling.md)
+  and [two weights on binomial cubes](doc/binomial-cube.md). This adds proofs
+  for 13 catalog recurrences, including the constant tail of A184366.
+- A [separate exact check](doc/restricted-stirling.md) shows that the
+  partition polynomial with blocks of size at most five first has a
+  nonreal pair at order 718. A degree-30 polynomial certifies failure
+  at every later order and a positive limiting lower bound on the
+  proportion of nonreal zeros.
+
 - `recurrence prove` can recover [several auxiliary polynomials](doc/auxiliary-systems.md)
   from a single differential recurrence. It allows signed weights and
   checks the residue inequality exactly, including equality cases.

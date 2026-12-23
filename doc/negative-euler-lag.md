@@ -1,0 +1,69 @@
+# A negative lag in the Eulerian recurrence
+
+For A157153 through A157156 take $m=2,3,4,5$, respectively.
+Write $P_n(x)=A_n(x,1)$, where $A_n$ is homogeneous of degree $n$.
+With $D_x=1+x\partial_x$ and $D_y=1+y\partial_y$, the rule is
+$$
+ A_n=(x+y)A_{n-1}+mxy(\partial_x+\partial_y)A_{n-1}
+      -mxyD_xD_yA_{n-2},\qquad A_0=1,\quad A_1=x+y.
+$$
+The question of real-rootedness for these seeds remains open here.
+
+## A positive recurrence
+
+Set $B_0=1$. For $n\ge1$ compute
+$$
+\begin{aligned}
+ B_n&=xA_{n-1}+(m-1)xy\partial_x A_{n-1}+mxy\partial_y B_{n-1},\\
+ A_n&=B_n+yD_x A_{n-1}.
+\end{aligned}
+$$
+Substituting $B_{n-1}=A_{n-1}-yD_x A_{n-2}$ gives the original rule.
+This proves coefficient nonnegativity for every real $m\ge1$.
+
+## What one interlacing step requires
+
+Set $z=(1+x)/(1-x)$ and $q_n(z)=P_n(x)/(1-x)^n$. Put
+$$
+ L_d=(z^2-1)\partial_z-dz,\qquad C_d=((d+2)^2-L_d^2)/4.
+$$
+On degree $d$ homogeneous rows, $D_x,D_y$ become $(d+2\pm L_d)/2$.
+Thus
+$$
+ q_{n+1}=zq_n+\frac m2(z^2-1)\left(q'_n-\tfrac12 C_{n-1}q_{n-1}\right).
+$$
+Suppose $q_n$ has $n$ simple zeros in $(-1,1)$ and the rows satisfy
+$q_j(1)=1$, $q_j(-1)=(-1)^j$. For $m>0$ the next row has one
+zero in each gap, including the two end gaps, exactly when
+$$
+ \rho_r=\frac{(C_{n-1}q_{n-1})(r)}{q_n'(r)}<2
+ \qquad(q_n(r)=0).
+$$
+Indeed, the signs of $q_{n+1}$ and $q_n'$ must be opposite at each
+$r$. These signs and the endpoint values also suffice by degree.
+
+## The bound need not propagate
+
+Take $m=2$ and start at indices 5 and 6 with the coefficient vectors
+$$
+ (1,121,2566,2566,121,1),\qquad
+ (1,364,22759,250712,22759,364,1).
+$$
+These have the same constant and linear terms as the catalog rows.
+Their transforms
+$$
+ q_5=z(7z^2-6)(24z^2-23),\qquad
+ q_6=(4z^2-3)(16z^2-15)(145z^2-143)/2
+$$
+strictly interlace. At the three pairs of roots of $q_6$, in the
+displayed factor order, substitution gives
+$\rho_r=579/4384,917/14464,45122/2244745$.
+Hence $q_6,q_7$ strictly interlace as well. Yet at $r=0$ for $q_7$
+the ratio is $69528/32449>2$. Direct iteration gives
+$$
+ P_8(-1)=2^8 q_8(0)=-444480.
+$$
+The eighth row is monic and reciprocal with positive coefficients.
+If all roots were real, grouping them into negative reciprocal pairs
+would give four nonpositive quadratic factors at $-1$, a contradiction.
+For comparison, the actual A157153 seeds give $P_8(-1)=25792$.

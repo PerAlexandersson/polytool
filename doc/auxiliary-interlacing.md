@@ -17,6 +17,16 @@ the recurrence and seeds. The examples below illustrate each method.
 | A046741, A100898, A101350 | [Matching polynomials with two distinguished vertices](matching-system.md) | Simple negative roots. Consecutive rows interlace for the two one-vertex extensions. |
 | A119307 | [Gamma expansion using Fibonacci and Pascal rows](gamma-identity.md) | Simple negative roots and strict interlacing |
 | A176331 | [Signed binomial sum compared with Legendre polynomials](signed-binomial.md) | Simple negative roots |
+| A101919, A101920, A257142 | [Narayana transforms and Schröder paths](schroeder-narayana.md) | Simple negative roots. Strict interlacing for A257142. |
+| A104416 | [Diagonals of the Stirling triangle](diagonal-stirling.md) | Nonnegative roots and weak interlacing |
+| A110319 | [RNA rows and a common coefficient multiplier](rna.md) | Weak interlacing and simple negative roots away from zero |
+| A132014 | [A differential operator on monomials](finite-symbol.md) | Nonnegative roots and weak interlacing |
+| A136716 | [Alternating Eulerian steps](parity-euler.md) | Weak interlacing and simple negative roots away from zero |
+| A173882, A174148 | [Two weights on binomial cubes](binomial-cube.md) | Negative roots in both cases. Weak interlacing for A173882. |
+| A177970 | [Even binomial sections with a geometric sum removed](perturbed-cosine.md) | Simple negative roots and strict interlacing |
+| A184366 | [Constant rows with one exceptional zero](finite-symbol.md#constant-rows-with-an-exceptional-zero) | Nonzero constants only after skipping the initial segment through the zero row |
+| A187660 | [Alternating combinations of adjacent Chebyshev polynomials](periodic-chebyshev.md) | Simple real roots |
+| A319251 | [Differences of Narayana polynomials](narayana-difference.md) | Simple negative roots and strict interlacing |
 
 ## Motzkin paths with different weights at height zero
 

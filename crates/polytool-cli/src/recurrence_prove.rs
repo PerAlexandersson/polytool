@@ -148,6 +148,33 @@ fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String>
     };
     if let Some(cert) = attempt.auxiliary_interlacing_certificate() {
         return Some(match cert {
+            Aux::ParityEuler { first_order, parameter, scale, argument_scale, row_ratio } => format!(
+                "a = {parameter}, first order {first_order}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::SchroederNarayana { family, first_order, alpha, scale, argument_scale, row_ratio } => format!(
+                "family {family}, alpha = {alpha}, first order {first_order}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::BinomialCube { first_degree, beta, endpoints, scale, argument_scale, row_ratio } => format!(
+                "beta = {beta}, endpoint correction = {endpoints}, first degree {first_degree}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::PeriodicChebyshev { first_degree, scale, origin, beta, correction, row_ratio } => format!(
+                "first degree {first_degree}, scales {scale:?}, origin {origin}, beta = {beta}, corrections {correction:?}, two-step ratio {row_ratio}"
+            ),
+            Aux::Rna { first_order, scale, argument_scale, row_ratio } => format!(
+                "first order {first_order}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::FiniteSymbol { first_order, scalar, coefficients, row_ratio } => format!(
+                "first order {first_order}, scalar = {scalar}, u = {coefficients:?}, ratio {row_ratio}"
+            ),
+            Aux::NarayanaDifference { first_degree, multiplier, scale, argument_scale, row_ratio } => format!(
+                "a = {multiplier}, first degree {first_degree}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::PerturbedCosine { first_degree, intercept, slope, scale, argument_scale, row_ratio } => format!(
+                "intercept {intercept}, slope {slope}, first degree {first_degree}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
+            Aux::DiagonalStirling { first_degree, parameter, scale, argument_scale, row_ratio } => format!(
+                "b = {parameter}, first degree {first_degree}, scale {scale}, argument scale {argument_scale}, ratio {row_ratio}"
+            ),
             Aux::Matchings { initial_mask, new_vertices, edge_mask, terminals, weight, scale } => format!(
                 "initial mask {initial_mask}, add {new_vertices}, edge mask {edge_mask}, retain {terminals:?}, edge weight {weight}, scale {scale}"
             ),

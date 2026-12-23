@@ -959,6 +959,31 @@ The [symbolic identity](jacobi-products.md#recovering-higher-binomial-powers-fro
 then proves the recurrence for the formula in every degree. Its
 hypothesis in the proof report is `binomial_power_identity`.
 
+### Two weights on binomial cubes
+
+The rows of A173882 have coefficients $C_n/(C_k C_{n-k})$, with
+$C_0=1$ and $C_j=(j-1)!j!(j+1)!/2$ for $j>0$. Try fitting them
+without supplying the coefficient formula to the finder.
+
+```sh
+polytool oeis generate A173882 --count 32 --format rows > rows.txt
+polytool recurrence find --first-index 0 --json --max-recurrence-length 6 \
+    --max-variable-degree 3 --max-index-degree 2 --max-derivative-order 1 \
+    --max-denominator-index-degree 2 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 5 < rows.txt > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+The adaptive search fits 20 rows and checks the other 12. In the proof,
+`binomial_cube_identity` checks the interior coefficients as a polynomial
+identity in $n,k$ after clearing denominators. It also checks the two
+ends of each row. The `endpoint_convolution` argument proves negative
+zeros and weak interlacing. The [same coefficient model](binomial-cube.md)
+with a different weight gives A174148. That proof uses diagonal
+multipliers and makes no interlacing claim.
+
 ### Recovering a second polynomial
 
 Here the rows are generated from two polynomials $P_n,B_n$. Only $P_n$

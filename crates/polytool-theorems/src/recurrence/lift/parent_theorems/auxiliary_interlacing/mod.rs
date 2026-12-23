@@ -3,13 +3,22 @@
 
 use super::*;
 
+mod binomial_cube;
+mod diagonal_stirling;
+mod finite_symbol;
 mod gamma;
 mod hermite;
 mod matchings;
+mod narayana_difference;
+mod parity_euler;
+mod periodic_chebyshev;
 mod perturbed;
+mod perturbed_cosine;
 mod primitive;
 mod quadratic;
 mod rational;
+mod rna;
+mod schroeder;
 mod substitution;
 
 theorem_entry_point! {
@@ -44,6 +53,127 @@ pub(super) const ROUTE: RoutePolicy = RoutePolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "method", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuxiliaryInterlacingCertificate {
+    /// Signed diagonals of a rising factorial triangle.
+    DiagonalStirling {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// First factor b in the rising factorial.
+        parameter: String,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// A weighted difference of even binomial sections and geometric sums.
+    PerturbedCosine {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// Constant term of the affine weight.
+        intercept: String,
+        /// Slope of the affine weight.
+        slope: String,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// A weighted difference of successive Narayana polynomials.
+    NarayanaDifference {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// Positive multiplier of the higher Narayana polynomial.
+        multiplier: String,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// Apply a fixed polynomial in the derivative to monomials, or evaluate at one.
+    FiniteSymbol {
+        /// Order of the first normalized row.
+        first_order: usize,
+        /// Evaluate the image at one.
+        scalar: bool,
+        /// Coefficients in the divided power basis, in ascending order.
+        coefficients: Vec<String>,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// RNA rows from two Fibonacci coefficient arrays.
+    Rna {
+        /// Order of the first normalized row.
+        first_order: usize,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// Two combinations of consecutive scaled Chebyshev polynomials.
+    PeriodicChebyshev {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// One scalar for each parity, starting with the first row.
+        scale: [String; 2],
+        /// Translation of the argument.
+        origin: String,
+        /// Positive coefficient in the monic Chebyshev recurrence.
+        beta: String,
+        /// Multipliers of the preceding polynomial, in parity order.
+        correction: [String; 2],
+        /// Multiplier of each two-step shift.
+        row_ratio: String,
+    },
+    /// Binomial cubes with a quadratic weight or a correction at the endpoints.
+    BinomialCube {
+        /// Degree of the first polynomial.
+        first_degree: usize,
+        /// Weight of the quadratic term.
+        beta: String,
+        /// Replace the endpoints by one instead of adding the base row.
+        endpoints: bool,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// Schroeder rows and differences of sums of Narayana rows.
+    SchroederNarayana {
+        /// One of P, Q or G as in doc/schroeder-narayana.md.
+        family: String,
+        /// Order of the first normalized row.
+        first_order: usize,
+        /// Added constant for P and Q, zero for G.
+        alpha: String,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
+    /// Eulerian recurrence with different even and odd steps.
+    ParityEuler {
+        /// Order of the first normalized row.
+        first_order: usize,
+        /// Shift a of the odd step, in (0,1].
+        parameter: String,
+        /// Multiplier of the first row.
+        scale: String,
+        /// Positive scale of x.
+        argument_scale: String,
+        /// Geometric ratio between row multipliers.
+        row_ratio: String,
+    },
     /// Weighted matching polynomials with two distinguished terminals.
     Matchings {
         /// Bits 0 and 1 mark the initial isolated vertices.
@@ -206,6 +336,18 @@ fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Option<Proof>
             }
         }
     }
+    if let Some(proof) = binomial_cube::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
+    if let Some(proof) = periodic_chebyshev::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
+    if let Some(proof) = perturbed_cosine::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
+    if let Some(proof) = diagonal_stirling::recognize(&shape, rule, first, seeds) {
+        return Some(proof);
+    }
     if let Some(proof) = rational::recognize(&shape, rule, first, seeds) {
         return Some(proof);
     }
@@ -227,6 +369,11 @@ fn recognize(rule: &Recurrence, first: usize, seeds: &[Vec<Q>]) -> Option<Proof>
         .or_else(|| quadratic::recognize(&shape, rule, first, seeds))
         .or_else(|| perturbed::recognize(&shape, rule, first, seeds))
         .or_else(|| gamma::recognize(&shape, rule, first, seeds))
+        .or_else(|| narayana_difference::recognize(&shape, rule, first, seeds))
+        .or_else(|| finite_symbol::recognize(&shape, rule, first, seeds))
+        .or_else(|| rna::recognize(&shape, rule, first, seeds))
+        .or_else(|| schroeder::recognize(&shape, rule, first, seeds))
+        .or_else(|| parity_euler::recognize(&shape, rule, first, seeds))
 }
 
 pub(super) fn verify_certificate_in_report(

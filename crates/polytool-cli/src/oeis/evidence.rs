@@ -142,7 +142,7 @@ pub(crate) fn cmd_oeis_evidence(args: &[String]) {
         fail::<()>("oeis evidence needs --count <n> with n at least 1".to_string());
         return;
     };
-    if all == !ids.is_empty() {
+    if all != ids.is_empty() {
         fail::<()>("oeis evidence needs A-numbers (or --ids-file), or --all, not both".to_string());
     }
     let as_of = as_of.unwrap_or_else(today);

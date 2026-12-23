@@ -114,6 +114,49 @@ fn explanation_preserves_the_path_from_the_supplied_record() {
         ("A168287", "ResidueCone: Proved", "m = 2"),
         ("A176204", "ResidueCone: Proved", "endpoint_residue_bound"),
         (
+            "A101919",
+            "AuxiliaryInterlacing: Proved",
+            "chebyshev_extrema",
+        ),
+        (
+            "A173882",
+            "AuxiliaryInterlacing: Proved",
+            "endpoint_convolution",
+        ),
+        (
+            "A174148",
+            "AuxiliaryInterlacing: Proved",
+            "diagonal_weights",
+        ),
+        ("A319251", "AuxiliaryInterlacing: Proved", "narayana_turan"),
+        (
+            "A104416",
+            "AuxiliaryInterlacing: Proved",
+            "laguerre_multiplier",
+        ),
+        ("A177970", "AuxiliaryInterlacing: Proved", "cosine_extrema"),
+        (
+            "A110319",
+            "AuxiliaryInterlacing: Proved",
+            "fibonacci_interlacing",
+        ),
+        (
+            "A132014",
+            "AuxiliaryInterlacing: Proved",
+            "real_rooted_symbol",
+        ),
+        (
+            "A184366",
+            "AuxiliaryInterlacing: Proved",
+            "scalar_tail_nonzero",
+        ),
+        ("A136716", "AuxiliaryInterlacing: Proved", "parity_euler"),
+        (
+            "A187660",
+            "AuxiliaryInterlacing: Proved",
+            "periodic_chebyshev",
+        ),
+        (
             "A390725",
             "HypergeometricRow: Proved",
             "Jensen product with a=2, b=2",
@@ -667,7 +710,15 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
 fn budget_stop_is_inconclusive_replayable_and_can_be_overridden() {
     let entry = run(&["oeis", "info", "A177970", "--json"], "");
     let entry: serde_json::Value = serde_json::from_slice(&entry.stdout).unwrap();
-    let input = entry["recurrence_data"].to_string();
+    // The original A177970 now has a direct proof. Its lag polynomial
+    // contains 1-L, so adding 1/2 to every row keeps the same recurrence
+    // and exercises the BKW budget path with a different set of seeds.
+    let mut record = entry["recurrence_data"].clone();
+    for row in record["initial_polynomials"].as_array_mut().unwrap() {
+        assert_eq!(row[0], "1");
+        row[0] = "3/2".into();
+    }
+    let input = record.to_string();
     let scan = |extra: &[&str]| {
         let mut args = vec![
             "recurrence",

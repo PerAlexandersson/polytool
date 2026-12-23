@@ -240,7 +240,7 @@ fn finite_quadratic_substitution(
     if vec_poly::degree(&p).unwrap_or(0) <= 2 {
         // This shortcut needs an admissible singleton seed. Without it, a
         // linear target would recursively recognize itself as its own seed.
-        if !singleton(&family.unmarked)?.is_some_and(|a| !a.is_negative()) {
+        if singleton(&family.unmarked)?.is_none_or(|a| a.is_negative()) {
             return Ok(None);
         }
         return Ok(candidate(

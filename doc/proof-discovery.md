@@ -84,6 +84,15 @@ inequality. For the binomial Eulerian polynomials $F_n$ it proves
 strict interlacing of $mF_n-(m-1)(1+x)^n$ for $m\ge1$.
 Replay checks the entire recurrence and seeds. There is no Lean declaration for this route.
 
+The [table of auxiliary families](auxiliary-interlacing.md) gives the
+root location, simplicity and interlacing guaranteed in each case.
+Failure to find a proof has several possible explanations. For the
+[negative Eulerian lag](negative-euler-lag.md), the single-step
+interlacing bound fails to propagate for general seeds. The four
+catalog cases remain undecided here. For [restricted set partitions](restricted-stirling.md)
+with block size at most five, a nonreal pair first appears at $n=718$.
+This counterexample is checked separately from proof discovery.
+
 ## Further coefficient ratios
 
 For A390725 two generators prove the coefficient relation. The

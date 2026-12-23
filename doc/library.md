@@ -1529,6 +1529,11 @@ region).  `verify()` replays it.
   `EulerianResidual` and `EulerianLevel` identify [Eulerian differences and binomial Eulerian levels](eulerian-residual.md).
   `EulerianGeometric` identifies [Eulerian rows with a geometric sum removed](eulerian-geometric.md)
   and proves simplicity and negativity without an interlacing claim.
+  The [table of auxiliary families](auxiliary-interlacing.md) lists the
+  conclusions for `SchroederNarayana`, `NarayanaDifference`, `DiagonalStirling`,
+  `Rna`, `ParityEuler`, `PeriodicChebyshev`, `PerturbedCosine`, `BinomialCube`
+  and `FiniteSymbol`. The last variant distinguishes a differential operator
+  on monomials from constant rows with an excluded zero in the prefix.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and

@@ -191,6 +191,16 @@ multipliers $1/2$ and $-1/2$ and proves strict interlacing in every degree.
 Related residue arguments give [Eulerian rows with a binomial row removed](doc/eulerian-residual.md)
 and [Eulerian rows with a geometric sum removed](doc/eulerian-geometric.md).
 
+For a longer recurrence, the [binomial cube example](doc/cli-recurrence.md#two-weights-on-binomial-cubes)
+starts with 32 rows and proves the identity in the row and column indices.
+The [Narayana examples](doc/schroeder-narayana.md) show how a single
+argument covers three different recurrences.
+
+A long run of real-rooted rows can be misleading. For partitions into
+blocks of size at most five, the [first nonreal pair](doc/restricted-stirling.md)
+occurs at $n=718$. A [single sum of squares](doc/restricted-stirling.md#a-certificate-for-every-order-starting-at-718)
+then rules out real-rootedness for every $n\ge718$.
+
 The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
 [auxiliary sequences](doc/auxiliary-interlacing.md) and
 [recovering coefficient ratios](doc/jacobi-products.md#recovering-two-polynomial-factors).
