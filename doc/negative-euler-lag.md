@@ -15,10 +15,24 @@ covers every degree through 1000 for the four catalog parameters.
 The proof gives no explicit starting degree. Whether the conclusion
 holds for every degree remains open.
 
+There are two approaches to the remaining degrees.
+
+* The [determinant criterion](negative-euler-homotopy.md) reduces strict
+  interlacing for every real $m\ge2$ to excluding zeros of one explicit
+  polynomial $H_n(m)$ in each degree. An elementary induction settles
+  $n\le4m-8$. Exact polynomial signs prove the result through degree 50
+  on the entire parameter ray.
+* The [phase test](negative-euler-samples.md) reduces real-rootedness
+  for the four catalog parameters to alternating signs in specified
+  intervals in the middle. It also gives a way to check individual
+  rows directly, including degree 4000.
+
 | Parameter range | Conclusion |
 |---|---|
 | $m\ge1$ | [Strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice) in every degree. |
 | $m>1$ | For $c<1/(\sqrt2\,\pi)$ the first $\lfloor c\sqrt{n\log n}\rfloor$ zeros at each end are [real, simple and strictly interlacing](negative-euler-edge.md) for all sufficiently large $n$. |
+| $m\ge2$ | [Explicit interlacing at each end](negative-euler-effective-edge.md) for $\lfloor2\sqrt n/3\rfloor$ zeros from degree 900. For $m=2,3,4,5$ this increases to $\lfloor4\sqrt n/5\rfloor$ from degree 1000. |
+| $m\ge2$ | A [weighted word argument](negative-euler-curvature.md) gives the exterior count $\lfloor c\sqrt{n\log n}\rfloor$ uniformly for every $0<c<1/\pi$ and all sufficiently large $n$. |
 | $m\ge3/2+\sqrt2$ | [Strict gamma positivity](negative-euler-gamma.md) in all degrees. An [obstruction at $m=2$](negative-euler-obstruction.md) explains the limit of this induction. |
 | $m=2$ or $m\ge3$ | [Eventual strict interlacing](negative-euler-eventual.md). The [empirical distribution of zeros](negative-euler-distribution.md) converges to an explicit probability measure on the negative axis. |
 | $1\le m<m_c$ | A positive fraction of zeros stay in a compact set disjoint from the real line. The [critical value](negative-euler-threshold.md) is $m_c=1.7454219730979334078652998\ldots$. |

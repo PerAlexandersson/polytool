@@ -34,6 +34,11 @@ index by exact arithmetic. For $m=2$ or $m\ge3$ a
 [separate argument](negative-euler-eventual.md) covers the middle
 zeros for all sufficiently large degrees.
 
+For $m\ge2$, a [weighted word proof](negative-euler-curvature.md)
+improves the range to $0<c<1/\pi$ uniformly in $m$.
+A [finite estimate](negative-euler-effective-edge.md) gives a
+smaller range with an explicit starting degree.
+
 ## Ratios on the coefficient lattice
 
 For $m\ge1$ put

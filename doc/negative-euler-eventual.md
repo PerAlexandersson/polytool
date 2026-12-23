@@ -19,8 +19,10 @@ In particular this holds for every integer $m\ge2$, including
 A157153 through A157156. A [separate finite check](#a-finite-check)
 covers every degree through 1000 for $m=2,3,4,5$. The proof does
 not give a numerical starting degree, so the two results leave
-the all-degree assertions open. No conclusion is drawn here for
-nonintegral parameters between two and three.
+the all-degree assertions open. The [determinant approach](negative-euler-homotopy.md)
+also covers every real $m\ge2$ through degree 50. The
+[phase test](negative-euler-samples.md) supplies a different
+sufficient condition for simple negative zeros in individual rows.
 
 The proof counts zeros in two overlapping ranges. Near zero a
 [coefficient estimate and Poisson summation](negative-euler-edge.md)
