@@ -66,7 +66,10 @@ static bool positive(Row &values) {
     for (int k=D-1; k>=0; --k)
         for (int j=k; j<D; ++j)
             mpz_submul_ui(a[j].get_mpz_t(),a[j+1].get_mpz_t(),k);
-    return a[0] > 0 && std::all_of(a.begin(),a.end(),[](const Integer &v){return v>=0;});
+    // Check the predicted exact degree D and the second coefficient
+    // even after translating back from m = 2+u to m = 1/4+u.
+    return a[D] > 0 && 4*a[D-1] > (7*D)*a[D] && a[0] > 0
+        && std::all_of(a.begin(),a.end(),[](const Integer &v){return v>=0;});
 }
 
 int main(int argc, char **argv) {

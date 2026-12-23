@@ -4,6 +4,8 @@
 [negative-lag Eulerian polynomial](negative-euler-lag.md) $P_n$ has
 $n$ simple negative zeros. Consecutive rows strictly interlace. A separate elementary induction
 proves the same conclusion for all $n\le4m-8$ when $m\ge3$.
+A [Poisson kernel estimate](negative-euler-density.md) removes the
+degree restriction entirely for $m\ge10^{130}$.
 
 We use the deformation argument from the
 [Toeplitz problem](https://github.com/PerAlexandersson/RealRooted/issues/2164).
@@ -139,6 +141,29 @@ $$
 is a concrete conjecture. The calculation below proves (2) through
 degree 50. It also checks interlacing independently at $m=2$.
 
+## Partial results on the coefficient signs
+
+Two parts of the determinant problem admit proofs for unbounded $n$.
+
+* For the full determinant $H_n$, the [first variation at infinity](negative-euler-leading.md)
+  gives its exact degree $D=(n-1)(n-2)+\lfloor n/2\rfloor$ and proves
+  positivity of the two highest coefficients even in $H_n(1/4+u)$.
+  A [complex perturbation argument](negative-euler-disk.md) gives
+  $[u^{D-j}]H_n(2+u)>0$ for $0\le j\le c n/(1+\log n)$ with an
+  absolute $c>0$.
+* For **all** minors supported in the first $k$ columns, a
+  [direct determinant expansion](negative-euler-columns.md) proves
+  nonnegativity in every coefficient when $n\ge256 k^2$.
+  It groups rows of equal shift and uses a
+  [word switching inequality](negative-euler-switch.md). That inequality
+  also settles all order-two minors of the pair $P_{n-1},P_n$ in every
+  degree, coefficientwise in $m-1$.
+
+The full conjecture requires all coefficients at order $n$.
+For the weaker nonvanishing problem, [the all-degree induction](negative-euler-density.md)
+reduces the remaining range to
+$2\le m<\min(10^{130},(n+8)/4)$ for $n>50$.
+
 ## Exact calculation
 
 With $g_{d,j}=[t^j]\Gamma_d$, substitution in the
@@ -159,6 +184,7 @@ $$
 The [integer checker](../scripts/check-negative-euler-homotopy.cpp)
 evaluates at $m=2,3,\ldots,2+D$. It uses forward differences divided by
 factorials and expands the Newton form in powers of $m-2$, checking every sign.
+It also checks the exact degree and the two highest signs after shifting by $1/4$.
 
 To evaluate the determinants, start with $R_0=b,R_1=a$,
 $c_i=R_i(0)$ and $c_{-1}=1$. Compute
