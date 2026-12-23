@@ -11,7 +11,10 @@
   or [strict gamma positivity](doc/negative-euler-gamma.md) for $m\ge3/2+\sqrt2$.
   The new `negative_lag_euler_interlacing_bound` certifies
   [interlacing at each end](doc/negative-euler-finite.md) from a single
-  row onward. The four catalog real-rootedness questions remain open.
+  row onward. A [written proof](doc/negative-euler-eventual.md) gives
+  eventual strict interlacing for $m=2$ and every real $m\ge3$.
+  Exact checks cover all rows through degree 1000 for A157153–A157156.
+  The all-degree questions remain open.
 
 - `recurrence prove` recognizes [nine more auxiliary families](doc/auxiliary-interlacing.md),
   including [Schröder paths](doc/schroeder-narayana.md), [Stirling diagonals](doc/diagonal-stirling.md)

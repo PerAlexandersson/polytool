@@ -30,8 +30,9 @@ uses dominance of a single monomial. Here a periodized Gaussian
 controls the range where many monomials have comparable size.
 The theorem gives no explicit starting index. For a fixed number of
 zeros the [single-row test](negative-euler-finite.md) gives a starting
-index by exact arithmetic. Both results leave the middle zeros open,
-including for $m=2,3,4,5$.
+index by exact arithmetic. For $m=2$ or $m\ge3$ a
+[separate argument](negative-euler-eventual.md) covers the middle
+zeros for all sufficiently large degrees.
 
 ## Ratios on the coefficient lattice
 

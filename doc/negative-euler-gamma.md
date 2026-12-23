@@ -19,7 +19,9 @@ integer coefficients and positive constant term. Thus the rows of
 A157154, A157155 and A157156 are strictly gamma positive.
 Their coefficients increase strictly up to the middle, with equality
 between the two middle entries in odd degree.
-This leaves the question of real-rootedness open.
+This leaves the all-degree real-rootedness question open. A separate
+[asymptotic argument](negative-euler-eventual.md) proves eventual
+real-rootedness for these three families.
 
 ## A recurrence for each column
 

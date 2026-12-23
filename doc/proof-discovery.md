@@ -89,7 +89,10 @@ root location, simplicity and interlacing guaranteed in each case.
 Failure to find a proof has several possible explanations. For the
 [negative Eulerian lag](negative-euler-lag.md), the single-step
 interlacing bound fails to propagate for general seeds. The four
-catalog cases remain undecided here. For these seeds there is a
+catalog cases remain undecided for all degrees. A
+[written argument](negative-euler-eventual.md) gives strict
+interlacing for every sufficiently large row of all four families,
+without specifying a starting degree. For these seeds there is a
 [parameter bound](negative-euler-threshold.md) below which some
 rows have nonreal zeros and a [gamma positivity result](negative-euler-gamma.md)
 for $m\ge3/2+\sqrt2$. The [exterior interlacing argument](negative-euler-edge.md)

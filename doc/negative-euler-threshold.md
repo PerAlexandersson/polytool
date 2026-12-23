@@ -27,7 +27,9 @@ At $m=0$ the rows are $(1+x)^n$.
 The constant is defined below by an initial value problem.
 The proof gives a necessary condition on positive parameters.
 Whether every row is real-rooted for $m\ge m_c$
-remains open, including the four catalog cases. For $m\ge m_c$ the
+remains open, including the four catalog cases. For $m=2$ and
+$m\ge3$ the rows are [eventually real-rooted](negative-euler-eventual.md).
+For $m\ge m_c$ the
 [limiting moment test](negative-euler-moments.md) is satisfied.
 For $m\ge3/2+\sqrt2$ there is also a [gamma positivity theorem](negative-euler-gamma.md)
 valid at every degree.

@@ -1,7 +1,7 @@
 # Limiting zeros of the negative Eulerian recurrence
 
 Use the [Eulerian recurrence with negative lag](negative-euler-lag.md).
-For every real $m\ge3$, the empirical measures of its zeros converge
+For $m=2$ or real $m\ge3$, the empirical measures of its zeros converge
 weakly to a probability measure supported on the closed negative real
 axis. More precisely, for every bounded continuous $f$ on $\mathbb C$,
 $$
@@ -19,9 +19,13 @@ $$
 on the real interval $0<s\le\pi/2$. We use the continuous argument
 starting at zero. Its derivative in (1) is strictly positive.
 In particular the number of zeros outside any fixed open neighborhood
-of the closed negative axis is $o(n)$. This allows even all the zeros
-to occur in nonreal pairs approaching that axis. Whether the individual
-rows are real-rooted remains open.
+of the closed negative axis is $o(n)$. Weak convergence alone would allow
+nonreal pairs approaching the axis. The [zero count](negative-euler-eventual.md)
+excludes them in every sufficiently large row.
+
+The proof below treats $m\ge3$. At $m=2$ use the
+[alternative upper bound](negative-euler-contact.md) in place of
+the spectral argument for (5). The passage from (5) to (1) is unchanged.
 
 The proof bounds two polynomials simultaneously in the complex plane.
 Their recurrence involves a derivative. For a smooth exponential
@@ -395,5 +399,5 @@ $$
  m\left(A^2+\big(1-\sqrt{1/2-A^2}\big)^2\right)>1,
 $$
 since $A>1/2$. Thus the estimate used in (5) cannot follow from
-domination by this eigenvalue on the whole strip. This calculation
-does not decide the limiting distribution at $m=2$.
+domination by this eigenvalue on the whole strip. The [continuation argument](negative-euler-contact.md)
+instead supplies (5) in this case.

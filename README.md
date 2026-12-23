@@ -203,9 +203,11 @@ then rules out real-rootedness for every $n\ge718$.
 For the [Eulerian recurrence with a negative lag](doc/negative-euler-lag.md),
 a [parameter bound](doc/negative-euler-threshold.md) gives a positive
 fraction of nonreal zeros for every fixed $1\le m\le1.7454219730979334$
-and all sufficiently large $n$. For A157153, an
-[exact test on row 460](doc/negative-euler-finite.md) proves
-interlacing for the 16 zeros at each end from that row onward.
+and all sufficiently large $n$. For every fixed integer $m\ge2$,
+[all sufficiently large rows](doc/negative-euler-eventual.md) have
+simple negative zeros and consecutive rows strictly interlace.
+For A157153 through A157156, a separate check covers degrees through
+1000. An explicit starting degree for the theorem remains open.
 
 The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
 [auxiliary sequences](doc/auxiliary-interlacing.md) and
