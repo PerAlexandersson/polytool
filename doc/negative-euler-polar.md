@@ -127,7 +127,10 @@ zero and zero. If $C_n$ is constant the conclusion follows directly.
 At $m=2$, the [checker](../scripts/check-negative-euler-polar.py)
 also verifies the strict residue signs for $4\le n\le100$ using
 signed Euclidean remainders. Run it with the optional argument
-`100`. The open step for this approach is to propagate the signs.
+`100`. A [differential inequality](negative-euler-differential.md)
+propagates the signs through $n=121$. The residue signs alone
+cannot propagate on arbitrary input pairs, even with
+[many initial coefficients prescribed](negative-euler-seeds.md).
 
 Here is why the remainder test proves the strict inequalities. First
 subtract the constant part of $K_n/C_n$, retaining a positive

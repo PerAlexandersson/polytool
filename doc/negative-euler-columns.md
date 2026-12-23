@@ -5,7 +5,7 @@ Let $P_n(x)=\sum_j a_{n,j}x^j$ be the
 and define $\Gamma_n$ by $P_n(x)=(1+x)^n\Gamma_n(x/(1+x)^2)$.
 Write $f\preceq g$ if $g-f$ has nonnegative coefficients in $m-2$.
 
-**Theorem.** For $k\ge1$ and $n\ge256k^2$, every minor in columns
+**Theorem.** For $k\ge1$ and $n\ge4k^2$, every minor in columns
 $0,\ldots,k-1$ of the matrix with coefficient rows
 $$
  \Gamma_{n-1},\ \Gamma_n,\ x\Gamma_{n-1},\ x\Gamma_n,\ldots
@@ -21,9 +21,9 @@ this property for all sufficiently large $n$. The full
 
 ## Growth in the first columns
 
-Let $h_b=1+mb$. For $1\le j\le k$ and $N\ge 3j$ we claim
+Let $h_b=1+mb$. For $1\le j<k$ and $N\ge 3j$ we claim
 $$
- a_{N,j}\succeq \frac{e^{N/j}}{300} a_{N,j-1}. \tag{1}
+ a_{N,j}\succeq \frac{e^{N/j}}{200} a_{N,j-1}. \tag{1}
 $$
 Use the [word weights](negative-euler-switch.md) with $yx$ pairs.
 In a word containing $j-1$ copies of $x$ change the $L$-th $y$
@@ -54,179 +54,145 @@ at most $j$ preimages. This proves (1).
 
 ## Separation of the coefficients
 
-Put $M=\lfloor n/2\rfloor$, $A_j=a_{n-1,j}$ and
-$\sigma=300(n+1)e^{-M/k}$. Then
-$n\sigma<10^{-6}/k^2$. Indeed $t=n/(2k)\ge128k$,
-$n\le t^2$, and $k^2n\sigma\le600e\,t^6 e^{-t}<10^{-6}$.
-
-For $M\le N<n$ and $0\le j<k$ the positive recurrence and (1) give
+For $k\le2$ the theorem follows directly from
+$a_{N,1}=\sum_{i=0}^{N-1}(1+m)^i$ and
+$[x]\Gamma_N=a_{N,1}-N$. Indeed the first-column entries are zero
+or one, and the difference of the two gamma coefficients of $x$ is
+$m a_{n-1,1}$. Assume $k\ge3$. Put
+$$
+ t=k-1,\qquad L=3t^2-3t+1,\qquad M=n-1-L,\qquad
+ A_j=a_{n-1,j},\qquad \sigma_N=200(n+1)e^{-N/t}.
+$$
+For $M\le N<n$ and $0\le j<k$ we have
 $$
  h_j a_{N,j}\preceq a_{N+1,j}
  \preceq h_j a_{N,j}+h_{N+1-j}a_{N,j-1}
- \preceq (1+\sigma)h_j a_{N,j}.
+ \preceq (1+\sigma_N) h_j a_{N,j}.
 $$
-For the first inequality append a $y$ to a word. For the last use
-$h_{N+1-j}\preceq(n+1)h_j$ if $j\ge1$ and take $a_{N,-1}=0$.
-In particular for $L=n-1-M$,
+Append a $y$ for the lower bound. For the upper bound use the
+recurrence, (1) and $h_{N+1-j}\preceq(n+1)h_j$ when $j\ge1$.
+Take $a_{N,-1}=0$.
+
+We use the estimates
 $$
- h_j^L a_{M,j}\preceq A_j\preceq 2 h_j^L a_{M,j}.
+ \sum_{N\ge M}\sigma_N\le k\sigma_M<1/25,\qquad
+ 2\sigma_{n-1}<1/(200k^2).
 $$
-For $0\le p<q-1<k-1$ we obtain
+Indeed $1/(1-e^{-1/t})\le t+1$. The upper estimates are largest
+at $n=4k^2$, where $k\sigma_M\le1000k^3 e^{-t-11-2/t}$
+and $2k^2\sigma_{n-1}\le2000k^4 e^{-4t-8-3/t}$.
+The right sides decrease for $t\ge3$, so it suffices to substitute $t=2,3$.
+
+Iteration gives
+$h_j^L a_{M,j}\preceq A_j\preceq e^{1/25}h_j^L a_{M,j}$.
+For $0\le p<q-1<k-1$ this yields
 $$
- A_p A_q\preceq\delta^{q-p-1} A_{p+1}A_{q-1},
- \qquad\delta=2^{-100}. \tag{2}
+ A_p A_q\preceq 18^{-(q-p-1)} A_{p+1}A_{q-1}. \tag{2}
 $$
 Indeed $a_{M,p}a_{M,q}\preceq a_{M,p+1}a_{M,q-1}$ by
 [coefficientwise log-concavity](negative-euler-switch.md), and
 $$
  h_{p+1}h_{q-1}-h_p h_q=(q-p-1)m^2
- \succeq\frac{q-p-1}{k^2}h_{p+1}h_{q-1}.
+ \succeq\frac{q-p-1}{(t-1/2)^2}h_{p+1}h_{q-1}
 $$
-Use $4e^{-L(q-p-1)/k^2}\le\delta^{q-p-1}$.
+since $h_{t-1}\preceq (t-1/2)m$. Use $L\ge3(t-1/2)^2$ and
+$e^{2/25-3}<1/18$.
 
-## Grouping rows with the same shift
+## A block expansion
 
-Write $F_j=[x^j]\Gamma_{n-1}$, $G_j=[x^j]\Gamma_n$.
-For $0\le j<k$ and $\tau=1/(100k^2)$ we have
+Group selected rows by equal shift. Here is a lemma for any such
+matrix with ordered row blocks of size one or two. Suppose the
+determinants of individual blocks on any matching number of columns
+are coefficientwise nonnegative. Assume the following exchange bound.
+Take two blocks at distance $d$ in the list of blocks and assign
+disjoint column sets to them, each in increasing order. Exchange
+a column of the earlier block with a larger column of the later
+block, preserving order inside both. The new product of block
+determinants must be at most $4^{-d}$ times the old one in the
+coefficientwise order.
+
+**Lemma.** Under these assumptions the determinant lies between
+$2^{-B}$ and one times the product of the $B$ block determinants
+on the sorted assignment.
+
+In fact, it lies between $1/2$ and one times the first sorted block
+determinant multiplied by the determinant of the remaining matrix.
+Induct on $B$, starting with a single block. Expand by the first
+block, writing $W_J$ for its determinant on the set $J$ of column
+positions times the complementary determinant. The $W_J$ are
+nonnegative by induction.
+
+Moving any one index in $J$ one position to the right into a vacant
+position gives $W_{J'}\preceq W_J/2$. Indeed, in the two sorted
+complements only one position differs, say in the $d$-th remaining
+block. Apply the induction bounds successively through those first
+$d$ blocks of each complement. The trailing determinants are identical,
+so the cost is at most $2^d$ times the exchange factor $4^{-d}$.
+
+For a singleton first block the alternating Laplace expansion is
+therefore between $W_1/2$ and $W_1$. For a pair, the expansion is
+$\sum_i\sum_{j>i}(-1)^{j-i-1}W_{ij}$. Each inner sum is between
+$W_{i,i+1}/2$ and $W_{i,i+1}-W_{i,i+2}/2$, with missing terms
+zero. Since $W_{i+1,i+2}\preceq W_{i,i+2}/2$, summing gives the
+bounds $W_{12}/2$ and $W_{12}$. This proves the lemma.
+
+## Checking the exchange bound
+
+Put $F_j=[x^j]\Gamma_{n-1}$, $G_j=[x^j]\Gamma_n$ and
+$\tau=1/(200k^2)$. We have
 $$
  (1-\tau)A_j\preceq F_j\preceq(1+\tau)A_j,\qquad
  (1-\tau)h_j A_j\preceq G_j\preceq(1+\tau)h_j A_j. \tag{3}
 $$
-In fact, for $N=n-1,n$ the identity
+Indeed, for $N=n-1,n$ the identity
 $$
  a_{N,j}=[x^j]\Gamma_N+
  \sum_{\ell=1}^j\binom{N-2j+2\ell}{\ell}[x^{j-\ell}]\Gamma_N
 $$
-gives $(1-2\sigma)a_{N,j}\preceq[x^j]\Gamma_N\preceq a_{N,j}$
+gives $(1-2\sigma_N)a_{N,j}\preceq[x^j]\Gamma_N\preceq a_{N,j}$
 by induction on $j$. The sum lies between zero and
-$\sum_{\ell\ge1}\sigma^\ell a_{N,j}$ by (1). Together with the
-one-step bound this proves (3). The same comparison holds when
-$F_j,G_j$ come from $P$.
+$\sum_{\ell\ge1}\sigma_N^\ell a_{N,j}$ by (1). Together with the
+one-step bound this proves (3), also valid for $P$.
 
-Take any square minor and group rows of equal monomial shift into
-blocks of size one or two. For a block of shift $b$ taking columns
-$c<c'$ put $u=c-b,v=c'-b$. Its two-row determinant for $u\ge0$
-satisfies
+For a row block of shift $b$, use offsets equal to column indices
+minus $b$. Any negative offset gives determinant zero. Otherwise
+each block determinant lies between $49/50$ and $51/50$ times
 $$
- \tfrac12 m(v-u) A_u A_v
- \preceq F_uG_v-F_vG_u
- \preceq 2 m(v-u) A_u A_v. \tag{4}
+ A_u,\qquad h_u A_u,\qquad m(v-u)A_u A_v
 $$
-Indeed $h_v-h_u=m(v-u)$ and the error allowed by (3) is bounded
-on both sides by $3\tau(h_u+h_v) A_u A_v\preceq
-6k\tau m A_u A_v$. For one row use the corresponding bound in (3).
-A negative offset gives a zero column in the block.
+for the first row alone, second row alone or both rows with $u<v$,
+respectively. For two rows use $h_v-h_u=m(v-u)$ and note that
+the error from (3) is bounded by
+$3\tau(h_u+h_v)A_u A_v\preceq6k\tau m A_u A_v$ on either side.
 
-Let $b_1\le\cdots\le b_l$ be the shifts of the selected rows
-and $c_1<\cdots<c_l$ the column indices. We may suppose
-$c_i\ge b_i$ for all $i$, since otherwise the first $i$ columns
-are supported in fewer than $i$ rows.
-
-## The cost of permuting columns
-
-Expand the determinant by assigning sets of columns to the blocks.
-This gives a signed sum of products $W(\pi)$ of the block determinants,
-where the permutation $\pi$ of the column positions is increasing
-inside each block. Let $W_0=W(\mathrm{id})$. We may ignore assignments
-with any $c_{\pi(i)}<b_i$.
-
-Define
+Take two blocks of shifts $b<b'$ at distance $d$, exchanging columns
+$c<c'$ as in the lemma. Suppose the new assignment is supported and put
+$\Delta=c'-c$, $p=c-b'$, $q=c'-b$. The original offsets are obtained
+from the new offsets $p,q$ by moving each inward by
+$a=\min(b'-b,\Delta)$, up to order. By (2) the product of $A$ factors
+after the exchange is at most the original product times
 $$
- D=\sum_i b_i(c_i-c_{\pi(i)}),\qquad
- L_1=\sum_i|c_{\pi(i)}-c_i|.
+ 18^{-\sum_{i=0}^{a-1}(q-p-2i-1)}
+ =18^{-(b'-b)\Delta}.
 $$
-Then
+Each remaining factor increases by at most $2^\Delta$. This follows
+for a two-row block since its original gap is at least one. For a
+singleton use $h_{u+1}\preceq2h_u$ for $u\ge1$, noting that the
+offset increasing from $c-b$ starts at least at $b'-b\ge1$.
+Thus the exchange factor is at most
 $$
- \prod_i A_{c_{\pi(i)}-b_i}
- \preceq\delta^D\prod_i A_{c_i-b_i}. \tag{5}
-$$
-To see this, sort $\pi$ by adjacent inverted swaps. If shifts
-$b\le b'$ receive columns $v>u$, both offsets stay nonnegative
-when swapping. The old offsets $p=u-b',q=v-b$ move inward
-by $a=\min(b'-b,v-u)$ each, up to order. By (2) this gains an
-exponent of $\delta$ equal to
-$$
- \sum_{j=0}^{a-1}(q-p-2j-1)=a(q-p-a)=(b'-b)(v-u).
-$$
-This is exactly the decrease in $D$.
-
-We also have $L_1\le2D$. At a boundary after position $i$ let
-$E_i=\sum_{j\le i}(c_{\pi(j)}-c_j)\ge0$. Summation by parts gives
-$D=\sum_{i<l}(b_{i+1}-b_i)E_i$, at least the sum of $E_i$ over
-block boundaries. For each integer $t$, let $e_i(t)$ be the count
-of columns $\le t$ in the first $i$ sorted positions minus their
-count in the first $i$ assigned positions. Then $e_i(t)\ge0$
-and $\sum_t e_i(t)=E_i$. On a block of positions $h+1,\ldots,i$,
-both orders are increasing. Thus the number of positions at which
-the indicators of being $\le t$ differ equals
-$|e_i(t)-e_h(t)|\le e_i(t)+e_h(t)$. Sum over $t$ and all blocks.
-
-If a singleton row has sorted offset zero, it must keep its column.
-All earlier columns require the earlier rows and later rows have
-strictly larger shifts. At a positive sorted offset $u$, a new offset
-$v$ satisfies $h_v\preceq2^{|v-u|}h_u$ since $h_{u+1}\preceq2h_u$
-for $u\ge1$. The ratio of the new to the original gap in a two-row
-block is at most two raised to the total displacement of the two
-columns, since the original gap is at least one. Hence for $B$ blocks
-(3)–(5) give
-$$
- W(\pi)\preceq 4^B 2^{L_1}\delta^D W_0. \tag{6}
+ (51/49)^2\,4^\Delta\,18^{-d\Delta}\le4^{-d}.
 $$
 
-## Connected intervals
-
-A permutation is connected if no nonempty proper prefix of blocks
-uses exactly its sorted set of columns. For a connected permutation on
-$B\ge2$ blocks, each interior block boundary has $E_i\ge1$, so
-$D\ge B-1$. There are at most
-$$
- 2^l\binom{2D+l}{l}\le2^{10D}
-$$
-such permutations of cost $D$. Indeed the integer vector
-$(\pi(i)-i)_i$ determines $\pi$, has length $l\le2B\le4D$ and has
-sum of absolute values at most $L_1\le2D$. Count the absolute values
-by stars and bars, then choose signs. By (6), each corresponding product
-is bounded above by $2^{2B+2D-100D}W_0\preceq2^{-94D}W_0$. Thus the
-sum of all connected products for these blocks is bounded above by
-$$
- \sum_{D\ge B-1}2^{-84D} W_0\preceq 2^{-5(B-1)} W_0.
-$$
-
-Apply this estimate to each interval of blocks $p,\ldots,q$ with its
-sorted columns. Write $V_i$ for the individual block determinants at
-the sorted assignment and $C_{p,q}$ for the signed sum of the connected
-products on the interval. Then $C_{p,p}=V_p$ and, for $q>p$,
-$$
- -2^{-5(q-p)}\prod_{i=p}^q V_i
- \preceq C_{p,q}\preceq
-  2^{-5(q-p)}\prod_{i=p}^q V_i.
-$$
-Every permutation is uniquely a concatenation of connected intervals,
-by splitting at all block boundaries with $E_i=0$. There are no
-inversions between intervals, so signs multiply. Writing $\Delta_p$
-for the determinant on blocks $p,\ldots,B$ with their sorted columns
-and $\Delta_{B+1}=1$, we have
-$$
- \Delta_p=V_p\Delta_{p+1}+\sum_{q=p+1}^{B}C_{p,q}\Delta_{q+1}.
-$$
-Backward induction now gives
-$$
- 0\preceq\tfrac12 V_p\Delta_{p+1}
- \preceq\Delta_p\preceq2 V_p\Delta_{p+1}.
-$$
-Indeed, the induction hypothesis implies
-$(\prod_{i=p+1}^q V_i)\Delta_{q+1}\preceq2^{q-p}\Delta_{p+1}$.
-Hence the error on either side of $V_p\Delta_{p+1}$ is bounded by
-$\sum_{t\ge1}2^{-4t}V_p\Delta_{p+1}=V_p\Delta_{p+1}/15$.
-
-In particular $\Delta_1$ is bounded above and below by positive
-scalar multiples of the product of the comparison terms in (3) and
-(4) for the sorted assignment. Each factor $A_j$ there has positive
-coefficients in all degrees up to its degree. Indeed $A_0=1$. For
-$1\le j<k$ consider the word
-$x y^{n-1-j} x^{j-1}$. Its first letter has weight one and all
-subsequent ordinary steps and pairs have strictly positive coefficients
-in $m-2$ through degree one and two, respectively. No word can exceed
-the resulting degree $n-2$ since the first step, even when paired, has earlier
-opposite count zero. The same positivity property for $m$ and $h_j$
-finishes the proof.
+The lemma proves the required nonnegativity. A negative sorted
+offset forces zero since too few rows support the preceding columns
+and that column together. Otherwise the determinant lies between
+positive scalar multiples of the product of the displayed comparison
+terms. Each $A_j$ has positive coefficients in every degree up to
+its degree. Indeed $A_0=1$, and for $1\le j<k$ consider the word
+$x y^{n-1-j}x^{j-1}$. Its first letter has weight one and all subsequent
+ordinary steps and pairs have strictly positive coefficients in $m-2$
+through degrees one and two, respectively. No word can exceed the
+resulting degree $n-2$ since the first step, even when paired, has
+earlier opposite count zero. The same positivity property for $m$ and
+$h_j$ completes the proof.

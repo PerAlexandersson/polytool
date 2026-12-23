@@ -19,7 +19,7 @@ remains open at $m=2,3,4,5$. At $m=2$ a proposed
 [four-state argument](negative-euler-polar.md) has a counterexample
 to its derivative interlacing step in row 15.
 
-There are two approaches to the remaining degrees.
+The following approaches address the remaining degrees.
 
 * The [determinant criterion](negative-euler-homotopy.md) reduces strict
   interlacing for every real $m\ge2$ to excluding zeros of one explicit
@@ -28,6 +28,11 @@ There are two approaches to the remaining degrees.
   on the entire parameter ray. In all degrees there are positive
   [highest coefficients](negative-euler-disk.md) and a growing set
   of [coefficientwise positive minors](negative-euler-columns.md).
+* The [Bézout matrix](negative-euler-bezout.md) gives a separate test for
+  a single row. Two signs rule out multiple roots as $m$ varies.
+  A [backward interpolation condition](negative-euler-backward.md)
+  would instead let one descend from eventual real-rootedness without an
+  explicit starting degree. The general sign conditions remain open.
 * The [phase test](negative-euler-samples.md) reduces real-rootedness
   for the four catalog parameters to alternating signs in specified
   intervals in the middle. It also gives a way to check individual
@@ -35,7 +40,7 @@ There are two approaches to the remaining degrees.
 
 | Parameter range | Conclusion |
 |---|---|
-| $m\ge1$ | [Strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice) in every degree. [Switching suffixes](negative-euler-switch.md) proves the inequalities coefficientwise in $m-1$. |
+| $m\ge1$ | [Strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice) in every degree. [Switching suffixes](negative-euler-switch.md) proves the inequalities coefficientwise in $m-1$. [Arithmetic subsequences](negative-euler-sparse.md#arithmetic-subsequences) with $4g^2\ge(n+2-g)\log 4$ have simple negative zeros. |
 | $m>1$ | For $c<1/(\sqrt2\,\pi)$ the first $\lfloor c\sqrt{n\log n}\rfloor$ zeros at each end are [real, simple and strictly interlacing](negative-euler-edge.md) for all sufficiently large $n$. |
 | $m\ge2$ | [Explicit interlacing at each end](negative-euler-effective-edge.md) for $\lfloor2\sqrt n/3\rfloor$ zeros from degree 900. For $m=2,3,4,5$ this increases to $\lfloor4\sqrt n/5\rfloor$ from degree 1000. |
 | $m\ge2$ | A [weighted word argument](negative-euler-curvature.md) gives the exterior count $\lfloor c\sqrt{n\log n}\rfloor$ uniformly for every $0<c<1/\pi$ and all sufficiently large $n$. |

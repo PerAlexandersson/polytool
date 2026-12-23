@@ -153,13 +153,20 @@ Two parts of the determinant problem admit proofs for unbounded $n$.
   absolute $c>0$.
 * For **all** minors supported in the first $k$ columns, a
   [direct determinant expansion](negative-euler-columns.md) proves
-  nonnegativity in every coefficient when $n\ge256 k^2$.
+  nonnegativity in every coefficient when $n\ge4k^2$.
   It groups rows of equal shift and uses a
   [word switching inequality](negative-euler-switch.md). That inequality
   also settles all order-two minors of the pair $P_{n-1},P_n$ in every
   degree, coefficientwise in $m-1$.
+  One can also allow [arbitrary order and column span](negative-euler-diagonal.md)
+  when the sorted diagonal offsets are at most $\sqrt n/8$.
+  For the original pair there are separate arguments for
+  [boundary minors of orders three and four](negative-euler-boundary.md)
+  and [widely spaced rows and columns](negative-euler-sparse.md).
 
 The full conjecture requires all coefficients at order $n$.
+For real-rootedness of one row, [two smaller determinants](negative-euler-bezout.md)
+of order $\lfloor n/2\rfloor$ give a sufficient test on a parameter ray.
 For the weaker nonvanishing problem, [the all-degree induction](negative-euler-density.md)
 reduces the remaining range to
 $2\le m<\min(10^{130},(n+8)/4)$ for $n>50$.
