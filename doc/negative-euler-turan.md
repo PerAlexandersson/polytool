@@ -15,8 +15,23 @@ $m-2$ are nonnegative, with positive constant term.
 Here the parameter ranges over an entire half-line. The
 [fixed-parameter check](negative-euler-eventual.md#a-finite-check)
 covers more degrees for the four catalog examples.
-We give an exact finite verification, an interpretation by
-multiaffine polynomials and two partial results in unbounded degree.
+For unbounded degree, the following results concern the sign of
+$\mathcal T_n$ itself on the whole negative axis.
+
+* For each fixed $m=2$ or real $m\ge3$, the inequality holds in
+  [all sufficiently large degrees](negative-euler-turan-eventual.md).
+  The proof estimates a second difference in the row number. The
+  unknown starting degree leaves a gap after the finite check.
+* For $m\ge10^{160}$, an [induction on rational functions](negative-euler-turan-induction.md)
+  proves the inequality in **every degree**. The correction to a
+  logarithmic derivative has an exact recurrence in which two large
+  terms cancel.
+* A [criterion using three consecutive squared roots](negative-euler-trajectories.md)
+  gives a different way to prove both interlacing and the Turán
+  inequality. Each squared root should be convex and log-concave
+  in the degree at fixed rank from the outside. These bounds hold
+  for the outermost $\lfloor\delta\sqrt{n/\log n}\rfloor$ ranks
+  for some absolute $\delta>0$ and all sufficiently large $n$.
 
 ## The induction
 

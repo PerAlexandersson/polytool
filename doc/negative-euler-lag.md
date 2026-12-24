@@ -17,14 +17,25 @@ $m\ge10^{130}$ a separate [induction on the roots](negative-euler-density.md)
 proves strict interlacing in **every** degree. The all-degree question
 remains open at $m=2,3,4,5$. At $m=2$ a proposed
 [four-state argument](negative-euler-polar.md) has a counterexample
-to its derivative interlacing step in row 15.
+to its derivative interlacing step in row 15. There is also a
+[rigidity theorem at two](negative-euler-weight-bounds.md).
+Any induction that propagates individual lower bounds by direct
+substitution in the weight update must eventually use the exact
+weight at every root.
 
 For **every real $m\ge2$**, a [Turán inequality](negative-euler-turan.md)
 proves simple negative zeros and strict interlacing through degree
 **100**. The all-degree version would suffice by a sign induction
-on the negative axis. The first and last variables in a multiaffine
-refinement give the same inequality on the diagonal, but unrestricted
-real stability of that refinement fails at degree 13.
+on the negative axis. The inequality holds on that entire axis
+[in all sufficiently large degrees](negative-euler-turan-eventual.md)
+for each fixed $m=2$ or real $m\ge3$, and
+[in every degree](negative-euler-turan-induction.md) for
+$m\ge10^{160}$. A [root criterion](negative-euler-trajectories.md)
+would give a direct induction at small parameters by bracketing
+the next squared roots between arithmetic and geometric bounds.
+The first and last variables in a multiaffine refinement give the
+same inequality on the diagonal, but unrestricted real stability
+of that refinement fails at degree 13.
 
 The following approaches address the remaining degrees.
 
