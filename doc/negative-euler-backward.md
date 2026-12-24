@@ -42,7 +42,11 @@ real zeros would give strict interlacing in every degree. Start above
 any prescribed degree by [eventual real-rootedness](negative-euler-eventual.md)
 and work **backwards**. No explicit starting degree is needed.
 The open question is how to prove (1) in general.
-There is an equivalent [moment problem for a Bézout matrix](negative-euler-bezout.md#interlacing-and-the-residues).
+The [three-row theorem](negative-euler-triples.md)
+identifies a version of (1) allowing endpoint masses with total
+nonnegativity of a repeating coefficient matrix. For the exterior
+nodes, [explicit interpolation](negative-euler-residues.md) works
+without assumptions on the other roots. There is an equivalent [moment problem for a Bézout matrix](negative-euler-bezout.md#interlacing-and-the-residues).
 
 ## Testing without isolating the zeros
 

@@ -51,6 +51,12 @@ If the nullity is greater than one the adjugate vanishes. Otherwise
 $BX=0$ forces $X=X_0 v(t)$. In particular $X_1=tX_0<0$.
 Both possibilities contradict (1). This proves the theorem.
 
+The two signs can also be expressed as
+[bordered determinants of shifted coefficient rows](negative-euler-bordered.md),
+avoiding the Bézout matrix altogether.
+The [localization estimate](negative-euler-localization.md) proves both
+signs eventually for each fixed $m=2$ or real $m\ge3$.
+
 The proof works with **any** polynomial $b$ of degree less than $d$.
 The particular choice above has a second use.
 
@@ -163,6 +169,10 @@ be the first index with $a_j>0$, which exists by the first inequality.
 If $j\ge2$ then $M_2\le M_1/s_j\le U M_1/2$. Indeed each term in
 $M_2-M_1/s_j$ is nonpositive by the sign assumption, and
 $U\ge1/s_1+1/s_j$. This contradiction proves the claim.
+
+At the first $\lfloor\sqrt n/8\rfloor$ zeros nearest zero in the
+original variable, an [explicit estimate](negative-euler-residues.md)
+proves the strict weight ordering for $n\ge256$, $m\ge2$.
 
 The [same checker](../scripts/check-negative-euler-bezout.py) verifies
 strict increase of the weights and the indicated coefficient inequalities

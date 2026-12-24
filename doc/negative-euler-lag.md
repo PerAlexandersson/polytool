@@ -19,6 +19,13 @@ remains open at $m=2,3,4,5$. At $m=2$ a proposed
 [four-state argument](negative-euler-polar.md) has a counterexample
 to its derivative interlacing step in row 15.
 
+For **every real $m\ge2$**, a [Turán inequality](negative-euler-turan.md)
+proves simple negative zeros and strict interlacing through degree
+**100**. The all-degree version would suffice by a sign induction
+on the negative axis. The first and last variables in a multiaffine
+refinement give the same inequality on the diagonal, but unrestricted
+real stability of that refinement fails at degree 13.
+
 The following approaches address the remaining degrees.
 
 * The [determinant criterion](negative-euler-homotopy.md) reduces strict
@@ -33,6 +40,13 @@ The following approaches address the remaining degrees.
   A [backward interpolation condition](negative-euler-backward.md)
   would instead let one descend from eventual real-rootedness without an
   explicit starting degree. The general sign conditions remain open.
+* A [three-row criterion](negative-euler-triples.md) characterizes total
+  nonnegativity by two finite moment matrices. Applied to the shifted
+  rows $\Gamma_{n-1},\Gamma_n,t\Gamma_n'$, the
+  [exact sign test](negative-euler-triples.md#exact-signs-in-the-eulerian-case)
+  proves total nonnegativity through degree 32 on the entire parameter
+  ray $m\ge2$. The [bordered minors](negative-euler-bordered.md) give
+  a way to study those signs directly by word switching.
 * The [phase test](negative-euler-samples.md) reduces real-rootedness
   for the four catalog parameters to alternating signs in specified
   intervals in the middle. It also gives a way to check individual

@@ -22,7 +22,8 @@ not give a numerical starting degree, so the two results leave
 the all-degree assertions open for those four parameters.
 An independent [Poisson kernel argument](negative-euler-density.md)
 settles every degree when $m\ge10^{130}$. The [determinant approach](negative-euler-homotopy.md)
-also covers every real $m\ge2$ through degree 50. The
+covers every real $m\ge2$ through degree 50, and
+[Turán inequalities](negative-euler-turan.md) extend this to degree 100. The
 [phase test](negative-euler-samples.md) supplies a different
 sufficient condition for simple negative zeros in individual rows.
 
