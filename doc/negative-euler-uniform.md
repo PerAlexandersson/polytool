@@ -1,8 +1,9 @@
 # Uniformity as the negative argument tends to zero
 
 We extend the [two singularity calculation](negative-euler-waves.md)
-to the region needed to count all the zeros. Throughout, $m\ge3$ is
-fixed, or $m=2$ with the [modified singularity argument](negative-euler-two.md).
+to the region needed to count all the zeros. Fix a real $m\ge2$.
+For $2\le m\le3$ use the [modified singularity argument](negative-euler-two.md)
+and [parameter estimates](negative-euler-range.md).
 Write $h=2/m$, $\lambda=\pi/m$, and $\alpha=1+\kappa\in(0,1)$ as
 in that calculation. Put
 $$

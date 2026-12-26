@@ -7,7 +7,7 @@ $$
  A_n=(x+y)A_{n-1}+mxy(\partial_x+\partial_y)A_{n-1}
       -mxyD_xD_yA_{n-2},\qquad A_0=1,\quad A_1=x+y.
 $$
-For every fixed integer $m\ge2$, **all sufficiently large rows have
+For every fixed real $m\ge2$, **all sufficiently large rows have
 simple negative zeros and consecutive rows strictly interlace**.
 The [proof and zero count](negative-euler-eventual.md) use the
 prescribed starting rows. A [separate check](negative-euler-eventual.md#a-finite-check)
@@ -28,17 +28,36 @@ proves simple negative zeros and strict interlacing through degree
 **100**. The all-degree version would suffice by a sign induction
 on the negative axis. The inequality holds on that entire axis
 [in all sufficiently large degrees](negative-euler-turan-eventual.md)
-for each fixed $m=2$ or real $m\ge3$, and
+for each fixed real $m\ge2$, and
 [in every degree](negative-euler-turan-induction.md) for
 $m\ge10^{160}$. A [root criterion](negative-euler-trajectories.md)
 would give a direct induction at small parameters by bracketing
 the next squared roots between arithmetic and geometric bounds.
+These bounds hold strictly [at all ranks in sufficiently large degrees](negative-euler-all-ranks.md)
+for each fixed real $m\ge2$. For the four catalog parameters
+[the first twenty ranks](negative-euler-prefix.md) satisfy the
+bounds in every degree in which they occur. At the outermost rank
+the [elementary proof](negative-euler-trajectories.md#the-outermost-rank-in-every-degree)
+covers every real $m\ge2$ and every degree.
+
+There is also a [second difference that interlaces](negative-euler-bracket.md#interlacing-of-the-second-difference-in-large-degree).
+For each fixed real $m\ge2$ in all sufficiently large degrees,
+$(\Gamma_{n+1}-2\Gamma_n+\Gamma_{n-1})/t$ strictly interlaces
+$\Gamma_{n-1}$. All the polynomials
+$\Gamma_{n+1}-\lambda\Gamma_n+\mu\Gamma_{n-1}$ for
+$\mu\le1$ and $\lambda\le1+\mu$ have only real nonpositive zeros.
+
 The first and last variables in a multiaffine refinement give the
-same inequality on the diagonal, but unrestricted real stability
+Turán inequality on the diagonal, but unrestricted real stability
 of that refinement fails at degree 13.
 
 The following approaches address the remaining degrees.
 
+* A [polynomial identity](negative-euler-bracket.md) reduces strict
+  Turán positivity to determinants of order two. Allowing a
+  multiplier of arbitrary degree makes the test necessary and
+  sufficient. One extra coefficient sign gives the separation
+  $c_{j+1}<a_j$ for roots two rows apart.
 * The [determinant criterion](negative-euler-homotopy.md) reduces strict
   interlacing for every real $m\ge2$ to excluding zeros of one explicit
   polynomial $H_n(m)$ in each degree. An elementary induction settles
@@ -70,7 +89,7 @@ The following approaches address the remaining degrees.
 | $m\ge2$ | [Explicit interlacing at each end](negative-euler-effective-edge.md) for $\lfloor2\sqrt n/3\rfloor$ zeros from degree 900. For $m=2,3,4,5$ this increases to $\lfloor4\sqrt n/5\rfloor$ from degree 1000. |
 | $m\ge2$ | A [weighted word argument](negative-euler-curvature.md) gives the exterior count $\lfloor c\sqrt{n\log n}\rfloor$ uniformly for every $0<c<1/\pi$ and all sufficiently large $n$. |
 | $m\ge3/2+\sqrt2$ | [Strict gamma positivity](negative-euler-gamma.md) in all degrees. An [obstruction at $m=2$](negative-euler-obstruction.md) explains the limit of this induction. |
-| $m=2$ or $m\ge3$ | [Eventual strict interlacing](negative-euler-eventual.md). The [empirical distribution of zeros](negative-euler-distribution.md) converges to an explicit probability measure on the negative axis. |
+| $m\ge2$ | [Eventual strict interlacing](negative-euler-eventual.md). The [empirical distribution of zeros](negative-euler-distribution.md) converges to an explicit probability measure on the negative axis. |
 | $1\le m<m_c$ | A positive fraction of zeros stay in a compact set disjoint from the real line. The [critical value](negative-euler-threshold.md) is $m_c=1.7454219730979334078652998\ldots$. |
 
 For rational $m$ the [Rust API](library.md#eulerian-rows-with-negative-lag)
@@ -84,7 +103,8 @@ below. At and above $m_c$ the [limiting moments](negative-euler-moments.md)
 admit a positive measure. At $m=2$, the [spectral bound](negative-euler-distribution.md#failure-of-the-bound-at-two)
 used to prove convergence for $m\ge3$ fails. A
 [characteristic argument](negative-euler-contact.md) recovers the
-needed estimate at two.
+needed estimate at two. An [interval calculation](negative-euler-range.md)
+extends that argument to $2\le m\le3$.
 
 ## A positive recurrence
 

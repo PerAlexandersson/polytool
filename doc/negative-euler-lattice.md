@@ -1,9 +1,9 @@
 # A uniform two-sided estimate on the coefficient lattice
 
-For $m=2$ or real $m\ge3$ let $\kappa$ be the exponent of the
+For real $m\ge2$ let $\kappa$ be the exponent of the
 [interior asymptotic formula](negative-euler-interior.md) near zero.
-For $m=2$ only the [local estimate](negative-euler-two.md#starting-near-zero)
-is needed. Use the notation $B,N,V,z,q,I,p,\eta$
+For $2\le m\le3$ only the [local estimate](negative-euler-two.md#starting-near-zero)
+with the [parameter estimates](negative-euler-range.md) is needed. Use the notation $B,N,V,z,q,I,p,\eta$
 and $M_\pm,D_\pm$ of the
 [shifted lattice calculation](negative-euler-edge.md#comparing-with-the-positive-recurrence).
 Here $B$ denotes the real scalar exponent, and $z=(j-i)/N$ with $j\ge i$.

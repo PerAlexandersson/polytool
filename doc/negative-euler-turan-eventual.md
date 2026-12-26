@@ -5,7 +5,7 @@ $$
  \mathcal T_n(x)=P_n(x)^2-P_{n-1}(x)P_{n+1}(x).
 $$
 
-**Theorem.** For each fixed $m=2$ or real $m\ge3$ there exists
+**Theorem.** For each fixed real $m\ge2$ there exists
 $n_0(m)$ such that
 $$
  \mathcal T_n(x)>0\qquad(n\ge n_0(m),\ x<0).
@@ -150,7 +150,7 @@ reciprocals for even $N$.
 
 ## A second difference in the middle
 
-Fix $m=2$ or real $m\ge3$. Write $s=e^{-2u}$, $t=u+i\pi/2$, and
+Fix a real $m\ge2$. Write $s=e^{-2u}$, $t=u+i\pi/2$, and
 use the [uniform estimate](negative-euler-uniform.md#a-difference-of-consecutive-coefficients)
 with its variables $x,s$ there equal to $u,-s$ here. In this
 section $A(t)$ denotes the analytic amplitude in that estimate.

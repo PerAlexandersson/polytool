@@ -6,7 +6,7 @@ $$
  \qquad T(i,0)=T(0,j)=1.
 $$
 
-**Theorem.** For every fixed $m\in\{2\}\cup[3,\infty)$ there exists $N(m)$ such that
+**Theorem.** For every fixed real $m\ge2$ there exists $N(m)$ such that
 for every $n\ge N(m)$ all zeros of $P_n$ are simple and negative.
 Consecutive rows strictly interlace. More precisely, writing
 the zeros as $-\xi_{n,j}$ in increasing order of modulus,
@@ -26,6 +26,10 @@ covers every real $m\ge2$ through degree 50, and
 [Turán inequalities](negative-euler-turan.md) extend this to degree 100. The
 [phase test](negative-euler-samples.md) supplies a different
 sufficient condition for simple negative zeros in individual rows.
+
+With this indexing, the [squared roots](negative-euler-all-ranks.md)
+satisfy strict convexity and strict log-concavity across three rows
+at every rank for all sufficiently large degrees.
 
 The proof counts zeros in two overlapping ranges. Near zero a
 [coefficient estimate and Poisson summation](negative-euler-edge.md)
@@ -52,9 +56,10 @@ Here is the analytic argument in order.
    of consecutive coefficients also determines the direction of
    interlacing.
 
-For $m=2$ replace step 1 by the
-[continuation along characteristics](negative-euler-contact.md).
-One of the spectral inequalities of step 1 fails. The
+For $2\le m\le3$ replace step 1 by the
+[continuation along characteristics](negative-euler-contact.md)
+with [bounds on the whole parameter interval](negative-euler-range.md).
+One of the spectral inequalities of step 1 fails at $m=2$. The
 [argument at two](negative-euler-two.md) explains how to start
 step 2 near zero and transport the leading singular term in step 3
 past the point where the two matrix eigenvalues coincide. The

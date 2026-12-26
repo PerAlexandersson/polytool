@@ -1,7 +1,7 @@
 # Limiting zeros of the negative Eulerian recurrence
 
 Use the [Eulerian recurrence with negative lag](negative-euler-lag.md).
-For $m=2$ or real $m\ge3$, the empirical measures of its zeros converge
+For real $m\ge2$, the empirical measures of its zeros converge
 weakly to a probability measure supported on the closed negative real
 axis. More precisely, for every bounded continuous $f$ on $\mathbb C$,
 $$
@@ -23,8 +23,9 @@ of the closed negative axis is $o(n)$. Weak convergence alone would allow
 nonreal pairs approaching the axis. The [zero count](negative-euler-eventual.md)
 excludes them in every sufficiently large row.
 
-The proof below treats $m\ge3$. At $m=2$ use the
-[alternative upper bound](negative-euler-contact.md) in place of
+The proof below treats $m\ge3$. For $2\le m\le3$ use the
+[alternative upper bound](negative-euler-contact.md) with the
+[parameter estimates](negative-euler-range.md) in place of
 the spectral argument for (5). The passage from (5) to (1) is unchanged.
 
 The proof bounds two polynomials simultaneously in the complex plane.

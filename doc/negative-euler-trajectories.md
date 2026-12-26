@@ -61,6 +61,10 @@ and for odd $n$ one more in $(0,a_d)$. These intervals are disjoint,
 exhaust the degree by counting roots, and force (1). In particular
 the successor strictly interlaces $P_n$. This is a sufficient test,
 and the signs at its endpoints in general remain open.
+The strict bounds hold [at every rank in sufficiently large degrees](negative-euler-all-ranks.md)
+for each fixed real $m\ge2$ and [through rank twenty in every degree](negative-euler-prefix.md)
+for $m=2,3,4,5$. An alternative [polynomial certificate](negative-euler-bracket.md)
+directly enforces the Turán inequality and separation two rows apart.
 
 ## Convexity and log-concavity of the exterior roots
 
@@ -178,6 +182,138 @@ because $\lambda_j\ge1+1/j$. This also gives $a_j<b_j<c_j$ by
 using the two ratios separately. Finally
 $c_{j+1}/a_j=(1+o(1))D_j\lambda_{j+1}^2=o(1)$ as
 $\lambda_{j+1}\le2$. This proves all of (1) on the stated range.
+
+## The outermost rank in every degree
+
+**Theorem.** For every real $m\ge2$ and integer $n\ge2$, all the
+inequalities (1) hold at $j=1$, strictly except for the padding
+equality at $n=2$. The requisite roots exist and are simple and
+negative irrespective of the other roots.
+
+Write $X_n,Y_n,Z_n$ for the coefficients of $x,x^2,x^3$ in $P_n$,
+respectively. Let $h=1+m$, $k=1+2m$. Then $X_n=1+h+\cdots+h^{n-1}$.
+Put
+$$
+ D_n=Y_n/X_n^2,\quad L_n=X_n(1-11D_n/10),\quad U_n=X_n(1-D_n).
+$$
+
+### Coefficient estimates
+
+We need only the following finite polynomial checks. After clearing
+the positive denominators, the differences in the indicated direction
+have nonnegative coefficients in $m-2$ with strictly positive
+constant term. The calculation is included below.
+
+$$
+\begin{array}{ll}
+ 25Y_n<2X_n^2 & (2\le n\le7),\\
+ 9 X_n Z_n<2Y_n^2 & (4\le n\le8),\\
+ 10h^2Y_7>17Y_8,\quad 10kY_7>9Y_8,\quad
+      k^2 X_8 Z_8>X_9 Z_9,\\
+ L_n^2>U_{n-1}U_{n+1}& (4\le n\le7),\\
+ L_{n-1}>\dfrac{11Y_{n+1}}{10X_{n+1}} & (3\le n\le8).
+\end{array}                                                     \tag{6}
+$$
+
+By the [column ratio inequalities](negative-euler-edge.md#ratios-on-the-coefficient-lattice)
+each coefficient in column $j\ge1$ has decreasing successive ratios
+bounded below by $1+mj$. Thus for $n\ge7$
+$$
+ D_n/D_{n+1}\ge h^2Y_7/Y_8>17/10.
+$$
+This extends the first bound of (6) to every $n\ge2$. For $n\ge8$
+the successive ratios of $Q_n=Y_n^2/(X_nZ_n)$ are at least
+$k^2X_8Z_8/(X_9Z_9)>1$, extending the second bound to every $n\ge4$.
+For $n\ge7$ we have $L_{n+1}/L_n>h$, while the successive ratios
+of $Y_n/X_n$ are at most $Y_8/(hY_7)<10k/(9h)<3\le h$.
+Hence the last inequality holds for all $n\ge3$.
+
+For $n\ge8$ let $r=D_{n-1}/D_n>17/10$. The same ratio bounds give
+$$
+ D_{n-1}D_{n+1}/D_n^2\ge kY_7/Y_8>9/10,\qquad
+ (D_{n-1}+D_{n+1})/D_n>r+\frac{9}{10r}>\frac{22}{10}.
+$$
+Applying the arithmetic-geometric mean inequality to $1-D_{n-1}$
+and $1-D_{n+1}$ and using log-concavity of $X_n$ now gives
+$L_n^2>U_{n-1}U_{n+1}$ for every $n\ge4$.
+
+### Locating the roots
+
+For each $n\ge2$ the [separating circles](negative-euler-finite.md#the-separating-circles)
+argument applies at radius $\rho_1=1/\sqrt{Y_n}$, as $1/D_n>4$.
+For $n\ge4$ it also applies at radius $\rho_2=\sqrt{Q_n}X_n/Y_n$,
+as $Q_n>4$. There is one simple negative root $-\xi_{n,1}$ in
+the first disk and, for $n\ge4$, one more $-\xi_{n,2}$ in the
+annulus. The radii used are at most one by reciprocity and
+log-concavity. Write $T_{n,i}=1/\xi_{n,i}$.
+
+Suppressing $n$ on the coefficients, the alternating tail gives
+$$
+ 1-Xs+Ys^2-Zs^3\le P_n(-s)\le1-Xs+Ys^2
+$$
+whenever the absolute terms decrease from degree two onwards.
+This holds for $s=1/L_n,1/U_n$ as both are less than $\rho_1$.
+At $s=1/L_n$ the upper bound is negative, since
+$(11/10)(1-11D_n/10)>1$. At $s=1/U_n$ the lower bound is
+$$
+ \frac{D_n^2}{(1-D_n)^2}
+ \left(1-\frac{X_nZ_n}{Y_n^2(1-D_n)}\right)>0
+$$
+by $X_nZ_n/Y_n^2\le2/3$, a consequence of
+[ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice).
+Thus $L_n<T_{n,1}<U_n$.
+For $n\ge4$ also take $s=10X_n/(11Y_n)$. This lies between
+$\rho_1$ and $\rho_2$, and again the terms decrease from degree
+two onwards. The upper bound is $1-10/(121D_n)<0$, proving
+$T_{n,2}<11Y_n/(10X_n)$.
+
+It follows that $T_{n-1,1}>T_{n+1,2}$ for $n\ge3$ and
+$T_{n+1,1}>2T_{n,1}$ for $n\ge2$, the latter since
+$L_{n+1}>0.91 h X_n$. For $n\ge4$ we also have
+$T_{n,1}^2>T_{n-1,1}T_{n+1,1}$ by the bound on $L_n^2$.
+All three comparisons pass to $u=T(1-1/T)^2$, since $u/T$ is
+increasing and $\log u$ is increasing and concave in $\log T>0$.
+This proves the claim except for log-concavity at $n=3$. Here
+$u_{2,1}=m$, $u_{3,1}=m(m+3)$, and
+$u_{4,1}<[t]\Gamma_4=m^3+4m^2+6m<m(m+3)^2$.
+At $n=2$ log-concavity follows from the padding zero.
+
+### Finite polynomial calculation
+
+The following Python code uses SymPy. The functions $\mathtt{L}$ and
+$\mathtt{U}$ return $10X_n L_n$ and $X_n U_n$, respectively.
+
+```py
+from sympy import symbols, expand, Poly
+from functools import lru_cache
+
+x=symbols('x')
+m=x+2
+h,k=m+1,2*m+1
+
+@lru_cache(None)
+def A(n,j):
+    if j<0 or j>n: return 0
+    if j==0: return 1
+    return expand((1+m*j)*A(n-1,j)+(1+m*(n-j))*A(n-1,j-1)-m*j*(n-j)*A(n-2,j-1))
+
+X,Y,Z=[lambda n,j=j:A(n,j) for j in (1,2,3)]
+L=lambda n:10*X(n)**2-11*Y(n)
+U=lambda n:X(n)**2-Y(n)
+def check(f):
+    p=Poly(f,x)
+    assert p.nth(0)>0 and min(p.all_coeffs())>=0
+
+for n in range(2,8): check(2*X(n)**2-25*Y(n))
+for n in range(4,9): check(2*Y(n)**2-9*X(n)*Z(n))
+check(10*h**2*Y(7)-17*Y(8))
+check(10*k*Y(7)-9*Y(8))
+check(k**2*X(8)*Z(8)-X(9)*Z(9))
+for n in range(4,8):
+    check(L(n)**2*X(n-1)*X(n+1)-100*U(n-1)*U(n+1)*X(n)**2)
+for n in range(3,9):
+    check(L(n-1)*X(n+1)-11*Y(n+1)*X(n-1))
+```
 
 ## Finite checks
 
