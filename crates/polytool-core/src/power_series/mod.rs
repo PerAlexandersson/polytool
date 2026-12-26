@@ -1,9 +1,9 @@
 //! Exact rational series modulo a specified power of the variable.
 //!
-//! [`TruncatedSeries`](crate::power_series::TruncatedSeries) stores ordinary coefficients, including known zeros.
+//! [`TruncatedSeries`] stores ordinary coefficients, including known zeros.
 //! Precision is a coefficient count: `order=4` means modulo `z^4`.
 //! Binary operations use the smaller precision and never invent missing terms.
-//! [`SeriesExpression`](crate::power_series::SeriesExpression) parses bounded expressions and evaluates only the
+//! [`SeriesExpression`] parses bounded expressions and evaluates only the
 //! requested prefix (with extra terms when differentiation requires them).
 //!
 //! ```

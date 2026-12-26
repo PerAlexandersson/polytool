@@ -7,7 +7,7 @@
 //! without constructing earlier polynomial rows (a closed form for a single
 //! marked size). [`check_exponential_rows`] streams into the existing exact
 //! root and directed interlacing engines. Finite checks are not all-rank proofs.
-//! The separate [`exponential_row_routes`](crate::exponential_rows::exponential_row_routes) registry recognizes symbolic seeds
+//! The separate [`exponential_row_routes`] registry recognizes symbolic seeds
 //! and substitutions; it never infers a series identity from a finite prefix.
 
 mod checks;
