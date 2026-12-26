@@ -429,6 +429,36 @@ pub fn find_invariant_annihilator_system(
     Ok(None)
 }
 
+/// Use a proposed shift-free row operator as the first pivot. At lag two
+/// take the adjacent-row pivot from the usual bounded kernel search.
+/// The same pseudo-divisions and exact invariance checks apply in both cases.
+pub(in crate::recurrence) fn with_row_pivot(
+    row: &DOp,
+    parent: &PreparedLiftRule,
+    from: usize,
+    max_terms: usize,
+) -> Result<Option<RemainderDecomposition>, RecurrenceError> {
+    let (k, _) = x_free_leader(&parent.relation)?;
+    if row.is_zero() || row.max_shift() != 0 || !(1..=2).contains(&k) {
+        return Ok(None);
+    }
+    let attempt = |pivots| decompose(&EchelonBasis { pivots, max_terms }, row, &parent.relation);
+    if k == 1 {
+        return attempt(vec![Some(row.clone())]);
+    }
+    // A quartic relation can require a multiplier of degree four
+    // in the index even when only three derivatives are needed.
+    // 2 shifts * 4 orders * 5 index powers * 5 x powers = 200.
+    let Some(mut pivots) = guess_pivots(parent, k, from, (3, 4, 4))? else {
+        return Ok(None);
+    };
+    if pivots[1].is_none() {
+        return Ok(None);
+    }
+    pivots[0] = Some(row.clone());
+    attempt(pivots)
+}
+
 /// The invariance identities of the pivots and the decomposition of the
 /// remainder, when every reduction ends in zero.
 fn decompose(

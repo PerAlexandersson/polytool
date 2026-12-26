@@ -705,9 +705,9 @@ fn attempt(family: &Family<'_>, decomposition: &Decomposition, region: ClosedReg
 /// identity is replaced by a later start that proves the theorem in the
 /// identity coordinates.
 fn proof_in_identity_coordinates(report: &RealRootednessTheoremReport) -> bool {
-    !report
+    report
         .iterated_preserver_certificate()
-        .is_some_and(|certificate| !certificate.coordinates.is_identity())
+        .is_none_or(|certificate| certificate.coordinates.is_identity())
 }
 
 /// The registry entry of the iterated-preserver theorem ([`super::registry::ROUTES`]).
@@ -825,7 +825,7 @@ fn iterated_preserver_report(
             break 'coordinates;
         }
     }
-    if !best.as_ref().is_some_and(|(a, _)| a.open_count() == 0) && lag == 1 {
+    if best.as_ref().is_none_or(|(a, _)| a.open_count() != 0) && lag == 1 {
         if let Some(family) = Family::new(
             &terms,
             &f,

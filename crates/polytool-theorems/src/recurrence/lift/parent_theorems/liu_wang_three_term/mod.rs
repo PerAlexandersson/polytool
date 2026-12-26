@@ -579,10 +579,10 @@ fn gauge_candidates(c1: &Bivariate, c2: &Bivariate) -> Vec<Q> {
 /// [`TheoremRoute::is_preferred`]: a proof whose conclusion comes without a
 /// root region is replaced by a later start that certifies one.
 fn proof_with_root_region(report: &RealRootednessTheoremReport) -> bool {
-    !report
+    report
         .conclusion
         .as_ref()
-        .is_some_and(|conclusion| conclusion.root_region.is_none())
+        .is_none_or(|conclusion| conclusion.root_region.is_some())
 }
 
 /// The registry entry of the Liu--Wang three-term theorem ([`super::registry::ROUTES`]).

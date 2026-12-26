@@ -83,6 +83,11 @@
 //!   its degree, a discriminant or the palindromic-quartic criterion, each
 //!   decided for every index when the coordinates are polynomial in `n`.
 //!
+//! - [`check_auxiliary_interlacing_theorem`] recovers a primitive, a
+//!   quadratic generating function or a Hermite square and verifies
+//!   the defining recurrence and seeds against the candidate.
+//! - [`check_residue_cone_theorem`] proves interlacing for delayed
+//!   differential recurrences, including degree plateaus, by residue bounds.
 //! - [`check_lag_two_euler_theorem`]: the positive lag-two Euler operators,
 //!   `a > 0`, `b >= a`, `c >= 0`, positive constant/linear seeds and exact
 //!   later seed steps, with simple negative roots and strict adjacent and
@@ -418,7 +423,7 @@ pub struct RealRootednessTheoremConclusion {
     /// except the rows of [`Self::zero_residue_classes`] when that is
     /// present (they are zero).
     /// This is the record's first index, except for
-    /// [`check_liu_wang_derivative_lag_theorem`],
+    /// [`check_residue_cone_theorem`], [`check_liu_wang_derivative_lag_theorem`],
     /// [`check_iterated_preserver_theorem`] and
     /// [`check_residue_class_subsequence_theorem`] when seed rows are zero:
     /// then it is the index after the last zero seed row (the statement

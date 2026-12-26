@@ -159,19 +159,6 @@ fn find_matching(ratio: &Ratio, first: usize) -> Option<ThreeFTwoMatching> {
     weak
 }
 
-pub(super) struct RowContext<'a> {
-    pub shape: &'a RecurrenceShape,
-    pub p: &'a LinearFactors,
-    pub q: &'a LinearFactors,
-    pub valuation: &'a Affine,
-    pub degree: Option<&'a Affine>,
-    pub rows: &'a [Vec<Q>],
-    pub first_index: usize,
-    pub rule_start: usize,
-    pub from: usize,
-    pub shape_from: usize,
-}
-
 pub(super) fn try_report(
     mut report: RealRootednessTheoremReport,
     context: RowContext<'_>,

@@ -2,6 +2,79 @@
 
 ## Unreleased
 
+- Added [Eulerian rows with a negative lag](doc/library.md#eulerian-rows-with-negative-lag)
+  for rational parameters, including a streaming integer generator.
+  The lag-two theorem report recognizes the standard seeds and can
+  explain [nonreal zeros](doc/negative-euler-threshold.md) for
+  $0<m\le1.7454219730979334078652998$,
+  [strict ultra-log-concavity](doc/negative-euler-edge.md) for $m\ge1$
+  or [strict gamma positivity](doc/negative-euler-gamma.md) for $m\ge3/2+\sqrt2$.
+  The new `negative_lag_euler_interlacing_bound` certifies
+  [interlacing at each end](doc/negative-euler-finite.md) from a single
+  row onward. A [written proof](doc/negative-euler-eventual.md) gives
+  eventual strict interlacing for every fixed real $m\ge2$.
+  The [Wronskian argument](doc/negative-euler-forward.md) covers
+  all such parameters through row 101.
+  Exact checks cover all rows through degree 1000 for A157153–A157156.
+  The all-degree questions remain open.
+
+- `recurrence prove` recognizes [nine more auxiliary families](doc/auxiliary-interlacing.md),
+  including [Schröder paths](doc/schroeder-narayana.md), [Stirling diagonals](doc/diagonal-stirling.md)
+  and [two weights on binomial cubes](doc/binomial-cube.md). This adds proofs
+  for 13 catalog recurrences, including the constant tail of A184366.
+- A [separate exact check](doc/restricted-stirling.md) shows that the
+  partition polynomial with blocks of size at most five first has a
+  nonreal pair at order 718. A degree-30 polynomial certifies failure
+  at every later order and a positive limiting lower bound on the
+  proportion of nonreal zeros.
+
+- `recurrence prove` can recover [several auxiliary polynomials](doc/auxiliary-systems.md)
+  from a single differential recurrence. It allows signed weights and
+  checks the residue inequality exactly, including equality cases.
+  Related arguments prove [A168287 through A168290 and A290448](doc/eulerian-residual.md)
+  and [A176200 and A176204](doc/eulerian-geometric.md). A046802 now has a
+  direct proof of strict interlacing.
+
+- `recurrence prove` now recovers a [coupled differential recurrence](doc/signed-residues.md)
+  for A157012 and a [four-state matching recurrence](doc/matching-system.md)
+  for A046741, A100898 and A101350. Additional proofs use
+  [Fibonacci and Pascal rows](doc/gamma-identity.md) for A119307,
+  [signed binomial sums](doc/signed-binomial.md) for A176331 and
+  [Jensen polynomials](doc/jensen-products.md) for A390725.
+
+- [`recurrence prove --explain`](doc/cli-recurrence.md#general-proof-discovery)
+  follows one proof through the search or shows why the search stopped.
+  Successful text reports include the recovered normal form, hypothesis
+  statements and evidence. JSON and replay use the existing schema.
+- `hypergeometric_row` can [recover polynomial factors](doc/jacobi-products.md#recovering-two-polynomial-factors)
+  from both ends of a row and certify strict interlacing. The exact
+  check allows repeated and irrational roots of these factors.
+
+- `hypergeometric_row` certifies fourth-order coefficient relations
+  directly and proves strict interlacing for eight [Jacobi and multiplier
+  families](doc/jacobi-products.md), including A202750 and A370232.
+  A direct check recovers higher binomial powers from the supplied operator,
+  including the [adaptive fifth-power example](doc/cli-recurrence.md).
+- `auxiliary_interlacing` recognizes [cubic denominators](doc/rational-interlacing.md),
+  [binomial and Legendre perturbations](doc/perturbed-binomial.md) and
+  [real substitutions](doc/real-substitutions.md). This adds automatic
+  proofs for A080721, A108558, A118433, A208513, A210039, A225678,
+  A277513 and A291977.
+
+- `recurrence prove` recovers [auxiliary sequences](doc/auxiliary-interlacing.md)
+  from recurrences and seeds (`auxiliary_interlacing`). This adds automatic
+  proofs of strict interlacing for A130749 and A142706 and real-rootedness
+  with possible double roots for A111595. The new theorem and certificate
+  tags extend the diagnostic lists for unknown variants.
+
+- `hypergeometric_row` recognizes [triangle squares and their
+  reversals](doc/triangle-powers.md) and [odd binomial sections
+  with Euler factors](doc/recurrence-proof-candidates.md). This adds
+  automatic proofs for A095801, A108759, A318397 and A367177.
+- `recurrence prove` certifies interlacing for delayed differential
+  recurrences, including degree plateaus (`residue_cone`). This proves
+  the A108263 recurrence from its first nonzero seed. See
+  [the criterion and proof](doc/residue-cone.md).
 - `recurrence prove` finds and proves product representations (theorem
   `product_representation`, `recurrence::check_product_representation_theorem`):
   a family stored with a general rule whose rows satisfy

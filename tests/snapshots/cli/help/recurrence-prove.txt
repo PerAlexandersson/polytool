@@ -13,6 +13,11 @@ for all indices. Reports every attempt, its obligations and conclusion. A fit
 still needs an all-index identity for an independently defined family. Rust
 certificates can be replayed; Lean replay is not attempted.
 
+--explain follows the proof selected by the report summary. It shows the normal
+form, hypotheses and exact evidence, conclusion and references. When no proof
+succeeds it shows the result and available diagnostics. Use plain text for all
+attempts. --explain cannot be combined with --json or --verify.
+
 Iterated preserver also searches bounded exact factorizations of lag-one
 second-order steps over Q(n)[x]. Each first-order factor uses the existing
 preserver menu or the shared Liu-Wang conditions on its actual input degree. The
@@ -34,6 +39,24 @@ signs of polynomials in n decided exactly.
 Seeded half-step window (half_step_lag): unit seeds below k and
 P_n=(1+xD)P_(n-1)+c(n)xP_(n-k), c(n)>0 throughout the integer rule range.
 Certifies PF rows, degree floor((n-first)/k), and interlacing at distances <=k.
+
+Delayed differential recurrence (residue_cone): Checks x(c-kx)D and nonnegative
+affine delayed terms. The growing and split methods test residue bounds by exact
+root counting and Sturm-Tarski queries. One delay also admits rational functions
+of the index and a common power of x. Simple negative roots after that division,
+strict interlacing for growing and weak interlacing otherwise. See
+doc/residue-cone.md.
+
+Auxiliary sequences (auxiliary_interlacing) Recovers a primitive, a rational or
+quadratic generating function, a Hermite square, an Eulerian gamma polynomial or
+a real part of a complex power. Checks all seeds and operator identities. The
+conclusion depends on the family and can include repeated roots. See
+doc/auxiliary-interlacing.md.
+
+Fourth-order coefficient ratios (hypergeometric_row) Tests the fitted operator
+under the recurrence and checks the degree bound. Jacobi products and fixed
+multipliers yield simple negative roots and strict interlacing. See
+doc/jacobi-products.md.
 
 Positive lag-two Euler (lag_two_euler, recorded only when its form matches):
 with theta = x D and m = n - first_index, the operators are [(a+b
@@ -185,7 +208,7 @@ entry. --verify replays the recorded routes of a report from standard input
 certificates with their parent reports, the affine coordinates with their
 transformed records), and structural closure chains; takes no search flags.
 
-Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N] [--max-refutation-row-index N]
+Usage: polytool recurrence prove [--recurrence <FILE|->] [--candidate N] [--max-start-delay N] [--max-representation-candidates N] [--max-lift-candidates N] [--max-affine-coordinates N] [--max-refutation-row-index N] [--explain | --json]
        polytool recurrence prove --verify < proof.json
 
 Options:
@@ -203,6 +226,8 @@ Options:
           Coordinates x = a u + b tried by the affine-coordinate stage (0: off) [default: 8]
       --max-refutation-row-index <N>
           Scan through absolute row N without the automatic refutation work budget
+      --explain
+          Explain the selected proof or show failure diagnostics (text only)
       --verify
           Replay the recorded routes of a report from stdin; no search flags
   -h, --help
@@ -258,6 +283,7 @@ Details:
   was added.
 
 Examples:
+  polytool recurrence find --json < rows.txt | polytool recurrence prove --explain
   polytool recurrence find --json < rows.txt | polytool recurrence prove --recurrence - --json
   polytool recurrence prove --recurrence rec.json --json > proof.json
     polytool recurrence prove --verify < proof.json

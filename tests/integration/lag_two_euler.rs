@@ -442,3 +442,56 @@ fn certificate_tampering_is_rejected_independently_and_in_report_replay() {
             .is_err()
     );
 }
+
+#[test]
+fn negative_lag_obstructions_require_the_full_operator_and_every_seed() {
+    fn evidence(rule: &Recurrence, rows: &[Vec<Q>]) -> String {
+        let report = check(rule, rows);
+        assert!(!report.is_proved());
+        report.verify().unwrap();
+        report
+            .hypotheses
+            .into_iter()
+            .find(|h| h.name == "lag_coefficient_nonnegative")
+            .unwrap()
+            .evidence
+    }
+    // A removable polynomial factor is allowed only if it never vanishes
+    // on the rule range. The second version vanishes at n=10.
+    let matched = rule(&[2, 2], &[3, 3], &[-3, -3], &[2, 2], 0);
+    let singular = rule(&[-20, 2], &[-30, 3], &[30, -3], &[-20, 2], 0);
+    let mut rows = matched.generate_rows_rational(&seeds(), 0, 5).unwrap();
+    assert!(evidence(&matched, &rows).contains("positive fraction"));
+    assert!(!evidence(&singular, &rows).contains("positive fraction"));
+    rows[4][2] += q(1);
+    assert!(!evidence(&matched, &rows).contains("positive fraction"));
+    for other in [
+        rule(&[1], &[3, 1], &[-3, -1], &[1], 0),
+        rule(&[1], &[3], &[-2], &[1], 0),
+        rule(&[2], &[3], &[-3], &[1], 0),
+    ] {
+        assert!(!evidence(&other, &seeds()).contains("negative Eulerian lag"));
+    }
+    let lower = Q::new(
+        BigInt::from(17_454_219_730_979_334_078_652_998_u128),
+        BigInt::from(10_u128.pow(25)),
+    );
+    let upper = &lower + Q::new(1.into(), BigInt::from(10_u128.pow(25)));
+    for (m, expected) in [
+        (q(1) / q(2), "row 6"),
+        (q(1), "row 8"),
+        (lower, "positive fraction"),
+        (upper, "strictly ultra-log-concave"),
+        (q(2), "strictly ultra-log-concave"),
+        (q(29142) / q(10000), "strictly ultra-log-concave"),
+        (q(29143) / q(10000), "strictly gamma-positive"),
+        (q(3), "strictly gamma-positive"),
+    ] {
+        let message = evidence(
+            &polytool::sequences::negative_lag_euler_recurrence(&m),
+            &seeds(),
+        );
+        assert!(message.contains("negative Eulerian lag"));
+        assert!(message.contains(expected), "{message}");
+    }
+}

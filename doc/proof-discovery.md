@@ -10,9 +10,17 @@ renewal/predecessor-window matcher, whose schema is unchanged.
 
 ```sh
 polytool recurrence --json < rows.txt > recurrence.json
+polytool recurrence prove --explain < recurrence.json
 polytool recurrence prove --recurrence recurrence.json --json > proof.json
 polytool recurrence prove --verify --json < proof.json
 ```
+
+`--explain` follows one proof from the supplied record. It shows
+the recovered formula and parameters, the conclusion and the hypotheses
+with their evidence. This includes a tail or a certified change of
+recurrence when needed. The default text lists all attempts. See the
+[CLI examples](cli-recurrence.md#general-proof-discovery) for both
+output modes and replay.
 
 For a representation menu, select a candidate explicitly:
 
@@ -20,9 +28,8 @@ For a representation menu, select a candidate explicitly:
 polytool recurrence prove --recurrence menu.json --candidate 0
 ```
 
-The first command fits a recurrence to finite data. A successful proof in the
-second command concerns the sequence **defined by that recurrence and its
-seeds**. To apply it to an independently defined combinatorial sequence, we
+The finder fits a recurrence to finite data. A successful proof concerns
+the sequence **defined by that recurrence and its seeds**. To apply it to an independently defined combinatorial sequence, we
 still need an all-index recurrence identity and agreement of the seeds.
 Neither fitting nor held-out checks prove that identity.
 
@@ -33,6 +40,8 @@ Neither fitting nor held-out checks prove that identity.
 | Product induction | `B(n) P_n = A(n,x) P_(n-k)`, `k >= 1`; nonvanishing scalar denominator; uniformly nonzero real-rooted multipliers; every seed nonzero and real-rooted | Nonzero real-rooted rows; no automatic interlacing |
 | Three-term/Favard | Affine preceding-row coefficient and scalar lag-two coefficient, also supported reciprocal coordinates; positive normalized recurrence coefficients and interlacing seeds | Real-rootedness, simple roots and strict interlacing; optional root region |
 | Liu–Wang first order | `P_n = A_n P_(n-1) + V_n P'_(n-1)`; degree, sign, seed and root-location induction | Real-rootedness, negative roots and weak interlacing |
+| Auxiliary interlacing | [Recovered auxiliary family](auxiliary-interlacing.md) with exact seed and operator checks | Real roots. Interlacing, simplicity and root location depend on the family. |
+| Residue bounds | [Delayed differential recurrences](residue-cone.md), [coupled systems](auxiliary-systems.md) and Eulerian rows with a [binomial row](eulerian-residual.md) or a [geometric sum](eulerian-geometric.md) removed | Simple negative roots after removing a common monomial. The interlacing conclusion depends on the family. |
 | Degree pattern (RealRooted `degreePattern`) | `P_n = A_n P'_(n-1) + B_n P_(n-1)` with degree steps `0` or `1` (degree plateaus, for example half growth): `A_n(x) <= 0` on `(-inf, 0]`; the degree law by residue class, positive leading and nonnegative coefficients proved for every index by the `cancel` route of [degree laws](#degree-laws); real-rooted seeds | Real-rootedness with roots in `(-inf, 0]`, or `(-inf, 0)` when the constant terms stay positive; weak interlacing after a row of positive degree; no simplicity claim |
 | f-polynomial transform (RealRooted `fTransform`) | `P_n = c_0 P_(n-1) + c_1 P'_(n-1)` with `c_1` divisible by `1 + x`; `P_n(x) = (1+x)^(d_n) Q_n(x/(1+x))` with an affine `d_n` read off the rule, `deg P_n <= d_n` for every index; a nonrecursive theorem proves the exactly transported rule of `Q_n` | Real-rootedness, roots in `[-1, u/(1-u)]` when `Q_n` has roots `<= u < 1`; no simplicity or interlacing |
 | Product representation (run last) | No derivatives; exact rows propose ratio relations `D_r(n,x) P_n = N_r(n,x) P_(n-1)` on the classes `r = n mod m`, `m <= 2`; one identity in `Q[n, x]` per class proves them for every index from the rule; `B_r(n) P_n = A_r(n,x) P_(n-k)`, `k <= 2`, `deg A_r <= 2`, follows, and the product theorem proves every class (see [product representations](#product-representations)) | Nonzero real-rooted rows; no interlacing |
@@ -40,7 +49,8 @@ Neither fitting nor held-out checks prove that identity.
 | Ma–Wang interval | Derivative coefficient `kappa_n (x-L)(x-U)` or `K_n(x-U)`; exact degree, leading sign and endpoint conditions with multiplicities | Real-rootedness in a fixed interval or closed half-line and weak interlacing |
 | Liu–Wang three-term | Polynomial lag coefficient, optionally a derivative; degree growth zero or one, appropriate sign and root-location checks; also the degenerate case `A_n = a_n g(x)`, `B_n = b_n g(x)^2` with proportional seeds, where every row is `c_n g^(n-N+2) P_(N-2)` and the check proves `c_n != 0` (a positive sequence, or a hypergeometric closed form `c_n / c_(n-1) = r(n)`, which allows `a_n` to vanish at isolated indices) | Real-rootedness and weak interlacing; root domain when certified |
 | Iterated preserver | First-order or single-lag rules `P_n = a_n(x) S_n(P_(n-L))`: a real-rooted multiplier after the identity or a preserver of the menu (Laguerre, Pólya–Schur, Rolle, Euler step, Brändén's Weyl step), also in gauge, translation and reversal coordinates; lag-one second-order steps can also be factored into first-order menu or Liu–Wang steps; earlier seed rows checked exactly | Real-rootedness with roots in `(-inf, 0]`, `[0, inf)` or on the line |
-| Hypergeometric row | Rows whose coefficient ratio is a product of factors linear in `k` (a row relation proved for every `n`), the image of `(1 + x)^M(n)` under nonnegative multiplier sequences, or (bilateral, tried last) `sum_k binom(M, k) alpha_k beta_(M-k) x^k` for two such sequences, by two reversals at the degree `M` (for example normalized Jensen rows) | Real-rootedness with roots in `(-inf, 0]` |
+| Hypergeometric row | Rows whose coefficient ratio is a product of factors linear in `k` (a row relation proved for every `n`), the image of `(1 + x)^M(n)` under nonnegative multiplier sequences, or (bilateral) `sum_k binom(M, k) alpha_k beta_(M-k) x^k` for two such sequences, by two reversals at the degree `M` (for example normalized Jensen rows) | Real-rootedness with roots in `(-inf, 0]` |
+| Hypergeometric row, further ratios | [Triangle squares and reversals](triangle-powers.md) or [odd binomial sections with Euler factors](recurrence-proof-candidates.md), after the multiplier and terminating three-over-two checks | Negative roots, with weak interlacing in the consecutive cases |
 | Fixed-delay window (RealRooted `variableDelay`) | `f(n) P_n = A(n) P_(n-1) + B(n) x P_(n-L)`, `L >= 2`; `A/f > 0`, `B/f >= 0` for every index, constant first row, seed rows as exact window steps | Nonnegative coefficients, roots in `(-inf, 0)`, `P_A << P_B` for `A <= B <= A + L` |
 | Residue classes (RealRooted `subseq`) | Every lag a multiple of `p >= 2`; each class `P_(first + j + p m)` proved by one of the rules above (zero classes allowed, but not only zero classes) | Zero or real-rooted rows: the zero classes are named in `conclusion.zero_residue_classes`, every other row is nonzero and real-rooted; hull of the class root regions; no interlacing of consecutive rows |
 | Index-section lift (RealRooted `pathPower`) | Multipliers depending on `x` only; `P_(first + s + m) = T(Q_(p m))` for every `m`, with `T` the identity or the reversal `x^(d m + e) P(1/x)`, `p <= 5`, `s` exceptional prefix rows, and a parent `Q` with a constant-coefficient rule found by factoring `chi_T(w^p)`: `Res_w(psi(w), z - w^p) = chi_T(z)` and polynomial parent seeds (an equal-order recurrence argument, nothing fitted); the parent proved by one of the rules above | Nonzero real-rooted rows; the parent region (identity) or its reciprocal image closed at `0` (reversal); no interlacing |
@@ -57,6 +67,96 @@ Discovery records it only when it strengthens earlier conclusions; a direct
 `bkw effective` request also accepts supplied higher-order pair factors.
 See [effective-BKW certificates](effective-bkw.md) for the input, replay
 evidence and unsupported shapes.
+
+## Delayed differential recurrences
+
+The direct route `residue_cone` checks the [residue inequalities](residue-cone.md)
+when the supplied seeds and operator match. The same check is available
+for an open parent. The growing and split methods check polynomial
+inequalities in a single positive parameter. The alternating method
+checks index signs and accounts for a possible zero seed. In A108263
+it proves simple nonpositive roots from row 2 and weak interlacing
+from row 3. In A157012 the [signed residue bound](signed-residues.md)
+uses an auxiliary polynomial and a single quadratic inequality.
+With several auxiliary polynomials, the checker recovers a matrix
+from the lag terms, verifies a polynomial identity and tests a cubic
+inequality. For the binomial Eulerian polynomials $F_n$ it proves
+strict interlacing of $mF_n-(m-1)(1+x)^n$ for $m\ge1$.
+Replay checks the entire recurrence and seeds. There is no Lean declaration for this route.
+
+The [table of auxiliary families](auxiliary-interlacing.md) gives the
+root location, simplicity and interlacing guaranteed in each case.
+Failure to find a proof has several possible explanations. For the
+[negative Eulerian lag](negative-euler-lag.md), the single-step
+interlacing bound fails to propagate for general seeds. The four
+catalog cases still lack a proof in every degree. A
+[written argument](negative-euler-eventual.md) gives strict
+interlacing for every sufficiently large row of all four families,
+without specifying a starting degree. The [two Wronskians](negative-euler-forward.md#two-wronskians)
+connect the determinant and Turán arguments and give an exact
+check through row 101 for all real $m\ge2$. These are separate
+mathematical checks, outside the automatic proof report.
+For these seeds there is a
+[parameter bound](negative-euler-threshold.md) below which some
+rows have nonreal zeros and a [gamma positivity result](negative-euler-gamma.md)
+for $m\ge3/2+\sqrt2$. The [exterior interlacing argument](negative-euler-edge.md)
+also proves strict ultra-log-concavity for every $m\ge1$.
+For [restricted set partitions](restricted-stirling.md)
+with block size at most five, a nonreal pair first appears at $n=718$.
+This counterexample is checked separately from proof discovery.
+
+## Further coefficient ratios
+
+For A390725 two generators prove the coefficient relation. The
+`jensen_product` hypothesis recognizes [two Laguerre series](jensen-products.md)
+even after a linear factor cancels. Removing a common zero at the
+origin gives strict interlacing.
+
+For A095801, A318397, A367177 and A108759, `hypergeometric_row` proves
+the coefficient identity by the same invariant system of annihilators as
+in the multiplier cases. The hypothesis `structured_row_ratio` identifies
+the factors. In these cases the row relation determines all coefficients
+from the constant term, including the zero tail. The scalar recurrence
+certifies that the constant term never vanishes. The report replays all
+these checks. No Lean declarations are attached to this branch.
+
+For a fourth-order operator the checker uses the proposed relation
+itself as a generator. For lag two it also looks for an identity
+between adjacent rows. Strict interlacing follows when the verified
+ratios identify [Jacobi products or fixed multipliers](jacobi-products.md).
+The checker bounds the degree separately to exclude a second block
+of coefficients above a pole.
+
+The separate [binomial power check](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
+recovers the exponent and argument scale from two polynomial evaluations
+and a derivative. It clears the coefficient ratios and checks a single
+identity in the index and coefficient number. It also checks the support,
+every supplied seed and the nonvanishing of both scalar factors.
+
+If the general ratio fit cannot find a split relation,
+the checker can also [recover two polynomial factors](jacobi-products.md#recovering-two-polynomial-factors)
+of degree up to twelve from the first two and last two coefficients
+of each row. An exact identity for the supplied recurrence and seeds
+certifies the ratio. This works even for repeated irrational roots of
+the factors. The conclusion is strict interlacing and simple negative roots.
+
+## Auxiliary interlacing sequences
+
+The [auxiliary theorem](auxiliary-interlacing.md) reconstructs the
+horizontal weights of a Motzkin path model from four consecutive rows,
+then checks the recurrence on its quadratic generating function by
+exact polynomial operations. For derivative families it reconstructs
+an integration constant and a first-order recurrence from the two
+lag operators. For Hermite squares it checks the shift, scale and lag
+identity and locates the roots on the correct side of the endpoint.
+The direct report stores the auxiliary parameters and checks them
+again during replay. Further cases use [trigonometric signs](rational-interlacing.md),
+[perturbations of binomial and Legendre polynomials](perturbed-binomial.md)
+and [real substitutions](real-substitutions.md). The checker can also
+recover [four states for graph matchings](matching-system.md),
+[a gamma expansion](gamma-identity.md) and
+[a signed binomial sum](signed-binomial.md). Parent proofs requiring
+nonpositive roots reject conclusions on the full real line.
 
 ## Degree plateaus
 
@@ -282,6 +382,13 @@ The positive lag-two Euler route follows the existing routes, preserving
 their proof priority. It proves A157147–A157151 (`a=1`, `b=m>=1`, `c=m`)
 and A157637 (`c=n/2`). A negative lag correction fails `c>=0`: it does
 not prove A157152 (row 8 is not real-rooted) or the open A157153–A157156.
+For the [prescribed seeds](negative-euler-lag.md), the failed sign
+hypothesis can still report an obstruction, strict ultra-log-concavity
+or strict gamma positivity.
+The checker requires an identity of rational functions, a nonsingular
+rule range and agreement of every supplied seed. The parameter
+is the constant value of `b`, with `a=1` and `c=-b`.
+These diagnostics never set a real-rootedness proof flag.
 
 The dispatcher tries the first eight, in the order of the parent cascade of
 the lift provers, and records every result; the RealRooted row routes

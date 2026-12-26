@@ -898,6 +898,44 @@ real-rootedness routes directly instead of a fitted rule: the peak polynomials
 are proved by a gamma lift from the Eulerian polynomials, and the symmetric
 parts `a_n` (`k = 2, 3`, from `n = 2`) by the symmetric-companion lift.
 
+### Eulerian rows with negative lag
+
+For the [negative lag recurrence](negative-euler-lag.md) take an exact
+rational parameter `m = N/D` with reduced denominator `D > 0`.
+`sequences::negative_lag_euler_recurrence(&m)` gives the differential
+rule for the original rows, with first index zero and seeds
+`[1]`, `[1, 1]`. The two integer generators clear denominators.
+`negative_lag_euler_scaled_rows(&m, max_n)` returns the coefficients
+of $D^n P_n$ through `max_n` inclusive. The iterator keeps half of
+each of the two preceding rows by symmetry.
+
+```rust
+use polytool::{BigRational, sequences::negative_lag_euler_scaled_rows_iter};
+use polytool::is_real_rooted_bigint_coeffs;
+
+let m = BigRational::new(4.into(), 3.into());
+let row = negative_lag_euler_scaled_rows_iter(&m).nth(14).unwrap();
+assert!(!is_real_rooted_bigint_coeffs(&row));
+```
+
+The positive scaling preserves the zeros. Use the unscaled rule
+and seeds together for theorem discovery.
+
+For `m >= 1`, `sequences::negative_lag_euler_interlacing_bound(&m, n)`
+uses the integer coefficients of row `n` to certify a number of
+simple negative roots at **each end** of all rows from that degree on.
+These zeros strictly interlace between consecutive rows.
+The [proof](negative-euler-finite.md) bounds all subsequent changes
+in the ratios. A zero bound is inconclusive. The function returns
+`None` if `m < 1` or the row length overflows.
+
+```rust
+use polytool::{BigRational, sequences::negative_lag_euler_interlacing_bound};
+
+let m = BigRational::from_integer(2.into());
+assert_eq!(negative_lag_euler_interlacing_bound(&m, 460), Some(16));
+```
+
 ## Lazy rows
 
 Recurrence-based generation can be consumed one polynomial at a time, without
@@ -1308,8 +1346,9 @@ region).  `verify()` replays it.
   [RealRooted](https://github.com/PerAlexandersson/RealRooted) in
   `lean_route` (`halfGrowth`, `sign` for three-term rules, or `LiuWang`) and
   its declarations in `lean_declarations` (both omitted from the JSON for the
-  other checks).  The binomial Eulerian rule (OEIS A046802) is refused: its
-  lag coefficient `(1 - n) x` is positive left of `0` (witness `n = 2`).
+  other checks). This test refuses the binomial Eulerian rule (OEIS A046802)
+  because its lag coefficient `(1 - n) x` is positive left of `0` at `n = 2`.
+  The residue bound below proves it directly.
 - Liu--Wang three-term (L. L. Liu and Y. Wang, Adv. Appl. Math. 38 (2007)
   542-560, Theorem 2.1 and Corollary 2.4): `f(n) P_n = c_1(n, x) P_(n-1) +
   c_2(n, x) P_(n-2)`, optionally with a derivative term `c_d(n, x)
@@ -1460,10 +1499,25 @@ region).  `verify()` replays it.
   nonnegative coefficients is again one, RealRooted
   `IsPFPolynomial.reverse`).  This covers the normalized Jensen rows of
   `k -> 1/((a_1)_k ... (a_r)_k)` (OEIS A111910); its hypotheses are
-  `co_reciprocal_<i>`, and the same conclusion is claimed.  Families such as
-  A318397 (`binom(n, k)^2 binom(2(n - k), n - k)`, a double Narayana
-  transform, with the factor `j - n - 1/2` in the denominator) stay
-  `unresolved`.
+  `co_reciprocal_<i>`, and the same conclusion is claimed.  The factor `j - n - 1/2` in the
+  denominator for A318397 has no multiplier match. A separate exact
+  ratio check within the same theorem now handles [triangle squares
+  and reversals](triangle-powers.md) and [odd binomial sections with
+  Euler factors](recurrence-proof-candidates.md). It uses the all-index
+  row relation, a nonzero constant coefficient and absence of poles
+  at positive integer indices. In each case a fixed positive scaling
+  of the variable is allowed.
+  For [quartic ratios](jacobi-products.md) the checker tests whether
+  the proposed operator generates an invariant system, possibly with an
+  adjacent-row relation. It checks support independently. Jacobi products
+  can give strict interlacing and simple negative roots.
+  A [direct binomial power check](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
+  uses the operator to identify powers beyond the degree-four fit.
+  The same theorem can [recover two polynomial factors](jacobi-products.md#recovering-two-polynomial-factors)
+  of an adjacent coefficient ratio from both ends of each row, then
+  prove the relation by exact substitution into rules of lag at most
+  three. The report records the factors in `normal_form` and the checks
+  in `diagonal_identity` and `diagonal_multipliers`.
   The row-hypergeometric theorem also recognizes terminating three-over-two rows
   in the exact weak parameter range of arXiv:2208.03539v2, Theorem 8.4, with
   coefficientwise closure at the boundary. The typed
@@ -1491,6 +1545,33 @@ region).  `verify()` replays it.
   (`P_n = (n + 2) P_(n-1) + binom(n + 2, 2) x P_(n-3)`) is proved this way;
   the paper-theorem route `fixed_delay_predecessor_window` covers `a = 1`
   with canonical seeds only.
+- [Auxiliary sequences](auxiliary-interlacing.md) (`auxiliary_interlacing`).
+  `recurrence::check_auxiliary_interlacing_theorem` recovers a primitive,
+  a rational or quadratic generating function, a shifted Hermite square,
+  a gamma polynomial, a signed binomial sum, a four-state matching
+  recurrence or a real part of a complex power. The report accessor
+  `auxiliary_interlacing_certificate()` returns the exact reconstructed
+  parameters. Check the conclusion for the root region, simplicity and
+  interlacing available in each case.
+- [Residue bounds](residue-cone.md) (`residue_cone`).
+  `recurrence::check_residue_cone_theorem` checks the startup and the
+  differential operator, including the derivative terms at earlier lags.
+  `residue_cone_certificate()` records the method and its evidence.
+  `Growing` counts positive roots of one polynomial. `Split` checks
+  two simultaneous inequalities using Sturm–Tarski queries.
+  `Alternating` records a common power of x and a possible older zero seed.
+  Its index sign certificates appear in the report hypotheses.
+  `SignedResidues` gives the parameters of [two coupled recurrences](signed-residues.md)
+  and a rational witness for the total variation bound.
+  `AuxiliarySystem` records the [recovered matrix and signed weights](auxiliary-systems.md).
+  `EulerianResidual` and `EulerianLevel` identify [Eulerian differences and binomial Eulerian levels](eulerian-residual.md).
+  `EulerianGeometric` identifies [Eulerian rows with a geometric sum removed](eulerian-geometric.md)
+  and proves simplicity and negativity without an interlacing claim.
+  The [table of auxiliary families](auxiliary-interlacing.md) lists the
+  conclusions for `SchroederNarayana`, `NarayanaDifference`, `DiagonalStirling`,
+  `Rna`, `ParityEuler`, `PeriodicChebyshev`, `PerturbedCosine`, `BinomialCube`
+  and `FiniteSymbol`. The last variant distinguishes a differential operator
+  on monomials from constant rows with an excluded zero in the prefix.
 - Positive lag-two Euler (`lag_two_euler`): with `theta = x D` and
   `m = n - first_index`, the normalized operators are
   `[(a+b theta)+x(a+b(m-1)-b theta)] P_(n-1)` and
@@ -1516,7 +1597,11 @@ region).  `verify()` replays it.
   specialization `a=1`, `b=m`, `c=m lambda_n` covers A157147–A157151 and
   A157637. Negative lag corrections (A157152–A157156) fail `c >= 0`;
   A157152 already has a non-real-rooted row at index 8, while the other
-  negative-sign families remain open. Discovery records this route only
+  negative-sign families remain open. For matching negative-lag seeds the
+  failed sign check may also explain a [parameter obstruction](negative-euler-threshold.md),
+  [strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice)
+  or [strict gamma positivity](negative-euler-gamma.md).
+  Discovery records this route only
   when its operator form matches; it follows the existing routes to retain
   their proof priority and is offered in both parent menus.
 - Binomial-perturbed Euler orbit (`binomial_perturbed_euler_orbit`): the exact
@@ -2316,7 +2401,9 @@ applies. In particular, the map theorems for `c_k=1/k!^2` and
 `c_k=1/(k!(k+1)!)` are proved, while the A318397/A104684 and
 A095801/A126216 identities remain unsupported; reversing A367177 reduces it
 to the same blocked A318397 identity. Their parent rules depend on the index
-and are outside both transports. When a scalar transported rule exists but division fails, the
+and are outside both transports. The independent `hypergeometric_row`
+check now proves real-rootedness of all three targets without using
+these transports. When a scalar transported rule exists but division fails, the
 shared recurrence-equality engine (including invariant modules) is tried;
 its replayed certificate is recorded with identity status `recurrence_equality`.
 

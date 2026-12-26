@@ -57,6 +57,175 @@ fn discover_and_replay_then_reject_tampering() {
 }
 
 #[test]
+fn explanation_uses_the_selected_proof_and_its_recorded_hypotheses() {
+    let record = input().to_string();
+    let json = run(&["recurrence", "prove", "--json"], &record);
+    let report: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    let proof = &report["attempts"][0];
+    let plain = run(&["recurrence", "prove"], &record);
+    let explain = run(&["recurrence", "prove", "--explain"], &record);
+    for output in [&plain, &explain] {
+        assert!(output.status.success());
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(text.contains("ProductRecurrence: Proved"));
+        for value in [
+            &proof["normal_form"],
+            &proof["conclusion"]["statement"],
+            &proof["reference"],
+            &proof["lean_declarations"][0],
+        ] {
+            assert!(text.contains(value.as_str().unwrap()), "{text}");
+        }
+        for hypothesis in proof["hypotheses"].as_array().unwrap() {
+            for key in ["name", "statement", "evidence"] {
+                assert!(text.contains(hypothesis[key].as_str().unwrap()), "{text}");
+            }
+        }
+        assert!(text.contains("replay not attempted"));
+    }
+    let plain = String::from_utf8_lossy(&plain.stdout);
+    assert!(plain.contains("NotApplicable"));
+    let text = String::from_utf8_lossy(&explain.stdout);
+    assert!(!text.contains("NotApplicable"));
+    assert_eq!(text.matches(": Proved").count(), 1);
+}
+
+#[test]
+fn explanation_preserves_the_path_from_the_supplied_record() {
+    for (id, path, step) in [
+        (
+            "A130749",
+            "AuxiliaryInterlacing: Proved",
+            "A = 2 + x, B = 1, c = 1",
+        ),
+        ("A046741", "AuxiliaryInterlacing: Proved", "edge mask 22"),
+        (
+            "A119307",
+            "AuxiliaryInterlacing: Proved",
+            "binomial shift 1",
+        ),
+        (
+            "A176331",
+            "AuxiliaryInterlacing: Proved",
+            "signed binomial sum with d = 1",
+        ),
+        ("A157012", "ResidueCone: Proved", "u = 7/8"),
+        ("A290448", "ResidueCone: Proved", "zero prefix 2"),
+        ("A168287", "ResidueCone: Proved", "m = 2"),
+        ("A176204", "ResidueCone: Proved", "endpoint_residue_bound"),
+        (
+            "A101919",
+            "AuxiliaryInterlacing: Proved",
+            "chebyshev_extrema",
+        ),
+        (
+            "A173882",
+            "AuxiliaryInterlacing: Proved",
+            "endpoint_convolution",
+        ),
+        (
+            "A174148",
+            "AuxiliaryInterlacing: Proved",
+            "diagonal_weights",
+        ),
+        ("A319251", "AuxiliaryInterlacing: Proved", "narayana_turan"),
+        (
+            "A104416",
+            "AuxiliaryInterlacing: Proved",
+            "laguerre_multiplier",
+        ),
+        ("A177970", "AuxiliaryInterlacing: Proved", "cosine_extrema"),
+        (
+            "A110319",
+            "AuxiliaryInterlacing: Proved",
+            "fibonacci_interlacing",
+        ),
+        (
+            "A132014",
+            "AuxiliaryInterlacing: Proved",
+            "real_rooted_symbol",
+        ),
+        (
+            "A184366",
+            "AuxiliaryInterlacing: Proved",
+            "scalar_tail_nonzero",
+        ),
+        ("A136716", "AuxiliaryInterlacing: Proved", "parity_euler"),
+        (
+            "A187660",
+            "AuxiliaryInterlacing: Proved",
+            "periodic_chebyshev",
+        ),
+        (
+            "A390725",
+            "HypergeometricRow: Proved",
+            "Jensen product with a=2, b=2",
+        ),
+        ("A108263", "ResidueCone: Proved", "common power x^1"),
+        ("A122431", "Tail from index 3", "P_2 is not real-rooted"),
+        (
+            "A030524",
+            "Alternative rule:",
+            "Equality with the family: certified",
+        ),
+        (
+            "A118884",
+            "Transformed variable:",
+            "In the original variable:",
+        ),
+        (
+            "A123125",
+            "Parent A008292: equality certified",
+            "LiuWang: Proved",
+        ),
+        ("A067613", "Basis map: A060821", "multiplier_slope_positive"),
+    ] {
+        let entry = run(&["oeis", "info", id, "--json"], "");
+        let entry: serde_json::Value = serde_json::from_slice(&entry.stdout).unwrap();
+        let output = run(
+            &["recurrence", "prove", "--explain"],
+            &entry["recurrence_data"].to_string(),
+        );
+        assert!(output.status.success(), "{id}: {output:?}");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(path) && text.contains(step), "{id}: {text}");
+        assert!(!text.contains("NotApplicable"), "{id}: {text}");
+    }
+}
+
+#[test]
+fn explain_distinguishes_an_open_search_from_an_exact_counterexample() {
+    let mut record = input();
+    record["recurrence"]["terms"][0]["coeff"]["coeffs"] = serde_json::json!([["1", "0", "1"]]);
+    let check = |limit| {
+        let output = run(
+            &[
+                "recurrence",
+                "prove",
+                "--explain",
+                "--max-refutation-row-index",
+                limit,
+                "--max-representation-candidates",
+                "0",
+                "--max-lift-candidates",
+                "0",
+                "--max-affine-coordinates",
+                "0",
+            ],
+            &record.to_string(),
+        );
+        assert_eq!(output.status.code(), Some(1));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let open = check("0");
+    assert!(open.contains("Proof discovery: not_proved"));
+    assert!(open.contains("product_recurrence / multiplier_fixed_factor"));
+    let refuted = check("1");
+    assert!(refuted.contains("Proof discovery: refuted"));
+    assert!(refuted.contains("P_1 coefficients in ascending order: [1, 0, 1]"));
+}
+
+#[test]
 fn explicit_menu_selection_and_refutation_status() {
     let mut bad = input();
     bad["recurrence"]["terms"][0]["coeff"]["coeffs"] = serde_json::json!([["1", "0", "1"]]);
@@ -113,6 +282,8 @@ fn help_and_invalid_flags_do_not_consume_input() {
     assert!(run(&["help", "recurrence", "prove"], "").status.success());
     for args in [
         vec!["recurrence", "prove", "--unknown"],
+        vec!["recurrence", "prove", "--explain", "--json"],
+        vec!["recurrence", "prove", "--explain", "--verify"],
         vec!["recurrence", "prove", "--verify", "--recurrence", "-"],
         vec![
             "recurrence",
@@ -197,6 +368,13 @@ fn zero_residue_classes_are_reported_by_the_cli() {
     assert!(
         text.contains("Zero residue classes: every row P_n with n >= 0 and n mod 2 in [1] is zero")
     );
+    let output = run(&["recurrence", "prove", "--explain"], &record.to_string());
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("ResidueClassSubsequences: Proved"));
+    assert!(text.contains("n mod 2 in [1]"));
+    assert!(text.contains("IteratedPreserver: Proved"));
+    assert!(!text.contains("NotApplicable"));
 }
 
 #[test]
@@ -222,6 +400,15 @@ fn conditional_product_classification_is_visible_in_json() {
         "1\n1 1\n1 2 1\n1 3 3 1\n1 4 6 4 1\n1 5 10 10 5 1\n",
     );
     assert!(fit.status.success());
+    let explanation = run(
+        &["recurrence", "prove", "--explain"],
+        std::str::from_utf8(&fit.stdout).unwrap(),
+    );
+    assert!(explanation.status.success());
+    let text = String::from_utf8(explanation.stdout).unwrap();
+    assert!(text.contains("3 fitted rows, 3 held-out rows"));
+    assert!(text.contains("recurrence-defined sequence"));
+    assert!(text.contains("all-index recurrence identity"));
     let result = run(
         &["recurrence", "prove", "--recurrence", "-", "--json"],
         std::str::from_utf8(&fit.stdout).unwrap(),
@@ -282,6 +469,11 @@ fn structural_gamma_chain_text_json_and_replay() {
     .success());
     let text = run(&["recurrence", "prove", "--recurrence", "-"], &input);
     let text = String::from_utf8(text.stdout).unwrap();
+    let explanation = run(&["recurrence", "prove", "--explain"], &input);
+    assert!(explanation.status.success());
+    let explanation = String::from_utf8(explanation.stdout).unwrap();
+    assert!(explanation.contains("Parent proof:"));
+    assert!(!explanation.contains("NotApplicable"));
     for step in [
         "All-index identity",
         "Computed parent proof",
@@ -289,6 +481,7 @@ fn structural_gamma_chain_text_json_and_replay() {
         "Nonzero rows",
     ] {
         assert!(text.contains(step), "{text}");
+        assert!(explanation.contains(step), "{explanation}");
     }
     report["closure_lifts"]["attempts"][0]["steps"][0]["statement"] = "finite rows only".into();
     assert_eq!(
@@ -517,7 +710,15 @@ fn reverse_hermite_lift_exports_interlacing_metadata_and_rejects_forgery() {
 fn budget_stop_is_inconclusive_replayable_and_can_be_overridden() {
     let entry = run(&["oeis", "info", "A177970", "--json"], "");
     let entry: serde_json::Value = serde_json::from_slice(&entry.stdout).unwrap();
-    let input = entry["recurrence_data"].to_string();
+    // The original A177970 now has a direct proof. Its lag polynomial
+    // contains 1-L, so adding 1/2 to every row keeps the same recurrence
+    // and exercises the BKW budget path with a different set of seeds.
+    let mut record = entry["recurrence_data"].clone();
+    for row in record["initial_polynomials"].as_array_mut().unwrap() {
+        assert_eq!(row[0], "1");
+        row[0] = "3/2".into();
+    }
+    let input = record.to_string();
     let scan = |extra: &[&str]| {
         let mut args = vec![
             "recurrence",
@@ -562,4 +763,47 @@ fn budget_stop_is_inconclusive_replayable_and_can_be_overridden() {
     assert_eq!(explicit["status"], limited["status"]);
     assert!(explicit["bkw_budget_stop"].is_null());
     assert!(explicit["bkw_refutation"].is_null());
+}
+
+#[test]
+fn adaptive_search_recovers_hidden_polynomials_and_verifies_the_proof() {
+    // Only the visible p_j are supplied. B and C update by (B+p)/2
+    // and (3p-C)/2 respectively. See doc/auxiliary-systems.md.
+    let rows = r"1
+1 1
+1 7 1
+1 77/2 22 1
+1 795/4 292 55 1
+1 8075/8 12563/4 2963/2 124 1
+1 81675/16 60583/2 115543/4 6181 265 1
+1 825259/32 4386687/16 3758983/8 808551/4 46097/2 550 1
+1 8336531/64 19080947/8 109219309/16 10364457/2 4802027/4 80146 1123 1
+1 84208515/128 1294242235/64 2943459227/32 1817628763/16 370647603/8 25620883/4 532535/2 2272 1
+1 850591611/256 5393723271/32 75291091223/64 4473292099/2 23516934689/16 719597105/2 126982383/4 857875 4573 1
+1 8591815515/512 355535821423/256 1855379137939/128 2609585763107/64 1301277858995/32 256286784875/16 20234185559/8 597153071/4 5412485/2 9178 1
+1 86785769411/1024 1453349904485/128 44495027889413/256 5618241095101/8 65163469847643/64 4841479322765/8 2468741886621/16 33056574067/2 2702545555/4 8412424 18391 1
+";
+    let fit = run(
+        &["recurrence", "find", "--first-index", "0", "--json"],
+        rows,
+    );
+    assert!(fit.status.success(), "{fit:?}");
+    let rule = String::from_utf8(fit.stdout).unwrap();
+    let result = run(&["recurrence", "prove", "--explain"], &rule);
+    assert!(result.status.success(), "{result:?}");
+    let text = String::from_utf8(result.stdout).unwrap();
+    for phrase in [
+        "2 auxiliary polynomials",
+        "ResidueCone: Proved",
+        "matrix_residue_bound",
+        "RHS-LHS=",
+    ] {
+        assert!(text.contains(phrase), "{text}");
+    }
+    let json = run(&["recurrence", "prove", "--json"], &rule);
+    assert!(json.status.success());
+    let saved = String::from_utf8(json.stdout).unwrap();
+    assert!(run(&["recurrence", "prove", "--verify"], &saved)
+        .status
+        .success());
 }

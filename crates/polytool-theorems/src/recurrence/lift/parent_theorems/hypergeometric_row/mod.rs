@@ -4,6 +4,13 @@
 //! product of multiplier sequences applied to `(1 + x)^M(n)`
 //! ([`check_hypergeometric_row_theorem`]).
 //!
+//! For higher derivative orders, the binomial power branch can infer
+//! the exponent directly from the rule and check a bivariate identity.
+//! When the general fit has no split relation, the diagonal branch
+//! interpolates A and B in A(k) c[n,k] = B(M+1-k) c[n,k-1] from both
+//! edges, checks the recurrence symbolically, and tests the roots of A/t
+//! and B/t directly. See doc/jacobi-products.md for proofs and limits.
+//!
 //! # The row relation
 //!
 //! From the rows `P_n`, `n >= s` (`s` the first base where the rule holds
@@ -137,6 +144,10 @@
 //! Strict parameters give strict interlacing without a common monomial factor;
 //! simplicity also requires simple earlier rows and at most one factor of `x`.
 //! See [`HypergeometricThreeFTwoCertificate`] for replay and normalization.
+//!
+//! If those searches fail, exact ratios can also identify triangle squares,
+//! their reversals and odd binomial sections with Euler factors. See
+//! doc/triangle-powers.md and doc/recurrence-proof-candidates.md.
 
 use super::*;
 use crate::factorization::irreducible_factorization_monic_bivariate_with_budget;
@@ -208,6 +219,13 @@ theorem_entry_point! {
 /// restrictions documented in [`HypergeometricThreeFTwoCertificate`] and the
 /// module documentation. Its certificate is replayed with the report.
 ///
+/// Also checks Jacobi products, triangle squares and odd binomial sections.
+/// Higher binomial powers have a direct operator check independent of the
+/// total degree bound of four in the general row fit. A further check
+/// recovers polynomial factors of degree up to twelve from both row edges,
+/// including factors with irrational roots, and verifies the identity in
+/// the index and coefficient number for lags up to three.
+///
 /// # Errors
 ///
 /// Errors parsing or normalizing the recurrence and seeds.
@@ -250,6 +268,13 @@ fn hypergeometric_row_report(
     if seeds.is_empty() || shape.terms.is_empty() {
         return Ok(report.not_applicable("the rule needs seed rows and a lag term"));
     }
+    if shape.terms.keys().any(|&(_, d)| d >= 4) {
+        if let Some(outcome) =
+            binomial_power::try_report(report.clone(), &shape, first_index, seeds, options)
+        {
+            return Ok(outcome);
+        }
+    }
     let total = seeds.len() + FIT_ROWS;
     let rows: Vec<Vec<Q>> = match rule.generate_rows_rational(seeds, first_index, total) {
         Ok(rows) => rows.iter().map(|row| vec_poly::trim(row)).collect(),
@@ -257,6 +282,10 @@ fn hypergeometric_row_report(
             return Ok(report.not_applicable(format!("the rule cannot generate rows: {error}")))
         }
     };
+    // When the fitted relation does not split over Q, or its degree
+    // exceeds the general fit, try a separable ratio from both row edges.
+    let diagonal =
+        || diagonal::try_report(&report, &shape, first_index, seeds.len(), &rows, options);
     // The prepared rule; when the supplied seeds do not all follow the rule
     // (more seeds than its order), the family is prepared from its last
     // identifying seeds on, and the earlier rows are checked exactly below.
@@ -268,7 +297,11 @@ fn hypergeometric_row_report(
                 .then(|| prepare_lift_rule(rule, &rows[skip..], first_index + skip, "input"))
             {
                 Some(Ok(prepared)) => prepared,
-                _ => return Ok(report.not_applicable(error.to_string())),
+                _ => {
+                    return Ok(
+                        diagonal().unwrap_or_else(|| report.not_applicable(error.to_string()))
+                    )
+                }
             }
         }
     };
@@ -315,6 +348,9 @@ fn hypergeometric_row_report(
         }
     }
     let Some((from, (p, q, operator))) = found else {
+        if let Some(outcome) = diagonal() {
+            return Ok(outcome);
+        }
         return Ok(report.not_applicable(match shape_failure {
             Some(reason) => format!("the row relation is not of hypergeometric shape: {reason}"),
             None => format!(
@@ -436,30 +472,44 @@ fn hypergeometric_row_report(
         }
         fallback
     };
+    let context = RowContext {
+        shape: &shape,
+        p: &p,
+        q: &q,
+        valuation: &valuation,
+        degree: degree.as_ref(),
+        rows: &rows,
+        first_index,
+        rule_start,
+        from,
+        shape_from,
+    };
+    // A Jacobi product can prove strict interlacing in addition to
+    // real-rootedness. Prefer that conclusion for quartic ratios.
+    if p.roots.len() == 4 && q.roots.len() == 4 {
+        if let Some(outcome) = structured_rows::try_report(report.clone(), context, options) {
+            if outcome.is_proved() {
+                return Ok(outcome);
+            }
+        }
+    }
     // The one-sided matching first, then the terminating three-over-two
     // branch, then the bilateral matching (module documentation), so that
     // the earlier branches keep their conclusions.
     let mut found_matching = search(false);
     if found_matching.is_none() {
-        if let Some(outcome) = three_f_two::try_report(
-            report.clone(),
-            three_f_two::RowContext {
-                shape: &shape,
-                p: &p,
-                q: &q,
-                valuation: &valuation,
-                degree: degree.as_ref(),
-                rows: &rows,
-                first_index,
-                rule_start,
-                from,
-                shape_from,
-            },
-            options,
-        ) {
+        if let Some(outcome) = three_f_two::try_report(report.clone(), context, options) {
             return Ok(outcome);
         }
         found_matching = search(true);
+        if found_matching.is_none() {
+            if let Some(outcome) = structured_rows::try_report(report.clone(), context, options) {
+                return Ok(outcome);
+            }
+            if let Some(outcome) = jensen_product::try_report(report.clone(), context, options) {
+                return Ok(outcome);
+            }
+        }
     }
     let Some((coordinates, ratio, matching, upper, s, support)) = found_matching else {
         report.hypotheses.push(unresolved_hypothesis(
@@ -619,6 +669,24 @@ use matching::*;
 mod hypotheses;
 use hypotheses::*;
 
+#[derive(Clone, Copy)]
+struct RowContext<'a> {
+    shape: &'a RecurrenceShape,
+    p: &'a LinearFactors,
+    q: &'a LinearFactors,
+    valuation: &'a Affine,
+    degree: Option<&'a Affine>,
+    rows: &'a [Vec<Q>],
+    first_index: usize,
+    rule_start: usize,
+    from: usize,
+    shape_from: usize,
+}
+
+mod binomial_power;
+mod diagonal;
+mod jensen_product;
+mod structured_rows;
 mod three_f_two;
 pub(super) use three_f_two::verify_certificate_in_report;
 pub use three_f_two::HypergeometricThreeFTwoCertificate;

@@ -1,10 +1,10 @@
 //! Standard polynomial sequences for combinatorial research and testing.
 //!
-//! Each function returns a vector of coefficient vectors (ascending degree order).
+//! Polynomial rows list coefficients in ascending degree order.
 //!
 //! # Indexing conventions
 //!
-//! Every generator takes a `max_n` and returns the rows of one polynomial
+//! Each batch generator takes a `max_n` and returns the rows of one polynomial
 //! family.  One rule applies to all of them:
 //!
 //! * `rows[n]` is the `n`-th member of the family, for every `n` from `0` to
@@ -21,6 +21,7 @@
 //! | [`shifted_legendre_polynomials_bigint`] | `P~_0 = 1` | `max_n + 1` |
 //! | [`derangement_descent_polynomials_bigint`], [`fixed_point_descent_polynomials_bigint`] | permutations of the empty set | `max_n + 1` |
 //! | [`binomial_eulerian_polynomials_bigint`] | `B~_0 = 1` | `max_n + 1` |
+//! | [`negative_lag_euler_scaled_rows`] | `P_0 = 1` | `max_n + 1` |
 //! | [`refined_eulerian_polynomials_bigint`] | empty (no first letter) | `max_n + 1`; `rows[n][i]` has first letter `i + 1` |
 //! | [`s_eulerian_polynomial_bigint`] | (one polynomial, not a row family) | n/a |
 //! | [`literature`]: Delannoy, Delannoy-square, Eulerian-square | row 0 (paper normalization) | `max_n + 1` |
@@ -39,6 +40,8 @@
 //! [`crate::recurrence::RecurrenceRowIterator`], and they keep only the last few
 //! members.  Closed-form generators (Narayana, shifted Legendre, Hoggatt) and
 //! matrix- or array-valued recurrences have no lazy counterpart.
+//! [`negative_lag_euler_scaled_rows_iter`] uses a dedicated integer step for
+//! the rational parameter in [`negative_lag_euler_recurrence`].
 //!
 //! The Eulerian row `A_0 = 1` equals `A_1 = 1`; callers that need a family
 //! without repeated rows (for example a consecutive-interlacing check) should
@@ -65,7 +68,13 @@ use std::iter::FusedIterator;
 
 pub mod deco;
 pub mod literature;
+mod negative_euler;
 pub mod schur;
+
+pub use negative_euler::{
+    negative_lag_euler_interlacing_bound, negative_lag_euler_recurrence,
+    negative_lag_euler_scaled_rows, negative_lag_euler_scaled_rows_iter,
+};
 
 /// The six standard sequences that the front ends offer by name (the CLI
 /// `sequence` command, the MCP `generate_sequence` tool and polynomial-lab's

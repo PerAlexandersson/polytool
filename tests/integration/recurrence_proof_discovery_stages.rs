@@ -38,12 +38,13 @@ fn every_parent_cascade_theorem_is_attempted_in_order() {
     let record = catalog_record("A001263");
     let report = discover(&record);
     let order: Vec<_> = report.attempts.iter().map(|a| a.theorem).collect();
-    assert_eq!(order, RealRootednessTheorem::ALL[..8]);
+    assert_eq!(order[..8], RealRootednessTheorem::ALL[..8]);
     assert_eq!(
         &order[6..],
         &[
             RealRootednessTheorem::IteratedPreserver,
-            RealRootednessTheorem::HypergeometricRow
+            RealRootednessTheorem::HypergeometricRow,
+            RealRootednessTheorem::AuxiliaryInterlacing,
         ]
     );
     assert_eq!(report.status, "proved");

@@ -21,6 +21,8 @@ and standard sequences — all with exact arithmetic.
 - Recurrence search for polynomial sequences (with certified complete spaces,
   coordinate transformations and implicit differential relations), renewal
   recognition, and a bundled catalog of recurrence-backed OEIS families.
+- [Automatic real-rootedness proofs](#proving-real-rootedness) for recurrences,
+  with exact hypothesis checks and replayable certificates.
 - Planar-network certificates: TNN triangles, strip digraphs and Pólya
   frequency rows.
 - Finite Athanasiadis--Wagner interlacing matrices, standard sequences
@@ -144,6 +146,76 @@ Start with the [CLI workflows](doc/workflows.md) for generation, recurrence
 discovery, report reuse and shell pipelines. `polytool --help` groups commands
 by task; `polytool help --json` provides a machine-readable command index.
 
+## Proving real-rootedness
+
+Start with a recurrence and its seeds, or let `recurrence find` guess one
+from coefficient rows. The search is adaptive by default.
+
+```sh
+polytool sequence eulerian 8 --format rows | polytool recurrence find --json > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+Here the finder fits five rows and checks three more. It recovers
+$P_1=1$ and
+$$
+P_n=(1+(n-1)x)P_{n-1}+x(1-x)P'_{n-1}.
+$$
+The Liu–Wang check shows that $x(1-x)<0$ for $x<0$ and the leading
+coefficient stays positive. It proves that **every row has only negative
+real zeros** and consecutive rows interlace. To apply this to a separately
+defined sequence, prove the recurrence and match its seeds.
+
+`--explain` shows the selected argument, its range and the evidence for
+each hypothesis. Omit it to see all attempts. Replay checks the saved
+report in Rust. Check its `status` as well, since an inconclusive report
+can also replay successfully.
+
+For a proof with an auxiliary polynomial, try Riordan's generalized
+Eulerian triangle.
+
+```sh
+polytool oeis info A157012 --json | jq .recurrence_data | polytool recurrence prove --explain
+```
+
+The two lag terms determine a [coupled recurrence](doc/signed-residues.md).
+The report gives the parameters, the bound on signed residues and
+the pair of rows where strict interlacing starts.
+
+The checker can also recover [several auxiliary polynomials](doc/auxiliary-systems.md#an-example-with-two-hidden-polynomials).
+In the example, adaptive search fits nine rows of a single sequence
+and checks 23 more. The proof reconstructs two hidden updates with
+multipliers $1/2$ and $-1/2$ and proves strict interlacing in every degree.
+Related residue arguments give [Eulerian rows with a binomial row removed](doc/eulerian-residual.md)
+and [Eulerian rows with a geometric sum removed](doc/eulerian-geometric.md).
+
+For a longer recurrence, the [binomial cube example](doc/cli-recurrence.md#two-weights-on-binomial-cubes)
+starts with 32 rows and proves the identity in the row and column indices.
+The [Narayana examples](doc/schroeder-narayana.md) show how a single
+argument covers three different recurrences.
+
+A long run of real-rooted rows can be misleading. For partitions into
+blocks of size at most five, the [first nonreal pair](doc/restricted-stirling.md)
+occurs at $n=718$. A [single sum of squares](doc/restricted-stirling.md#a-certificate-for-every-order-starting-at-718)
+then rules out real-rootedness for every $n\ge718$.
+For the [Eulerian recurrence with a negative lag](doc/negative-euler-lag.md),
+a [parameter bound](doc/negative-euler-threshold.md) gives a positive
+fraction of nonreal zeros for every fixed $1\le m\le1.7454219730979334$
+and all sufficiently large $n$. For every fixed real $m\ge2$,
+[all sufficiently large rows](doc/negative-euler-eventual.md) have
+simple negative zeros and consecutive rows strictly interlace.
+For A157153 through A157156, a separate check covers degrees through
+1000. An explicit starting degree in these cases remains open.
+The [two Wronskians](doc/negative-euler-forward.md#two-wronskians)
+give an induction criterion and a proof through row 101 on the entire
+ray $m\ge2$.
+
+The [proof guide](doc/proof-discovery.md) covers [residue bounds](doc/residue-cone.md),
+[auxiliary sequences](doc/auxiliary-interlacing.md) and
+[recovering coefficient ratios](doc/jacobi-products.md#recovering-two-polynomial-factors).
+
 ## MCP server and web app
 
 - `mcp/` contains a local Model Context Protocol server (`polytool-mcp`) that
@@ -180,7 +252,10 @@ by task; `polytool help --json` provides a machine-readable command index.
   - [doc/cli-networks.md](doc/cli-networks.md): planar networks, TNN triangles,
     strip digraphs, Pólya frequency rows.
   - [doc/cli-recurrence.md](doc/cli-recurrence.md): recurrence search, complete
-    spaces and certificates, machine-readable recurrence JSON.
+    spaces, [degree laws and leading signs](doc/cli-recurrence.md#degree-laws-and-leading-coefficients)
+    with `recurrence degree`, and machine-readable recurrence JSON.
+  - [Effective dominant pairs](doc/effective-bkw.md) with `bkw effective` and
+    [nonreal dominance queries](doc/dominance-queries.md) with `bkw dominance`.
   - [doc/cli-recurrence-transforms.md](doc/cli-recurrence-transforms.md):
     coordinate transformations, root-domain information, implicit relations.
   - [doc/cli-recurrence-representations.md](doc/cli-recurrence-representations.md):
@@ -202,14 +277,3 @@ by task; `polytool help --json` provides a machine-readable command index.
 
 Report issues in the Git repository, or contact Per Alexandersson
 (@PerAlexandersson, <per.w.alexandersson@gmail.com>).
-
-For general recurrence proofs, use `polytool recurrence prove --recurrence
-recurrence.json`. The [proof-discovery guide](doc/proof-discovery.md) explains
-the exact theorem checks, certificates and Lean correspondence. Rational
-generating functions also have [effective dominant-pair certificates](doc/effective-bkw.md)
-through `polytool bkw effective`, and `polytool bkw dominance` decides
-whether some nonreal parameter gives two or more dominant characteristic roots
-([nonreal dominance queries](doc/dominance-queries.md)). For the
-degree law and the leading-coefficient signs of every row, use `polytool
-recurrence degree --recurrence recurrence.json` (see
-[doc/cli-recurrence.md](doc/cli-recurrence.md#degree-laws-and-leading-coefficients)).

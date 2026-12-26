@@ -513,7 +513,8 @@ two rows to `P_3 = x`, `P_4 = x + x^2`, and the quotients are the A046739
 rows.  Not covered: the half-growth degree law `D0 + (n + e)/2` (plateaus;
 `check_liu_wang_three_term_theorem` covers it with weak interlacing),
 and lag coefficients of the wrong sign, such as binomial Eulerian (A046802,
-`W_n = (1 - n) x`), which need vector lifts.
+`W_n = (1 - n) x`). A [residue bound](eulerian-residual.md#levels-of-the-binomial-eulerian-polynomials)
+handles A046802 directly.
 
 **Liu--Wang three-term.**  L. L. Liu and Y. Wang, Adv. Appl. Math. 38
 (2007) 542-560, Theorem 2.1: for `F = a f + b g` with `deg F` in

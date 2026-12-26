@@ -340,7 +340,7 @@ pub(super) fn first_failing_row(rows: &[Vec<Q>], first_index: usize) -> Option<u
     rows.iter()
         .position(|row| {
             let shape = classify_row(row);
-            !shape.is_zero && !(shape.has_one_sign && shape.is_real_rooted)
+            !(shape.is_zero || shape.has_one_sign && shape.is_real_rooted)
         })
         .map(|offset| first_index + offset)
 }

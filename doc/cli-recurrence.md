@@ -882,6 +882,198 @@ polytool recurrence degree --verify < degree.json
 
 ## General proof discovery
 
+`polytool recurrence prove --explain` reads a recurrence record and prints
+the proof selected by the library summary. It gives the first covered
+index, the normal form, the hypotheses with their exact checks and the
+reference. For a fitted record it also shows the reported numbers of
+fitted and held-out rows. For example, try an auxiliary sequence and
+a residue bound on a tail.
+
+```sh
+polytool oeis info A130749 --json | jq .recurrence_data | polytool recurrence prove --explain
+polytool oeis info A108263 --json | jq .recurrence_data | polytool recurrence prove --explain
+```
+
+In the first case the parameters are $A=2+x$, $B=1$ and $c=1$.
+In the second the theorem starts at index two because the first row
+vanishes. It gives simple negative roots after removing one factor of $x$.
+
+On failure, `--explain` shows the available diagnostics, including a
+failing row when the refutation supplies one. Omit the flag for the
+full list of attempts. Use `--json` separately to save a report and
+`--verify` to replay it. Both flags are incompatible with `--explain`.
+The text option leaves the discovery exit status unchanged.
+
+The [auxiliary interlacing route](auxiliary-interlacing.md) runs during
+`recurrence prove`. For A130749 it reconstructs a quadratic generating
+function. A142706 and A111595 illustrate recovery of a primitive and a
+Hermite square. Other examples include a perturbed even binomial section
+(A108558), a corrected Legendre family (A080721) and two Eulerian
+gamma substitutions (A225678 and A291977). The report records the
+recovered parameters and the conclusions valid for that family.
+Replay uses `recurrence prove --verify` on the JSON report.
+
+For A046741 the report includes an edge mask and the two vertices
+retained at each step. The [matching proof](matching-system.md)
+explains why four consecutive zero residuals suffice. For A119307 and
+A176331 a [gamma expansion](gamma-identity.md) and a
+[signed binomial sum](signed-binomial.md) give different root arguments
+from the same type of generating function.
+
+For A157012 the report identifies [two coupled recurrences](signed-residues.md)
+and gives the rational witness $u=7/8$ for the bound on signed residues.
+For A390725 the `jensen_product` hypothesis shows how a coefficient identity
+proved by two generators leads to [strict interlacing after division by
+$x$](jensen-products.md).
+
+For fourth-order row relations, `hypergeometric_row` tests the fitted
+operator directly under the recurrence. The `structured_row_ratio`
+hypothesis recognizes [coefficientwise Jacobi products](jacobi-products.md)
+and fixed multipliers. This branch proves simple negative roots and
+strict interlacing. See A202750 for fourth powers of binomial coefficients
+and A370232 for a lag-two example.
+
+For higher binomial powers the checker recovers the exponent directly
+from the differential operator. The following example searches for the
+recurrence of $\sum_k\binom nk^5 x^k$ and replays its proof.
+
+```sh
+python3 - <<'PYTHON' > rows.txt
+from math import comb
+for n in range(32):
+    print(*(comb(n, k)**5 for k in range(n + 1)))
+PYTHON
+polytool recurrence find --first-index 0 --max-recurrence-length 1 \
+    --max-variable-degree 5 --max-index-degree 4 --max-derivative-order 4 \
+    --max-denominator-index-degree 4 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 16 --json < rows.txt > rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+Search is adaptive by default within the specified bounds.
+If a candidate fits an initial segment and fails on later rows,
+increasing `--fit-extra-rows` can resolve an underdetermined fit.
+In this example 27 rows determine a candidate and five are held out.
+The [symbolic identity](jacobi-products.md#recovering-higher-binomial-powers-from-the-operator)
+then proves the recurrence for the formula in every degree. Its
+hypothesis in the proof report is `binomial_power_identity`.
+
+### Two weights on binomial cubes
+
+The rows of A173882 have coefficients $C_n/(C_k C_{n-k})$, with
+$C_0=1$ and $C_j=(j-1)!j!(j+1)!/2$ for $j>0$. Try fitting them
+without supplying the coefficient formula to the finder.
+
+```sh
+polytool oeis generate A173882 --count 32 --format rows > rows.txt
+polytool recurrence find --first-index 0 --json --max-recurrence-length 6 \
+    --max-variable-degree 3 --max-index-degree 2 --max-derivative-order 1 \
+    --max-denominator-index-degree 2 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 5 < rows.txt > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+The adaptive search fits 20 rows and checks the other 12. In the proof,
+`binomial_cube_identity` checks the interior coefficients as a polynomial
+identity in $n,k$ after clearing denominators. It also checks the two
+ends of each row. The `endpoint_convolution` argument proves negative
+zeros and weak interlacing. The [same coefficient model](binomial-cube.md)
+with a different weight gives A174148. That proof uses diagonal
+multipliers and makes no interlacing claim.
+
+### Recovering a second polynomial
+
+Here the rows are generated from two polynomials $P_n,B_n$. Only $P_n$
+is passed to the finder. Both start at one, and
+$$
+\begin{aligned}
+ P_n&=(3+nx)P_{n-1}+x(1/2-x)P'_{n-1}-2B_{n-1},\\
+ B_n&=2P_{n-1}-B_{n-1}.
+\end{aligned}
+$$
+The second row update involves subtraction, so a positive combination
+argument does not apply directly.
+
+```sh
+python3 - <<'PYTHON' > coupled.rows
+from fractions import Fraction as Q
+p, b = [1], [1]
+for n in range(1, 33):
+    print(*p)
+    a = p + [0]
+    p = [(3 + Q(k, 2))*a[k] - 2*b[k] + ((n-k+1)*a[k-1] if k else 0)
+         for k in range(n)] + [a[n-1]]
+    b = [2*x - y for x, y in zip(a, b)] + [0]
+PYTHON
+polytool recurrence find --first-index 0 --json < coupled.rows > coupled.json
+polytool recurrence prove --explain < coupled.json
+polytool recurrence prove --json < coupled.json > coupled-proof.json
+polytool recurrence prove --verify < coupled-proof.json
+```
+
+The adaptive fit uses seven rows and checks the remaining 25. The
+resulting scalar rule is
+$$
+ P_n=(2+nx)P_{n-1}+((n-1)x-1)P_{n-2}
+       +x(1/2-x)(P'_{n-1}+P'_{n-2}).
+$$
+Eliminating $B_{n-1}$ in the displayed system gives exactly this
+identity, with $P_0=1$ and $P_1=1+x$. This proves that the fitted
+rule generates the intended family. In the reverse direction, the
+[proof checker](signed-residues.md) recovers $\lambda=-1$, $h=2$,
+$d=c=1$ and $s=1/2$. It verifies $u=3/16$ and $D(u)=-1/16$, proving
+simple negative roots and strict interlacing in every degree.
+
+### Recovering several auxiliary polynomials
+
+The [two-polynomial example](auxiliary-systems.md#an-example-with-two-hidden-polynomials)
+uses the same commands with 32 visible rows. The lagged derivatives
+determine the denominator of a rational generating function. The
+checker recovers a matrix and signed weights, verifies the operator
+and seeds, and proves strict interlacing by bounding the signed residues.
+The report includes the matrix, the weights and the exact inequality test.
+
+### Recovering multipliers from coefficients
+
+Put $g(t)=t^2+3t+1$. The following input has coefficients
+$c_{n,k}=\binom nk/\prod_{j=1}^k g(j)$. Neither root of $g$ is rational.
+
+```sh
+python3 - <<'PYTHON' > rows.txt
+from fractions import Fraction
+from math import comb, prod
+for n in range(16):
+    print(*(Fraction(comb(n,k), prod(j*j+3*j+1 for j in range(1,k+1))) for k in range(n+1)))
+PYTHON
+polytool recurrence find --first-index 0 --max-recurrence-length 1 \
+    --max-variable-degree 2 --max-index-degree 2 --max-derivative-order 2 \
+    --max-denominator-index-degree 2 --max-denominator-variable-degree 0 \
+    --fit-extra-rows 5 --json < rows.txt > rule.json
+polytool recurrence prove --explain < rule.json
+polytool recurrence prove --json < rule.json > proof.json
+polytool recurrence prove --verify < proof.json
+```
+
+The fitted rule, up to an overall sign, is
+$$
+g(n)P_n=(g(n)+x)P_{n-1}+(n+4)xP'_{n-1}+x^2P''_{n-1}.
+$$
+The checker recovers $A(t)=t g(t)$ and $B(t)=t$ by
+[interpolating at both ends of each row](jacobi-products.md#recovering-two-polynomial-factors).
+It proves $A(k)c_{n,k}=B(n+1-k)c_{n,k-1}$ by checking
+$$
+(g(n)+(n+3)k+k^2)(n-k)+k g(k)=n g(n).
+$$
+The constant term stays one. This identifies the given formula for
+every $n$, and the multiplier argument gives simple negative roots
+and strict interlacing. Look for `diagonal_identity` and
+`diagonal_multipliers` in the report.
+
+### Proofs through transformations
+
 Lift proofs retain consecutive interlacing when their exact transfer theorem
 applies. Fixed global preservers gain `previous_interlaces_next` when a
 replayed degree certificate proves nonzero successor image degrees. Positive
@@ -949,7 +1141,7 @@ For example, this supplied one-state system proves `P_n=(1+x)^n`:
 }
 ```
 
-`polytool recurrence prove --recurrence recurrence.json --json` checks eight
+`polytool recurrence prove --recurrence recurrence.json --json` checks the
 general theorem families (the parent cascade, including the iterated-preserver
 and hypergeometric-row criteria) and the RealRooted row routes fixed-delay
 window (`variable_delay`) and residue classes (`residue_class_subsequences`)
@@ -970,6 +1162,21 @@ then omits `real_rooted_from_index` and names them in
 `polytool recurrence prove --verify --json < proof.json` to replay. See
 [General recurrence proof discovery](proof-discovery.md) for the supported
 rules, evidence boundaries, product certificates and Lean correspondence.
+
+A failed hypothesis may include information about other properties.
+For example, the following command exits with status 1. The
+`lag_coefficient_nonnegative` evidence in the lag-two Euler attempt
+reports [strict gamma positivity](negative-euler-gamma.md) for all rows
+of A157154. The real-rootedness status stays `not_proved`.
+
+```sh
+polytool oeis info A157154 --json | jq .recurrence_data | polytool recurrence prove --json
+```
+
+For A157153 the same hypothesis reports
+[strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice).
+The check also recognizes [parameters that force nonreal zeros](negative-euler-threshold.md)
+when the exact recurrence and initial rows match.
 
 The index-section lift (theorem `index_section_lift`) is recorded only when the
 rows, possibly reversed, are every `p`-th row (`p <= 5`) of a

@@ -341,13 +341,13 @@ pub(super) fn theorem_attempt(
     // Ma--Wang interval, the Liu--Wang three-term or iterated-preserver
     // region, ...) gives real-rooted rows but not one-signed coefficients.
     let outside_ray = report.is_proved()
-        && !report
+        && report
             .conclusion
             .as_ref()
             .and_then(|c| c.root_region.as_ref())
             .and_then(|region| region.at(0).ok())
             .and_then(|region| region.upper)
-            .is_some_and(|upper| !upper.is_positive());
+            .is_none_or(|upper| upper.is_positive());
     let detail = match (&report.status, &report.conclusion) {
         (RealRootednessTheoremStatus::Proved, Some(conclusion)) if outside_ray => format!(
             "{}: {}; the {} not contained in (-inf, 0], so the rows are real-rooted but this \

@@ -356,12 +356,20 @@ pub(super) fn relation_hypothesis(
             Err((Some(n), format!("H does not kill P_{n}"))),
         );
     }
-    let decomposition = match find_invariant_annihilator_system(
-        operator,
-        prepared,
-        from,
-        MAX_HADAMARD_OPERATOR_TERMS,
-    ) {
+    let search = || {
+        // The generic search fits up to order three. The proposed row
+        // relation can have order four, so try it directly in that case.
+        if operator.max_derivative() == 4 {
+            use crate::recurrence::lift::hadamard_factor::annihilator_system::with_row_pivot;
+            if let Ok(Some(found)) =
+                with_row_pivot(operator, prepared, from, MAX_HADAMARD_OPERATOR_TERMS)
+            {
+                return Ok(Some(found));
+            }
+        }
+        find_invariant_annihilator_system(operator, prepared, from, MAX_HADAMARD_OPERATOR_TERMS)
+    };
+    let decomposition = match search() {
         Ok(Some(decomposition)) => decomposition,
         Ok(None) => {
             return unresolved_hypothesis(

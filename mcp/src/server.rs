@@ -862,7 +862,7 @@ impl PolynomialToolsServer {
     }
 
     #[tool(
-        description = "Prove real-rootedness from exactly one of recurrence_json or id (A-number or PT-F family). Defaults to a compact library summary and stored report handle; detail:full restores complete evidence. select accepts JSON pointers into the report. Replay with verify_report using report_id; inspect with read_report. Tries general theorems, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity; Lean replay is not attempted."
+        description = "Prove real-rootedness from recurrence_json or id (A-number or PT-F family). Returns a summary and stored report handle. Request detail:full for evidence or select with JSON pointers. Use report_id with verify_report or read_report. Tries general theorems including residue bounds, tails, certified alternatives, catalog lifts, affine coordinates and closures. Attestations stay conditional. BKW refutation is opt-in (refute:true). Finite fits need an all-index identity. No Lean replay is attempted."
     )]
     pub fn discover_recurrence_proofs(
         &self,
