@@ -45,7 +45,11 @@ For each fixed real $m\ge2$ in all sufficiently large degrees,
 $(\Gamma_{n+1}-2\Gamma_n+\Gamma_{n-1})/t$ strictly interlaces
 $\Gamma_{n-1}$. All the polynomials
 $\Gamma_{n+1}-\lambda\Gamma_n+\mu\Gamma_{n-1}$ for
-$\mu\le1$ and $\lambda\le1+\mu$ have only real nonpositive zeros.
+$\lambda\le2$ and $\mu\ge\lambda-1$ have only real nonpositive zeros.
+In fact the [sharp limiting bound](negative-euler-pencil.md)
+is $m+2$. Every fixed $\lambda<m+2$ works on the whole ray
+$\mu\ge\lambda-1$ in all sufficiently large degrees. At $\lambda=m+2$
+an explicit choice of $\mu$ gives nonreal zeros in every degree $n\ge3$.
 
 The first and last variables in a multiaffine refinement give the
 Turán inequality on the diagonal, but unrestricted real stability
@@ -53,6 +57,17 @@ of that refinement fails at degree 13.
 
 The following approaches address the remaining degrees.
 
+* A [forward determinant test](negative-euler-differences.md)
+  uses $\lfloor n/2\rfloor+1$ signs to prove strict interlacing and
+  total nonnegativity for the three repeating rows of coefficients.
+  The signs hold through $n=32$ for all real $m\ge2$.
+  [All forward differences](negative-euler-forward.md) have
+  nonnegative ordinary coefficients after homogenization.
+* A [semidefinite test](negative-euler-kernel.md) strengthens
+  strict Turán positivity to a complex half-plane inequality.
+  One spectral factor decides feasibility. The paired root bounds
+  also give [positive coefficients on every vertical line](negative-euler-kernel.md#a-coefficient-inequality-on-every-vertical-line)
+  in the open left half-plane.
 * A [polynomial identity](negative-euler-bracket.md) reduces strict
   Turán positivity to determinants of order two. Allowing a
   multiplier of arbitrary degree makes the test necessary and

@@ -27,7 +27,9 @@ even $n$, when both sides are zero.
 In particular, at every rank the squared root lies strictly between
 the geometric and arithmetic means of its neighbors in degree.
 The [product argument](negative-euler-trajectories.md#an-elementary-criterion)
-now proves the Turán inequalities factor by factor. The proof uses
+now proves the Turán inequalities factor by factor. The same
+bounds give a [coefficientwise inequality on each vertical line](negative-euler-kernel.md#a-coefficient-inequality-on-every-vertical-line)
+in the open left half-plane. The proof of (1) uses
 [eventual real-rootedness](negative-euler-eventual.md) to label the
 zeros and gives no numerical starting degree. It leaves the
 all-degree assertion open for the four catalog parameters.

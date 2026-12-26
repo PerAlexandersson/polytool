@@ -147,6 +147,10 @@ so the bounded gaps already exhaust the degree.
 Returning to the gamma variable proves (*), with a single
 zero at the origin precisely when $\lambda=1+\mu$.
 
+The [finite criterion for a whole ray](negative-euler-pencil.md#a-finite-criterion-for-the-whole-ray)
+also yields the conclusion about real nonpositive roots for
+$\lambda\le2$ and $\mu\ge\lambda-1$, without an upper bound on $\mu$.
+
 There is a useful sufficient test in the other direction.
 Given just strict interlacing of $g,p$, if $-h_1$ has degree
 $n-1$, positive leading coefficient and strictly interlaces $p$,
@@ -385,7 +389,11 @@ $L_j>G_j$ for $1\le j\le d$ succeeds for $2\le n\le30$.
 For $m=2,3,4,5$ it succeeds for $2\le n\le128$.
 In particular (3), (6) at $\tau=1$, and interlacing of the second
 difference $J$ with $G$ follow on the same ranges. The signs in (2)
-for general $n$ remain open.
+for general $n$ remain open. The
+[forward determinant test](negative-euler-differences.md#a-coefficient-implication-for-the-short-certificate)
+implies $L_j>G_j$ and the first block inequality. The
+[kernel test](negative-euler-kernel.md) gives another way to
+prove Turán positivity and the quotient bound together.
 
 To reproduce the check run the [integer checker](../scripts/check-negative-euler-bracket.cpp)
 with GMP. OpenMP is optional.
