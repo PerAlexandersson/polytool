@@ -23,7 +23,8 @@ the all-degree assertions open for those four parameters.
 An independent [Poisson kernel argument](negative-euler-density.md)
 settles every degree when $m\ge10^{130}$. The [determinant approach](negative-euler-homotopy.md)
 covers every real $m\ge2$ through degree 50, and
-[Turán inequalities](negative-euler-turan.md) extend this to degree 100. The
+[Turán inequalities](negative-euler-turan.md) extend this to degree 100.
+The [Wronskian test](negative-euler-forward.md#exact-checks) reaches degree 101. The
 [phase test](negative-euler-samples.md) supplies a different
 sufficient condition for simple negative zeros in individual rows.
 
@@ -39,9 +40,15 @@ alone would allow nonreal pairs arbitrarily close to the axis.
 
 ## The estimates used in the count
 
-Here is the analytic argument in order.
+First the [real branch bound](negative-euler-moments.md#a-uniform-bound-at-the-middle)
+keeps the defining square root away from its second branch point
+through $s=\pi/2$. The [continuation into a strip](negative-euler-moments.md#analytic-continuation-into-a-strip)
+and the [growth estimates](negative-euler-convergence.md) then give
+the analytic function and real estimates used on both sides of the
+count. Neither the numerical threshold nor the limiting distribution
+of the zeros is needed.
 
-1. The [strip estimate](negative-euler-distribution.md) bounds the
+1. For $m\ge3$ the [strip estimate](negative-euler-distribution.md) bounds the
    exponential growth of the rows. The strict matrix inequalities
    on its boundary use [rational interval arithmetic](../scripts/check-negative-euler-strip.py).
 2. The [interior formula](negative-euler-interior.md) gives the leading
@@ -56,7 +63,7 @@ Here is the analytic argument in order.
    of consecutive coefficients also determines the direction of
    interlacing.
 
-For $2\le m\le3$ replace step 1 by the
+For $2\le m<3$ replace step 1 by the
 [continuation along characteristics](negative-euler-contact.md)
 with [bounds on the whole parameter interval](negative-euler-range.md).
 One of the spectral inequalities of step 1 fails at $m=2$. The

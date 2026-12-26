@@ -1,6 +1,5 @@
 # The limiting moment test for the negative Eulerian lag
 
-Use the notation of the [threshold argument](negative-euler-threshold.md).
 Take $m>1$, $a=\sqrt{1-1/m}$ and let
 $$
  w=u-\cos s,\qquad
@@ -65,8 +64,53 @@ derivative because $w\mapsto\sqrt{a^2-w^2}$ is increasing there.
 
 On the real interval $u'=\sin s-\sqrt{a^2-w^2}$ starts positive
 since $2\beta>1$. At a first zero of $u'$ one would have $w'=\sin s$
-and $u''=\cos s+w=u>0$, impossible. Thus $u>0$ and $w'>0$ throughout
-$0<s\le\pi/2$.
+and $u''=\cos s+w=u>0$, impossible. Thus $u>0$ and $w'>0$ as long as
+the branch stays in $(-a,a)$ for $0<s\le\pi/2$.
+
+## A uniform bound at the middle
+
+For $m\ge2$ the real branch reaches $\pi/2$ without hitting $a$.
+Write $\eta=1/m$ and $A_0(\eta)=u(\pi/2)$. We have
+$$
+ A_0(\eta)<1.05\eta,\qquad A_0(\eta)/\eta
+ \ \text{strictly increasing for }0<\eta\le1/2.
+$$
+This gives the hypothesis of the strip argument directly, independently
+of the numerical enclosure of the critical parameter.
+
+First take $\eta=1/2$, $x=1-\cos s$ and
+$H=u(s)-\cos s+1/\sqrt2$. Then $H(0)=0$ and
+$H'=2-\sqrt{H(\sqrt2-H)/(x(2-x))}$, with differentiation in $x$.
+An upper solution is $xv(x)$ with
+$$
+ v=P/Q,\qquad P=453-489x+121x^2,\qquad Q=407-459x+121x^2.
+$$
+Indeed $P,Q,P'Q-PQ'$ and $Q^2(2-v-xv')$ have positive
+coefficients in $1-x$, so $0<v\le85/69<\sqrt2$ and $2-v-xv'>0$.
+Put
+$$
+ D=500Q^4\big[v(707/500-xv)-(2-x)(2-v-xv')^2\big].
+$$
+This polynomial is positive on $[0,1]$. For $i=0,1$ expand
+$(2+2y)^8 D((i+(i+1)y)/(2+2y))$. The smallest coefficients are
+$191175457335$ and $31578880$ respectively. Since $707/500<\sqrt2$,
+this proves the strict upper solution inequality. Near zero the
+right hand side of the equation for $H$ is decreasing in $H$, so
+the common initial value suffices for comparison. Afterwards a
+crossing is excluded by strictness. In particular $H<\sqrt2$
+throughout, and $A_0(1/2)\le85/69-1/\sqrt2<0.525$.
+
+For $0<\eta<\eta'\le1/2$ the solution $u_{\eta'}$, if defined
+throughout, gives the upper solution $(\eta/\eta')u_{\eta'}$ at
+$\eta$. Indeed $u'=\sin s-\sqrt{1-\eta-(u-\cos s)^2}$ has right
+side strictly convex along this segment of $(\eta,u)$ for $s>0$,
+and the solution at $\eta=0$ is zero. At $s=0$ strict comparison
+follows from strict convexity of $1-\sqrt{1-\eta}$. Taking
+$\eta'=1/2$ first, we get $w\le u<1.05\eta<a$ up to any
+potential first hit. Thus all these solutions extend to $\pi/2$.
+Comparison for arbitrary $\eta'$ gives the claimed monotonicity.
+The endpoint depends continuously on $\eta$ by continuous dependence
+in the contraction at zero and the ordinary equation elsewhere.
 
 ## Analytic continuation into a strip
 

@@ -35,37 +35,11 @@ $$
 In this section primes denote derivatives in $t$.
 We have $A>0$, $B>0$, $A'=-qA$, $B'=T-C$, $0<E<a^2$.
 Thus $1>q\ge S/T$ by $U\ge S$, giving $AT\le A_0=A(0)$.
-Put $\eta=1/m$. We first give a short elementary proof of
+With $\eta=1/m$ the [real branch comparison](negative-euler-moments.md#a-uniform-bound-at-the-middle)
+gives the bound
 $$
- A_0\le 1.06\eta.                                                \tag{1}
+ A_0<1.05\eta.                                                \tag{1}
 $$
-On $[0,\pi/2]$ the equation $u'=\sin s-\sqrt{1-\eta-(u-\cos s)^2}$
-has right side convex in $(\eta,u)$. The solution at $\eta=0$ is
-zero. For $0<\eta<1/2$, the convex combination $2\eta u_{1/2}$
-is a supersolution strictly above $u_\eta$ at zero by strict
-convexity of $u_\eta(0)=1-\sqrt{1-\eta}$. It remains above by
-comparison, since the right side is strictly convex along the
-segment between the two parameter values and the radicand is
-positive for $s>0$. Thus it suffices to show $u_{1/2}(\pi/2)<0.53$.
-
-For $\eta=1/2$ write $x=1-\cos s$, $H=u_{1/2}(s)-\cos s+1/\sqrt2$.
-Then $H(0)=0$ and $H'=2-\sqrt{H(\sqrt2-H)/(x(2-x))}$,
-with differentiation in $x$. An upper solution is $xv(x)$ with
-$$
- v(x)=\frac{106-59x}{95-57x}.
-$$
-Indeed $0<v\le47/38$ and $2-v-xv'>0$ on $[0,1]$ by monotonicity.
-The polynomial
-$$
- G=(95-57x)^4\big[v(707/500-xv)-(2-x)(2-v-xv')^2\big]
-$$
-is positive there. To check this, for $i=0,1$ expand
-$(1+y)^5G((i+(i+1)y)/(2+2y))$, which has all coefficients
-positive in both cases. Since $707/500<\sqrt2$, this proves the
-upper solution claim. Near zero the right hand side is decreasing
-in $H$, so the common initial value suffices for comparison.
-Thereafter strictness excludes any crossing. Thus
-$u_{1/2}(\pi/2)\le47/38-1/\sqrt2<0.53$.
 
 We prove
 $$
@@ -153,7 +127,7 @@ $$
 where $v^6(1-v)$ is maximal at $6/7$.
 
 The first term is less than $0.262$ and also bounded by $0.541v^2$.
-Indeed $A_0 a^{2p}\le1.06\eta(1-\eta)^p$ for $p=1,2/3$, and the
+Indeed $A_0 a^{2p}\le1.05\eta(1-\eta)^p$ for $p=1,2/3$, and the
 right side is greatest at $\eta=1/2$ in both cases.
 For the second term use $2A_0v(1-v)\le0.265$ and the upper bound
 for $G$ at the left endpoint in the table, using $a^2\ge1/2$

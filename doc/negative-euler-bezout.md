@@ -55,7 +55,12 @@ The two signs can also be expressed as
 [bordered determinants of shifted coefficient rows](negative-euler-bordered.md),
 avoiding the Bézout matrix altogether.
 The [localization estimate](negative-euler-localization.md) proves both
-signs eventually for each fixed $m=2$ or real $m\ge3$.
+signs eventually for each fixed real $m\ge2$.
+
+The [forward determinants](negative-euler-differences.md#two-signs-on-a-parameter-interval)
+use the same hyperplane argument to exclude common zeros of two
+consecutive rows. The [localization proof](negative-euler-localization.md)
+treats the first coordinates of both systems together.
 
 The proof works with **any** polynomial $b$ of degree less than $d$.
 The particular choice above has a second use.

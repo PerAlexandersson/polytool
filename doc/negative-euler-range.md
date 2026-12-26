@@ -10,9 +10,8 @@ of the estimates that depend on the parameter.
 
 Write $u=A+iB=u(\pi/2+ix)$, $S=\sinh x$, $T=\cosh x$, $Z=B+S$
 and $C-iD=\sqrt{1-e-(A+iZ)^2}$. Then $u'=i(T-C+iD)$ in $x$.
-By strict comparison on the real segment $A(0)$ increases
-with $e$, since both the initial value and right side increase.
-Thus $A(0)<0.525$ by the [initial enclosure at two](negative-euler-contact.md#initial-value-at-the-middle-for-m2).
+By the [real branch bound](negative-euler-moments.md#a-uniform-bound-at-the-middle),
+$A(0)$ increases with $e$ and is less than $0.525$.
 As in the proof at two,
 $$
  0<A\le 0.525/T,\qquad C^2\ge S^2+1/2-0.525^2,\qquad

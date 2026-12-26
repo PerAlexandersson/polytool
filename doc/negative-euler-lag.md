@@ -1,125 +1,182 @@
-# A negative lag in the Eulerian recurrence
+# Eulerian rows with negative lag
 
 For A157153 through A157156 take $m=2,3,4,5$, respectively.
-Write $P_n(x)=A_n(x,1)$, where $A_n$ is homogeneous of degree $n$.
-With $D_x=1+x\partial_x$ and $D_y=1+y\partial_y$, the rule is
+Set $D_x=1+x\partial_x$, $D_y=1+y\partial_y$ and
 $$
+ A_0=1,\quad A_1=x+y,\quad
  A_n=(x+y)A_{n-1}+mxy(\partial_x+\partial_y)A_{n-1}
-      -mxyD_xD_yA_{n-2},\qquad A_0=1,\quad A_1=x+y.
+      -mxyD_xD_yA_{n-2}.
 $$
-For every fixed real $m\ge2$, **all sufficiently large rows have
-simple negative zeros and consecutive rows strictly interlace**.
-The [proof and zero count](negative-euler-eventual.md) use the
-prescribed starting rows. A [separate check](negative-euler-eventual.md#a-finite-check)
-covers every degree through 1000 for the four catalog parameters.
-The eventual result gives no explicit starting degree. For every real
-$m\ge10^{130}$ a separate [induction on the roots](negative-euler-density.md)
-proves strict interlacing in **every** degree. The all-degree question
-remains open at $m=2,3,4,5$. At $m=2$ a proposed
-[four-state argument](negative-euler-polar.md) has a counterexample
-to its derivative interlacing step in row 15. There is also a
-[rigidity theorem at two](negative-euler-weight-bounds.md).
-Any induction that propagates individual lower bounds by direct
-substitution in the weight update must eventually use the exact
-weight at every root.
 
-For **every real $m\ge2$**, a [Turán inequality](negative-euler-turan.md)
-proves simple negative zeros and strict interlacing through degree
-**100**. The all-degree version would suffice by a sign induction
-on the negative axis. The inequality holds on that entire axis
-[in all sufficiently large degrees](negative-euler-turan-eventual.md)
-for each fixed real $m\ge2$, and
-[in every degree](negative-euler-turan-induction.md) for
-$m\ge10^{160}$. A [root criterion](negative-euler-trajectories.md)
-would give a direct induction at small parameters by bracketing
-the next squared roots between arithmetic and geometric bounds.
-These bounds hold strictly [at all ranks in sufficiently large degrees](negative-euler-all-ranks.md)
-for each fixed real $m\ge2$. For the four catalog parameters
-[the first twenty ranks](negative-euler-prefix.md) satisfy the
-bounds in every degree in which they occur. At the outermost rank
-the [elementary proof](negative-euler-trajectories.md#the-outermost-rank-in-every-degree)
-covers every real $m\ge2$ and every degree.
+**Open problem.** For every real $m\ge2$, does $P_n(x)=A_n(x,1)$
+have only simple negative zeros, with consecutive rows strictly
+interlacing, in **every** degree? This remains open for all four
+catalog parameters. The prescribed starting rows matter.
 
-There is also a [second difference that interlaces](negative-euler-bracket.md#interlacing-of-the-second-difference-in-large-degree).
-For each fixed real $m\ge2$ in all sufficiently large degrees,
-$(\Gamma_{n+1}-2\Gamma_n+\Gamma_{n-1})/t$ strictly interlaces
-$\Gamma_{n-1}$. All the polynomials
-$\Gamma_{n+1}-\lambda\Gamma_n+\mu\Gamma_{n-1}$ for
-$\lambda\le2$ and $\mu\ge\lambda-1$ have only real nonpositive zeros.
-In fact the [sharp limiting bound](negative-euler-pencil.md)
-is $m+2$. Every fixed $\lambda<m+2$ works on the whole ray
-$\mu\ge\lambda-1$ in all sufficiently large degrees. At $\lambda=m+2$
-an explicit choice of $\mu$ gives nonreal zeros in every degree $n\ge3$.
-
-The first and last variables in a multiaffine refinement give the
-Turán inequality on the diagonal, but unrestricted real stability
-of that refinement fails at degree 13.
-
-The following approaches address the remaining degrees.
-
-* A [forward determinant test](negative-euler-differences.md)
-  uses $\lfloor n/2\rfloor+1$ signs to prove strict interlacing and
-  total nonnegativity for the three repeating rows of coefficients.
-  The signs hold through $n=32$ for all real $m\ge2$.
-  [All forward differences](negative-euler-forward.md) have
-  nonnegative ordinary coefficients after homogenization.
-* A [semidefinite test](negative-euler-kernel.md) strengthens
-  strict Turán positivity to a complex half-plane inequality.
-  One spectral factor decides feasibility. The paired root bounds
-  also give [positive coefficients on every vertical line](negative-euler-kernel.md#a-coefficient-inequality-on-every-vertical-line)
-  in the open left half-plane.
-* A [polynomial identity](negative-euler-bracket.md) reduces strict
-  Turán positivity to determinants of order two. Allowing a
-  multiplier of arbitrary degree makes the test necessary and
-  sufficient. One extra coefficient sign gives the separation
-  $c_{j+1}<a_j$ for roots two rows apart.
-* The [determinant criterion](negative-euler-homotopy.md) reduces strict
-  interlacing for every real $m\ge2$ to excluding zeros of one explicit
-  polynomial $H_n(m)$ in each degree. An elementary induction settles
-  $n\le4m-8$. Exact polynomial signs prove the result through degree 50
-  on the entire parameter ray. In all degrees there are positive
-  [highest coefficients](negative-euler-disk.md) and a growing set
-  of [coefficientwise positive minors](negative-euler-columns.md).
-* The [Bézout matrix](negative-euler-bezout.md) gives a separate test for
-  a single row. Two signs rule out multiple roots as $m$ varies.
-  A [backward interpolation condition](negative-euler-backward.md)
-  would instead let one descend from eventual real-rootedness without an
-  explicit starting degree. The general sign conditions remain open.
-* A [three-row criterion](negative-euler-triples.md) characterizes total
-  nonnegativity by two finite moment matrices. Applied to the shifted
-  rows $\Gamma_{n-1},\Gamma_n,t\Gamma_n'$, the
-  [exact sign test](negative-euler-triples.md#exact-signs-in-the-eulerian-case)
-  proves total nonnegativity through degree 32 on the entire parameter
-  ray $m\ge2$. The [bordered minors](negative-euler-bordered.md) give
-  a way to study those signs directly by word switching.
-* The [phase test](negative-euler-samples.md) reduces real-rootedness
-  for the four catalog parameters to alternating signs in specified
-  intervals in the middle. It also gives a way to check individual
-  rows directly, including degree 4000.
-
-| Parameter range | Conclusion |
+| Range | What is proved |
 |---|---|
-| $m\ge1$ | [Strict ultra-log-concavity](negative-euler-edge.md#ratios-on-the-coefficient-lattice) in every degree. [Switching suffixes](negative-euler-switch.md) proves the inequalities coefficientwise in $m-1$. [Arithmetic subsequences](negative-euler-sparse.md#arithmetic-subsequences) with $4g^2\ge(n+2-g)\log 4$ have simple negative zeros. |
-| $m>1$ | For $c<1/(\sqrt2\,\pi)$ the first $\lfloor c\sqrt{n\log n}\rfloor$ zeros at each end are [real, simple and strictly interlacing](negative-euler-edge.md) for all sufficiently large $n$. |
-| $m\ge2$ | [Explicit interlacing at each end](negative-euler-effective-edge.md) for $\lfloor2\sqrt n/3\rfloor$ zeros from degree 900. For $m=2,3,4,5$ this increases to $\lfloor4\sqrt n/5\rfloor$ from degree 1000. |
-| $m\ge2$ | A [weighted word argument](negative-euler-curvature.md) gives the exterior count $\lfloor c\sqrt{n\log n}\rfloor$ uniformly for every $0<c<1/\pi$ and all sufficiently large $n$. |
-| $m\ge3/2+\sqrt2$ | [Strict gamma positivity](negative-euler-gamma.md) in all degrees. An [obstruction at $m=2$](negative-euler-obstruction.md) explains the limit of this induction. |
-| $m\ge2$ | [Eventual strict interlacing](negative-euler-eventual.md). The [empirical distribution of zeros](negative-euler-distribution.md) converges to an explicit probability measure on the negative axis. |
-| $1\le m<m_c$ | A positive fraction of zeros stay in a compact set disjoint from the real line. The [critical value](negative-euler-threshold.md) is $m_c=1.7454219730979334078652998\ldots$. |
+| All real $m\ge2$ | [Strict interlacing through degree 101](negative-euler-forward.md#exact-checks) and [through degree $4m-8$](negative-euler-homotopy.md#a-direct-induction-for-large-parameters) when $m\ge3$. |
+| $m=2,3,4,5$ | [Every row through degree 1000](negative-euler-eventual.md#a-finite-check). |
+| Each fixed real $m\ge2$ | [Every sufficiently large degree](negative-euler-eventual.md), with no numerical starting degree. |
+| All real $m\ge10^{130}$ | [Every degree](negative-euler-density.md), by a lower bound for the angular density of the roots. |
 
-For rational $m$ the [Rust API](library.md#eulerian-rows-with-negative-lag)
-generates exact rows and gives an [exterior bound from a single row](negative-euler-finite.md).
-From degree 460 onward, this certifies 16 zeros at each end for
-A157153 and 17 at each end for A157154 through A157156.
+For the general problem it suffices to treat $n>101$ and
+$2\le m<\min(10^{130},(n+8)/4)$. A proof for each fixed $m$
+eventually does not fill this gap. At the four catalog parameters
+only degrees above 1000 need attention.
 
-The [growth law](negative-euler-convergence.md) and its
-[boundary case](negative-euler-one.md) use the positive recurrence
-below. At and above $m_c$ the [limiting moments](negative-euler-moments.md)
-admit a positive measure. At $m=2$, the [spectral bound](negative-euler-distribution.md#failure-of-the-bound-at-two)
-used to prove convergence for $m\ge3$ fails. A
-[characteristic argument](negative-euler-contact.md) recovers the
-needed estimate at two. An [interval calculation](negative-euler-range.md)
-extends that argument to $2\le m\le3$.
+## One notation for three rows
+
+Use the gamma polynomials and their monic transforms
+$$
+ P_j(x)=(1+x)^j\Gamma_j\!\left(\frac{x}{(1+x)^2}\right),
+ \qquad p_j(z)=z^j\Gamma_j(-1/z^2).
+$$
+Since $P_j(-s)=s^{j/2}p_j((1-s)/\sqrt s)$, $s>0$, the question
+is equivalent to strict interlacing of the $p_j$ on the real line.
+For middle index $n$ put
+$$
+ G=\Gamma_{n-1},\quad P=\Gamma_n,\quad H=\Gamma_{n+1},
+ \qquad F=(P-G)/t,\quad J=(H-2P+G)/t.
+$$
+Write $g,p,h$ for the three monic transforms. The
+[coefficient recurrence](negative-euler-homotopy.md#exact-calculation)
+generates the inputs to the exact checks.
+
+## Three ways to close the gap
+
+**1. Induct on the degree.** Given strict interlacing of $g,p$, let
+$d=\lfloor(n-1)/2\rfloor$ and $W(A,B)=A'B-AB'$. For $n\ge3$ it
+suffices to prove
+$$
+ [t^d]J>0,\qquad W(G,J)>0,\qquad W(J,F)\ge0
+ \quad\text{on }t<0.
+$$
+The [two Wronskians](negative-euler-forward.md#two-wronskians)
+characterize when every totally nonnegative two-by-three matrix
+of rank two with positive first column sends $(G,tF,tJ)^\top$
+to an ordered interlacing pair. The rows $(1,1,0),(1,2,1)$ give
+$P,H$. With the last inequality strict, this also proves
+[interlacing after taking first differences](negative-euler-forward.md#interlacing-after-taking-first-differences).
+
+There is an equivalent matrix test under the same hypotheses.
+The [leading blocks of both Bézout matrices](negative-euler-forward.md#growing-principal-blocks-without-a-root-hypothesis)
+are positive definite through order $q$ whenever $n\ge64(q+1)^2$.
+A proof up to order $d$ would suffice. The
+[highest parameter coefficients](negative-euler-forward.md#highest-parameter-coefficients-in-every-degree)
+are strictly totally positive in the full matrices, so it also
+suffices to exclude [two vanishing determinants](negative-euler-forward.md#two-determinants-on-a-parameter-interval)
+as $m$ decreases.
+
+Two previously separate approaches imply the Wronskian signs.
+
+* The [forward determinants](negative-euler-differences.md) come
+  from the repeating coefficient rows $J,G,tF,tJ,tG,t^2F,\ldots$.
+  One vector of determinants $B_j$ solves a Bézout system up to
+  scale. Its [linear inequalities](negative-euler-differences.md#a-linear-test-and-the-full-moment-test)
+  suffice for the Wronskians with the leading sign above. Its
+  Hankel minors give the stronger total nonnegativity test by
+  the [three-row theorem](negative-euler-triples.md).
+* [Strict Turán positivity](negative-euler-turan.md) alone gives
+  interlacing. Together with $h(s)/(sp(s))>2$ at the positive
+  roots of $g$ it also gives the [Wronskian signs](negative-euler-forward.md#how-the-two-proofs-meet).
+  The [polynomial identity](negative-euler-bracket.md) and
+  [semidefinite kernel](negative-euler-kernel.md) certify both.
+  The forward determinants imply the first block inequality in
+  the polynomial identity. [Modified successors](negative-euler-differences.md#why-the-remaining-signs-require-more-information)
+  show why the remaining blocks need more information.
+
+**2. Deform the parameter from large $m$.** The first loss of
+strict interlacing requires a common zero of $g,p$. Equivalently
+the [adjacent determinant](negative-euler-homotopy.md#the-determinant)
+vanishes. A second way to exclude such a collision uses only
+[$B_0>0$ and $B_1\ge0$](negative-euler-differences.md#two-signs-on-a-parameter-interval)
+throughout the relevant parameter interval. At a shared negative
+gamma root $t_0$ one would have $B_1=t_0 B_0$.
+This argument concerns the preceding pair and needs no induction
+hypothesis about its zeros.
+
+**3. Descend from large degree.** For a row $p_n$ with simple
+real zeros, [backward interpolation](negative-euler-backward.md)
+would give interlacing of the preceding row. The same three-row
+theorem applies to $\Gamma_{n-1},\Gamma_n,t\Gamma_n'$ after a
+central correction. The [Bézout coordinates](negative-euler-bezout.md)
+are its moments. [Localization](negative-euler-localization.md)
+gives positive Hankel minors of growing orders for **both**
+interpolations in sufficiently large degrees. This proof itself
+uses eventual interlacing.
+
+## What the exact checks cover
+
+Here $n$ is the **middle index** for three rows. A successful
+forward induction through $n=N$ reaches row $N+1$.
+
+| Certificate | Every real $m\ge2$ | Further checks at $m=2,3,4,5$ |
+|---|---|---|
+| [Wronskians and leading sign](negative-euler-forward.md#exact-checks) | $3\le n\le100$ | |
+| [Every coefficient matrix in $m-2$ is positive definite](negative-euler-forward.md#exact-checks) | $3\le n\le50$ | |
+| [Turán on the negative axis](negative-euler-turan.md#finite-proof-on-the-parameter-ray) | $1\le n<100$ | [Paired root bounds](negative-euler-trajectories.md#finite-checks) for $2\le n<100$ |
+| [Short polynomial identity](negative-euler-bracket.md#exact-checks) | $2\le n\le30$ | $2\le n\le128$ |
+| [Full forward determinant test](negative-euler-differences.md#finite-calculation) | $2\le n\le32$ | $2\le n\le72$ |
+| [Semidefinite kernel](negative-euler-kernel.md#exact-certificates) | | $2\le n\le64$ |
+
+For a single row the [adjacent determinant](negative-euler-homotopy.md#exact-calculation)
+has the conjectured coefficient signs through degree 50 and the
+[backward determinants](negative-euler-triples.md#exact-signs-in-the-eulerian-case)
+through degree 32 on the entire parameter ray. Each linked
+calculation includes the command to reproduce it. The
+[Rust API](library.md#eulerian-rows-with-negative-lag) generates
+exact rows at rational parameters and certifies exterior zeros
+from a single row.
+
+## Further results and proof dependencies
+
+* **Where to start with the analytic proof.** The
+  [zero count](negative-euler-eventual.md#the-estimates-used-in-the-count)
+  lists the estimates in order. The [growth law](negative-euler-convergence.md)
+  and [limiting moments](negative-euler-moments.md) supply the
+  analytic branch. For $m\ge3$ one uses the strip bound in the
+  [distribution theorem](negative-euler-distribution.md). For
+  $2\le m<3$ use [characteristics](negative-euler-contact.md)
+  and [interval estimates](negative-euler-range.md). The
+  [phase test](negative-euler-samples.md) treats individual rows.
+* **Three consecutive degrees.** The [squared-root bounds](negative-euler-trajectories.md)
+  hold at the outermost rank in every degree, at the
+  [first twenty ranks](negative-euler-prefix.md) for all four
+  catalog parameters, and [at all ranks eventually](negative-euler-all-ranks.md)
+  for each fixed real $m\ge2$. They imply [coefficientwise inequalities on vertical lines](negative-euler-kernel.md#a-coefficient-inequality-on-every-vertical-line).
+  There is also a [direct eventual Turán proof](negative-euler-turan-eventual.md)
+  and an [all-degree proof for $m\ge10^{160}$](negative-euler-turan-induction.md).
+* **Linear combinations.** For each fixed $\lambda<m+2$ and
+  $m\ge2$, $H-\lambda P+\mu G$ has real nonpositive zeros
+  simultaneously for $\mu\ge\lambda-1$ in all sufficiently large
+  degrees. The [sharp bound](negative-euler-pencil.md) fails at
+  $\lambda=m+2$ for an explicit $\mu$ in every degree $n\ge3$.
+* **Exterior roots.** The [explicit estimates](negative-euler-effective-edge.md)
+  cover $\lfloor2\sqrt n/3\rfloor$ roots at each end from degree
+  900, or $\lfloor4\sqrt n/5\rfloor$ from 1000 for the four catalog
+  values. See also the [finite propagation test](negative-euler-finite.md),
+  the [curvature bound](negative-euler-curvature.md), and
+  [incoming and outgoing residues](negative-euler-residues.md).
+* **Coefficients and minors.** [Strict ultra-log-concavity](negative-euler-edge.md)
+  holds for $m\ge1$ with a [word proof](negative-euler-switch.md).
+  The [first columns](negative-euler-columns.md), [bordered minors](negative-euler-bordered.md)
+  and [highest parameter coefficients](negative-euler-disk.md)
+  give partial sign results. [Gamma positivity](negative-euler-gamma.md)
+  for $m\ge3/2+\sqrt2$ extends to [all forward differences](negative-euler-forward.md#differences-of-every-order).
+  The same induction has an [obstruction at two](negative-euler-obstruction.md).
+* **Two different thresholds.** For $1\le m<m_c\approx1.74542$
+  a [positive fraction of zeros is nonreal](negative-euler-threshold.md),
+  including the [boundary case](negative-euler-one.md).
+  The [threshold $m_*\approx2.067$](negative-euler-weight-bounds.md)
+  instead concerns propagation of lower bounds on individual
+  residues. Such bounds must eventually be exact at $m=2$,
+  while $1/2$ works eventually for $m=3,4,5$.
+* **Failed induction hypotheses.** The [four-state derivative test](negative-euler-polar.md)
+  fails in row 15 at two. [Perturbed initial rows](negative-euler-seeds.md)
+  show that matching an increasing number of coefficients is
+  insufficient. A [multiaffine refinement](negative-euler-turan.md#the-turán-polynomial-as-a-rayleigh-difference)
+  fails real stability in degree 13.
 
 ## A positive recurrence
 

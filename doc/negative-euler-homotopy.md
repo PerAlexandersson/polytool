@@ -8,7 +8,8 @@ A [Poisson kernel estimate](negative-euler-density.md) removes the
 degree restriction entirely for $m\ge10^{130}$.
 
 A separate [Turán sign test](negative-euler-turan.md) extends the
-real-rootedness and interlacing conclusion through degree 100.
+real-rootedness and interlacing conclusion through degree 100,
+and the [Wronskian test](negative-euler-forward.md#exact-checks) through 101.
 The coefficient conjecture for $H_n$ below is checked through degree 50.
 
 We use the deformation argument from the
@@ -172,8 +173,10 @@ The full conjecture requires all coefficients at order $n$.
 For real-rootedness of one row, [two smaller determinants](negative-euler-bezout.md)
 of order $\lfloor n/2\rfloor$ give a sufficient test on a parameter ray.
 For the weaker nonvanishing problem, [the all-degree induction](negative-euler-density.md)
-and the [Turán test](negative-euler-turan.md) reduce the remaining range to
-$2\le m<\min(10^{130},(n+8)/4)$ for $n>100$.
+and the [Wronskian test](negative-euler-forward.md) reduce the remaining range to
+$2\le m<\min(10^{130},(n+8)/4)$ for $n>101$.
+The [two forward minors](negative-euler-differences.md#two-signs-on-a-parameter-interval)
+give a sufficient test on this same interval.
 
 ## Exact calculation
 

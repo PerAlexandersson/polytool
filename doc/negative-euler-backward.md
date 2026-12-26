@@ -37,7 +37,7 @@ $$
 $$
 This proves the assertion at the critical points.
 
-For $m=2$ or real $m\ge3$ a proof of (1) for every row having simple
+For real $m\ge2$ a proof of (1) for every row having simple
 real zeros would give strict interlacing in every degree. Start above
 any prescribed degree by [eventual real-rootedness](negative-euler-eventual.md)
 and work **backwards**. No explicit starting degree is needed.

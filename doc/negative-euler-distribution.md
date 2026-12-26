@@ -381,9 +381,8 @@ $P^2\le (B')^2/h\le h t_0\beta^2$. Now (8) applies. This proves
 ## Failure of the bound at two
 
 The bound (4) fails at $x=0$ for $m=2$, even at an endpoint
-of the gradient segment. Here is an exact check. We know
-$m>m_c$ by the [parameter enclosure](negative-euler-threshold.md),
-so the real branch is defined through $s=L=\pi/2$. Write $A=u(L)$.
+of the gradient segment. By the [real branch bound](negative-euler-moments.md#a-uniform-bound-at-the-middle)
+the solution is defined through $s=L=\pi/2$. Write $A=u(L)$.
 The identity for $(u\sin s)'$ above gives
 $$
  A=\pi/8+\tfrac12\int_0^L (u^2+(u')^2)\,ds
@@ -399,6 +398,8 @@ By (3) the other eigenvalue divided by $R$ has modulus
 $$
  m\left(A^2+\big(1-\sqrt{1/2-A^2}\big)^2\right)>1,
 $$
-since $A>1/2$. Thus the estimate used in (5) cannot follow from
+since $A>1/2$. The [weight calculation](negative-euler-weight-bounds.md#the-minimum-of-the-limiting-weight)
+identifies the exact parameter at which this modulus crosses one.
+Thus at two the estimate used in (5) cannot follow from
 domination by this eigenvalue on the whole strip. The [continuation argument](negative-euler-contact.md)
 instead supplies (5) in this case.

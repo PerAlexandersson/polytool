@@ -22,7 +22,20 @@ $$
  J_e,\ldots,J_{e+k-1},\qquad G_0,\ldots,G_{d-k},\qquad
  T_0,\ldots,T_{r-k-1}.                                         \tag{1}
 $$
-An empty range contributes no rows.
+An empty range contributes no rows. Write $B_j=D_{1,j}$ for
+$0\le j<r$ by the same rule, allowing each of these shifts in (1).
+
+The number of signs needed depends on the conclusion.
+
+* [Two signs on a parameter interval](#two-signs-on-a-parameter-interval)
+  exclude a first collision of the **preceding pair** $g,p$, without
+  assuming interlacing in advance.
+* Given that pair, $B_0>0$, $B_j\ge0$ for $1\le j<r$ and the leading
+  sign $[t^d]J>0$ in odd degree [propagate interlacing](#signs-at-the-previous-two-sets-of-roots)
+  to the **successor**. These conditions are linear in $H$.
+* The full test below strengthens the conclusion to total
+  nonnegativity. Its determinants are Hankel minors of the
+  same vector $B$, up to normalization.
 
 **Theorem.** Suppose
 $$
@@ -51,6 +64,32 @@ $j>0$ and its first block determinant. The
 [forward differences](negative-euler-forward.md) also have a
 coefficient positivity property in every degree.
 
+## Two signs on a parameter interval
+
+For strict interlacing alone it suffices that $B_0>0$ and $B_1\ge0$
+in each row $n\ge4$ over $2\le m\le(n+8)/4$.
+More generally one may start at any $m_0\ge2$ instead of two. This assertion requires
+neither prior interlacing nor a sign on $[t^d]J$. The first two
+determinants use $J$ or $tJ$ once and otherwise exactly the same rows.
+Their common rows vanish at any common zero $t_0$ of $G,P$.
+If $B_0\ne0$, they span the hyperplane of polynomials of degree at
+most $n-2$ vanishing at $t_0$. Thus $B_1=t_0 B_0$ since
+$(t-t_0)J$ belongs to that hyperplane and moving $tJ$ across the
+first two rows costs no sign. This excludes every negative common
+zero. A central collision in the monic coordinates forces the even
+row to drop gamma degree. Then the last column of $B_0$ vanishes,
+as its only possible nonzero entry is $P_r$ for even $n$ or $G_r$
+for odd $n$. Thus one can start at $m=(n+8)/4$, where the
+[direct induction](negative-euler-homotopy.md#a-direct-induction-for-large-parameters)
+applies. The [usual deformation](negative-euler-homotopy.md#an-all-degree-criterion)
+now applies starting at large $m$ and using the direct initial
+rows through $n=3$.
+
+These two signs hold
+[in all sufficiently large degrees](negative-euler-localization.md#the-forward-determinants-in-growing-orders)
+for each fixed real $m\ge2$. The starting degree in that proof
+is ineffective.
+
 ## From determinants to interpolation
 
 Write $a_1>\cdots>a_d$ for the positive squared zeros of $g$. If $n$ is
@@ -63,57 +102,132 @@ $$
 Indeed $p/g$ has polynomial part $z$ and negative residues by strict
 interlacing. Pair opposite poles and put $t=-1/z^2$.
 
-Let $\widehat G=G$ for odd $n$ and
-$\widehat G=(1+t/R)G$ for even $n$, with $R$ sufficiently large.
-Then $\widehat G$ has $r$ distinct roots $-y_i$ with $y_i>0$,
-and (3) gives
-$$
- \frac{T(t)}{\widehat G(t)}=\sum_i v_i\frac{t}{t+y_i},\qquad
- \frac{J(t)}{\widehat G(t)}=c+\sum_i\frac{v_i f_i}{1+t/y_i},
- \qquad c\ge0,\quad v_i>0 .
-$$
-For the extra pole at $-R$, the residue of $F/\widehat G$ is
-$RF(-R)/G(-R)\sim Rw_0>0$. The other residues stay positive.
-The constant $c$ is zero for even $n$ and positive for odd $n$
-by (2). The values $f_i$ obey
-$$
- y_i f_i=J(-y_i)/F(-y_i).
-$$
-All the determinants in (1) with $\widehat G$ substituted for $G$
-are strictly positive by continuity for sufficiently large $R$.
+### The middle row and an adjacent Bézout matrix
 
-To apply the [criterion for three repeating rows](negative-euler-triples.md)
-take the triple $J,\widehat G,T$ in that order. With
-$W(y)=\prod_i(y-y_i)$, put
-$$
- \nu_j=(-1)^{r-1+j}\sum_i\frac{y_i^j f_i}{W'(y_i)}
- \qquad (0\le j<r).
-$$
-The determinant in (1) with the substitution has the sign of
-$$
- \det(\nu_{i+j+e})_{0\le i,j<k}.                              \tag{4}
-$$
-Indeed extend (1) by the remaining rows of $\widehat G$ through
-shift $r-1$ and add columns through $2r-1$. These new rows are
-at the end, because $e+k-1\le r-k$ and $d\ge r-1$.
-All the old rows have degree at most $n-k-1$,
-using $e+2k\le r+1$ for the $J$ rows. Thus the enlarged determinant
-is the old one times $([t^r]\widehat G)^{2r-n+k}>0$. These are exactly the rows in the
-[extraction of the moment minors](negative-euler-triples.md#extracting-the-moment-minors)
-with consecutive indices $e,\ldots,e+k-1$. That elimination uses
-no sign hypothesis on the other minors and proves (4).
+Write $P_r=[t^r]P$ and similarly for $G_r,J_r$ in this section.
+Put $\epsilon=n-2r$, $c=0$ for even $n$ and $c=J_r/G_r$ for odd
+$n$, so $J^\circ=J-cG$ has degree less than $r$.
+Recall that $B_j=D_{1,j}$ for $0\le j<r$.
+Write $\mathcal R=H_n(m)$ for the
+[adjacent determinant](negative-euler-homotopy.md#the-determinant).
+This is (1) with $k=0$, since replacing $P$ by $T=P-G$ preserves
+that determinant.
 
-By Sylvester's criterion both Hankel matrices in the three-row
-theorem are positive definite when nonempty. The theorem gives
-total nonnegativity and an interpolation
+Let $-y_i$ be the roots of $P$, set $b_i=1/y_i$, and let $v_i$ be
+twice the [backward residue](negative-euler-backward.md)
+$g(\sqrt{b_i})/p'(\sqrt{b_i})$. By interlacing $v_i>0$ and
 $$
- f_i=b+\frac{c_0}{y_i}+\sum_h\frac{\beta_h}{y_i+s_h},
- \qquad b,c_0\ge0,\quad \beta_h,s_h>0.                         \tag{5}
+ \frac{T(t)}{P(t)}=\sum_i\frac{v_i t}{t+y_i},\qquad
+ \frac{J^\circ(t)}{P(t)}=\sum_i\frac{v_i f_i}{1+t/y_i},
+ \qquad f_i=\frac{J^\circ(-y_i)}{G(-y_i)} .
 $$
-At least one term is nonzero by $\nu_0>0$. Thus $y_i f_i$ is
-positive and nondecreasing with $y_i$.
-Taking the limit as $R\to\infty$ when necessary proves total
-nonnegativity of $\mathcal D$. Starting at the second row gives
+Indeed expand $zg/p=G/P$ by pairing the residues of $g/p$.
+A possible central residue contributes to the constant part of
+$G/P$, and $G(0)/P(0)=1$. The second identity follows by residues.
+
+Use the [three-row moments](negative-euler-triples.md#the-theorem)
+$\mu_j$ for $J^\circ,P,T$. Then
+$$
+ \mathcal R=G_r^\epsilon P_r
+       \prod_{i<j}(b_i-b_j)^2\prod_i v_i>0,\qquad
+ \frac{D_{k,e}}{\mathcal R}
+    =\det\left(\frac{\mu_{i+j+e}}{P_r}\right)_{0\le i,j<k}.
+$$
+For odd $n$ subtract $cG$ from every selected $J$ at its own shift.
+Those $G$ rows are present since $e+k-1\le r-k$, including shift
+$r-1$ for $B_{r-1}$. The last column now has only the last entry
+$G_r$, from shift $r-k$. Expand along it. In both parities replace
+the remaining $G$ rows by $P=G+T$ at their matching shifts, then
+append $P$ rows at shifts $r-k,\dots,r-1$ and extend to $2r$
+columns. This preserves the row order and multiplies the reduced
+determinant by $P_r^k$, since the old rows have degree at most
+$2r-k-1$. These are exactly the rows in the
+[extraction of moment minors](negative-euler-triples.md#extracting-the-moment-minors).
+The factor in [formula (5)](negative-euler-triples.md#exact-signs-in-the-eulerian-case)
+gains one $v_i$ per evaluation column and the final pivot $P_r$.
+This also holds for $k=0$ with an empty moment determinant.
+In particular $B_j/\mathcal R=\mu_j/P_r$ and
+$$
+  \mathcal R^{k-1}D_{k,e}=\det(B_{i+j+e})_{0\le i,j<k}.
+$$
+
+Define the Bézout matrix $K$ by its polynomial
+$$
+ K(t,z)=\frac{G(t)P(z)-P(t)G(z)}{z-t}.
+$$
+It is invertible since $K(-y_i,z)=G(-y_i)P(z)/(z+y_i)$
+isolates the $i$th node upon evaluation at $z=-y_j$.
+In ascending coefficient vectors,
+$$
+ K^{-1}[J^\circ]=(B_j/\mathcal R)_{0\le j<r}.
+$$
+Indeed it suffices to check this for $J^\circ=K(t,z)$ with
+$z>0$, since these polynomials span by invertibility and Vandermonde.
+Then $f_i=P(z)/(y_i+z)$, whose moments are
+$\mu_j=P(z)z^j/\prod_i(y_i+z)=P_r z^j$ by partial fractions.
+
+## A linear test and the full moment test
+
+Set $Q_i(t)=G(t)/(1+a_i t)$ for each node of (3). For even $n$
+this includes $Q_0=G$, of degree $r-1$. Substitution of (3) gives
+$$
+ K(t,z)=\sum_i w_i Q_i(t)Q_i(z),\qquad
+ J(t)=cG(t)+\sum_i w_i q_i Q_i(t),\qquad
+ q_i=\sum_{j=0}^{r-1}[t^j]Q_i(t)\frac{B_j}{\mathcal R}.          \tag{4}
+$$
+At a positive node $q_i=J(-1/a_i)/F(-1/a_i)$ by evaluating $J$
+and $F$ at that pole. For even $n$ we also have
+$q_0=[t^{r-1}]J/[t^{r-1}]F$ by comparing leading coefficients.
+
+Already $B_0>0$ and $B_j\ge0$ for all other $j$ suffice for
+$q_i>0$ and $q_i$ nonincreasing with $a_i$. Indeed each $Q_i$
+has nonnegative coefficients and constant term one. For distinct $i,l$ the identity
+$$
+ Q_i-Q_l=(a_l-a_i)tG/((1+a_i t)(1+a_l t))
+$$
+gives the comparison. In particular $[t^d]J>0$ follows for even
+$n$ by the formula for $q_0$.
+
+Under all the strict determinant signs there is a positive moment
+representation $B_j/\mathcal R=\sum_\ell\theta_\ell z_\ell^j$
+with $\theta_\ell,z_\ell>0$. To see why endpoints can be avoided,
+both Hankel matrices are positive definite when nonempty by
+Sylvester's criterion. The vector therefore belongs to the interior
+of the [closed moment cone](negative-euler-triples.md#from-moments-to-interpolation).
+Subtract a small positive sum on $r$ distinct positive nodes and
+represent the remainder by the theorem. Replace any zero or infinite
+nodes by nearby positive finite ones, using normalized generators.
+The resulting small error can be absorbed in the reserved positive
+weights by Vandermonde invertibility.
+Consequently
+$$
+ J^\circ(t)=\sum_\ell\theta_\ell K(t,z_\ell),\qquad
+ f_i=\sum_\ell\theta_\ell\frac{P(z_\ell)}{y_i+z_\ell},\qquad
+ q_j=\sum_\ell\theta_\ell\frac{G(z_\ell)}{1+a_jz_\ell}.          \tag{5}
+$$
+Here $i$ indexes poles of $G/P$ and $j$ poles of $P/G$, with
+the additional zero node when $n$ is even.
+
+For total nonnegativity take $U=G+uT$ with $u>0$.
+For all $u>0$, $U$ has $r$ simple negative zeros, and $T/U$ has
+the required expansion with positive weights. Indeed $T/G$ has
+positive derivative between poles by (3), and $U=0$ corresponds to
+$T/G=-1/u$. This gives one root in each bounded gap and the
+rightmost interval, and also in the leftmost interval precisely
+when $n$ is even. For $r=1$, $n=2$ this simply solves a linear
+equation. The residues of $T/U$ there are negative.
+At each root $-y$ of $U$, since
+$G(t)U(z)-U(t)G(z)=u(z-t)K(t,z)$, the data for $J^\circ,U,T$ are
+$$
+ -\frac{J^\circ(-y)}{T(-y)}
+    =\sum_\ell\frac{\theta_\ell U(z_\ell)}{y+z_\ell}.
+$$
+The three-row theorem gives total nonnegativity. Letting $u$ decrease
+to zero and adding $cG$ to the first row in each triple gives
+$\mathcal D$ for $c\ge0$. The latter operation is left multiplication
+by a block diagonal totally nonnegative matrix.
+
+Starting at the second row gives
 repeated triples $G,T,tJ$. Within each triple multiply on the
 left by the totally nonnegative matrix
 $$
@@ -124,16 +238,11 @@ conclusion.
 
 ## Signs at the previous two sets of roots
 
-For $a_i>0$ set $q_i=J(-1/a_i)/F(-1/a_i)$. When $n$ is even put
-$q_0=[t^d]J/[t^d]F>0$. By (5), the $q_i$ are positive and
-nonincreasing as functions of $a_i$. For the zero node this uses
-$J(-R)/F(-R)\to q_0$.
-Taking residues at the finite poles gives
+Assume the linear signs in the introduction. By (4),
 $$
- \frac{J(t)}{G(t)}=c_*+\sum_i\frac{w_i q_i}{1+a_i t},
+ \frac{J(t)}{G(t)}=c+\sum_i\frac{w_i q_i}{1+a_i t}.
 $$
-where $c_*=0$ for even $n$ and $c_*=[t^d]J/[t^d]G>0$ for odd
-$n$. Every finite residue is positive and the value at infinity
+Every finite residue is positive and the value at infinity
 is positive. The ratio decreases strictly between poles when
 $d>0$, so $J$ strictly interlaces $G$.
 
@@ -142,8 +251,8 @@ $\sum_i w_i/(Y-a_i)=1$. Choose a positive nonincreasing extension
 $q(Y)$ of the values $q_i$. Then
 $$
  \frac{J(-1/Y)}{G(-1/Y)}
-   =c_*+Y\sum_i\frac{w_i q_i}{Y-a_i}
-   \ \ge\ c_*+Yq(Y)>0 .
+   =c+Y\sum_i\frac{w_i q_i}{Y-a_i}
+   \ \ge\ c+Yq(Y)>0 .
 $$
 Each difference $(q_i-q(Y))/(Y-a_i)$ is nonnegative. At $z=0$
 when $p$ is odd use the positive leading coefficient ratio. Thus
@@ -159,65 +268,70 @@ positive slope at infinity. It has one zero in each gap including
 the two unbounded intervals when poles are present, and none on $(0,\infty)$. See also
 the [sharp parameter bound](negative-euler-pencil.md).
 
+These signs also give the [two Wronskian inequalities](negative-euler-forward.md#how-the-two-proofs-meet).
+The second is strict if $B_1>0$ for $n\ge4$.
+
 ## A coefficient implication for the short certificate
 
-The determinants in (2) imply one entire set of signs in the
-[short polynomial certificate](negative-euler-bracket.md).
-In the notation of those two tests, with $G_j,L_j,M_j$ now denoting
-coefficients,
+Use the [short polynomial certificate](negative-euler-bracket.md)
+and write $G_j,L_j,M_j$ for coefficients in this section. We claim
+$L_j>G_j$ for $1\le j\le d$ under the linear signs above, requiring
+also $B_1>0$ if $d\ge2$. Indeed $A=L-G$ is uniquely determined
+by $A(0)=0$, $\deg A\le d$ and
 $$
- L_j>G_j\qquad (1\le j\le d).
+ \frac{2A(1/a_i)}{G(1/a_i)}=\frac{J(-1/a_i)}{F(-1/a_i)}=q_i
+ \qquad(a_i>0).
 $$
+The certificate identity gives this by evaluation at $-1/a_i$.
+Conversely interpolation makes $2L(-t)P(t)-G(-t)H(t)$ divisible by
+$G(t)$, giving the unique $M(-t)$ in that identity.
 
-Indeed $A=L-G$ is uniquely determined by $A(0)=0$, $\deg A\le d$
-and
+Let $G^{[k]}$ be the truncation of $G$ through degree $k$. Define
 $$
- \frac{A(1/a_i)}{G(1/a_i)}
-    =\frac{J(-1/a_i)}{2F(-1/a_i)}=\frac{y_i f_i}2,\qquad
- y_i=1/a_i ,
+ A_k(t)=\frac{(-1)^k}{t^k}\big(
+     G(t)G^{[k]}(-t)-G(-t)G^{[k]}(t)\big),\qquad 0\le k<r .
 $$
-for the positive squared roots $a_i$. This follows from the
-certificate identity at $t=-1/a_i$. Conversely the interpolation
-makes $2L(-t)P(t)-G(-t)H(t)$ divisible by $G(t)$, giving the
-unique $M(-t)$ in that identity.
-The [Stieltjes interpolation](negative-euler-differences.md#from-determinants-to-interpolation)
-expresses the values on the right as a nonnegative combination
-of the functions $1/(a_i+y)$ for $y>0$ and their endpoint versions
-$1/a_i$ and $1$. One may insist that at least one summand has
-$0<y<\infty$. To see this, fix any $y>0$ and subtract a small
-positive multiple of $2/(y_i^{-1}+y)$ divided by $y_i$ from $f_i$.
-Both moment matrices remain positive definite by openness and
-linearity, so the residual data retain an interpolation. When $n$
-is even perform this argument at a fixed sufficiently large $R$
-in the enlarged system. The original positive nodes and their
-values are unchanged there.
+The numerator vanishes through degree $k$. Thus $A_k$ has zero
+constant and degree at most $d$. For every $a_i>0$,
+$$
+ \frac{A_k(1/a_i)}{G(1/a_i)}
+ =\sum_{l=0}^k(-a_i)^{k-l}G_l=[t^k]Q_i(t).
+$$
+Hence $2(L-G)=\sum_k(B_k/\mathcal R)A_k$ by uniqueness.
 
-For one summand $1/(a_i+y)$, put
+The coefficient of $t^j$ in $A_k$ vanishes for even $j+k$.
+Otherwise it is
 $$
- \gamma(y)=\prod_i\frac{y-a_i}{y+a_i},\qquad
- A^{(y)}(t)=t\frac{G(t)-\gamma(y)G(-t)}{1+yt}.
+ 2\sum_{\substack{l\le k<s\\l+s=j+k}}(-1)^{k+l}G_l G_s.
 $$
-The numerator vanishes at $-1/y$, and the interpolation conditions
-hold by evaluation. Put $\alpha_k=G_k/y^k$. Expanding the quotient
-and cancelling the pairs with both indices less than $j$ gives
+Match each negative term $(l,s)$ to $(l+1,s-1)$.
+Indeed $l\le k-1$ and $s\ge k+2$ by parity.
+The matched positive term is strictly larger in magnitude by
+strict log-concavity of the coefficients of $G$.
+This injection proves nonnegativity. For $1\le j\le d$ the sum
+is nonempty at $k=0$ for odd $j$, and at $k=1$ for even $j$.
+Thus $L_j>G_j$ follows already from the linear test with $B_1>0$
+if $d\ge2$.
+
+For $R=M-2L+G$ the same calculation gives
 $$
- \frac{\sum_k\alpha_k}{2y^{j-1}}\,[t^j]A^{(y)}
- =\sum_{\substack{r<j\le s\\r+s\ {\rm odd}}}
-        (-1)^{j-1+r}\alpha_r\alpha_s .
+ R=ctG+\sum_{k=0}^{r-1}\frac{B_k}{\mathcal R}
+    (-1)^k t^{1-k}\big(F(-t)G^{[k]}(t)-G(t)F^{[k-1]}(-t)\big),
 $$
-Each negative summand has $r\le j-2$ and $s\ge j+1$. Match it to
-the positive summand $(r+1,s-1)$, which is strictly larger in
-magnitude by strict log-concavity of the elementary symmetric
-functions of $a_i/y$. The matching is injective and the sum is
-nonempty, so every indicated coefficient is positive.
-The two endpoint contributions have nonnegative coefficients by
-taking $y\downarrow0$ in $A^{(y)}$ and $y\to\infty$ in $yA^{(y)}$.
-This proves the claim by linearity.
+where $F^{[-1]}=0$. Indeed the $k$th column of $K$ evaluated
+at $-t$ is
+$$
+ [z^k]K(-t,z)=(-1)^k t^{-k}
+     \big(F(-t)G^{[k]}(-t)-G(-t)F^{[k-1]}(-t)\big)
+$$
+by expanding $K(-t,z)=(zG(-t)F(z)+tF(-t)G(z))/(z+t)$.
+Substitute in $R(t)G(-t)=tG(t)J(-t)-2t(L(t)-G(t))F(-t)$
+and cancel.
 
 ## The first block in every degree under the forward test
 
-For the actual Eulerian rows with $m\ge2$ and $n\ge3$, the hypotheses
-of the forward determinant test also imply
+For the actual Eulerian rows with $m\ge2$ and $n\ge3$, the linear
+signs above, including $B_1>0$ when $d\ge2$, also imply
 $$
  G_1 M_1-L_1^2>0
 $$
@@ -225,7 +339,7 @@ in the short certificate. The proof uses two columns of the
 recurrence in addition to the interpolation.
 
 Write $A=G_1$, $B=G_2$ with missing coefficients zero,
-$\rho=B/A^2$ and $r=n-1$. The pole ratios $q_i$ from (5) are
+$\rho=B/A^2$ and $r=n-1$. The pole ratios $q_i$ from (4) are
 nonincreasing in $a_i$, so the minimum in the
 [finite criterion](negative-euler-pencil.md#a-finite-criterion-for-the-whole-ray)
 is $2+q_1$ at the largest squared root. The
@@ -298,7 +412,8 @@ $m-2$ with strictly positive constant term. Starting with
 $g=z$, $p=z^2-m$ at $n=2$ proves all the stated conclusions
 successively, including every minor of the infinite matrix at
 each of these degrees. For $m=2,3,4,5$ we also check the signs
-directly at integer values through $n=64$. In these ranges with $n\ge3$, (5) and the
+directly at integer values through $n=72$. In these ranges with
+$n\ge3$, (4) and the
 [finite criterion](negative-euler-pencil.md#a-finite-criterion-for-the-whole-ray)
 also identify the exact largest $\lambda$ for which every
 $\mu\ge\lambda-1$ works. It is $H(t_1)/P(t_1)$ at the zero $t_1$
@@ -317,7 +432,7 @@ sign. From the repository root with GMP and optionally OpenMP run
 ```sh
 c++ -O3 -std=c++17 -fopenmp scripts/check-negative-euler-differences.cpp -lgmpxx -lgmp -o /tmp/check-differences
 /tmp/check-differences 32
-for m in 2 3 4 5; do OMP_NUM_THREADS=1 /tmp/check-differences 64 "$m"; done
+for m in 2 3 4 5; do OMP_NUM_THREADS=1 /tmp/check-differences 72 "$m"; done
 ```
 
 ## Arbitrarily many columns in large degree

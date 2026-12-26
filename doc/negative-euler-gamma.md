@@ -21,7 +21,9 @@ Their coefficients increase strictly up to the middle, with equality
 between the two middle entries in odd degree.
 This leaves the all-degree real-rootedness question open. A separate
 [asymptotic argument](negative-euler-eventual.md) proves eventual
-real-rootedness for these three families.
+real-rootedness for all fixed real $m\ge2$. The same two auxiliary
+series used below give [gamma positivity of all forward differences](negative-euler-forward.md#gamma-coefficients)
+for $m\ge m_0$.
 
 ## A recurrence for each column
 

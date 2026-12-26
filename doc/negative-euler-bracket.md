@@ -128,28 +128,24 @@ at zero ensures $\deg J=d$.
 Turán and (6) at $\tau=1$. Then
 $$
  H-\lambda P+\mu G\quad\text{has only real nonpositive zeros
- whenever}\quad \mu\le1,\quad \lambda\le1+\mu.                  \tag{*}
+ whenever}\quad \lambda\le2,\quad \mu\ge\lambda-1.             \tag{*}
 $$
-In particular this holds for $H-2\tau P+\tau^2G$ with $|\tau|\le1$.
+In particular this holds for $H-2\tau P+\tau^2G$ with $\tau\le1$.
 
-Indeed set $h_1=h-2zp+z^2g$. At every nonzero root of $p$ we
+Indeed (6) and the leading sign just proved give the hypotheses
+of the [finite criterion for a whole ray](negative-euler-pencil.md#a-finite-criterion-for-the-whole-ray).
+For $n=2$ the conclusion follows from $G=1$, $P=1+mt$ and
+$H=1+m(m+3)t$. The constant term vanishes precisely at
+$\mu=\lambda-1$, in which case the linear coefficient is
+$J(0)+(2-\lambda)(P_1-G_1)>0$.
+
+Set $h_1=h-2zp+z^2g$. At every nonzero root of $p$ we
 have $h_1/g<0$ by (7) for $\tau=1$. At zero when $p$ is odd
 use $R_1(0)>0$. Thus $-h_1=z^{n-1}J(-1/z^2)$ has a zero in
 every bounded gap of $p$. This exhausts its degree $n-1$ and
-proves strict interlacing.
-
-More generally $h-\lambda zp+\mu z^2g$ has sign opposite
-to $g$ at every zero of $p$, since there it equals
-$h_1-(1-\mu)z^2g$. For $\lambda<1+\mu$ its positive leading
-coefficient gives two more roots in the outside gaps. For
-$\lambda=1+\mu$ its degree is at most $n-1$ by parity,
-so the bounded gaps already exhaust the degree.
-Returning to the gamma variable proves (*), with a single
-zero at the origin precisely when $\lambda=1+\mu$.
-
-The [finite criterion for a whole ray](negative-euler-pencil.md#a-finite-criterion-for-the-whole-ray)
-also yields the conclusion about real nonpositive roots for
-$\lambda\le2$ and $\mu\ge\lambda-1$, without an upper bound on $\mu$.
+proves strict interlacing. In fact the same hypotheses give
+[interlacing for every ordered pair of combinations](negative-euler-forward.md#two-wronskians)
+specified by the two Wronskians.
 
 There is a useful sufficient test in the other direction.
 Given just strict interlacing of $g,p$, if $-h_1$ has degree

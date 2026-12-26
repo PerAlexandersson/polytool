@@ -1,4 +1,9 @@
-# The first Bézout coordinates in growing degrees
+# Localization of the backward and forward determinants
+
+The same estimates control two different Bézout matrices. First
+we treat the [backward test](negative-euler-bezout.md). Then we
+reuse the bounds on the interpolation coefficients to obtain
+[growing orders of the forward test](#the-forward-determinants-in-growing-orders).
 
 Let $G=\Gamma_n$, $d=\lfloor n/2\rfloor$, $g_d=[t^d]G$,
 $Z=X/\det B$ in the [Bézout test](negative-euler-bezout.md).
@@ -10,7 +15,7 @@ $$
  J=\lfloor\sqrt n/8\rfloor,\quad K=\lfloor J/2\rfloor .
 $$
 
-**Theorem.** For each fixed $m=2$ or real $m\ge3$, for all sufficiently
+**Theorem.** For each fixed real $m\ge2$, for all sufficiently
 large $n$ and $1\le k\le K$,
 $$
  0.98 b_k \ \le\ \frac{a_k Z_{k-1}}{g_d}\ \le\ 1.02 b_k .       \tag{1}
@@ -136,3 +141,101 @@ The entry at distance $l>0$ from the diagonal is then at most
 $10^{-7l^2/2}$, by summing the logarithmic second differences.
 The off-diagonal row sum is less than one, proving positive
 definiteness by strict diagonal dominance.
+
+## The forward determinants in growing orders
+
+Apply these estimates to the [forward test](negative-euler-differences.md)
+at middle index $n+1$. Thus $G=\Gamma_n$, $P=\Gamma_{n+1}$,
+$H=\Gamma_{n+2}$. Keep $d,J,K,a_k,t_i$ as above. Write
+$F=(P-G)/t$, $J_f=(H-2P+G)/t$, $q_i=J_f(t_i)/F(t_i)$.
+Let $B_j$ be the determinant using the single row $t^jJ_f$,
+$\mathcal R=H_{n+1}(m)$ the positive
+[adjacent determinant](negative-euler-homotopy.md#the-determinant)
+and $S_j=B_j/\mathcal R$.
+
+**Theorem.** For each fixed real $m\ge2$ and all sufficiently large $n$,
+$$
+ 0.99m\le S_0\le1.01m,\qquad
+ 1.98m\le a_k S_k\le 2.02m \quad(1\le k\le K).                \tag{5}
+$$
+In particular all forward determinants $D_{l,e}$ with
+$2l-2+e\le K$ are positive. These determinants reach column
+$n-l$ with columns numbered from zero. The
+[initial column bound](negative-euler-differences.md#arbitrarily-many-columns-in-large-degree)
+reaches columns of order $\sqrt n$ and applies to arbitrary minors there.
+
+**Proof.** By the [Bézout kernel identity](negative-euler-differences.md#a-linear-test-and-the-full-moment-test),
+$S_j$ is the value on $t^j$ of a linear functional sending
+$G(t)/(1-t/t_i)$ to $q_i$. For $0\le j<d$, expanding $t^j$ in
+this basis by evaluation at $t_i$ gives
+$$
+ S_j=-\sum_{i=1}^d\frac{t_i^{j-1}q_i}{G'(t_i)}.                \tag{6}
+$$
+The extra basis element $G$, when present, has coefficient zero.
+Thus $a_k S_k=\sum_i(q_{k+1}-q_i)L_{ik}$ for $1\le k\le K$
+by the same cancellation as in (2). For $k=0$ we have
+$S_0=-\sum_i q_i L_{i0}$, with $L_{i0}=1/(t_iG'(t_i))$.
+
+We need a uniform estimate on **successive differences** of the
+$q_i$. For $1\le i\le J$ we claim
+$$
+ \left|q_i-m(2i-1)\right|\le 10^{-5}m.                         \tag{7}
+$$
+At the root $-s_i$ use the [normalized terms](negative-euler-residues.md#the-common-first-difference)
+$X,U_l,\sigma_l,L$ there with $j=i$. Thus
+$\sum_l\sigma_l U_l=0$, $\sum_l(i-l)\sigma_l U_l=L$ and
+$|L-1|<10\eta$. Up to the factor $(-1)^{i-1} X$, the values
+$P_{n+h}(-s_i)$ for $h=1,2$ are
+$$
+ \sum_l\sigma_l h_l^h U_l+o_m(1),\qquad h_l=1+ml .
+$$
+Indeed $0\le a_{n+1,l}-h_l a_{n,l}\le(1+mn)a_{n,l-1}$ by the
+[column bounds](negative-euler-columns.md#separation-of-the-coefficients).
+Summing absolute errors once and then twice costs
+$O_m(n^2s_i)\sum_l U_l=o_m(1)$ as $\sum_l U_l<4$ and
+$s_i\le2\exp(2-8\sqrt n)$.
+
+The first sum equals $-mL$. For the second, subtract the line
+through $l=i-1,i$ from $h_l^2$. The sum equals
+$$
+ -m(h_{i-1}+h_i)L
+   +m^2\sum_l(l-i)(l-i+1)\sigma_l U_l .
+$$
+The last sum has absolute value at most
+$3\sum_{p\ge1}p(p+1)\eta^p<10^{-6}$. The errors above remain
+$o_m(1)$ even after multiplication by $i$. Taking the ratio and
+using
+$$
+ q_i+2=\frac{P_{n+2}(-s_i)}{(1-s_i)P_{n+1}(-s_i)}
+$$
+proves (7).
+
+For $i>J$ the [quotient estimates](negative-euler-bracket.md#interlacing-of-the-second-difference-in-large-degree)
+give $q_i=O_m(n)$ uniformly. Indeed (11) there covers the exterior
+range. In the middle the sine quotient is bounded on compact
+subintervals away from zero, is $O_m(x)$ at zero and tends to
+two at infinity. This cancels the possible small factor $1-e^{-2x}$
+at zero. Thus the bound following (4) makes the entire tail
+$o_m(1)$ in the normalized sums, including for $k=0$ since
+$a_1|t_i|\ge a_1s_1\ge1/2$.
+
+For $1\le k\le K$ the term $i=k$ is within $10^{-4}m$ of $2m$,
+and the term $i=k+1$ vanishes. By (3) and (7) the other exterior
+terms have total absolute value at most
+$18m\sum_{p\ge1}(p+1)\eta^p<10^{-5}m$.
+For $k=0$ the formula before (3) gives $|L_{10}+1|<10^{-5}$
+and $|L_{i0}|\le2\eta^{i-1}$ for $2\le i\le J$.
+This proves (5).
+
+Finally $S_{k-1}S_{k+1}/S_k^2>10^7$ for $1\le k<K$ by (5)
+and the same coefficient separation, including the factor $1/2$
+when $k=1$. The preceding diagonal dominance proof applies unchanged.
+The identity $D_{l,e}=\mathcal R\det(S_{i+j+e})_{0\le i,j<l}$
+gives the conclusion.
+
+The proof uses eventual interlacing to establish the estimates.
+In particular it gives the first two signs for each fixed $m$
+eventually, with no numerical starting degree. To use the
+[deformation argument](negative-euler-differences.md#two-signs-on-a-parameter-interval)
+one needs those signs throughout the specified interval at the
+degree under consideration.

@@ -12,13 +12,16 @@ through degree **100**. More precisely, for $1\le n<100$ and
 every $x<0$, all coefficients of $\mathcal T_n(x)$ in powers of
 $m-2$ are nonnegative, with positive constant term.
 
-Here the parameter ranges over an entire half-line. The
+The [Wronskian test](negative-euler-forward.md#exact-checks) uses
+the same checking method to reach row 101. With the
+[quotient bound](negative-euler-bracket.md#the-second-difference-and-a-quotient-bound),
+the Turán inequality implies both Wronskian signs. The
 [fixed-parameter check](negative-euler-eventual.md#a-finite-check)
 covers more degrees for the four catalog examples.
 For unbounded degree, the following results concern the sign of
 $\mathcal T_n$ itself on the whole negative axis.
 
-* For each fixed $m=2$ or real $m\ge3$, the inequality holds in
+* For each fixed real $m\ge2$, the inequality holds in
   [all sufficiently large degrees](negative-euler-turan-eventual.md).
   The proof estimates a second difference in the row number. The
   unknown starting degree leaves a gap after the finite check.
@@ -31,7 +34,9 @@ $\mathcal T_n$ itself on the whole negative axis.
   inequality. Each squared root should be convex and log-concave
   in the degree at fixed rank from the outside. These bounds hold
   for the outermost $\lfloor\delta\sqrt{n/\log n}\rfloor$ ranks
-  for some absolute $\delta>0$ and all sufficiently large $n$.
+  uniformly for some absolute $\delta>0$ and all sufficiently large
+  $n$. For each fixed real $m\ge2$ they hold at
+  [every rank eventually](negative-euler-all-ranks.md).
 
 ## The induction
 

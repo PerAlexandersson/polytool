@@ -75,7 +75,7 @@ $$
  \le\frac{A_0}{C_0}\le
  \frac{0.53}{\sqrt{1/2-0.53^2}}\operatorname{sech}^2 y.
 $$
-Here $A_0\le0.53/\cosh y$ by the initial enclosure and
+Here $A_0\le0.53/\cosh y$ by the [real branch bound](negative-euler-moments.md#a-uniform-bound-at-the-middle) and
 $C_0^2\ge\sinh^2 y+1/2-0.53^2$. The integral of the upper bound
 on the whole half line is less than $\pi/2$.
 

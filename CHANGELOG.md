@@ -12,7 +12,9 @@
   The new `negative_lag_euler_interlacing_bound` certifies
   [interlacing at each end](doc/negative-euler-finite.md) from a single
   row onward. A [written proof](doc/negative-euler-eventual.md) gives
-  eventual strict interlacing for $m=2$ and every real $m\ge3$.
+  eventual strict interlacing for every fixed real $m\ge2$.
+  The [Wronskian argument](doc/negative-euler-forward.md) covers
+  all such parameters through row 101.
   Exact checks cover all rows through degree 1000 for A157153–A157156.
   The all-degree questions remain open.
 
