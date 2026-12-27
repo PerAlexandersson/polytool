@@ -19,6 +19,11 @@ nonreal zeros, 572 simple negative zeros and a zero of multiplicity
 144 at the origin.
 For $m=6$ all rows through $n=720$ have only real zeros.
 
+The row at $n=718$ is a counterexample to Conjecture 6.4 of
+[Moll, Ramírez and Villamizar (2017)](https://arxiv.org/pdf/1707.08138#page=14),
+which asserts that the restricted Bell polynomials have only real
+nonpositive zeros whenever $m\notin\{3,4\}$.
+
 These are [A151509](https://oeis.org/A151509) and
 [A151511](https://oeis.org/A151511), respectively. The catalog
 recurrence index is $n+1$, so the counterexample has index 719.
@@ -133,9 +138,13 @@ Then
 $$
  H(n)=\sum_{k=0}^{60} b_k n^{60-k}s_{n,k}
 $$
-has degree at most 61. The checker uses (1) to compute just the
-61 highest coefficients of each row. Newton's identities give
-the power sums from them. For the forward difference
+has degree at most 61. The checker uses (1) and Newton's identities
+to compute the power sums for rows $0,\ldots,61$. Since $s_{n,k}$
+has degree at most $k+1$ in $n$, these values determine each moment
+polynomial exactly. The checker evaluates their Newton interpolation
+formulas at $n=718,\ldots,780$, as explained
+[below](#reconstructing-moments-from-low-index-rows).
+For the forward difference
 $\Delta H(n)=H(n+1)-H(n)$, the exact calculation gives
 $$
  \Delta^j H(718)<0\quad (0\le j\le61).
@@ -205,6 +214,26 @@ $$
 $$
 Allowing any collection of additional block sizes from 62 onwards
 cannot restore real-rootedness at any order $n\ge718$.
+
+### Reconstructing moments from low-index rows
+
+Set $s_{0,k}=0$, the power sum of the empty collection of roots.
+The degree bound in the proposition gives the exact identity
+$$
+ s_{n,k}=\sum_{\ell=0}^{k+1}\binom n\ell
+ \left.\Delta^\ell s_{r,k}\right|_{r=0},\qquad k\ge0.
+$$
+Thus rows $P_0,\ldots,P_{2d+1}$ determine all the power sums needed
+for a degree-$d$ witness at every index. Their values at a proposed
+starting index $N$ give the Hankel matrix used to find $Q$. Evaluation
+at $N,\ldots,N+2d+2$ then gives all the forward differences of $H_Q$
+and the vanishing difference beyond its degree bound.
+
+For $d=30$ the checker therefore generates rows only through 61,
+independently of the starting index 718. The interpolation is valid
+because the polynomial degree bound was proved for the entire
+binomial-type family. All coefficients and evaluations use integers
+when the block weights are integers.
 
 ## Identifying the differential recurrences in the catalog
 
