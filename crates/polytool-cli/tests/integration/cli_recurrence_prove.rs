@@ -807,3 +807,111 @@ fn adaptive_search_recovers_hidden_polynomials_and_verifies_the_proof() {
         .status
         .success());
 }
+
+fn residue_record(
+    seeds: serde_json::Value,
+    terms: &[(usize, usize, serde_json::Value)],
+    denominator: Option<&str>,
+) -> serde_json::Value {
+    let terms: Vec<_> = terms
+        .iter()
+        .map(|(offset, order, coeffs)| {
+            serde_json::json!({"offset": offset, "deriv_order": order, "sign": "none",
+                "coeff": {"coeffs": coeffs}})
+        })
+        .collect();
+    let mut recurrence = serde_json::json!({ "terms": terms });
+    if let Some(value) = denominator {
+        recurrence["denominator"] = serde_json::json!({"coeffs": [[value]]});
+    }
+    serde_json::json!({
+        "schema": "polytool.recurrence.v1", "first_index": 0,
+        "initial_polynomials": seeds, "recurrence": recurrence
+    })
+}
+
+fn residue_cone_attempt(report: &serde_json::Value, method: &str) -> Option<usize> {
+    report["attempts"].as_array()?.iter().position(|attempt| {
+        attempt["status"] == "proved" && attempt["certificate"]["residue_cone"]["method"] == method
+    })
+}
+
+#[test]
+fn hankel_residue_certificate_explain_json_and_verify() {
+    // The transfer (3+4z)/(1-2z^2) is beyond the matrix norm bound.
+    // See doc/ellipsoidal-residues.md.
+    use serde_json::json;
+    let record = residue_record(
+        json!([["1"], ["1", "1"], ["1", "7", "1"]]),
+        &[
+            (1, 0, json!([["4"], ["0", "1"]])),
+            (1, 1, json!([["0", "1", "-1"]])),
+            (2, 0, json!([["3"]])),
+            (3, 0, json!([["-6", "4"], ["0", "-2"]])),
+            (3, 1, json!([["0", "-2", "2"]])),
+        ],
+        None,
+    )
+    .to_string();
+    let explained = run(&["recurrence", "prove", "--explain"], &record);
+    assert!(explained.status.success(), "{explained:?}");
+    let text = String::from_utf8(explained.stdout).unwrap();
+    for phrase in [
+        "ResidueCone: Proved",
+        "two Hankel matrices",
+        "reduced dimension 2",
+        "N = [3, 4], D = [1, 0, -2]",
+        "hankel_positive_definite",
+        "hankel_norm_bound",
+        "(2, 0, 0)",
+        "(0, 0, 2)",
+        "equality",
+        "doc/ellipsoidal-residues.md",
+    ] {
+        assert!(text.contains(phrase), "{phrase}: {text}");
+    }
+    let output = run(&["recurrence", "prove", "--json"], &record);
+    assert!(output.status.success(), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["status"], "proved");
+    let index = residue_cone_attempt(&report, "auxiliary_hankel").expect("Hankel attempt");
+    assert_eq!(
+        report["attempts"][index]["certificate"]["residue_cone"],
+        json!({"method": "auxiliary_hankel", "prefix": 0, "d": "1", "c": "1", "s": "1",
+            "numerator": ["3", "4"], "denominator": ["1", "0", "-2"]})
+    );
+    let verify = |value: &serde_json::Value| {
+        run(&["recurrence", "prove", "--verify"], &value.to_string())
+            .status
+            .code()
+    };
+    assert_eq!(verify(&report), Some(0));
+    for (field, value) in [
+        ("s", json!("2")),
+        ("numerator", json!(["3", "5"])),
+        ("denominator", json!([])),
+        ("method", json!("auxiliary_system")),
+    ] {
+        let mut corrupted = report.clone();
+        corrupted["attempts"][index]["certificate"]["residue_cone"][field] = value;
+        assert_ne!(verify(&corrupted), Some(0), "{field}");
+    }
+
+    // An old successful auxiliary-system report still replays.
+    let old = residue_record(
+        json!([["1"], ["1", "1"], ["1", "7", "1"]]),
+        &[
+            (1, 0, json!([["8"], ["0", "4"]])),
+            (1, 1, json!([["0", "12", "-4"]])),
+            (2, 0, json!([["3"]])),
+            (3, 0, json!([["-7", "2"], ["0", "-1"]])),
+            (3, 1, json!([["0", "-3", "1"]])),
+        ],
+        Some("4"),
+    );
+    let output = run(&["recurrence", "prove", "--json"], &old.to_string());
+    assert!(output.status.success(), "{output:?}");
+    let old_report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(residue_cone_attempt(&old_report, "auxiliary_system").is_some());
+    assert_eq!(verify(&old_report), Some(0));
+}

@@ -80,7 +80,14 @@ from row 3. In A157012 the [signed residue bound](signed-residues.md)
 uses an auxiliary polynomial and a single quadratic inequality.
 With several auxiliary polynomials, the checker recovers a matrix
 from the lag terms, verifies a polynomial identity and tests a cubic
-inequality. For the binomial Eulerian polynomials $F_n$ it proves
+inequality. When no tested matrix passes, it tests
+[two Hankel matrices](auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer)
+of the reduced recovered transfer by exact inertia
+([proof](ellipsoidal-residues.md#two-hankel-matrices-as-a-certificate)).
+For $(3+4z)/(1-2z^2)$ with $s=1$ the moments $3,4,6,8,12$ give
+$H=\left(\begin{smallmatrix}3&4\\4&6\end{smallmatrix}\right)\succ0$
+and $2sH-H_2=0$; the certificate `auxiliary_hankel` records the reduced
+$N,D$ and replay recomputes both matrices. For the binomial Eulerian polynomials $F_n$ it proves
 strict interlacing of $mF_n-(m-1)(1+x)^n$ for $m\ge1$.
 Replay checks the entire recurrence and seeds. There is no Lean declaration for this route.
 

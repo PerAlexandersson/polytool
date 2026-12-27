@@ -9,7 +9,9 @@ number of states and the total feedback weight.
 
 A useful consequence is an exact test on two Hankel matrices formed
 directly from the rational function recovered from a scalar recurrence.
-The test needs no search for a suitable realization.
+The test needs no search for a suitable realization. Rust proof
+discovery implements this test; the other criteria here are research
+results with an exact Python checker.
 
 ## The theorem
 
@@ -439,4 +441,11 @@ and pass its path to `--certificate`. This specifies the normalized
 auxiliary family in (1). Applying the test to a fitted scalar recurrence
 also requires the full operator identity and seed checks in
 [auxiliary-systems.md](auxiliary-systems.md#what-the-lag-coefficients-determine).
-The new bounds are not yet part of Rust proof discovery.
+
+Rust proof discovery implements the positive-feedback corollary (11)
+with $m=\max(1,\deg D,1+\deg N)$ for the reduced transfer: the
+`residue_cone` route reports it as the certificate `auxiliary_hankel`
+([description](auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer)).
+The general metric theorem, its negative-feedback version, the Gram
+matrix bound and the infinite moment kernels are not part of Rust proof
+discovery.

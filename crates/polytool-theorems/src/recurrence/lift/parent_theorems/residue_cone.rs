@@ -6,6 +6,7 @@ use super::*;
 mod alternating;
 mod eulerian;
 mod feasibility;
+mod hankel;
 mod modal;
 mod signed;
 mod system;
@@ -19,8 +20,10 @@ theorem_entry_point! {
 /// permits rational functions of the output index and a common power of x.
 /// The coupled recurrence check bounds the total variation of the signed
 /// partial fractions of one or more auxiliary polynomials divided by the
-/// normalized row. A separate gamma-basis check covers differences of
-/// Eulerian polynomials and binomial powers.
+/// normalized row; when no tested matrix realization satisfies its bound,
+/// two Hankel matrices of the reduced transfer can certify the recurrence
+/// instead (doc/ellipsoidal-residues.md). A separate gamma-basis check
+/// covers differences of Eulerian polynomials and binomial powers.
 ///
 /// # Errors
 ///
@@ -55,6 +58,25 @@ pub enum ResidueConeCertificate {
         matrix: Vec<Vec<String>>,
         /// Weights w, in the same order as the rows of A.
         weights: Vec<String>,
+    },
+    /// Recovered auxiliary transfer N/D certified by two Hankel matrices:
+    /// H = (g_(i+j)) is positive definite and 2sH - H_2 is positive
+    /// semidefinite, where g_k are the power-series coefficients of N/D.
+    /// The dimension, moments, matrices and inertia are recomputed on replay.
+    AuxiliaryHankel {
+        /// Number of constant rows preceding the normalized family.
+        prefix: usize,
+        /// Positive ratio of consecutive normalized leading coefficients.
+        d: String,
+        /// Nonnegative coefficient of -x² in the derivative multiplier.
+        c: String,
+        /// Positive coefficient of x in the derivative multiplier.
+        s: String,
+        /// Reduced, trimmed numerator N in ascending powers of z; never empty.
+        numerator: Vec<String>,
+        /// Reduced, trimmed denominator D in ascending powers of z, with
+        /// constant coefficient `"1"`.
+        denominator: Vec<String>,
     },
     /// Eulerian polynomial perturbed by a finite geometric sum.
     EulerianGeometric {
@@ -396,6 +418,7 @@ fn recognize(
         } => *admissible_roots,
         ResidueConeCertificate::Alternating { .. }
         | ResidueConeCertificate::AuxiliarySystem { .. }
+        | ResidueConeCertificate::AuxiliaryHankel { .. }
         | ResidueConeCertificate::EulerianGeometric { .. }
         | ResidueConeCertificate::EulerianLevel { .. }
         | ResidueConeCertificate::EulerianResidual { .. }
@@ -467,6 +490,7 @@ fn check(
             Some(first)
         }
         ResidueConeCertificate::AuxiliarySystem { prefix, .. }
+        | ResidueConeCertificate::AuxiliaryHankel { prefix, .. }
         | ResidueConeCertificate::SignedResidues { prefix, .. } => Some(first + prefix),
         _ => None,
     };

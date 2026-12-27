@@ -12,8 +12,10 @@ The same method allows [several auxiliary polynomials with signed weights](auxil
 Two further research results give an
 [inner-product bound and a direct Hankel test](ellipsoidal-residues.md),
 and a [Gram matrix bound for signed delayed differences](gram-residues.md).
-They have a separate exact Python checker; Rust discovery uses the
-criteria described in the present note.
+Rust discovery implements the positive-feedback
+[two-Hankel test](auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer)
+as a fallback for recovered auxiliary systems. The general inner-product
+theorem and the Gram bound have only a separate exact Python checker.
 Two more arguments handle Eulerian rows with a [binomial row](eulerian-residual.md)
 or a [geometric sum](eulerian-geometric.md) removed.
 Failure leaves real-rootedness open.

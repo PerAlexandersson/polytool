@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `recurrence prove` tests [two Hankel matrices](doc/auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer)
+  of the reduced transfer of a recovered auxiliary system when no tested
+  matrix satisfies the earlier bound. The new residue-cone certificate
+  `auxiliary_hankel` (`ResidueConeCertificate::AuxiliaryHankel`) records
+  the reduced numerator and denominator; replay recomputes the moments
+  and the exact inertia of $H$ and $2sH-H_2$. This proves strict
+  interlacing for the transfer $(3+4z)/(1-2z^2)$, which
+  [no realization passes](doc/ellipsoidal-residues.md#a-system-beyond-the-previous-matrix-norm-criterion)
+  under the matrix norm bound. Existing certificates are unchanged.
+
 - Added [Eulerian rows with a negative lag](doc/library.md#eulerian-rows-with-negative-lag)
   for rational parameters, including a streaming integer generator.
   The lag-two theorem report recognizes the standard seeds and can
