@@ -26,7 +26,11 @@ matrices of the recovered rational function directly. The
 preceding row and includes arbitrary signed sums of delayed differences.
 Their exact research checker is
 [check-auxiliary-residues.py](../scripts/check-auxiliary-residues.py).
-The Rust route currently uses the bound below.
+The Rust route implements two of these criteria: the matrix norm bound
+below, and the [two-Hankel test](#two-hankel-matrices-of-the-reduced-transfer)
+on the recovered rational function. The general inner-product theorem,
+its negative-feedback case and the Gram matrix bound are research
+criteria with only the Python checker.
 
 Set
 $$
@@ -154,6 +158,55 @@ $\rho=1$. The auxiliary entries are then simply the earlier rows.
 All these searches are sufficient tests. Failure to find a suitable
 realization leaves the question open.
 
+### Two Hankel matrices of the reduced transfer
+
+If no tested realization satisfies the bound above, the checker applies
+the [positive-feedback Hankel corollary](ellipsoidal-residues.md#two-hankel-matrices-as-a-certificate)
+to the same recovered transfer, without searching for a realization.
+It keeps the unreduced $N,D$ for the operator identity (2) and the seed
+identity (1). A separate copy is reduced over $\mathbb Q[z]$ and
+normalized to $D(0)=1$; the canceled factor is invertible as a power
+series, so the reduced fraction has the same coefficients. With
+$m=\max(1,\deg D,1+\deg N)$ the checker computes the moments
+$g_0,\dotsc,g_{2m}$ of $N/D$ exactly and accepts when
+$$
+ H=(g_{i+j})_{0\le i,j<m}\succ0,\qquad
+ 2sH-H_2\succeq0,\qquad H_2=(g_{i+j+2})_{0\le i,j<m}.
+$$
+Both conditions are decided by exact rational inertia (block
+$LDL^\top$ with one-by-one and two-by-two pivots). The second
+condition includes singular and zero matrices. A zero numerator gives
+no certificate. The numerator degree matters even for a polynomial
+transfer: $N=1+40z$, $D=1$ needs $m=2$, and its indefinite
+$H=\left(\begin{smallmatrix}1&40\\40&0\end{smallmatrix}\right)$
+correctly gives no proof, although its row $1+57x+14x^2+x^3$ has
+nonreal zeros.
+
+The report has the hypotheses `auxiliary_transfer` (operator identity,
+normalization, every supplied row and equality of the original and the
+reduced fraction), `hankel_positive_definite` and `hankel_norm_bound`,
+with the inertia triples in the order (positive, negative, zero). The
+certificate `auxiliary_hankel` stores the prefix, $d,c,s$ and the reduced
+$N,D$ in ascending powers of $z$. Replay recomputes the transfer from the
+recurrence and every seed, the moments, both matrices and their inertia.
+The conclusion is the same as for the matrix bound: simple negative
+zeros and strict interlacing of consecutive rows.
+
+For example the rule
+$$
+\begin{aligned}
+ p_j={}&(4+jx)p_{j-1}+x(1-x)p'_{j-1}+3p_{j-2}\\
+ &-2\bigl((3+(j-2)x)p_{j-3}+x(1-x)p'_{j-3}\bigr),
+\end{aligned}
+$$
+with seeds $1$, $1+x$, $1+7x+x^2$ has $d=c=s=1$ and the transfer
+$(3+4z)/(1-2z^2)$. Its moments are $3,4,6,8,12$, so
+$H=\left(\begin{smallmatrix}3&4\\4&6\end{smallmatrix}\right)\succ0$
+and $2H-H_2=0$. The certificate is
+`{"method":"auxiliary_hankel","prefix":0,"d":"1","c":"1","s":"1","numerator":["3","4"],"denominator":["1","0","-2"]}`.
+No realization with initial vector $\mathbf1$ passes the matrix norm
+bound for this transfer ([proof](ellipsoidal-residues.md#a-system-beyond-the-previous-matrix-norm-criterion)).
+
 ## An example with two hidden polynomials
 
 Take $p_0=B_0=C_0=1$ and
@@ -200,4 +253,8 @@ negative roots and strictly interlace.
 The [tests](../tests/integration/auxiliary_system.rs) also include
 three distinct delays at the double-root boundary, feedback with an
 irreducible cubic, changed seeds, a late singularity, tampering and an
-exact realization for which the sufficient bound fails.
+exact realization for which the sufficient bound fails. For the Hankel
+test they cover the example above, a redundant state canceled through
+the public route, normalization with a constant prefix, a vanishing
+left-hand factor, the parameter boundaries and the polynomial transfer
+$1+40z$.

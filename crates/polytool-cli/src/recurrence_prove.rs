@@ -221,6 +221,12 @@ fn recovered_parameters(attempt: &RealRootednessTheoremReport) -> Option<String>
             let rows = matrix.iter().map(|r| format!("[{}]",r.join(", "))).collect::<Vec<_>>().join(", ");
             format!("{} auxiliary polynomials, prefix {prefix}, d = {d}, c = {c}, s = {s}, A = [{rows}], w = [{}]", matrix.len(),weights.join(", "))
         }
+        Cone::AuxiliaryHankel { prefix, d, c, s, numerator, denominator } => format!(
+            "two Hankel matrices of the reduced transfer N/D, prefix {prefix}, d = {d}, c = {c}, s = {s}, N = [{}], D = [{}] (ascending in z), reduced dimension {}",
+            numerator.join(", "),
+            denominator.join(", "),
+            denominator.len().saturating_sub(1).max(numerator.len()).max(1)
+        ),
         Cone::EulerianGeometric { first_degree, scale, row_ratio, argument_scale, multiplier }
         | Cone::EulerianLevel { first_degree, scale, row_ratio, argument_scale, multiplier } => format!(
             "m = {multiplier}, first degree {first_degree}, row scale {scale}, ratio {row_ratio}, argument scale {argument_scale}"

@@ -1564,6 +1564,12 @@ region).  `verify()` replays it.
   `SignedResidues` gives the parameters of [two coupled recurrences](signed-residues.md)
   and a rational witness for the total variation bound.
   `AuxiliarySystem` records the [recovered matrix and signed weights](auxiliary-systems.md).
+  `AuxiliaryHankel` (tag `auxiliary_hankel`) records the prefix, `d`, `c`, `s`
+  and the reduced transfer `numerator`/`denominator` (ascending in `z`,
+  denominator constant `"1"`) for the [two-Hankel test](auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer)
+  ([proof](ellipsoidal-residues.md#two-hankel-matrices-as-a-certificate)):
+  replay recomputes the moments, `H` and `2sH-H_2` and their exact inertia.
+  It is tried only when no tested matrix satisfies the `AuxiliarySystem` bound.
   `EulerianResidual` and `EulerianLevel` identify [Eulerian differences and binomial Eulerian levels](eulerian-residual.md).
   `EulerianGeometric` identifies [Eulerian rows with a geometric sum removed](eulerian-geometric.md)
   and proves simplicity and negativity without an interlacing claim.

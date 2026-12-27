@@ -1,7 +1,9 @@
 # Implementation specification: two-Hankel residue certificates
 
-Status: ready for implementation. This document specifies a Rust extension;
-it does not claim that the extension is already implemented.
+Status: implemented. The `residue_cone` route reports the method as the
+certificate `auxiliary_hankel`; see
+[the auxiliary-system guide](auxiliary-systems.md#two-hankel-matrices-of-the-reduced-transfer).
+This document remains the specification of that extension.
 
 The goal is to make the two-Hankel corollary in
 [the matrix residue theorem](ellipsoidal-residues.md#two-hankel-matrices-as-a-certificate)

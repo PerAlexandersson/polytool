@@ -1,7 +1,9 @@
 //! Recover B_j = A B_(j-1) + (1 - A 1) p_(j-1) from a scalar recurrence.
 //! The lagged derivatives determine D, the lagged constants then give N.
 //! Check the full operator and seeds, and certify w^T(I-zA)^(-1)1=N/D.
-//! See doc/auxiliary-systems.md.
+//! See doc/auxiliary-systems.md. When no tested realization satisfies the
+//! matrix norm bound, the reduced transfer is tested by two Hankel
+//! matrices instead (`hankel.rs`, doc/ellipsoidal-residues.md).
 
 use super::*;
 
@@ -178,6 +180,108 @@ impl Transfer {
     }
 }
 
+impl Transfer {
+    // The positive-feedback Hankel corollary of doc/ellipsoidal-residues.md
+    // on the reduced transfer. The unreduced transfer passed every operator
+    // and seed check; the reduced one must give the same series.
+    fn hankel_proof(
+        &self,
+        test: &hankel::HankelTest,
+        mut hypotheses: Vec<LiftHypothesis>,
+        rows: &[Vec<Q>],
+        prefix: usize,
+        base: usize,
+        start: usize,
+    ) -> Option<(ResidueConeCertificate, Vec<LiftHypothesis>, String)> {
+        let same_series = vec_poly::trim(&vec_poly::mul(&test.numerator, &self.denominator))
+            == vec_poly::trim(&vec_poly::mul(&self.numerator, &test.denominator));
+        if !same_series || !test.accepted() {
+            return None;
+        }
+        let list = |values: &[Q]| {
+            values
+                .iter()
+                .map(format_rational_coeff)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let dimension = test.dimension;
+        hypotheses.push(exact_hypothesis(
+            "auxiliary_transfer",
+            "the lag operators and all starting rows determine the transfer N/D, \
+             which equals its reduced form",
+            Ok(format!(
+                "operator identity checked in Q[n,x], {} starting rows checked with L={}, r={}, \
+                 prefix {prefix}, rule from index {start}; recovered N=[{}], D=[{}]; reduced \
+                 N=[{}], D=[{}] in ascending powers of z, with equal cross products in Q[z]",
+                rows.len(),
+                format_rational_coeff(&rows[0][0]),
+                format_rational_coeff(&self.ratio),
+                list(&self.numerator),
+                list(&self.denominator),
+                list(&test.numerator),
+                list(&test.denominator),
+            )),
+        ));
+        hypotheses.push(exact_hypothesis(
+            "hankel_positive_definite",
+            "the Hankel matrix H=(g_(i+j)) of the reduced transfer is positive definite",
+            Ok(format!(
+                "reduced dimension m={dimension}, moments g_0..g_{}=[{}], g_0={} > 0, \
+                 inertia of H (positive, negative, zero) = {}",
+                2 * dimension,
+                list(&test.moments),
+                format_rational_coeff(&test.moments[0]),
+                hankel::triple(&test.hankel),
+            )),
+        ));
+        let equality = if test.bound.zero == dimension {
+            "2sH-H_2 is the zero matrix, so equality holds throughout".to_string()
+        } else if test.bound.zero > 0 {
+            format!(
+                "2sH-H_2 is singular: equality holds in {} direction(s)",
+                test.bound.zero
+            )
+        } else {
+            "2sH-H_2 is positive definite".to_string()
+        };
+        hypotheses.push(exact_hypothesis(
+            "hankel_norm_bound",
+            "2sH-H_2 is positive semidefinite (equality permitted), with H_2=(g_(i+j+2))",
+            Ok(format!(
+                "s={}, inertia of 2sH-H_2 (positive, negative, zero) = {}; {equality}",
+                format_rational_coeff(&self.s),
+                hankel::triple(&test.bound),
+            )),
+        ));
+        let normal = format!(
+            "P_({base}+j) = L r^j p_j, p_0 = 1, R^0_j = 1+(d+c(j-1))x+x(s-cx)D with d={}, c={}, \
+             s={}, D(z) sum_(j>=1) (p_j - R^0_j p_(j-1)) z^j = z N(z) sum_(j>=1) (p_j - p_(j-1)) z^j \
+             with reduced N=[{}], D=[{}] (ascending), m={dimension}; companion realization with \
+             initial vector e_0, w = H e_0 and metric H/g_0 (two Hankel matrices, \
+             doc/ellipsoidal-residues.md)",
+            format_rational_coeff(&self.d),
+            format_rational_coeff(&self.c),
+            format_rational_coeff(&self.s),
+            list(&test.numerator),
+            list(&test.denominator),
+        );
+        let strings = |values: &[Q]| values.iter().map(format_rational_coeff).collect();
+        Some((
+            ResidueConeCertificate::AuxiliaryHankel {
+                prefix,
+                d: format_rational_coeff(&self.d),
+                c: format_rational_coeff(&self.c),
+                s: format_rational_coeff(&self.s),
+                numerator: strings(&test.numerator),
+                denominator: strings(&test.denominator),
+            },
+            hypotheses,
+            normal,
+        ))
+    }
+}
+
 // Negative entries in w cost their full absolute mass before the
 // t-dependent term, since a positive residue can be as large as 1+t.
 struct System {
@@ -288,11 +392,25 @@ pub(super) fn recognize(
     if !transfer.check_seeds(rows) {
         return None;
     }
-    let system = System::recover(&transfer)?;
+    // Coordinate recovery is not a hypothesis of the Hankel fallback.
+    let system = System::recover(&transfer);
     let mut hypotheses: Vec<_> = denominator_hypothesis(&shape.denominator, start)
         .into_iter()
         .collect();
     let list = |values: &[Q]| values.iter().map(format_rational_coeff).collect::<Vec<_>>();
+    if !system.as_ref().is_some_and(|system| system.feasible) {
+        let hankel = hankel::test(
+            &transfer.numerator,
+            &transfer.denominator,
+            &transfer.s,
+            MAX_DIMENSION,
+        )
+        .filter(hankel::HankelTest::accepted);
+        if let Some(hankel) = hankel {
+            return transfer.hankel_proof(&hankel, hypotheses, rows, prefix, base, start);
+        }
+    }
+    let system = system?;
     hypotheses.push(exact_hypothesis(
         "auxiliary_system",
         "the lag operators and starting rows give the same transfer N/D as the recovered matrix",
