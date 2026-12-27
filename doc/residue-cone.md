@@ -9,6 +9,11 @@ on the index. The fourth [recovers two coupled recurrences](signed-residues.md)
 from a lag-two rule. It bounds the total variation of the signed
 residues of a quotient, giving strict interlacing for A157012.
 The same method allows [several auxiliary polynomials with signed weights](auxiliary-systems.md).
+Two further research results give an
+[inner-product bound and a direct Hankel test](ellipsoidal-residues.md),
+and a [Gram matrix bound for signed delayed differences](gram-residues.md).
+They have a separate exact Python checker; Rust discovery uses the
+criteria described in the present note.
 Two more arguments handle Eulerian rows with a [binomial row](eulerian-residual.md)
 or a [geometric sum](eulerian-geometric.md) removed.
 Failure leaves real-rootedness open.
