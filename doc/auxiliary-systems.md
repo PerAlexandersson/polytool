@@ -18,6 +18,16 @@ $d^j$, and each component of $B_j$ has degree less than $j$ for $j>0$.
 
 ## A sufficient bound including signed weights
 
+Two further bounds treat the auxiliary polynomials together. The
+[inner-product theorem](ellipsoidal-residues.md) extends the sharper scalar
+signed-residue bound to any number of states; a corollary tests two Hankel
+matrices of the recovered rational function directly. The
+[Gram matrix theorem](gram-residues.md) uses the positive residues of the
+preceding row and includes arbitrary signed sums of delayed differences.
+Their exact research checker is
+[check-auxiliary-residues.py](../scripts/check-auxiliary-residues.py).
+The Rust route currently uses the bound below.
+
 Set
 $$
  S=s-\sum_{w_i<0}|w_i|,\qquad

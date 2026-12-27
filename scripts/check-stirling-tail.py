@@ -11,22 +11,41 @@ DEGREE = 30
 
 
 def power_sums():
-    """Power sums of the negated roots, from the top 61 coefficients."""
+    """Interpolate the power sums exactly from rows 0 through 61.
+
+    The proved bound deg(s_k(n)) <= k+1 makes these low-index values
+    determine the entire polynomial. See the binomial-type proposition
+    in doc/restricted-stirling.md.
+    """
     kmax = 2 * DEGREE
     rows = [[1] + [0] * kmax]
-    for n in range(1, START + kmax + 3):
+    samples = [[0] * (kmax + 1)]
+    for n in range(1, kmax + 2):
         weights = [comb(n - 1, j) for j in range(min(n, 5))]
         a = [sum(w * rows[-j-1][i-j] for j, w in enumerate(weights) if j <= i)
              for i in range(kmax + 1)]
         rows.append(a)
-        if n < START:
-            continue
         s = [n]
         for k in range(1, kmax + 1):
             # Newton's identities for a[i] = e_i(lambda).
             s.append((-1)**(k-1) * k * a[k]
                      - sum((-1)**j * a[j] * s[k-j] for j in range(1, k)))
-        yield s
+        samples.append(s)
+
+    # Newton interpolation: s_k(n) = sum_j Delta^j s_k(0) binom(n,j).
+    coefficients = []
+    for k in range(kmax + 1):
+        values = [sample[k] for sample in samples[:k+2]]
+        differences = []
+        while values:
+            differences.append(values[0])
+            values = [y - x for x, y in zip(values, values[1:])]
+        coefficients.append(differences)
+
+    for n in range(START, START + kmax + 3):
+        binomials = [comb(n, j) for j in range(kmax + 2)]
+        yield [sum(a * b for a, b in zip(row, binomials))
+               for row in coefficients]
 
 
 def exact(a, b):
